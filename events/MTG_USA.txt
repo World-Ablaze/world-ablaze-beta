@@ -251,3 +251,132 @@ country_event = {
 		add_political_power = 100
 	}
 }
+
+#########################################################################
+#  US diplomatic protests (common/decisions/USA.txt: the protests and Demand Liberation)
+#  Copied unchanged from vanilla events/MTG_USA.txt, which replace_path="events" leaves out.
+#########################################################################
+
+add_namespace = mtg_usa_diplomatic_protest
+
+country_event = {
+	id = mtg_usa_diplomatic_protest.1
+	title = mtg_usa_diplomatic_protest.1.t
+	desc = mtg_usa_diplomatic_protest.1.desc
+	picture = GFX_report_event_FDR_speech
+
+	is_triggered_only = yes
+	option = { #agree
+		name = mtg_usa_diplomatic_protest.1.a
+		ai_chance = {
+			factor = 70
+		}
+	}
+}
+
+country_event = {
+	id = mtg_usa_diplomatic_protest.2
+	title = mtg_usa_diplomatic_protest.2.t
+	desc = mtg_usa_diplomatic_protest.2.desc
+	picture = GFX_report_event_generic_usa_treaty
+
+	is_triggered_only = yes
+	option = { #agree
+		name = mtg_usa_diplomatic_protest.2.a
+		ai_chance = {
+			factor = 30
+		}
+		FROM = {
+			country_event = mtg_usa_diplomatic_protest.3
+		}
+		effect_tooltip = {
+			every_owned_state = {
+				limit = {
+					OR = {
+						is_on_continent = north_america
+						is_on_continent = south_america
+					}
+				}
+				FROM = {
+					transfer_state = PREV
+				}
+			}
+		}
+	}
+	option = { #refuse
+		name = mtg_usa_diplomatic_protest.2.b
+		ai_chance = {
+			factor = 70
+		}
+		FROM = {
+			country_event = mtg_usa_diplomatic_protest.4
+		}
+		effect_tooltip = {
+			FROM = {
+				create_wargoal = {
+					type = topple_government
+					target = PREV
+				}
+			}
+		}
+	}
+}
+
+country_event = {
+	id = mtg_usa_diplomatic_protest.3
+	title = mtg_usa_diplomatic_protest.3.t
+	desc = mtg_usa_diplomatic_protest.3.desc
+	picture = GFX_report_event_generic_conference
+
+	is_triggered_only = yes
+	option = { #agree
+		name = mtg_usa_diplomatic_protest.3.a
+		ai_chance = {
+			factor = 30
+		}
+		FROM = {
+			every_owned_state = {
+				limit = {
+					OR = {
+						is_on_continent = north_america
+						is_on_continent = south_america
+					}
+				}
+				ROOT = {
+					transfer_state = PREV
+				}
+			}
+		}
+	}
+}
+
+country_event = {
+	id = mtg_usa_diplomatic_protest.4
+	title = mtg_usa_diplomatic_protest.4.t
+	desc = mtg_usa_diplomatic_protest.4.desc
+	picture = GFX_report_event_swedish_soldier
+
+	is_triggered_only = yes
+	option = { #agree
+		name = mtg_usa_diplomatic_protest.4.a
+		ai_chance = {
+			factor = 70
+		}
+		FROM = {
+			ROOT = {
+				create_wargoal = {
+					type = topple_government
+					target = FROM
+					
+				}
+			}
+		}
+	}
+	option = { #refuse
+		name = mtg_usa_diplomatic_protest.4.b
+		ai_chance = {
+			factor = 30
+		}
+		FROM = { set_country_flag = USA_monroe_backed_down } #to prevent US from demanding the same thing over and over again
+	}
+}
