@@ -5,9 +5,15 @@ add_namespace = jap_suiyuan
 # (621) and tells Japan nothing. This event warns a human Japan before Mengjiang
 # moves, so that divisions can be brought up to Chahar. Nothing here changes what
 # Mengjiang does.
+#
+# The results (jap_suiyuan.2 to .7, called from that decision): while Mengjiang is
+# a subject the border war is handed to its overlord, so the generic results gave
+# Japan the political power, the state and the penalty. Here whatever Mengjiang's
+# side wins or loses goes to Mengjiang, whoever the event reaches. Texts are those
+# of the generic border conflict events.
 
 # Warning: Mengjiang is about to move on Suiyuan. Fires for a human Japan as soon
-# as one of the kodoha focuses is started, which is well before Mengjiang's AI can
+# as the February 26 Incident focus is started, which is well before Mengjiang's AI can
 # take its decision (the focus completed and 1 October 1936 reached).
 country_event = {
 	id = jap_suiyuan.1
@@ -48,5 +54,224 @@ country_event = {
 
 	option = {
 		name = jap_suiyuan.1.a
+	}
+}
+
+# Mengjiang's side wins: Mengjiang takes East Suiyuan.
+country_event = {
+	id = jap_suiyuan.2
+	title = wtt_border_conflict_won_attacker.1.t
+	desc = wtt_border_conflict_won_attacker.1.desc
+	picture = GFX_report_event_chinese_soldiers_city_ruin
+	is_triggered_only = yes
+	immediate = {
+		save_event_target_as = our_country
+		FROM = { save_event_target_as = our_state }
+		FROM.FROM = { save_event_target_as = their_country }
+		FROM.FROM.FROM = { save_event_target_as = their_state }
+	}
+	option = {
+		name = wtt_border_conflict_won_attacker.1.a
+		MEN = {
+			add_political_power = 100
+			if = {
+				limit = {
+					SHX = { check_variable = { num_owned_states > 1 } }
+				}
+				transfer_state = 621
+			}
+			else = {
+				annex_country = { target = SHX }
+			}
+		}
+	}
+}
+
+# Mengjiang's side loses.
+country_event = {
+	id = jap_suiyuan.3
+	title = wtt_border_conflict_lost_attacker.1.t
+	desc = wtt_border_conflict_lost_attacker.1.desc
+	picture = GFX_report_event_dead_soldiers
+	is_triggered_only = yes
+	immediate = {
+		save_event_target_as = our_country
+		FROM = { save_event_target_as = our_state }
+		FROM.FROM = { save_event_target_as = their_country }
+		FROM.FROM.FROM = { save_event_target_as = their_state }
+		set_country_flag = show_effect_tooltips
+	}
+	option = {
+		name = wtt_border_conflict_lost_attacker.1.a
+		MEN = {
+			add_political_power = -150
+			army_experience = 10
+		}
+		if = {
+			limit = { has_country_flag = show_effect_tooltips }
+			SHX = {
+				effect_tooltip = {
+					add_political_power = 150
+					army_experience = 30
+					WA_add_mastery_infantry_100 = yes
+				}
+			}
+			clr_country_flag = show_effect_tooltips
+		}
+	}
+}
+
+# Called off after 90 days, seen from Mengjiang's side.
+country_event = {
+	id = jap_suiyuan.4
+	title = wtt_border_conflict_canceled_attacker.1.t
+	desc = wtt_border_conflict_canceled_attacker.1.desc
+	picture = GFX_report_event_chinese_soldiers_mountain
+	is_triggered_only = yes
+	immediate = {
+		save_event_target_as = our_country
+		FROM = { save_event_target_as = our_state }
+		FROM.FROM = { save_event_target_as = their_country }
+		FROM.FROM.FROM = { save_event_target_as = their_state }
+		set_country_flag = show_effect_tooltips
+	}
+	option = {
+		name = wtt_border_conflict_canceled_attacker.1.a
+		MEN = {
+			army_experience = 15
+		}
+		if = {
+			limit = { has_country_flag = show_effect_tooltips }
+			SHX = {
+				effect_tooltip = {
+					army_experience = 30
+					add_political_power = 50
+				}
+			}
+			clr_country_flag = show_effect_tooltips
+		}
+	}
+}
+
+# Shanxi holds East Suiyuan.
+country_event = {
+	id = jap_suiyuan.5
+	title = wtt_border_conflict_won_defender.1.t
+	desc = wtt_border_conflict_won_defender.1.desc
+	picture = GFX_report_event_chinese_soldiers_mountain
+	is_triggered_only = yes
+	immediate = {
+		hidden_effect = {
+			save_event_target_as = our_country
+			FROM = {
+				save_event_target_as = our_state
+				clr_state_flag = border_incident_active
+			}
+			FROM.FROM = { save_event_target_as = their_country }
+			FROM.FROM.FROM = {
+				save_event_target_as = their_state
+				clr_state_flag = border_incident_active
+			}
+			set_country_flag = show_effect_tooltips
+		}
+	}
+	option = {
+		name = wtt_border_conflict_won_defender.1.a
+		add_political_power = 150
+		army_experience = 30
+		WA_add_mastery_infantry_100 = yes
+		if = {
+			limit = { has_country_flag = show_effect_tooltips }
+			MEN = {
+				effect_tooltip = {
+					add_political_power = -150
+					army_experience = 10
+				}
+			}
+			clr_country_flag = show_effect_tooltips
+		}
+	}
+}
+
+# Shanxi loses East Suiyuan to Mengjiang.
+country_event = {
+	id = jap_suiyuan.6
+	title = wtt_border_conflict_lost_defender.1.t
+	desc = wtt_border_conflict_lost_defender.1.desc
+	picture = GFX_report_event_dead_soldiers
+	is_triggered_only = yes
+	immediate = {
+		hidden_effect = {
+			save_event_target_as = our_country
+			FROM = {
+				save_event_target_as = our_state
+				clr_state_flag = border_incident_active
+			}
+			FROM.FROM = { save_event_target_as = their_country }
+			FROM.FROM.FROM = {
+				save_event_target_as = their_state
+				clr_state_flag = border_incident_active
+			}
+			set_country_flag = show_effect_tooltips
+		}
+	}
+	option = {
+		name = wtt_border_conflict_lost_defender.1.a
+		if = {
+			limit = { has_country_flag = show_effect_tooltips }
+			MEN = {
+				effect_tooltip = {
+					add_political_power = 100
+					if = {
+						limit = {
+							SHX = { check_variable = { num_owned_states > 1 } }
+						}
+						transfer_state = 621
+					}
+					else = {
+						annex_country = { target = SHX }
+					}
+				}
+			}
+			clr_country_flag = show_effect_tooltips
+		}
+	}
+}
+
+# Called off after 90 days, seen from Shanxi.
+country_event = {
+	id = jap_suiyuan.7
+	title = wtt_border_conflict_canceled_defender.1.t
+	desc = wtt_border_conflict_canceled_defender.1.desc
+	picture = GFX_report_event_chinese_soldiers_mountain
+	is_triggered_only = yes
+	immediate = {
+		hidden_effect = {
+			save_event_target_as = our_country
+			FROM = {
+				save_event_target_as = our_state
+				clr_state_flag = border_incident_active
+			}
+			FROM.FROM = { save_event_target_as = their_country }
+			FROM.FROM.FROM = {
+				save_event_target_as = their_state
+				clr_state_flag = border_incident_active
+			}
+			set_country_flag = show_effect_tooltips
+		}
+	}
+	option = {
+		name = wtt_border_conflict_canceled_defender.1.a
+		army_experience = 30
+		add_political_power = 50
+		if = {
+			limit = { has_country_flag = show_effect_tooltips }
+			MEN = {
+				effect_tooltip = {
+					army_experience = 15
+				}
+			}
+			clr_country_flag = show_effect_tooltips
+		}
 	}
 }
