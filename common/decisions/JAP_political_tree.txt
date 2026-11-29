@@ -37,9 +37,10 @@ economy_decisions = {
 		}
 	}
 
-	# BOJ_REISSUE_1127: the Bank of Japan Law lets one series of war bonds be issued a second time. The series held is not
-	# touched; the issuing mission of _economy_fatigue.txt runs once more, so the second issue is not among those to repay.
-	JAP_reissue_war_bonds = {
+	# BOJ_UNDERWRITING_1129: the Bank of Japan Law opens the Bank of Japan's underwriting of government bonds - money printed for
+	# the war. National policy funds (JAP_zb_points, millions of yen) for economic fatigue, every 90 days, in war only. With Yasuda
+	# hired the fatigue is lighter: the money goes back into its deposits and bonds. Numbers provisional.
+	JAP_boj_underwriting = {
 		icon = hol_attract_foreign_investors
 
 		allowed = {
@@ -47,40 +48,39 @@ economy_decisions = {
 		}
 
 		visible = {
-			check_variable = { JAP_bond_reissues_left > 0 }
+			has_completed_focus = JAP_pol_bank_of_japan_law
 		}
 
 		available = {
 			has_war = yes
-			custom_trigger_tooltip = {
-				tooltip = JAP_reissue_war_bonds_held_tt
-				OR = { has_idea = Series_A_bonds has_idea = Series_B_bonds has_idea = Series_C_bonds has_idea = Series_D_bonds has_idea = Series_E_bonds has_idea = Series_F_bonds has_idea = Series_G_bonds }
-			}
-			NOT = { has_country_flag = issuing_war_bonds }
-			NOT = { has_country_flag = repaying_war_bonds }
 		}
 
 		fire_only_once = no
-		cost = 50
+		days_re_enable = 90
+		cost = 0
 
 		complete_effect = {
-			set_temp_variable = { _total_warbond_days = warbonds_max_iterations }
-			multiply_temp_variable = { _total_warbond_days = warbonds_mission_timeout }
-			custom_effect_tooltip = warbonds_mission_tt
-			set_country_flag = issuing_war_bonds
+			custom_effect_tooltip = JAP_zb_funds_500_tt
 			hidden_effect = {
-				set_variable = { warbonds_current_iteration = 1 }
-				subtract_from_variable = { JAP_bond_reissues_left = 1 }
-				add_to_variable = { JAP_bond_reissued = 1 }
-				activate_mission = warbonds_mission
+				add_to_variable = { JAP_zb_points = 500 }
+			}
+			if = {
+				limit = {
+					OR = { has_idea = JAP_zb_yasuda_1 has_idea = JAP_zb_yasuda_2 has_idea = JAP_zb_yasuda_3 has_idea = JAP_zb_yasuda_4 has_idea = JAP_zb_yasuda_5 }
+				}
+				custom_effect_tooltip = JAP_boj_underwriting_yasuda_tt
+				economy_fatigue_level_up_1 = yes
+			}
+			else = {
+				economy_fatigue_level_up_3 = yes
 			}
 		}
 
 		ai_will_do = {
-			base = 0
+			base = 1
 			modifier = {
-				add = 400
-				check_variable = { economic_fatigue > 9 }
+				factor = 0
+				check_variable = { economic_fatigue > 19 }
 			}
 		}
 	}
