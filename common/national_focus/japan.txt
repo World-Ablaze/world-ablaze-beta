@@ -2618,6 +2618,111 @@ focus_tree = {
 		}
 	}
 
+	focus = {
+		id = JAP_the_greater_east_asia_conference
+		icon = GFX_focus_JAP_the_greater_east_asian_federation
+		prerequisite = { focus = JAP_develop_the_east_indies }
+		prerequisite = { focus = JAP_thai_military_advisors }
+		prerequisite = { focus = JAP_azad_hind_provisional_government }
+		x = 0
+		y = 3
+		relative_position_id = JAP_shonan_special_city
+
+		cost = 3
+
+		ai_will_do = {
+			factor = 10
+		}
+
+		available = {
+			num_subjects > 0
+		}
+
+		completion_reward = {
+			custom_effect_tooltip = JAP_the_greater_east_asia_conference_tt
+			hidden_effect = {
+				activate_mission = JAP_geac_timer
+				if = {
+					limit = { has_idea = JAP_co_prosperity_sphere_leader }
+					every_country = {
+						limit = {
+							is_subject_of = ROOT
+							NOT = { has_idea = JAP_co_prosperity_sphere_member }
+						}
+						add_ideas = JAP_co_prosperity_sphere_member
+					}
+				}
+			}
+		}
+	}
+
+	# Dynamic settlement focus - resolves the fate of the Co-Prosperity Sphere
+	# based on how many large resolutions Japan passed at the GEAC (KR plan_edit style)
+	focus = {
+		id = JAP_greater_east_asia_settlement
+		icon = GFX_goal_generic_political_pressure
+		prerequisite = { focus = JAP_the_greater_east_asia_conference }
+		x = 0
+		y = 1
+		relative_position_id = JAP_the_greater_east_asia_conference
+
+		cost = 5
+		dynamic = yes
+
+		ai_will_do = {
+			factor = 0
+		}
+
+		# Auto-completed from JAP_geac_window timeout (Hiranuma cabinet style) - never taken manually
+		available = {
+			custom_trigger_tooltip = {
+				tooltip = JAP_geas_auto_resolve_tt
+				always = no
+			}
+		}
+
+		completion_reward = {
+			custom_effect_tooltip = JAP_geas_goodwill_status_tt
+			if = {
+				limit = {
+					check_variable = { JAP_geac_goodwill > 2 }
+				}
+				set_country_flag = JAP_geac_independence_path
+				custom_effect_tooltip = JAP_geas_independence_tt
+				swap_ideas = {
+					remove_idea = JAP_empire
+					add_idea = JAP_empire_3
+				}
+				hidden_effect = {
+					mark_focus_tree_layout_dirty = yes
+					every_country = {
+						limit = {
+							is_subject_of = ROOT
+						}
+						mark_focus_tree_layout_dirty = yes
+					}
+				}
+			}
+			else = {
+				set_country_flag = JAP_geac_exploitation_path
+				custom_effect_tooltip = JAP_geas_exploitation_tt
+				swap_ideas = {
+					remove_idea = JAP_empire
+					add_idea = JAP_empire_2
+				}
+				hidden_effect = {
+					mark_focus_tree_layout_dirty = yes
+					every_country = {
+						limit = {
+							is_subject_of = ROOT
+						}
+						mark_focus_tree_layout_dirty = yes
+					}
+				}
+			}
+		}
+	}
+
 	# Southern branch A - placeholder shown while the GEAC settlement is undecided.
 	# Same slot as JAP_exploit_the_south (B) and JAP_develop_the_south (C); swapped via allow_branch.
 	focus = {
@@ -3190,111 +3295,6 @@ focus_tree = {
 				IPB = {
 					add_autonomy_score = {
 						value = 500
-					}
-				}
-			}
-		}
-	}
-
-	# Dynamic settlement focus - resolves the fate of the Co-Prosperity Sphere
-	# based on how many large resolutions Japan passed at the GEAC (KR plan_edit style)
-	focus = {
-		id = JAP_greater_east_asia_settlement
-		icon = GFX_goal_generic_political_pressure
-		prerequisite = { focus = JAP_the_greater_east_asia_conference }
-		x = 0
-		y = 1
-		relative_position_id = JAP_the_greater_east_asia_conference
-
-		cost = 5
-		dynamic = yes
-
-		ai_will_do = {
-			factor = 0
-		}
-
-		# Auto-completed from JAP_geac_window timeout (Hiranuma cabinet style) - never taken manually
-		available = {
-			custom_trigger_tooltip = {
-				tooltip = JAP_geas_auto_resolve_tt
-				always = no
-			}
-		}
-
-		completion_reward = {
-			custom_effect_tooltip = JAP_geas_goodwill_status_tt
-			if = {
-				limit = {
-					check_variable = { JAP_geac_goodwill > 2 }
-				}
-				set_country_flag = JAP_geac_independence_path
-				custom_effect_tooltip = JAP_geas_independence_tt
-				swap_ideas = {
-					remove_idea = JAP_empire
-					add_idea = JAP_empire_3
-				}
-				hidden_effect = {
-					mark_focus_tree_layout_dirty = yes
-					every_country = {
-						limit = {
-							is_subject_of = ROOT
-						}
-						mark_focus_tree_layout_dirty = yes
-					}
-				}
-			}
-			else = {
-				set_country_flag = JAP_geac_exploitation_path
-				custom_effect_tooltip = JAP_geas_exploitation_tt
-				swap_ideas = {
-					remove_idea = JAP_empire
-					add_idea = JAP_empire_2
-				}
-				hidden_effect = {
-					mark_focus_tree_layout_dirty = yes
-					every_country = {
-						limit = {
-							is_subject_of = ROOT
-						}
-						mark_focus_tree_layout_dirty = yes
-					}
-				}
-			}
-		}
-	}
-
-	focus = {
-		id = JAP_the_greater_east_asia_conference
-		icon = GFX_focus_JAP_the_greater_east_asian_federation
-		prerequisite = { focus = JAP_develop_the_east_indies }
-		prerequisite = { focus = JAP_thai_military_advisors }
-		prerequisite = { focus = JAP_azad_hind_provisional_government }
-		x = 0
-		y = 3
-		relative_position_id = JAP_shonan_special_city
-
-		cost = 3
-
-		ai_will_do = {
-			factor = 10
-		}
-
-		available = {
-			num_subjects > 0
-		}
-
-		completion_reward = {
-			custom_effect_tooltip = JAP_the_greater_east_asia_conference_tt
-			hidden_effect = {
-				activate_mission = JAP_geac_timer
-				if = {
-					limit = { has_idea = JAP_co_prosperity_sphere_leader }
-					every_country = {
-						limit = {
-							is_subject_of = ROOT
-							NOT = { has_idea = JAP_co_prosperity_sphere_member }
-						}
-						add_ideas = JAP_co_prosperity_sphere_member
 					}
 				}
 			}
