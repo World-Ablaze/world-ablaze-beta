@@ -4664,14 +4664,17 @@ focus_tree = {
 
 		completion_reward = {
 			economy_fatigue_level_up_4 = yes
-			MAN = {
-				army_experience = 100
-				capital_scope = {
-					add_extra_state_shared_building_slots = 2
-					add_building_construction = {
-						type = arms_factory
-						level = 2
-						instant_build = yes
+			if = {
+				limit = { country_exists = MAN }    # the army may take this focus on its own after Manchukuo is gone
+				MAN = {
+					army_experience = 100
+					capital_scope = {
+						add_extra_state_shared_building_slots = 2
+						add_building_construction = {
+							type = arms_factory
+							level = 2
+							instant_build = yes
+						}
 					}
 				}
 			}
@@ -5048,57 +5051,63 @@ focus_tree = {
 
 		completion_reward = {
 			economy_fatigue_level_up_4 = yes
-			MAN = {
-				set_temp_variable = { JAP_kit_inf = 4000 }
-				set_temp_variable = { JAP_kit_hv = 4000 }
-				set_temp_variable = { JAP_kit_sup = 2000 }
-				set_temp_variable = { JAP_kit_art = 1500 }
-				JAP_add_latest_infantry_kit = yes
+			if = {
+				limit = { country_exists = MAN }    # the army may take this focus on its own after Manchukuo is gone
+				MAN = {
+					set_temp_variable = { JAP_kit_inf = 4000 }
+					set_temp_variable = { JAP_kit_hv = 4000 }
+					set_temp_variable = { JAP_kit_sup = 2000 }
+					set_temp_variable = { JAP_kit_art = 1500 }
+					JAP_add_latest_infantry_kit = yes
+				}
 			}
 			# Manchukuo's line division to combat width 30. The AI builds 'Manchurian Infantry Division' in 1936
 			# (8 heavy infantry + 2 artillery = 22, events/wa_man_events.txt): +1 infantry in columns 0 and 1 and +2 in
 			# a new column 3 = 12 + 2 = 30. Without it, the starting 'Bubing Shi' (6 infantry = 12) gets a third
 			# infantry column and a column of 4 artillery = 30. The six divisions use the same template, picked
 			# the way JAP_geac_defense_spawn_full picks it.
-			MAN = {
-				if = {
-					limit = { has_template = "Manchurian Infantry Division" }
-					add_units_to_division_template = {
-						template_name = "Manchurian Infantry Division"
-						regiments = {
-							heavy_infantry = 0
-							heavy_infantry = 1
-							heavy_infantry = 3
-							heavy_infantry = 3
+			if = {
+				limit = { country_exists = MAN }    # the army may take this focus on its own after Manchukuo is gone
+				MAN = {
+					if = {
+						limit = { has_template = "Manchurian Infantry Division" }
+						add_units_to_division_template = {
+							template_name = "Manchurian Infantry Division"
+							regiments = {
+								heavy_infantry = 0
+								heavy_infantry = 1
+								heavy_infantry = 3
+								heavy_infantry = 3
+							}
+						}
+						942 = {
+							create_unit = {
+								division = "division_template = \"Manchurian Infantry Division\" start_experience_factor = 0.3"
+								owner = MAN
+								count = 6
+							}
 						}
 					}
-					942 = {
-						create_unit = {
-							division = "division_template = \"Manchurian Infantry Division\" start_experience_factor = 0.3"
-							owner = MAN
-							count = 6
+					else_if = {
+						limit = { has_template = "Bubing Shi" }
+						add_units_to_division_template = {
+							template_name = "Bubing Shi"
+							regiments = {
+								heavy_infantry = 2
+								infantry = 2
+								infantry = 2
+								artillery_brigade = 3
+								artillery_brigade = 3
+								artillery_brigade = 3
+								artillery_brigade = 3
+							}
 						}
-					}
-				}
-				else_if = {
-					limit = { has_template = "Bubing Shi" }
-					add_units_to_division_template = {
-						template_name = "Bubing Shi"
-						regiments = {
-							heavy_infantry = 2
-							infantry = 2
-							infantry = 2
-							artillery_brigade = 3
-							artillery_brigade = 3
-							artillery_brigade = 3
-							artillery_brigade = 3
-						}
-					}
-					942 = {
-						create_unit = {
-							division = "division_template = \"Bubing Shi\" start_experience_factor = 0.3"
-							owner = MAN
-							count = 6
+						942 = {
+							create_unit = {
+								division = "division_template = \"Bubing Shi\" start_experience_factor = 0.3"
+								owner = MAN
+								count = 6
+							}
 						}
 					}
 				}
