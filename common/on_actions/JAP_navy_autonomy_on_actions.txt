@@ -93,7 +93,8 @@ on_actions = {
 					set_country_flag = JAP_operation_al_started
 					country_event = { id = jap_navy_auto.7 }
 				}
-				# Operation FS: shines 129 days after the war began, unless Midway was lost (not while the player is working on it by hand)
+				# Operation FS: shines 129 days after the war began (not while the player is working on it by hand). While Operation MI
+				# is under way - the focus, then the Midway mission - it waits for the outcome, and it is dropped if Midway was lost.
 				if = {
 					limit = {
 						NOT = { has_completed_focus = JAP_operation_fs }
@@ -107,6 +108,16 @@ on_actions = {
 						}
 						has_global_flag = JAP_ins_surrendered
 						NOT = { has_country_flag = JAP_operation_mi_failed }
+						NOT = {
+							OR = {
+								has_shine_effect_on_focus = JAP_operation_mi
+								AND = {
+									focus_progress = { focus = JAP_operation_mi progress > 0 }
+									NOT = { has_completed_focus = JAP_operation_mi }
+								}
+								has_active_mission = JAP_operation_mi_midway
+							}
+						}
 					}
 					set_country_flag = JAP_operation_fs_started
 					country_event = { id = jap_navy_auto.9 }
