@@ -1,0 +1,51 @@
+# Ties the Zaibatsu's influence (JAP_zaibatsus_influence, 0 to 7: the faction decisions of common/decisions/JAP_factions.txt)
+# to the growth of the zaibatsu (JAP_zb_<zaibatsu>, 0 to 5 each: common/decisions/JAP_zaibatsu_growth.txt). The seven levels
+# added together set it. The start (the four great zaibatsu at level 3, twelve in all) is Low (2) as it was; every three
+# levels more are one step, up to Total (7) from twenty-seven. Nothing else moves this influence. Numbers provisional.
+# Called weekly (common/on_actions/JAP_zaibatsus_influence_on_actions.txt). The file's name keeps it after
+# JAP_faction_decision_days_effects.txt, which it calls.
+JAP_zaibatsus_influence_update = {
+	set_temp_variable = { zb_levels = 0 }
+	add_to_temp_variable = { zb_levels = JAP_zb_mitsui }
+	add_to_temp_variable = { zb_levels = JAP_zb_mitsubishi }
+	add_to_temp_variable = { zb_levels = JAP_zb_sumitomo }
+	add_to_temp_variable = { zb_levels = JAP_zb_yasuda }
+	add_to_temp_variable = { zb_levels = JAP_zb_nissan }
+	add_to_temp_variable = { zb_levels = JAP_zb_nitchitsu }
+	add_to_temp_variable = { zb_levels = JAP_zb_riken }
+	set_temp_variable = { zb_influence = 0 }
+	if = {
+		limit = { check_variable = { zb_levels > 26 } }
+		set_temp_variable = { zb_influence = 7 }
+	}
+	else_if = {
+		limit = { check_variable = { zb_levels > 23 } }
+		set_temp_variable = { zb_influence = 6 }
+	}
+	else_if = {
+		limit = { check_variable = { zb_levels > 20 } }
+		set_temp_variable = { zb_influence = 5 }
+	}
+	else_if = {
+		limit = { check_variable = { zb_levels > 17 } }
+		set_temp_variable = { zb_influence = 4 }
+	}
+	else_if = {
+		limit = { check_variable = { zb_levels > 14 } }
+		set_temp_variable = { zb_influence = 3 }
+	}
+	else_if = {
+		limit = { check_variable = { zb_levels > 11 } }
+		set_temp_variable = { zb_influence = 2 }
+	}
+	else_if = {
+		limit = { check_variable = { zb_levels > 8 } }
+		set_temp_variable = { zb_influence = 1 }
+	}
+	if = {
+		limit = { NOT = { check_variable = { JAP_zaibatsus_influence = zb_influence } } }
+		set_variable = { JAP_zaibatsus_influence = zb_influence }
+		# the lengths of the faction decisions follow the influence
+		JAP_faction_decision_days_update = yes
+	}
+}
