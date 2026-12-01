@@ -1326,3 +1326,18 @@ JAP_southern_operation_start_effect = {
 	288 = { add_dynamic_modifier = { modifier = JAP_southern_operation_offensive days = 120 scope = JAP } }
 	640 = { add_dynamic_modifier = { modifier = JAP_southern_operation_offensive days = 120 scope = JAP } }
 }
+
+# Extend the Yen Bloc (JAP_extend_the_yen_bloc, common/decisions/JAP.txt) can be taken again after JAP_yen_bloc_cooldown days:
+# 180, a day less for every factory that stands in Japan's subjects (num_of_controlled_factories - the factories themselves, not
+# core states: the governments set up in China are large but have few cores), never under 30. Called daily
+# (common/on_actions/JAP_rework_on_actions.txt) and by the Yen Bloc focus. Numbers provisional (1 December 2026).
+JAP_yen_bloc_cooldown_effect = {
+	set_temp_variable = { yen_bloc_factories = 0 }
+	every_subject_country = {
+		add_to_temp_variable = { yen_bloc_factories = num_of_controlled_factories }
+	}
+	set_variable = { JAP_yen_bloc_subject_factories = yen_bloc_factories }
+	set_variable = { JAP_yen_bloc_cooldown = 180 }
+	subtract_from_variable = { JAP_yen_bloc_cooldown = yen_bloc_factories }
+	clamp_variable = { var = JAP_yen_bloc_cooldown min = 30 max = 180 }
+}

@@ -8455,42 +8455,37 @@ JAP_colonial_independence = {
 }
 
 political_actions = {
+	# Extend the Yen Bloc: the subjects that do not have the Yen Bloc yet get it, and Japan's economic fatigue falls a level.
+	# It can be taken again and again; the wait is JAP_yen_bloc_cooldown days (180, a day less for every factory in the
+	# subjects, at least 30: JAP_yen_bloc_cooldown_effect, common/scripted_effects/JAP_scripted_effects.txt). days_re_enable
+	# reads a variable as in the base game's Ethiopian and Soviet decisions. Until 1 December 2026 it was taken once per subject.
 	JAP_extend_the_yen_bloc = {
 		icon = generic_decision
 		allowed = {
 			tag = JAP
 		}
 		available = {
-			OR = {
-				has_completed_focus = JAP_ind_yen_bloc
-			}
+			has_completed_focus = JAP_ind_yen_bloc
+			num_subjects > 0
 		}
 		visible = {
-			FROM = {
-				is_subject_of = ROOT
-				NOT = { has_idea = yen_bloc }
-			}
-			OR = {
-				has_completed_focus = JAP_ind_yen_bloc
-			}
-		}
-
-		target_trigger = {
-			FROM = {
-				is_subject_of = ROOT
-				NOT = { has_idea = yen_bloc }
-			}
+			has_completed_focus = JAP_ind_yen_bloc
 		}
 
 		cost = 0
 		fire_only_once = no
+		days_re_enable = JAP_yen_bloc_cooldown
 		ai_will_do = {
 			factor = 40
 		}
 
 		complete_effect = {
-			FROM = { add_ideas = yen_bloc }
+			every_subject_country = {
+				limit = { NOT = { has_idea = yen_bloc } }
+				add_ideas = yen_bloc
+			}
 			economy_fatigue_level_down_1 = yes
+			custom_effect_tooltip = JAP_yen_bloc_cooldown_tt
 		}
 	}
 
