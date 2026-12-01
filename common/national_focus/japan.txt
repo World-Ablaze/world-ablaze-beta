@@ -373,12 +373,6 @@ focus_tree = {
 			OR = {
 				surrender_progress > 0
 				casualties > 1000000
-				if = {
-					limit = {
-						always = no
-					}
-					MAN = { has_capitulated = yes }
-				}
 				AND = {
 					has_war_with = USA
 					has_war_with = SOV
@@ -1796,13 +1790,9 @@ focus_tree = {
 			factor = 1
 		}
 
+		# The Andaman Islands: Free India is proclaimed there (decision JAP_greater_east_asian_co_prosperity_sphere_india).
 		available = {
-			RAJ = {
-				OR = {
-					has_capitulated = yes
-					exists = no
-				}
-			}
+			733 = { is_controlled_by = ROOT }
 		}
 
 		completion_reward = {
@@ -2582,6 +2572,7 @@ focus_tree = {
 			hidden_effect = {
 				MAN = {
 					set_country_flag = MAN_second_five_year_plan
+					mark_focus_tree_layout_dirty = yes    # the flag opens a branch of Manchukuo's tree (allow_branch)
 				}
 			}
 			# Nissan: the second plan for Manchukuo's industry, carried out by Manchurian Heavy Industries
@@ -2786,6 +2777,111 @@ focus_tree = {
 		completion_reward = {
 			IPR = {
 				add_ideas = IPR_indian_national_army
+			}
+		}
+	}
+
+	focus = {
+		id = JAP_the_greater_east_asia_conference
+		icon = GFX_focus_JAP_the_greater_east_asian_federation
+		prerequisite = { focus = JAP_develop_the_east_indies }
+		prerequisite = { focus = JAP_thai_military_advisors }
+		prerequisite = { focus = JAP_azad_hind_provisional_government }
+		x = 0
+		y = 3
+		relative_position_id = JAP_shonan_special_city
+
+		cost = 3
+
+		ai_will_do = {
+			factor = 10
+		}
+
+		available = {
+			num_subjects > 0
+		}
+
+		completion_reward = {
+			custom_effect_tooltip = JAP_the_greater_east_asia_conference_tt
+			hidden_effect = {
+				activate_mission = JAP_geac_timer
+				if = {
+					limit = { has_idea = JAP_co_prosperity_sphere_leader }
+					every_country = {
+						limit = {
+							is_subject_of = ROOT
+							NOT = { has_idea = JAP_co_prosperity_sphere_member }
+						}
+						add_ideas = JAP_co_prosperity_sphere_member
+					}
+				}
+			}
+		}
+	}
+
+	# Dynamic settlement focus - resolves the fate of the Co-Prosperity Sphere
+	# based on how many large resolutions Japan passed at the GEAC (KR plan_edit style)
+	focus = {
+		id = JAP_greater_east_asia_settlement
+		icon = GFX_goal_generic_political_pressure
+		prerequisite = { focus = JAP_the_greater_east_asia_conference }
+		x = 0
+		y = 1
+		relative_position_id = JAP_the_greater_east_asia_conference
+
+		cost = 5
+		dynamic = yes
+
+		ai_will_do = {
+			factor = 0
+		}
+
+		# Auto-completed from JAP_geac_window timeout (Hiranuma cabinet style) - never taken manually
+		available = {
+			custom_trigger_tooltip = {
+				tooltip = JAP_geas_auto_resolve_tt
+				always = no
+			}
+		}
+
+		completion_reward = {
+			custom_effect_tooltip = JAP_geas_goodwill_status_tt
+			if = {
+				limit = {
+					check_variable = { JAP_geac_goodwill > 2 }
+				}
+				set_country_flag = JAP_geac_independence_path
+				custom_effect_tooltip = JAP_geas_independence_tt
+				swap_ideas = {
+					remove_idea = JAP_empire
+					add_idea = JAP_empire_3
+				}
+				hidden_effect = {
+					mark_focus_tree_layout_dirty = yes
+					every_country = {
+						limit = {
+							is_subject_of = ROOT
+						}
+						mark_focus_tree_layout_dirty = yes
+					}
+				}
+			}
+			else = {
+				set_country_flag = JAP_geac_exploitation_path
+				custom_effect_tooltip = JAP_geas_exploitation_tt
+				swap_ideas = {
+					remove_idea = JAP_empire
+					add_idea = JAP_empire_2
+				}
+				hidden_effect = {
+					mark_focus_tree_layout_dirty = yes
+					every_country = {
+						limit = {
+							is_subject_of = ROOT
+						}
+						mark_focus_tree_layout_dirty = yes
+					}
+				}
 			}
 		}
 	}
@@ -3362,111 +3458,6 @@ focus_tree = {
 				IPB = {
 					add_autonomy_score = {
 						value = 500
-					}
-				}
-			}
-		}
-	}
-
-	# Dynamic settlement focus - resolves the fate of the Co-Prosperity Sphere
-	# based on how many large resolutions Japan passed at the GEAC (KR plan_edit style)
-	focus = {
-		id = JAP_greater_east_asia_settlement
-		icon = GFX_goal_generic_political_pressure
-		prerequisite = { focus = JAP_the_greater_east_asia_conference }
-		x = 0
-		y = 1
-		relative_position_id = JAP_the_greater_east_asia_conference
-
-		cost = 5
-		dynamic = yes
-
-		ai_will_do = {
-			factor = 0
-		}
-
-		# Auto-completed from JAP_geac_window timeout (Hiranuma cabinet style) - never taken manually
-		available = {
-			custom_trigger_tooltip = {
-				tooltip = JAP_geas_auto_resolve_tt
-				always = no
-			}
-		}
-
-		completion_reward = {
-			custom_effect_tooltip = JAP_geas_goodwill_status_tt
-			if = {
-				limit = {
-					check_variable = { JAP_geac_goodwill > 2 }
-				}
-				set_country_flag = JAP_geac_independence_path
-				custom_effect_tooltip = JAP_geas_independence_tt
-				swap_ideas = {
-					remove_idea = JAP_empire
-					add_idea = JAP_empire_3
-				}
-				hidden_effect = {
-					mark_focus_tree_layout_dirty = yes
-					every_country = {
-						limit = {
-							is_subject_of = ROOT
-						}
-						mark_focus_tree_layout_dirty = yes
-					}
-				}
-			}
-			else = {
-				set_country_flag = JAP_geac_exploitation_path
-				custom_effect_tooltip = JAP_geas_exploitation_tt
-				swap_ideas = {
-					remove_idea = JAP_empire
-					add_idea = JAP_empire_2
-				}
-				hidden_effect = {
-					mark_focus_tree_layout_dirty = yes
-					every_country = {
-						limit = {
-							is_subject_of = ROOT
-						}
-						mark_focus_tree_layout_dirty = yes
-					}
-				}
-			}
-		}
-	}
-
-	focus = {
-		id = JAP_the_greater_east_asia_conference
-		icon = GFX_focus_JAP_the_greater_east_asian_federation
-		prerequisite = { focus = JAP_develop_the_east_indies }
-		prerequisite = { focus = JAP_thai_military_advisors }
-		prerequisite = { focus = JAP_azad_hind_provisional_government }
-		x = 0
-		y = 3
-		relative_position_id = JAP_shonan_special_city
-
-		cost = 3
-
-		ai_will_do = {
-			factor = 10
-		}
-
-		available = {
-			num_subjects > 0
-		}
-
-		completion_reward = {
-			custom_effect_tooltip = JAP_the_greater_east_asia_conference_tt
-			hidden_effect = {
-				activate_mission = JAP_geac_timer
-				if = {
-					limit = { has_idea = JAP_co_prosperity_sphere_leader }
-					every_country = {
-						limit = {
-							is_subject_of = ROOT
-							NOT = { has_idea = JAP_co_prosperity_sphere_member }
-						}
-						add_ideas = JAP_co_prosperity_sphere_member
 					}
 				}
 			}
@@ -4104,7 +4095,7 @@ focus_tree = {
 		available = {
 			if = {
 				limit = {
-					has_completed_focus = JAP_strike_south
+					has_country_flag = JAP_non_aggression_pact_with_the_soviet_union_dd_flag
 				}
 				custom_trigger_tooltip = {
 					tooltip = india_required_states_tt
@@ -4842,14 +4833,17 @@ focus_tree = {
 
 		completion_reward = {
 			economy_fatigue_level_up_4 = yes
-			MAN = {
-				army_experience = 100
-				capital_scope = {
-					add_extra_state_shared_building_slots = 2
-					add_building_construction = {
-						type = arms_factory
-						level = 2
-						instant_build = yes
+			if = {
+				limit = { country_exists = MAN }    # the army may take this focus on its own after Manchukuo is gone
+				MAN = {
+					army_experience = 100
+					capital_scope = {
+						add_extra_state_shared_building_slots = 2
+						add_building_construction = {
+							type = arms_factory
+							level = 2
+							instant_build = yes
+						}
 					}
 				}
 			}
@@ -5226,57 +5220,63 @@ focus_tree = {
 
 		completion_reward = {
 			economy_fatigue_level_up_4 = yes
-			MAN = {
-				set_temp_variable = { JAP_kit_inf = 4000 }
-				set_temp_variable = { JAP_kit_hv = 4000 }
-				set_temp_variable = { JAP_kit_sup = 2000 }
-				set_temp_variable = { JAP_kit_art = 1500 }
-				JAP_add_latest_infantry_kit = yes
+			if = {
+				limit = { country_exists = MAN }    # the army may take this focus on its own after Manchukuo is gone
+				MAN = {
+					set_temp_variable = { JAP_kit_inf = 4000 }
+					set_temp_variable = { JAP_kit_hv = 4000 }
+					set_temp_variable = { JAP_kit_sup = 2000 }
+					set_temp_variable = { JAP_kit_art = 1500 }
+					JAP_add_latest_infantry_kit = yes
+				}
 			}
 			# Manchukuo's line division to combat width 30. The AI builds 'Manchurian Infantry Division' in 1936
 			# (8 heavy infantry + 2 artillery = 22, events/wa_man_events.txt): +1 infantry in columns 0 and 1 and +2 in
 			# a new column 3 = 12 + 2 = 30. Without it, the starting 'Bubing Shi' (6 infantry = 12) gets a third
 			# infantry column and a column of 4 artillery = 30. The six divisions use the same template, picked
 			# the way JAP_geac_defense_spawn_full picks it.
-			MAN = {
-				if = {
-					limit = { has_template = "Manchurian Infantry Division" }
-					add_units_to_division_template = {
-						template_name = "Manchurian Infantry Division"
-						regiments = {
-							heavy_infantry = 0
-							heavy_infantry = 1
-							heavy_infantry = 3
-							heavy_infantry = 3
+			if = {
+				limit = { country_exists = MAN }    # the army may take this focus on its own after Manchukuo is gone
+				MAN = {
+					if = {
+						limit = { has_template = "Manchurian Infantry Division" }
+						add_units_to_division_template = {
+							template_name = "Manchurian Infantry Division"
+							regiments = {
+								heavy_infantry = 0
+								heavy_infantry = 1
+								heavy_infantry = 3
+								heavy_infantry = 3
+							}
+						}
+						942 = {
+							create_unit = {
+								division = "division_template = \"Manchurian Infantry Division\" start_experience_factor = 0.3"
+								owner = MAN
+								count = 6
+							}
 						}
 					}
-					942 = {
-						create_unit = {
-							division = "division_template = \"Manchurian Infantry Division\" start_experience_factor = 0.3"
-							owner = MAN
-							count = 6
+					else_if = {
+						limit = { has_template = "Bubing Shi" }
+						add_units_to_division_template = {
+							template_name = "Bubing Shi"
+							regiments = {
+								heavy_infantry = 2
+								infantry = 2
+								infantry = 2
+								artillery_brigade = 3
+								artillery_brigade = 3
+								artillery_brigade = 3
+								artillery_brigade = 3
+							}
 						}
-					}
-				}
-				else_if = {
-					limit = { has_template = "Bubing Shi" }
-					add_units_to_division_template = {
-						template_name = "Bubing Shi"
-						regiments = {
-							heavy_infantry = 2
-							infantry = 2
-							infantry = 2
-							artillery_brigade = 3
-							artillery_brigade = 3
-							artillery_brigade = 3
-							artillery_brigade = 3
-						}
-					}
-					942 = {
-						create_unit = {
-							division = "division_template = \"Bubing Shi\" start_experience_factor = 0.3"
-							owner = MAN
-							count = 6
+						942 = {
+							create_unit = {
+								division = "division_template = \"Bubing Shi\" start_experience_factor = 0.3"
+								owner = MAN
+								count = 6
+							}
 						}
 					}
 				}
@@ -5389,7 +5389,7 @@ focus_tree = {
 							}
 							976 = {
 								CONTROLLER = {
-									is_subject_of = FRA
+									is_subject_of = VIC
 								}
 							}
 							286 = {
@@ -5528,11 +5528,23 @@ focus_tree = {
 		completion_reward = {
 			# The Doolittle Raid found the homeland with almost no interceptors. Like ENG_fighter_command:
 			# a push for the interceptor of the day (Ki-44), plus anti-aircraft guns around the big cities.
-			add_tech_bonus = {
-				name = JAP_homeland_air_defence_priority
-				bonus = 0.5
-				uses = 1
-				technology = jap_interceptor_ad_tech_1	# Ki-44 Shoki
+			# The same aircraft in either air tree (the *_ad_tech_* line needs By Blood Alone).
+			if = {
+				limit = { has_dlc = "By Blood Alone" }
+				add_tech_bonus = {
+					name = JAP_homeland_air_defence_priority
+					bonus = 0.5
+					uses = 1
+					technology = jap_interceptor_ad_tech_1	# Ki-44 Shoki
+				}
+			}
+			else = {
+				add_tech_bonus = {
+					name = JAP_homeland_air_defence_priority
+					bonus = 0.5
+					uses = 1
+					technology = jap_fighter_3	# Ki-44 Shoki
+				}
 			}
 			282 = {   # Kanto
 				add_building_construction = {
@@ -5734,7 +5746,7 @@ focus_tree = {
 		# the Allies accept peace in jap_armor.801). Same shape as Strike South / Strike North.
 		available = {
 			if = {
-				limit = { has_completed_focus = JAP_strike_south }
+				limit = { has_country_flag = JAP_non_aggression_pact_with_the_soviet_union_dd_flag }
 				OR = {
 					has_country_flag = {
 						flag = JAP_non_aggression_pact_with_the_soviet_union_dd_flag
@@ -6117,12 +6129,25 @@ focus_tree = {
 
 		completion_reward = {
 			# Like SOV_long_range_bomber_aviation: the army's next heavy bombers and bomber mastery.
-			add_tech_bonus = {
-				name = JAP_heavy_bomber_expansion
-				bonus = 0.5
-				uses = 2
-				technology = jap_strike_bomber_ad_tech_3	# Ki-49 Donryu
-				technology = jap_strike_bomber_ad_tech_4	# Ki-67 Hiryu
+			# Without By Blood Alone the tree has no Ki-49 or Ki-67: the medium bombers of the same years stand in.
+			if = {
+				limit = { has_dlc = "By Blood Alone" }
+				add_tech_bonus = {
+					name = JAP_heavy_bomber_expansion
+					bonus = 0.5
+					uses = 2
+					technology = jap_strike_bomber_ad_tech_3	# Ki-49 Donryu
+					technology = jap_strike_bomber_ad_tech_4	# Ki-67 Hiryu
+				}
+			}
+			else = {
+				add_tech_bonus = {
+					name = JAP_heavy_bomber_expansion
+					bonus = 0.5
+					uses = 2
+					technology = jap_tactical_bomber_3	# G4M2
+					technology = jap_tactical_bomber_4	# G4M3
+				}
 			}
 			WA_add_mastery_bomber_50 = yes
 		}
@@ -6579,6 +6604,8 @@ focus_tree = {
 			add_country_leader_role = { character = JAP_hideki_tojo country_leader = { expire = "1965.1.1" ideology = despotism traits = { warrior_code prince_of_terror war_hawk imperial_sanction_regular } desc = "POLITICS_HIDEKI_TOJO_DESC" } promote_leader = yes }
 			custom_effect_tooltip = available_interior_minister
 			show_ideas_tooltip = JAP_michio_yuzawa
+			# The day the Ministry of Munitions counts its 760 days from (JAP_ind_ministry_of_munitions).
+			hidden_effect = { set_country_flag = JAP_tojo_appointed_dd_flag }
 			# TODO 効果はまだ決まっていない
 		}
 	}
@@ -6667,7 +6694,15 @@ focus_tree = {
 
 		completion_reward = {
 			add_country_leader_role = { character = JAP_kuniaki_koiso country_leader = { expire = "1965.1.1" ideology = despotism traits = { warrior_code } desc = "POLITICS_KUNIAKI_KOISO_DESC" } promote_leader = yes }
-			swap_ideas = { remove_idea = JAP_joint_staff_council add_idea = JAP_supreme_war_council_idea }
+			# The Liaison Conference comes from Imperial General Headquarters, which need not have been taken: without it the
+			# Supreme War Council is simply set up.
+			if = {
+				limit = { has_idea = JAP_joint_staff_council }
+				swap_ideas = { remove_idea = JAP_joint_staff_council add_idea = JAP_supreme_war_council_idea }
+			}
+			else = {
+				add_ideas = JAP_supreme_war_council_idea
+			}
 			activate_advisor = yoshijiro_umezu
 			# TODO 効果はまだ決まっていない
 		}
@@ -8137,7 +8172,15 @@ focus_tree = {
 
 		prerequisite = { focus = JAP_third_circle_plan }
 
-		# available = { }   # TODO 実装側で
+		# The radio he reports by (as in the old tree) and an agency to report to: the reward is an agency upgrade.
+		# Without La Resistance there is no agency to ask for.
+		available = {
+			has_tech = radio
+			if = {
+				limit = { has_dlc = "La Resistance" }
+				has_intelligence_agency = yes
+			}
+		}
 
 		completion_reward = {
 			upgrade_intelligence_agency = upgrade_portable_radios
@@ -10084,6 +10127,7 @@ focus_tree = {
 		# The political tree decides the alliance; this follows it.
 		available = {
 			has_completed_focus = JAP_pol_tripartite_pact
+			has_idea = JAP_tripartite_pact    # the pact was signed (wtt_japan.111); Germany or Italy may have refused
 		}
 
 		# A side branch, so that the column goes on without the Tripartite Pact. Unlocks the exchange itself
@@ -10218,7 +10262,18 @@ focus_tree = {
 
 		prerequisite = { focus = JAP_operation_mo focus = JAP_operation_fs }
 
-		# available = { }   # TODO 実装側で
+		# At war with the United States or Britain and holding the Marshalls (633) and the Carolines (684): the reward hands
+		# both to the Combined Fleet's own administration (IJN).
+		available = {
+			OR = {
+				has_war_with = ENG
+				has_war_with = USA
+			}
+			owns_state = 633
+			owns_state = 684
+			controls_state = 633
+			controls_state = 684
+		}
 
 		completion_reward = {
 			custom_effect_tooltip = JAP_tokyo_express_operations_tt
@@ -10583,12 +10638,25 @@ focus_tree = {
 
 		# The army's Ki-84 and the navy's N1K2-J, both built around the Homare engine.
 		completion_reward = {
-			add_tech_bonus = {
-				name = JAP_army_navy_aviation_integration
-				bonus = 0.5
-				uses = 2
-				technology = jap_interceptor_ad_tech_4
-				technology = jap_fighter_ad_tech_6
+			# The same two aircraft in either air tree (the *_ad_tech_* line needs By Blood Alone).
+			if = {
+				limit = { has_dlc = "By Blood Alone" }
+				add_tech_bonus = {
+					name = JAP_army_navy_aviation_integration
+					bonus = 0.5
+					uses = 2
+					technology = jap_interceptor_ad_tech_4
+					technology = jap_fighter_ad_tech_6
+				}
+			}
+			else = {
+				add_tech_bonus = {
+					name = JAP_army_navy_aviation_integration
+					bonus = 0.5
+					uses = 2
+					technology = jap_fighter_5	# Ki-84
+					technology = jap_fighter_multirole_8	# N1K2-J Shiden Kai
+				}
 			}
 			if = {
 				limit = { has_idea = JAP_subordinante_airforce }
