@@ -8455,39 +8455,6 @@ JAP_colonial_independence = {
 }
 
 political_actions = {
-	# Extend the Yen Bloc: the subjects that do not have the Yen Bloc yet get it, and Japan's economic fatigue falls a level.
-	# It can be taken again and again; the wait is JAP_yen_bloc_cooldown days (180, a day less for every factory in the
-	# subjects, at least 30: JAP_yen_bloc_cooldown_effect, common/scripted_effects/JAP_scripted_effects.txt). days_re_enable
-	# reads a variable as in the base game's Ethiopian and Soviet decisions. Until 1 December 2026 it was taken once per subject.
-	JAP_extend_the_yen_bloc = {
-		icon = generic_decision
-		allowed = {
-			tag = JAP
-		}
-		available = {
-			has_completed_focus = JAP_ind_yen_bloc
-			num_subjects > 0
-		}
-		visible = {
-			has_completed_focus = JAP_ind_yen_bloc
-		}
-
-		cost = 0
-		fire_only_once = no
-		days_re_enable = JAP_yen_bloc_cooldown
-		ai_will_do = {
-			factor = 40
-		}
-
-		complete_effect = {
-			every_subject_country = {
-				limit = { NOT = { has_idea = yen_bloc } }
-				add_ideas = yen_bloc
-			}
-			economy_fatigue_level_down_1 = yes
-			custom_effect_tooltip = JAP_yen_bloc_cooldown_tt
-		}
-	}
 
 	JAP_invade_siam = {
 		icon = generic_decision
@@ -11058,6 +11025,47 @@ PRC_counter_guerilla_warfare = {
 		}
 		ai_will_do = {
 			factor = 800
+		}
+	}
+}
+
+economy_decisions = {
+	# Extend the Yen Bloc, built like economy_fatigue_chinese_opium_trade_mission (_economy_fatigue.txt): once the Yen Bloc focus
+	# is done it runs again and again while Japan has subjects. At the end of each run the subjects without the Yen Bloc get it and
+	# Japan's economic fatigue falls a level. A run lasts JAP_yen_bloc_cooldown days: 180, a day less for every factory in the
+	# subjects, at least 30 (JAP_yen_bloc_cooldown_effect, common/scripted_effects/JAP_scripted_effects.txt). days_mission_timeout
+	# reads a variable as in the base game's Ethiopian missions. A decision pressed by hand until 1 December 2026. Numbers provisional.
+	JAP_extend_the_yen_bloc = {
+		icon = economy_fatigue
+
+		allowed = {
+			original_tag = JAP
+		}
+
+		# ends when Japan has no subjects left, and starts again once it has one
+		available = {
+			NOT = { num_subjects > 0 }
+		}
+
+		activation = {
+			has_completed_focus = JAP_ind_yen_bloc
+			num_subjects > 0
+			hidden_trigger = { check_variable = { JAP_yen_bloc_cooldown > 29 } }
+		}
+
+		days_mission_timeout = JAP_yen_bloc_cooldown
+		is_good = yes
+		fire_only_once = no
+
+		timeout_effect = {
+			economy_fatigue_level_down_1 = yes
+			every_subject_country = {
+				limit = { NOT = { has_idea = yen_bloc } }
+				add_ideas = yen_bloc
+			}
+		}
+
+		complete_effect = {
 		}
 	}
 }
