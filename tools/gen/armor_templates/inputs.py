@@ -33,7 +33,7 @@ def _import_pdx(repo_root: Path):
 
 class Unit:
     __slots__ = ("id", "source", "group", "divisional", "regimental", "combat_width", "need",
-                 "categories", "active")
+                 "categories", "active", "allowed_groups", "same_support_type")
 
     def __init__(self, uid, source):
         self.id = uid
@@ -45,6 +45,10 @@ class Unit:
         self.need = {}
         self.categories = ()
         self.active = True
+        # A regimental company attaches only to a regiment whose battalion group is listed here;
+        # None = the definition declares no restriction.
+        self.allowed_groups = None
+        self.same_support_type = None
 
     @property
     def slot(self):
@@ -99,6 +103,10 @@ class GameFiles:
                 unit.regimental = body.get_bool("regimental")
                 unit.combat_width = body.get_float("combat_width", 0.0) or 0.0
                 unit.active = body.get_bool("active", True)
+                unit.same_support_type = body.get_str("same_support_type")
+                allowed = body.get_block("allowed_battalion_groups")
+                if allowed is not None:
+                    unit.allowed_groups = frozenset(allowed.scalars())
                 need = body.get_block("need")
                 if need is not None:
                     unit.need = dict(

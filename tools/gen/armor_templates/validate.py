@@ -168,15 +168,12 @@ def _family(registry, game, family_id, sels):
             out.append(Finding(ERROR, "ROCKET-CAP", sel.name))
         # The block is as wide as the columns the line can form, never wider: a company the
         # designer cannot place is a company the division never gets.
-        from . import resolve as _R
-        mobile = sum(v for k, v in sel.line.items() if k in mobile_units)
-        per_row = _R.regimental_columns(sum(sel.line.values()), game, registry)
-        if sum(sel.regimental.values()) != per_row * 2:
-            out.append(Finding(ERROR, "REGIMENTAL-BLOCK",
-                               "%s fills %d regimental slots; %d battalions open %d columns, so "
-                               "%d fit" % (sel.name, sum(sel.regimental.values()),
-                                           sum(sel.line.values()), per_row, per_row * 2)))
-        del mobile
+        for family, units, count, fit in regimental_fit(sel, game, registry):
+            if count != fit:
+                out.append(Finding(ERROR, "REGIMENTAL-BLOCK",
+                                   "%s fills %d %s slots with %s; the line opens %d columns "
+                                   "they can attach to" % (sel.name, count, family,
+                                                           "/".join(sorted(units)), fit)))
         if sum(sel.support.values()) > game.divisional_capacity(comp["divisional_slots"]):
             out.append(Finding(ERROR, "DIVISIONAL-OVERFLOW", sel.name))
         if sum(sel.regimental.values()) > game.regimental_capacity(comp["regimental_slots"] * 2):
@@ -211,6 +208,12 @@ def _declared(registry, game, family_id, sels):
             out.append(Finding(ERROR, "DIVISIONAL-OVERFLOW", sel.name))
         if sum(sel.regimental.values()) > game.regimental_capacity(comp["regimental_slots"] * 2):
             out.append(Finding(ERROR, "REGIMENTAL-OVERFLOW", sel.name))
+        for family, units, count, fit in regimental_fit(sel, game, registry):
+            if count > fit:
+                out.append(Finding(ERROR, "REGIMENTAL-UNPLACEABLE",
+                                   "%s asks %d %s companies (%s); the line opens only %d "
+                                   "columns they can attach to" % (sel.name, count, family,
+                                                                   "/".join(sorted(units)), fit)))
         exception = (sel.profile or {}).get("width_exception")
         if abs(sel.width - target) > 1e-6 and not exception:
             out.append(Finding(ERROR, "WIDTH",
@@ -326,3 +329,19 @@ def _growth(registry, stats):
             out.append(Finding(WARN, "CODE-BUDGET",
                                "%s uses %d of %d codes" % (family_id, used, room)))
     return out
+
+
+def regimental_fit(sel, game, registry):
+    """[regimental-group-fit] Per same_support_type family: (family, units, asked, placeable).
+
+    A family's companies share one row slot per regiment, so the family fits in the columns its
+    companies may attach to (allowed_battalion_groups vs the line's battalion groups)."""
+    from . import resolve as _R
+    families = {}
+    for uid, n in sel.regimental.items():
+        unit = game.unit(uid)
+        key = (unit.same_support_type if unit is not None else None) or uid
+        units, count = families.get(key, ((), 0))
+        families[key] = (units + (uid,), count + n)
+    return [(key, units, count, _R.regimental_columns(sel.line, game, registry, units))
+            for key, (units, count) in sorted(families.items())]
