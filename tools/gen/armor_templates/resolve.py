@@ -184,17 +184,15 @@ def resolve(family_id, facts, registry, game=None):
     add(sel.line, registry.mobile_infantry[facts.mobile_infantry]["unit"], infantry)
 
     # 5. regimental support: one tank-destroyer block, one artillery block, each sized by the
-    #    columns the line can actually form.
-    slots_per_row = regimental_columns(sum(sel.line.values()), game, registry)
+    #    columns the line can actually form AND the company may attach to.
     td_chain = registry.chains["tank_destroyer"]
     td_unit = (registry.unit_of(facts.td, "regimental") if facts.td != EMPTY
                else registry.unit_of(td_chain["empty"], "regimental"))
     if td_unit is None:
         raise ResolveError("tank destroyer %s has no regimental unit" % facts.td)
-    add(sel.regimental, td_unit, slots_per_row)
+    add(sel.regimental, td_unit, regimental_columns(sel.line, game, registry, (td_unit,)))
 
     arty = registry.chains["regimental_artillery"]
-    slots = slots_per_row
     # A8/A21: the artillery block is the REGIMENTAL chain's own winner, never a by-product of
     # the line winner. The two chains share a candidate set and a rank order, so whenever the
     # line winner owns a regimental company it also wins here - but a line winner that owns
@@ -210,8 +208,13 @@ def resolve(family_id, facts, registry, game=None):
                 "regimental artillery %s resolved apart from the line variant %s"
                 % (facts.arty, facts.variant))
     rocket_unit = registry.unit_of(arty["rocket_candidate"], "regimental")
+    empty_unit = registry.unit_of(arty["empty"], "regimental")
+    block = [u for u in ((spg_unit, rocket_unit) if spg_unit and facts.rockets
+                         else (spg_unit,) if spg_unit
+                         else (rocket_unit,) if facts.rockets else (empty_unit,))]
+    slots = regimental_columns(sel.line, game, registry, block)
     if spg_unit and facts.rockets:
-        cap = arty["rocket_cap"]
+        cap = min(arty["rocket_cap"], slots)
         add(sel.regimental, rocket_unit, cap)
         add(sel.regimental, spg_unit, slots - cap)
     elif spg_unit:
@@ -219,7 +222,7 @@ def resolve(family_id, facts, registry, game=None):
     elif facts.rockets:
         add(sel.regimental, rocket_unit, slots)
     else:
-        add(sel.regimental, registry.unit_of(arty["empty"], "regimental"), slots)
+        add(sel.regimental, empty_unit, slots)
 
     # 6. divisional support spine, capped by the declared slot count.
     for entry in registry.support_spine:
@@ -553,8 +556,8 @@ def enumerate_family(family_id, registry, game=None):
 
 
 
-def regimental_columns(line_battalions, game, registry):
-    """How many regimental-support companies fit per row, from the engine's own geometry.
+def regimental_columns(line, game, registry, companies=()):
+    """How many of `companies` fit per row, from the engine's own geometry.
 
     MEASURED (common/defines/05_defines.lua): MAX_REGIMENTAL_SUPPORT_WIDTH = 5 columns,
     MAX_REGIMENTAL_SUPPORT_HEIGHT = 2 rows, and REGIMENTAL_SUPPORT_REQUIRED_BATTALIONS = {3, 3} -
@@ -562,14 +565,45 @@ def regimental_columns(line_battalions, game, registry):
     support in that row". AI_BATTALION_BUILD_ORDER fills a column three deep before opening the
     next, so N battalions open floor(N / 3) columns, capped at 5. A block wider than that has
     companies the designer can never place: 15 battalions carry 5 + 5, 12 carry only 4 + 4.
+
+    [regimental-group-fit] A column holds one battalion group (ASSUMED engine rule), and a
+    regimental company only attaches to a column whose group is in its allowed_battalion_groups.
+    So `line` (unit -> count) is counted per group: only full (3-deep) columns of a group every
+    company in `companies` accepts open a slot, and every other column the line opens (other
+    groups, partial columns) is charged against the width first. If the engine ever mixed groups
+    in a column, an SPG/TD-line target would reach more companies than it asks for in
+    `imgui show ai_templates`. An int `line` (or no game) keeps the group-blind count.
     """
     required = 3
     width = 5
     if game is not None:
         required = (game.defines.get("REGIMENTAL_SUPPORT_REQUIRED_BATTALIONS") or [3])[0]
         width = game.defines.get("REGIMENTAL_SUPPORT_WIDTH", 5)
+    required = max(1, required)
     declared = registry.composition["regimental_slots"]
-    return max(0, min(declared, width, line_battalions // max(1, required)))
+    if isinstance(line, int) or game is None:
+        total = line if isinstance(line, int) else sum(line.values())
+        return max(0, min(declared, width, total // required))
+    allowed = None
+    for uid in companies:
+        unit = game.unit(uid) if uid else None
+        if unit is not None and unit.allowed_groups is not None:
+            allowed = unit.allowed_groups if allowed is None else allowed & unit.allowed_groups
+    per_group = {}
+    for uid, count in line.items():
+        unit = game.unit(uid)
+        group = unit.group if unit is not None else None
+        per_group[group] = per_group.get(group, 0) + count
+    eligible = 0
+    other = 0
+    for g, n in per_group.items():
+        full, opened = n // required, -(-n // required)
+        if allowed is None or g in allowed:
+            eligible += full
+            other += opened - full
+        else:
+            other += opened
+    return max(0, min(declared, width - other, eligible))
 
 
 # ------------------------------------------------------------------ declared profiles
