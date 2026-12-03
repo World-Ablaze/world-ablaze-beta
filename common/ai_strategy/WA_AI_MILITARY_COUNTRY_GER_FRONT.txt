@@ -42,8 +42,6 @@ WA_AI_MILITARY_GER_africa_is_lost_FRONT = {
 ############################################################################################################
 # WA Military V2 - GER Country Overlay
 ############################################################################################################
-# Phase 2 split: FRONT domain blocks.
-# Phase 2 split: FRONT domain blocks.
 
 WA_AI_MILITARY_GER_holland_is_a_weakpoint = {
 	allowed = {
@@ -230,7 +228,38 @@ WA_AI_MILITARY_GER_fall_rot = {
 		state = 28 # Alsace-Lorraine
 		state = 27 # Bourgogne
 
-		value = -60 # -60%
+		value = -1000 # -60%
+	}
+}
+
+
+# purpose: [ger-aifc-alsace] keep GER AIFC off Alsace-Lorraine (28: Rhine + Maginot) while enemy-held
+#          and not encircled from behind (17 Franche-Comte + 18 Champagne). Uses -150 (past the
+#          nominal [-100, +100] band) to cancel WA_AI_MILITARY_AIFC_sector_push (+50) to <= -100 % net.
+# range:   -150 (E5 aifc-tuning: -100 suppression + -50 counter to sector_push +50)
+# policy:  Additive
+# domain:  FRONT
+WA_AI_MILITARY_COUNTRY_GER_FRONT_avoid_aifc_alsace_lorraine = {
+	# aifc-tuning: suppresses GER force concentration on state 28 (Rhine + Maginot) until bypassed via 17 + 18; complements AIFC Layer 4 (Layer 3 sector selection is left untouched, so 28 can still win anchor while -150 blocks Layer 4 targeting).
+	allowed = {
+		original_tag = GER
+	}
+	enable = {
+		WA_AI_MILITARY_should_ger_avoid_aifc_alsace_lorraine = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = force_concentration_front_factor
+		state = 28 # Alsace-Lorraine
+		ratio = 0.35 # Only suppress the front when Alsace-Lorraine is a major share (> 35 %) so a wider Benelux/Northern France front stays AIFC-eligible
+		value = -150
+	}
+
+	ai_strategy = {
+		type = force_concentration_target_weight
+		state = 28 # Alsace-Lorraine
+		value = -150
 	}
 }
 
