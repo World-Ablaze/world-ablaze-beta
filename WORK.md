@@ -1226,6 +1226,13 @@ commits, code comments (`# [slug] ...`), console harness, campaign probe. Rules:
   for bauxite-only and one other-resource scenario, with no type-25 start in an unrelated state.
 
 ### air-budget — SHIPPED-UNTESTED (2026-09-17)
+- **`[strategic-archetype-split]` written 2026-12-04, not committed (owner order: "applique le correctif si un pays veut faire les deux types").**
+  - MEASURED (decompiled hoi4.exe 1.20.1.0, `FUN_141c2bd60`): each archetype's Need Equipment = the whole `build_airplane` of its role.
+  - MEASURED (owner screenshot): ENG 1943.2 asked 3292 for each strategic airframe, with 97 + 78 factories.
+  - Fix: `WA_AI_PRODUCTION_air_line_strategic_bomber_SPLIT` puts −50 on both airframes while `WA_AI_PRODUCTION_should_split_strategic_bomber_need` holds (type funded AND a tech for each airframe, two generated `has_*_airframe_tech` gates).
+  - `ENG_allies_we_dont_want_your_planes` now also vetoes `large_heavy_bomber_airframe`: CAN (British tree, junior builder) was building it with the full need.
+  - Reviews: architecture CONCERNS. Its main point was the −75 lines in `WA_AI_PRODUCTION_DEFAULT_air.txt`; those belong to a concurrent edit, not this change. The ENG pre-1940.8 stack is moot: ENG's strategic arm opens only after 1941.6 (`should_open_strategic_bomber_line`). Lessons CONCERNS, on CAN: settled by the veto above.
+  - Verification owed: imgui production window for ENG and USA once both airframes are buildable. Each row should show half the role's `build_airplane`, and factories should be read twice, ≥ 90 days apart (the factory switch lags).
 - **Campaign `73c03fd3` scored 2026-09-23** (cloud, build proven through `cddb2f605d`): NOT MET. GER leg MET: `w_fighter_pct` 48/43 and fighter share of air factories 41-50 % on 7 consecutive saves 1940.8-1941.2 (MEASURED production lines). `emit_n` max 29 (GER, frozen) at 1945.4: MET. Strategic share >= 25 % after 1942.1 FAILS: ENG 0 % 1942.1-5 (budget 0), 17 % 1942.6, then 8/7/7/6/5/0/0/6 % over 1944.9-1945.4 (budget 0, park 6 449 at 1944.10 - the cap closes the line); USA 39-79 % to 1945.2, 28 % 1945.3, 12 % 1945.4 (budget 0, park 9 800).
 - **Battle of Britain closures + latch cadence SHIPPED 2026-09-17 (owner order: "do both").**
   (1) The programme now also closes the attacker (`medium_fighter_multirole_airframe`) and strike

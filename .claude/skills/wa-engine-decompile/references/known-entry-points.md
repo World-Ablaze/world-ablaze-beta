@@ -140,3 +140,18 @@ Script (`common/ai_navy/goals/`) sets only each goal's priority range and `avail
 | `FUN_1401ae750` | ResetGame: loads `CHistoryDataBase`, then "Executing HistoryEntries" (history files' effects run here) | log strings `"Resetting game"`, `"Executing HistoryEntries. Time: "` | MEASURED |
 | `FUN_1406c7640` | ResetGame wrapper; callers: `CSelectBookmarkCommand`, `CSetDLCsCommand`, `CFrontEndIdler` slot 11, `CInGameIdler` slot 105 | vftables | MEASURED |
 | `FUN_1416e18a0` | `CStartGameCommand` execute (the Play button): clears a gamestate flag and hands off to the session object; does not call ResetGame directly | vftable slot 10 | MEASURED (direct callees only) |
+
+## AI production "Need Equipment" - hoi4.exe 1.20.1.0, mapped 2026-12-04
+
+The imgui production window shows one row per archetype: `Archetype | Need Equipment | Needed Factories | Assigned Factories`. "Need Equipment" is a per-archetype double array, built by the passes below in this order.
+
+| Address | What it is | Anchor | Label |
+| --- | --- | --- | --- |
+| `FUN_141b84950` | imgui production window, archetype table (strategy rows listed by the archetype's `ai_type`) | strings `"Need Equipment"`, `"Needed Factories"` | MEASURED |
+| `FUN_141b85180` | the same window, AI-role table (`"Best variant for role: %s %s (%s)"`) | string `"AI Role"` | MEASURED |
+| `FUN_1413a7700` | Builds the need array: base pass, then additive and multiplicative passes | sole caller of `FUN_141c2bd60` | MEASURED |
+| `FUN_141c2bd60` | Base pass. Land archetype: need = demand - stockpile (clamped at 0). Air archetype: need = `build_airplane` for its `ai_type`, or 0 when there is no air demand at all. For a carrier-capable archetype (flag at `+0x448`), it is then multiplied by `clamp(1 + BOOST * (1 - x / BUFFER), 0, 1 + BOOST)`. Here x = (have - target) / target, clamped at >= 0. target = total carrier deck capacity * this archetype's weight share. have = stockpile + equipment in the country's air wings | reads `PRODUCTION_CARRIER_PLANE_BUFFER_RATIO` (`DAT_1433eb7e0`) and `..._PRODUCTION_BOOST_TO_BUFFER` (`DAT_1433eb880`) | MEASURED (formula); the meaning of the per-archetype weight `FUN_140a44b50` is ASSUMED |
+| `FUN_141394130` | Collects the carrier inputs: deck capacity summed over the country's stateless air bases (= carriers), and per carrier-capable archetype the stockpile plus the amount held in wings | — | MEASURED (code) / DERIVED (meaning) |
+| `FUN_141c2b7c0` | Last pass: need *= (value + 100) / 100 for strategy type 0x19, keyed by equipment. That is `equipment_variant_production_factor`: GER multirole 937 * (1 - 1000/100) = -8433, which matches the window | — | MEASURED (code) / DERIVED (name) |
+| `FUN_141c2a870` | Floor from strategy type 0x1a (min factories, both ids), divided by the unit cost | — | MEASURED (code) / ASSUMED (name) |
+| `FUN_141c2af80`, `FUN_141c2aa50` | Ship passes (`build_ship`, strategy type 7) | — | MEASURED |

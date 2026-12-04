@@ -243,6 +243,21 @@ WA_AI_PRODUCTION_air_line_strategic_bomber = {
 	ai_strategy = { type = equipment_production_min_factories id = strategic_bomber						value = 1 }
 }
 
+# [strategic-archetype-split] large_bomber_airframe and large_heavy_bomber_airframe share the engine
+# role strategic_bomber, and the engine gives EACH archetype the role's whole build_airplane as its
+# equipment need instead of splitting it, so a country that can build both asks for its strategic
+# bombers twice (and funds two full lines). This variant factor is the last multiplicative step on
+# that need, (100 + value) / 100, so -50 on each brings the pair back to one role's worth, shared
+# evenly; to change the split keep the two values summing to -100. A -100 veto from another block
+# on one airframe stacks with this one and halves the surviving airframe as well.
+WA_AI_PRODUCTION_air_line_strategic_bomber_SPLIT = {
+	enable = { WA_AI_PRODUCTION_should_split_strategic_bomber_need = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = equipment_variant_production_factor id = large_bomber_airframe				value = -50 }
+	ai_strategy = { type = equipment_variant_production_factor id = large_heavy_bomber_airframe		value = -50 }
+}
+
 ########################## naval bombers ##########################
 
 WA_AI_PRODUCTION_air_line_naval_bomber = {

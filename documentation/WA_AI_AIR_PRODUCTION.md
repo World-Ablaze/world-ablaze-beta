@@ -82,6 +82,36 @@ Pool separation (land vs carrier) is doc-sourced, ASSUMED until an `imgui` read 
 fighter share unmoved by the cv rows. Attacker belongs to heavy_fighter, not cas: MEASURED over every `ai_equipment` plane design,
 air_attack per IC 1.91 (attacker) vs 1.90 (heavy fighter) vs 1.14 (CAS).
 
+### 4.1 A weight is per TYPE, the engine's need is per ARCHETYPE (`[strategic-archetype-split]`)
+
+`unit_ratio` sets `build_airplane` per type. The engine then gives **every** archetype of that type
+the type's whole `build_airplane` as its "Need Equipment". It does not split the value between
+archetypes. MEASURED: decompiled `hoi4.exe` 1.20.1.0, `FUN_141c2bd60`, listed in
+`.claude/skills/wa-engine-decompile/references/known-entry-points.md`. Owner screenshot, ENG
+1943.2: `large_bomber_airframe` and `large_heavy_bomber_airframe` each asked 3292, and received 97
+and 78 factories. The type's `build_airplane` was 3323. The 3292 was computed one update earlier,
+at 107 wanted divisions (DERIVED: 107 × 100 × 0.5 × 40/65 = 3292.3).
+
+The budget therefore cannot share a type between two open archetypes. The last step of the
+engine's need is `need × (100 + equipment_variant_production_factor) / 100`, and that step can.
+`WA_AI_PRODUCTION_air_line_strategic_bomber_SPLIT` puts −50 on both strategic airframes while
+`WA_AI_PRODUCTION_should_split_strategic_bomber_need` holds:
+- the type is funded;
+- each airframe has an enabling tech: `WA_AI_PRODUCTION_has_large_bomber_airframe_tech` /
+  `_large_heavy_bomber_airframe_tech`, generated from `tools/air_tech_registry.json`.
+
+The two values must sum to −100 to keep one type's worth.
+
+A veto must name every archetype of the type. `ENG_allies_we_dont_want_your_planes`
+(`World_Ablaze_production_air_strategies.txt`) vetoed only `large_bomber_airframe`. Canada starts
+on the British tree, finances the type as junior partner, and therefore kept building the heavy
+airframe with the type's whole need. The veto now names both airframes. With the split stacked on
+top, each stands at −150, a negative need, so neither is produced.
+
+The other multi-archetype types
+(fighter, tactical, heavy_fighter) rely on their CANCEL blocks and have no split. Any of them that
+opens two archetypes at once has the same doubling.
+
 ## 5. Closing a line
 
 Two closures. **Hard** (archetype not allowed, tech not worthwhile, Battle of Britain programme -
