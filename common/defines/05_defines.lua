@@ -1487,7 +1487,7 @@ NDefines.NAI.SEA_PATH_LENGTH_SCORE_BASE = -0           								-- scoring reduct
 
 NDefines.NAI.PRODUCTION_EQUIPMENT_SURPLUS_FACTOR = 0.3								-- Base value for how much of currently used equipment the AI will at least strive to have in stock
 NDefines.NAI.PRODUCTION_LINE_SWITCH_SURPLUS_NEEDED_MODIFIER = 0
-NDefines.NAI.PRODUCTION_CARRIER_PLANE_BUFFER_RATIO = 1.5								-- in additional to total deck size of carriers, we want at least this ratio to buffer it
+NDefines.NAI.PRODUCTION_CARRIER_PLANE_BUFFER_RATIO = 1.5							-- in additional to total deck size of carriers, we want at least this ratio to buffer it
 NDefines.NAI.PRODUCTION_CARRIER_PLANE_PRODUCTION_BOOST_TO_BUFFER = 2.0 				-- production of carrier planes will go up by this ratio if we lack buffers
 
 NDefines.NAI.MAX_SUPPLY_DIVISOR = 0.75												-- To make sure the AI does not overdeploy divisions. Higher number means more supply per unit.
