@@ -19,10 +19,10 @@ Date: 2026-08-18. Read-only audit. No file was changed **by the audit**.
 
 | Ref | File | Size / date |
 | --- | --- | --- |
-| **ENGINE** | `C:\Jeux\steamapps\common\Hearts of Iron IV\common\ai_strategy\_documentation.md` | 712 lines, header "updated 2024-11" |
-| **STALE** | `E:\Projets\HOI4\WA\world-ablaze-beta\common\ai_strategy\documentation.info` | 422 lines, header "updated 2023-07" |
+| **ENGINE** | install `common/ai_strategy/_documentation.md` | 712 lines, header "updated 2024-11" |
+| **STALE** | repo `common/ai_strategy/documentation.info` | 422 lines, header "updated 2023-07" |
 | DEFINES | install `common/defines/00_defines.lua` | 1.19.2.0 |
-| PEER | Expert AI 5.0 `C:\Jeux\steamapps\workshop\content\394360\741805475\common\` | supported_version 1.19.2.0 |
+| PEER | Expert AI 5.0 `<steam library>/steamapps/workshop/content/394360/741805475/common/` | supported_version 1.19.2.0 |
 | WA-A | `documentation/WA_AI_MILITARY_TYPES_REFERENCE.md` | 372 lines |
 | WA-B | `documentation/WA_AI_MILITARY_SYSTEM.md` | 456 lines |
 | WA-C | `common/ai_strategy/WA_AI_MILITARY_DEFAULT_FRONT_aifc.txt` header | 455 lines |

@@ -60,7 +60,8 @@ fix-number system on 2026-08-23 (`documentation/PROCESS_REDESIGN_PROPOSAL.md`;
 | Skill | Use it for |
 | --- | --- |
 | `.claude/skills/wa-orientation/SKILL.md` | Entry point. Repo layout, `replace_path` hazards, routing a task to its owner, validation matrix. |
-| `.claude/skills/wa-engine-reference/SKILL.md` | How the ENGINE behaves, from outside this repo: the 1.19.2 install oracles, the defines override layer (`05_defines.lua` rebinds keys over `00_defines.lua` — an unnamed key keeps its vanilla value), Expert AI 5.0 as peer evidence, the wiki as hypothesis only, and the replace_path rule (is a base-game file LIVE in WA or deleted). Read it before asserting any engine fact. |
+| `.claude/skills/wa-engine-reference/SKILL.md` | How the ENGINE behaves, from outside this repo: the 1.20.1 install oracles, the defines override layer (`05_defines.lua` rebinds keys over `00_defines.lua` — an unnamed key keeps its vanilla value), Expert AI 5.0 as peer evidence, the wiki as hypothesis only, and the replace_path rule (is a base-game file LIVE in WA or deleted). Read it before asserting any engine fact. |
+| `.claude/skills/wa-engine-decompile/SKILL.md` | The last rung of engine evidence: the Ghidra-decompiled `hoi4.exe`, used when no text file answers "is this our bug or the base game's?". Explains how to check that a stamped project exists, and how to search it (strings, RTTI, vtables, xrefs, decompile). Installing and analysing require the owner's consent, and decompiled code never leaves the machine. |
 | `.claude/skills/wa-diagnosis/SKILL.md` | Symptom → the script line that causes it: the six-box output contract, the rule that a missing script line makes the report `INCOMPLETE DIAGNOSIS`, and the four techniques that each already caught a wrong conclusion here. Use it for every "why did the AI do X" question. |
 | `.claude/skills/wa-pdxscript/SKILL.md` | PDXScript syntax, scopes, variables/arrays, `@` constants, `meta_trigger`, silent-failure pitfalls. |
 | `.claude/skills/wa-ai-systems/SKILL.md` | `WA_AI_*` architecture: cadence, CONFIG archetypes, core/strategies/helpers/primitives split, military 4-layer model, railway queue. |
@@ -103,7 +104,7 @@ Key metadata is in `descriptor.mod`:
 | --- | --- |
 | Mod name | `World Ablaze BETA LOCAL` |
 | Game version (descriptor) | `1.18.0` — **stale metadata**, kept only because the descriptor says so |
-| Actual engine version | `1.19.2.0` — the install every analysed campaign runs on (`launcher-settings.json`; see `wa-engine-reference`). Any engine fact is checked against 1.19.2, never 1.18 |
+| Actual engine version | `1.20.1.0` — the install every analysed campaign runs on since 2026-11-26 (`launcher-settings.json`; see `wa-engine-reference`). Any engine fact is checked against the installed version, never against the descriptor; facts measured before that date are 1.19.2 |
 | Main themes | Gameplay, historical behavior, national focuses, technologies |
 
 This mod overrides many vanilla directories through `replace_path` entries. Treat edits as full-content replacements where applicable, not additive patches over vanilla behavior. Small mistakes in replaced folders can remove vanilla definitions from the running game.
