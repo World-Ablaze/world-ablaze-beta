@@ -7,6 +7,7 @@
 # All required input parameters described below must be set via set_temp_variable before using this effect
 # Scope: Country
 # [INPUT] [REQUIRED] _ship_ic_cost - Integer. The IC cost of the ship being spawned. Must be greater than 0
+# [INPUT] [OPTIONAL] _progress - Float. The percentage completion progress of the ship being spawned. Must be between 0 and 1. Defaults to 0.
 # [OUTPUT] _days_idea - Integer. The number of days to apply the dockyard output penalty modifier
 WA_AI_Capital_Ship_calculate_dockyard_output_days = {
 	# Validate the input parameters
@@ -20,7 +21,7 @@ WA_AI_Capital_Ship_calculate_dockyard_output_days = {
 	}
 	else_if = {
 		limit = {
-			check_variable = { _ship_ic_cost < 0 }
+			NOT = { check_variable = { _ship_ic_cost > 0 } }
 		}
 		set_temp_variable = { success = 0 }
 	}
@@ -30,18 +31,39 @@ WA_AI_Capital_Ship_calculate_dockyard_output_days = {
 			check_variable = { success = 1 }
 		}
 
+		# Start at full cost. Subtract progress only when it is in the valid positive range.
+		set_temp_variable = { _ship_ic_cost_remaining = 1 }
+		if = {
+			limit = {
+				check_variable = { _progress > 0 }
+				check_variable = { var = _progress value = 1 compare = less_than_or_equals }
+			}
+			subtract_from_temp_variable = { _ship_ic_cost_remaining = _progress }
+		}
+		multiply_temp_variable = { _ship_ic_cost_remaining = _ship_ic_cost }
+
 		# Calculate how many days the dockyard output penalty modifier should be applied
 		set_temp_variable = { tot_dockyard_ic_per_day = 4.2 } # Base dockyard IC production per day for 1 dockyard
 		multiply_temp_variable = { tot_dockyard_ic_per_day = num_of_naval_factories } # Multiply by total number of dockyards
 
 		set_temp_variable = { dockyard_output = 1 }
 		add_to_temp_variable = { dockyard_output = modifier@industrial_capacity_dockyard } # Actual dockyard IC output is 1 + dockyard output %
-		multiply_temp_variable = { tot_dockyard_ic_per_day = dockyard_output } # Adjust by country's current dockyard output
+		if = {
+			limit = { has_idea = WA_AI_Capital_Ship_cost }
+			# Overlapping launches use the same reference output as the first launch.
+			subtract_from_temp_variable = { dockyard_output = constant:wa_ai_capital_ship.dockyard.output_modifier }
+		}
+		multiply_temp_variable = { tot_dockyard_ic_per_day = dockyard_output }
+		multiply_temp_variable = { tot_dockyard_ic_per_day = constant:wa_ai_capital_ship.dockyard.output_modifier }
+		multiply_temp_variable = { tot_dockyard_ic_per_day = -1 }
 
-		set_temp_variable = { _days_idea = _ship_ic_cost }
-		divide_temp_variable = { _days_idea = tot_dockyard_ic_per_day } # ship ic cost / dockyard ic output per day = # of days (if devoting 100% of naval IC production)
-		divide_temp_variable = { _days_idea = 0.5 } # of days / dockyard output penalty modifier = # of days with modifier
-		round_temp_variable = _days_idea
+		set_temp_variable = { _days_idea = 0 }
+		if = {
+			limit = { check_variable = { tot_dockyard_ic_per_day > 0 } }
+			set_temp_variable = { _days_idea = _ship_ic_cost_remaining }
+			divide_temp_variable = { _days_idea = tot_dockyard_ic_per_day }
+			round_temp_variable = _days_idea
+		}
 	}
 	else_if = {
 		limit = {
@@ -49,7 +71,7 @@ WA_AI_Capital_Ship_calculate_dockyard_output_days = {
 		}
 		if = {
 			limit = { is_debug = yes }
-			log = "WA_AI_Capital_Ship_calculate_dockyard_output_days bad input. Parameters: _ship_ic_cost = [?_ship_ic_cost]. If all parameters valid, potentially not AI"
+			log = "WA_AI_Capital_Ship_calculate_dockyard_output_days bad input. Parameters: _ship_ic_cost = [?_ship_ic_cost], _progress = [?_progress]. If all parameters valid, potentially not AI"
 		}
 	}
 }
@@ -104,6 +126,121 @@ WA_AI_Capital_Ship_apply_penalty = {
 		if = {
 			limit = { is_debug = yes }
 			log = "WA_AI_Capital_Ship_apply_penalty bad input. Parameters: _days_idea = [?_days_idea]. If all parameters valid, potentially not AI"
+		}
+	}
+}
+
+# Applies the AI dockyard output penalty and awards MIO funds for a spawned ship
+# All required input parameters described below must be set via set_temp_variable before using this effect
+# Scope: Country
+# [INPUT] [REQUIRED] _ship_ic_cost - Integer. The IC cost of the ship being spawned. Must be greater than 0.
+# [INPUT] [REQUIRED] _ship_mio_type - Integer. Manufacturer category from constant:wa_ai_capital_ship.mio_type.
+# [INPUT] [OPTIONAL] _progress - Float. The completion progress before spawning, from 0 to 1. Defaults to 0.
+WA_AI_Capital_Ship_prepare_spawn_ship = {
+	# Validate the input parameters
+	set_temp_variable = { success = 1 }
+	if = {
+		limit = {
+			is_ai = no
+			is_debug = no
+		}
+		set_temp_variable = { success = 0 }
+	}
+	else_if = {
+		limit = {
+			NOT = { check_variable = { _ship_mio_type = constant:wa_ai_capital_ship.mio_type.carrier } }
+			NOT = { check_variable = { _ship_mio_type = constant:wa_ai_capital_ship.mio_type.battleship } }
+			NOT = { check_variable = { _ship_mio_type = constant:wa_ai_capital_ship.mio_type.heavy_cruiser } }
+			NOT = { check_variable = { _ship_mio_type = constant:wa_ai_capital_ship.mio_type.japanese_super_battleship } }
+		}
+		set_temp_variable = { success = 0 }
+	}
+
+	if = {
+		limit = { check_variable = { success = 1 } }
+		WA_AI_Capital_Ship_calculate_dockyard_output_days = yes
+	}
+	# Consume the optional input so another launch in the same effect can omit it.
+	set_temp_variable = { _progress = 0 }
+	if = {
+		limit = {
+			check_variable = { success = 1 }
+			check_variable = { _days_idea > 0 }
+		}
+		WA_AI_Capital_Ship_apply_penalty = yes
+	}
+
+	if = {
+		limit = {
+			check_variable = { success = 1 }
+			check_variable = { _ship_ic_cost_remaining > 0 }
+			has_dlc = "Arms Against Tyranny"
+		}
+		set_temp_variable = { _ship_mio_funds = _ship_ic_cost_remaining }
+		multiply_temp_variable = { _ship_mio_funds = constant:wa_ai_capital_ship.funds.per_ic }
+
+		# Select a single manufacturer matching the ship's role in the spawning country.
+		random_military_industrial_organization = {
+			limit = {
+				OR = {
+					AND = {
+						check_variable = { _ship_mio_type = constant:wa_ai_capital_ship.mio_type.carrier }
+						OR = {
+							is_military_industrial_organization = ENG_harland_wolff_organization
+							is_military_industrial_organization = FRA_fcm_organization
+							is_military_industrial_organization = JAP_yokosuka_naval_arsenal_organization
+							is_military_industrial_organization = USA_newport_news_shipbuilding_organization
+						}
+					}
+					AND = {
+						check_variable = { _ship_mio_type = constant:wa_ai_capital_ship.mio_type.battleship }
+						OR = {
+							is_military_industrial_organization = ENG_cammell_laird_organization
+							is_military_industrial_organization = FRA_acl_organization
+							is_military_industrial_organization = GER_kriegsmarinewerft_organization
+							is_military_industrial_organization = ITA_crda_organization
+							is_military_industrial_organization = USA_norfolk_naval_yard_organization
+						}
+					}
+					AND = {
+						check_variable = { _ship_mio_type = constant:wa_ai_capital_ship.mio_type.heavy_cruiser }
+						OR = {
+							is_military_industrial_organization = GER_germaniawerft_organization
+							is_military_industrial_organization = JAP_sasebo_naval_arsenal_organization
+							is_military_industrial_organization = USA_brooklyn_naval_yard_organization
+						}
+					}
+					AND = {
+						check_variable = { _ship_mio_type = constant:wa_ai_capital_ship.mio_type.japanese_super_battleship }
+						is_military_industrial_organization = JAP_mitsubishi_organization
+					}
+				}
+			}
+			meta_effect = {
+				text = { add_mio_funds = [AMOUNT] }
+				AMOUNT = "[?_ship_mio_funds|.2]"
+			}
+		}
+	}
+}
+
+# Schedules the numbered WA_AI_Capitals event on its target day or fires it now if due.
+# Country scope. Set _capital_ship_launch_event and _capital_ship_launch_day before calling.
+# Day numbers use 365 days per year and the engine epoch of 706640 on 1936.1.1.
+WA_AI_Capital_Ship_schedule_launch = {
+	subtract_from_temp_variable = { _capital_ship_launch_day = global.num_days }
+	if = {
+		limit = { check_variable = { _capital_ship_launch_day > 0 } }
+		meta_effect = {
+			text = { country_event = { id = WA_AI_Capitals.[EVENT] days = [DAYS] } }
+			EVENT = "[?_capital_ship_launch_event|.0]"
+			DAYS = "[?_capital_ship_launch_day|.0]"
+		}
+	}
+	else = {
+		meta_effect = {
+			text = { country_event = { id = WA_AI_Capitals.[EVENT] } }
+			EVENT = "[?_capital_ship_launch_event|.0]"
 		}
 	}
 }

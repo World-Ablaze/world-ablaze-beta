@@ -445,9 +445,11 @@ MTG_naval_treaties = {
         }
 
         complete_effect = {
-			if = {
-				limit = {
-					is_ai = yes
+			custom_override_tooltip = {
+				tooltip = {
+					localization_key = add_equipment_production_tt
+					EQ = usa_light_cruiser_hull_2
+					PROGRESS = "0%"
 				}
 				add_equipment_production = {
 					equipment = {
@@ -456,8 +458,16 @@ MTG_naval_treaties = {
 					}
 					name = "USS St. Louis"
 					requested_factories = 1
-					progress = 0.5
+					progress = 0
 					amount = 1
+					industrial_manufacturer = mio:USA_brooklyn_naval_yard_organization
+				}
+			}
+			custom_override_tooltip = {
+				tooltip = {
+					localization_key = add_equipment_production_tt
+					EQ = usa_light_cruiser_hull_2
+					PROGRESS = "0%"
 				}
 				add_equipment_production = {
 					equipment = {
@@ -466,52 +476,15 @@ MTG_naval_treaties = {
 					}
 					name = "USS Helena"
 					requested_factories = 1
-					progress = 0.5
+					progress = 0
 					amount = 1
-				}
-			}
-			else = {
-				custom_override_tooltip = {
-					tooltip = {
-						localization_key = add_equipment_production_tt
-						EQ = usa_light_cruiser_hull_2
-						PROGRESS = "0%"
-					}
-					add_equipment_production = {
-						equipment = {
-							type = usa_light_cruiser_hull_2
-							creator = "USA"
-						}
-						name = "USS St. Louis"
-						requested_factories = 1
-						progress = 0
-						amount = 1
-						industrial_manufacturer = mio:USA_brooklyn_naval_yard_organization
-					}
-				}
-				custom_override_tooltip = {
-					tooltip = {
-						localization_key = add_equipment_production_tt
-						EQ = usa_light_cruiser_hull_2
-						PROGRESS = "0%"
-					}
-					add_equipment_production = {
-						equipment = {
-							type = usa_light_cruiser_hull_2
-							creator = "USA"
-						}
-						name = "USS Helena"
-						requested_factories = 1
-						progress = 0
-						amount = 1
-						industrial_manufacturer = mio:USA_brooklyn_naval_yard_organization
-					}
+					industrial_manufacturer = mio:USA_brooklyn_naval_yard_organization
 				}
 			}
 		}
 
 		ai_will_do = {
-			factor = 1
+			factor = 40
 		}
 	}
 
@@ -525,7 +498,6 @@ MTG_naval_treaties = {
         fire_only_once = yes
 
         visible = {
-            is_ai = no
             has_tech = usa_carrier_3
             has_idea = MTG_naval_treaty_adherent_reduced
         }
@@ -570,7 +542,6 @@ MTG_naval_treaties = {
         fire_only_once = yes
 
         visible = {
-            is_ai = no
             has_tech = usa_carrier_4
             OR = {
             	has_idea = MTG_naval_treaty_adherent
@@ -618,7 +589,6 @@ MTG_naval_treaties = {
         fire_only_once = yes
 
         visible = {
-            is_ai = no
             has_tech = usa_battleship_4
             OR = {
             	has_idea = MTG_naval_treaty_adherent
@@ -684,7 +654,6 @@ MTG_naval_treaties = {
         fire_only_once = yes
 
         visible = {
-            is_ai = no
             has_tech = usa_battleship_5
             OR = {
             	has_idea = MTG_naval_treaty_adherent
@@ -808,8 +777,11 @@ war_measures = {
         }
 
         visible = {
-            ENG = {
+			OR = {
 				has_war = yes
+				ENG = {
+					has_war = yes
+				}
 			}
         }
 
@@ -820,40 +792,1044 @@ war_measures = {
 					EQ = usa_light_carrier_hull_1
 					PROGRESS = "50%"
 				}
-				add_equipment_production = {
-					equipment = {
-						type = usa_light_carrier_hull_1
-						creator = "USA"
+				if = {
+					limit = {
+						OR = {
+							is_ai = no
+							WA_AI_DIFFICULTY_is_historical = no
+						}
 					}
-					name = "USS Long Island"
-					requested_factories = 1
-					progress = 0.5
-					amount = 1
-					industrial_manufacturer = mio:USA_newport_news_shipbuilding_organization
-				}
-			}
-			custom_override_tooltip = {
-				tooltip = {
-					localization_key = add_equipment_production_tt
-					EQ = usa_light_carrier_hull_1
-					PROGRESS = "50%"
-				}
-				add_equipment_production = {
-					equipment = {
-						type = usa_light_carrier_hull_1
-						creator = "USA"
+					# Keep this entry in sync with the matching ship event in WA_AI_Capitals.txt.
+					add_equipment_production = {
+						equipment = {
+							type = usa_light_carrier_hull_1
+							creator = "USA"
+						}
+						name = "USS Long Island"
+						requested_factories = 1
+						progress = 0.5
+						amount = 1
+						industrial_manufacturer = mio:USA_newport_news_shipbuilding_organization
 					}
-					name = "USS Barnes"
-					requested_factories = 1
-					progress = 0.5
-					amount = 1
-					industrial_manufacturer = mio:USA_newport_news_shipbuilding_organization
+				}
+				else = {
+					hidden_effect = {
+						# USS Long Island launches on 1940.1.11.
+						set_temp_variable = { _capital_ship_launch_day = 708110 }
+						set_temp_variable = { _capital_ship_launch_event = 148 }
+						WA_AI_Capital_Ship_schedule_launch = yes
+					}
 				}
 			}
 		}
 
 		ai_will_do = {
-			factor = 0
+			factor = 40
+
+			modifier = {
+				factor = 0
+				enemies_naval_strength_ratio < 0.1
+			}
+		}
+	}
+
+	bogue_ship_conversion = {
+
+		allowed = {
+            tag = USA
+        }
+
+        cost = 10
+        fire_only_once = yes
+
+        available = {
+            has_tech = usa_light_carrier_2
+        }
+
+        visible = {
+            has_war = yes
+        }
+
+        complete_effect = {
+			custom_override_tooltip = {
+				tooltip = {
+					localization_key = add_equipment_production_tt
+					EQ = usa_light_carrier_hull_2
+					PROGRESS = "50%"
+				}
+				if = {
+					limit = {
+						OR = {
+							is_ai = no
+							WA_AI_DIFFICULTY_is_historical = no
+						}
+					}
+					# Keep this entry in sync with the matching ship event in WA_AI_Capitals.txt.
+					add_equipment_production = {
+						equipment = {
+							type = usa_light_carrier_hull_2
+							creator = "USA"
+						}
+						name = "USS Copahee"
+						requested_factories = 1
+						progress = 0.5
+						amount = 1
+						industrial_manufacturer = mio:USA_newport_news_shipbuilding_organization
+					}
+				}
+				else = {
+					hidden_effect = {
+						# USS Copahee launches on 1941.10.21.
+						set_temp_variable = { _capital_ship_launch_day = 708758 }
+						set_temp_variable = { _capital_ship_launch_event = 149 }
+						WA_AI_Capital_Ship_schedule_launch = yes
+					}
+				}
+			}
+			custom_override_tooltip = {
+				tooltip = {
+					localization_key = add_equipment_production_tt
+					EQ = usa_light_carrier_hull_2
+					PROGRESS = "50%"
+				}
+				if = {
+					limit = {
+						OR = {
+							is_ai = no
+							WA_AI_DIFFICULTY_is_historical = no
+						}
+					}
+					# Keep this entry in sync with the matching ship event in WA_AI_Capitals.txt.
+					add_equipment_production = {
+						equipment = {
+							type = usa_light_carrier_hull_2
+							creator = "USA"
+						}
+						name = "USS Bogue"
+						requested_factories = 1
+						progress = 0.5
+						amount = 1
+						industrial_manufacturer = mio:USA_newport_news_shipbuilding_organization
+					}
+				}
+				else = {
+					hidden_effect = {
+						# USS Bogue launches on 1942.1.15.
+						set_temp_variable = { _capital_ship_launch_day = 708844 }
+						set_temp_variable = { _capital_ship_launch_event = 150 }
+						WA_AI_Capital_Ship_schedule_launch = yes
+					}
+				}
+			}
+			custom_override_tooltip = {
+				tooltip = {
+					localization_key = add_equipment_production_tt
+					EQ = usa_light_carrier_hull_2
+					PROGRESS = "50%"
+				}
+				if = {
+					limit = {
+						OR = {
+							is_ai = no
+							WA_AI_DIFFICULTY_is_historical = no
+						}
+					}
+					# Keep this entry in sync with the matching ship event in WA_AI_Capitals.txt.
+					add_equipment_production = {
+						equipment = {
+							type = usa_light_carrier_hull_2
+							creator = "USA"
+						}
+						name = "USS Card"
+						requested_factories = 1
+						progress = 0.5
+						amount = 1
+						industrial_manufacturer = mio:USA_newport_news_shipbuilding_organization
+					}
+				}
+				else = {
+					hidden_effect = {
+						# USS Card launches on 1942.2.21.
+						set_temp_variable = { _capital_ship_launch_day = 708881 }
+						set_temp_variable = { _capital_ship_launch_event = 151 }
+						WA_AI_Capital_Ship_schedule_launch = yes
+					}
+				}
+			}
+			custom_override_tooltip = {
+				tooltip = {
+					localization_key = add_equipment_production_tt
+					EQ = usa_light_carrier_hull_2
+					PROGRESS = "50%"
+				}
+				if = {
+					limit = {
+						OR = {
+							is_ai = no
+							WA_AI_DIFFICULTY_is_historical = no
+						}
+					}
+					# Keep this entry in sync with the matching ship event in WA_AI_Capitals.txt.
+					add_equipment_production = {
+						equipment = {
+							type = usa_light_carrier_hull_2
+							creator = "USA"
+						}
+						name = "USS Nassau"
+						requested_factories = 1
+						progress = 0.5
+						amount = 1
+						industrial_manufacturer = mio:USA_newport_news_shipbuilding_organization
+					}
+				}
+				else = {
+					hidden_effect = {
+						# USS Nassau launches on 1942.4.4.
+						set_temp_variable = { _capital_ship_launch_day = 708923 }
+						set_temp_variable = { _capital_ship_launch_event = 152 }
+						WA_AI_Capital_Ship_schedule_launch = yes
+					}
+				}
+			}
+			custom_override_tooltip = {
+				tooltip = {
+					localization_key = add_equipment_production_tt
+					EQ = usa_light_carrier_hull_2
+					PROGRESS = "50%"
+				}
+				if = {
+					limit = {
+						OR = {
+							is_ai = no
+							WA_AI_DIFFICULTY_is_historical = no
+						}
+					}
+					# Keep this entry in sync with the matching ship event in WA_AI_Capitals.txt.
+					add_equipment_production = {
+						equipment = {
+							type = usa_light_carrier_hull_2
+							creator = "USA"
+						}
+						name = "USS Block Island"
+						requested_factories = 1
+						progress = 0.5
+						amount = 1
+						industrial_manufacturer = mio:USA_newport_news_shipbuilding_organization
+					}
+				}
+				else = {
+					hidden_effect = {
+						# USS Block Island launches on 1942.5.1.
+						set_temp_variable = { _capital_ship_launch_day = 708950 }
+						set_temp_variable = { _capital_ship_launch_event = 153 }
+						WA_AI_Capital_Ship_schedule_launch = yes
+					}
+				}
+			}
+			custom_override_tooltip = {
+				tooltip = {
+					localization_key = add_equipment_production_tt
+					EQ = usa_light_carrier_hull_2
+					PROGRESS = "50%"
+				}
+				if = {
+					limit = {
+						OR = {
+							is_ai = no
+							WA_AI_DIFFICULTY_is_historical = no
+						}
+					}
+					# Keep this entry in sync with the matching ship event in WA_AI_Capitals.txt.
+					add_equipment_production = {
+						equipment = {
+							type = usa_light_carrier_hull_2
+							creator = "USA"
+						}
+						name = "USS Barnes"
+						requested_factories = 1
+						progress = 0.5
+						amount = 1
+						industrial_manufacturer = mio:USA_newport_news_shipbuilding_organization
+					}
+				}
+				else = {
+					hidden_effect = {
+						# USS Barnes launches on 1942.5.2.
+						set_temp_variable = { _capital_ship_launch_day = 708951 }
+						set_temp_variable = { _capital_ship_launch_event = 154 }
+						WA_AI_Capital_Ship_schedule_launch = yes
+					}
+				}
+			}
+			custom_override_tooltip = {
+				tooltip = {
+					localization_key = add_equipment_production_tt
+					EQ = usa_light_carrier_hull_2
+					PROGRESS = "50%"
+				}
+				if = {
+					limit = {
+						OR = {
+							is_ai = no
+							WA_AI_DIFFICULTY_is_historical = no
+						}
+					}
+					# Keep this entry in sync with the matching ship event in WA_AI_Capitals.txt.
+					add_equipment_production = {
+						equipment = {
+							type = usa_light_carrier_hull_2
+							creator = "USA"
+						}
+						name = "USS Core"
+						requested_factories = 1
+						progress = 0.5
+						amount = 1
+						industrial_manufacturer = mio:USA_newport_news_shipbuilding_organization
+					}
+				}
+				else = {
+					hidden_effect = {
+						# USS Core launches on 1942.5.15.
+						set_temp_variable = { _capital_ship_launch_day = 708964 }
+						set_temp_variable = { _capital_ship_launch_event = 155 }
+						WA_AI_Capital_Ship_schedule_launch = yes
+					}
+				}
+			}
+			custom_override_tooltip = {
+				tooltip = {
+					localization_key = add_equipment_production_tt
+					EQ = usa_light_carrier_hull_2
+					PROGRESS = "50%"
+				}
+				if = {
+					limit = {
+						OR = {
+							is_ai = no
+							WA_AI_DIFFICULTY_is_historical = no
+						}
+					}
+					# Keep this entry in sync with the matching ship event in WA_AI_Capitals.txt.
+					add_equipment_production = {
+						equipment = {
+							type = usa_light_carrier_hull_2
+							creator = "USA"
+						}
+						name = "USS Altamaha"
+						requested_factories = 1
+						progress = 0.5
+						amount = 1
+						industrial_manufacturer = mio:USA_newport_news_shipbuilding_organization
+					}
+				}
+				else = {
+					hidden_effect = {
+						# USS Altamaha launches on 1942.5.22.
+						set_temp_variable = { _capital_ship_launch_day = 708971 }
+						set_temp_variable = { _capital_ship_launch_event = 156 }
+						WA_AI_Capital_Ship_schedule_launch = yes
+					}
+				}
+			}
+			custom_override_tooltip = {
+				tooltip = {
+					localization_key = add_equipment_production_tt
+					EQ = usa_light_carrier_hull_2
+					PROGRESS = "50%"
+				}
+				if = {
+					limit = {
+						OR = {
+							is_ai = no
+							WA_AI_DIFFICULTY_is_historical = no
+						}
+					}
+					# Keep this entry in sync with the matching ship event in WA_AI_Capitals.txt.
+					add_equipment_production = {
+						equipment = {
+							type = usa_light_carrier_hull_2
+							creator = "USA"
+						}
+						name = "USS Breton"
+						requested_factories = 1
+						progress = 0.5
+						amount = 1
+						industrial_manufacturer = mio:USA_newport_news_shipbuilding_organization
+					}
+				}
+				else = {
+					hidden_effect = {
+						# USS Breton launches on 1942.6.27.
+						set_temp_variable = { _capital_ship_launch_day = 709007 }
+						set_temp_variable = { _capital_ship_launch_event = 157 }
+						WA_AI_Capital_Ship_schedule_launch = yes
+					}
+				}
+			}
+			custom_override_tooltip = {
+				tooltip = {
+					localization_key = add_equipment_production_tt
+					EQ = usa_light_carrier_hull_2
+					PROGRESS = "50%"
+				}
+				if = {
+					limit = {
+						OR = {
+							is_ai = no
+							WA_AI_DIFFICULTY_is_historical = no
+						}
+					}
+					# Keep this entry in sync with the matching ship event in WA_AI_Capitals.txt.
+					add_equipment_production = {
+						equipment = {
+							type = usa_light_carrier_hull_2
+							creator = "USA"
+						}
+						name = "USS Croatan"
+						requested_factories = 1
+						progress = 0.5
+						amount = 1
+						industrial_manufacturer = mio:USA_newport_news_shipbuilding_organization
+					}
+				}
+				else = {
+					hidden_effect = {
+						# USS Croatan launches on 1942.8.1.
+						set_temp_variable = { _capital_ship_launch_day = 709042 }
+						set_temp_variable = { _capital_ship_launch_event = 158 }
+						WA_AI_Capital_Ship_schedule_launch = yes
+					}
+				}
+			}
+			custom_override_tooltip = {
+				tooltip = {
+					localization_key = add_equipment_production_tt
+					EQ = usa_light_carrier_hull_2
+					PROGRESS = "50%"
+				}
+				if = {
+					limit = {
+						OR = {
+							is_ai = no
+							WA_AI_DIFFICULTY_is_historical = no
+						}
+					}
+					# Keep this entry in sync with the matching ship event in WA_AI_Capitals.txt.
+					add_equipment_production = {
+						equipment = {
+							type = usa_light_carrier_hull_2
+							creator = "USA"
+						}
+						name = "USS Prince William"
+						requested_factories = 1
+						progress = 0.5
+						amount = 1
+						industrial_manufacturer = mio:USA_newport_news_shipbuilding_organization
+					}
+				}
+				else = {
+					hidden_effect = {
+						# USS Prince William launches on 1942.8.23.
+						set_temp_variable = { _capital_ship_launch_day = 709064 }
+						set_temp_variable = { _capital_ship_launch_event = 159 }
+						WA_AI_Capital_Ship_schedule_launch = yes
+					}
+				}
+			}
+		}
+
+		ai_will_do = {
+			factor = 40
+
+			modifier = {
+				factor = 0
+				enemies_naval_strength_ratio < 0.1
+			}
+		}
+	}
+
+	independence_ship_conversion = {
+
+		allowed = {
+            tag = USA
+        }
+
+        cost = 10
+        fire_only_once = yes
+
+        available = {
+            has_tech = usa_light_carrier_3
+        }
+
+        visible = {
+            has_war = yes
+        }
+
+        complete_effect = {
+			custom_override_tooltip = {
+				tooltip = {
+					localization_key = add_equipment_production_tt
+					EQ = usa_light_carrier_hull_3
+					PROGRESS = "50%"
+				}
+				if = {
+					limit = {
+						OR = {
+							is_ai = no
+							WA_AI_DIFFICULTY_is_historical = no
+						}
+					}
+					# Keep this entry in sync with the matching ship event in WA_AI_Capitals.txt.
+					add_equipment_production = {
+						equipment = {
+							type = usa_light_carrier_hull_3
+							creator = "USA"
+						}
+						name = "USS Independence"
+						requested_factories = 1
+						progress = 0.5
+						amount = 1
+						industrial_manufacturer = mio:USA_newport_news_shipbuilding_organization
+					}
+				}
+				else = {
+					hidden_effect = {
+						# USS Independence launches on 1942.8.22.
+						set_temp_variable = { _capital_ship_launch_day = 709063 }
+						set_temp_variable = { _capital_ship_launch_event = 160 }
+						WA_AI_Capital_Ship_schedule_launch = yes
+					}
+				}
+			}
+			custom_override_tooltip = {
+				tooltip = {
+					localization_key = add_equipment_production_tt
+					EQ = usa_light_carrier_hull_3
+					PROGRESS = "50%"
+				}
+				if = {
+					limit = {
+						OR = {
+							is_ai = no
+							WA_AI_DIFFICULTY_is_historical = no
+						}
+					}
+					# Keep this entry in sync with the matching ship event in WA_AI_Capitals.txt.
+					add_equipment_production = {
+						equipment = {
+							type = usa_light_carrier_hull_3
+							creator = "USA"
+						}
+						name = "USS Santee"
+						requested_factories = 1
+						progress = 0.5
+						amount = 1
+						industrial_manufacturer = mio:USA_newport_news_shipbuilding_organization
+					}
+				}
+				else = {
+					hidden_effect = {
+						# USS Santee launches on 1942.8.24.
+						set_temp_variable = { _capital_ship_launch_day = 709065 }
+						set_temp_variable = { _capital_ship_launch_event = 221 }
+						WA_AI_Capital_Ship_schedule_launch = yes
+					}
+				}
+			}
+			custom_override_tooltip = {
+				tooltip = {
+					localization_key = add_equipment_production_tt
+					EQ = usa_light_carrier_hull_3
+					PROGRESS = "50%"
+				}
+				if = {
+					limit = {
+						OR = {
+							is_ai = no
+							WA_AI_DIFFICULTY_is_historical = no
+						}
+					}
+					# Keep this entry in sync with the matching ship event in WA_AI_Capitals.txt.
+					add_equipment_production = {
+						equipment = {
+							type = usa_light_carrier_hull_3
+							creator = "USA"
+						}
+						name = "USS Sangamon"
+						requested_factories = 1
+						progress = 0.5
+						amount = 1
+						industrial_manufacturer = mio:USA_newport_news_shipbuilding_organization
+					}
+				}
+				else = {
+					hidden_effect = {
+						# USS Sangamon launches on 1942.8.25.
+						set_temp_variable = { _capital_ship_launch_day = 709066 }
+						set_temp_variable = { _capital_ship_launch_event = 222 }
+						WA_AI_Capital_Ship_schedule_launch = yes
+					}
+				}
+			}
+			custom_override_tooltip = {
+				tooltip = {
+					localization_key = add_equipment_production_tt
+					EQ = usa_light_carrier_hull_3
+					PROGRESS = "50%"
+				}
+				if = {
+					limit = {
+						OR = {
+							is_ai = no
+							WA_AI_DIFFICULTY_is_historical = no
+						}
+					}
+					# Keep this entry in sync with the matching ship event in WA_AI_Capitals.txt.
+					add_equipment_production = {
+						equipment = {
+							type = usa_light_carrier_hull_3
+							creator = "USA"
+						}
+						name = "USS Chenango"
+						requested_factories = 1
+						progress = 0.5
+						amount = 1
+						industrial_manufacturer = mio:USA_newport_news_shipbuilding_organization
+					}
+				}
+				else = {
+					hidden_effect = {
+						# USS Chenango launches on 1942.9.19.
+						set_temp_variable = { _capital_ship_launch_day = 709091 }
+						set_temp_variable = { _capital_ship_launch_event = 223 }
+						WA_AI_Capital_Ship_schedule_launch = yes
+					}
+				}
+			}
+			custom_override_tooltip = {
+				tooltip = {
+					localization_key = add_equipment_production_tt
+					EQ = usa_light_carrier_hull_3
+					PROGRESS = "50%"
+				}
+				if = {
+					limit = {
+						OR = {
+							is_ai = no
+							WA_AI_DIFFICULTY_is_historical = no
+						}
+					}
+					# Keep this entry in sync with the matching ship event in WA_AI_Capitals.txt.
+					add_equipment_production = {
+						equipment = {
+							type = usa_light_carrier_hull_3
+							creator = "USA"
+						}
+						name = "USS Suwannee"
+						requested_factories = 1
+						progress = 0.5
+						amount = 1
+						industrial_manufacturer = mio:USA_newport_news_shipbuilding_organization
+					}
+				}
+				else = {
+					hidden_effect = {
+						# USS Suwannee launches on 1942.9.24.
+						set_temp_variable = { _capital_ship_launch_day = 709096 }
+						set_temp_variable = { _capital_ship_launch_event = 224 }
+						WA_AI_Capital_Ship_schedule_launch = yes
+					}
+				}
+			}
+			custom_override_tooltip = {
+				tooltip = {
+					localization_key = add_equipment_production_tt
+					EQ = usa_light_carrier_hull_3
+					PROGRESS = "50%"
+				}
+				if = {
+					limit = {
+						OR = {
+							is_ai = no
+							WA_AI_DIFFICULTY_is_historical = no
+						}
+					}
+					# Keep this entry in sync with the matching ship event in WA_AI_Capitals.txt.
+					add_equipment_production = {
+						equipment = {
+							type = usa_light_carrier_hull_3
+							creator = "USA"
+						}
+						name = "USS Princeton"
+						requested_factories = 1
+						progress = 0.5
+						amount = 1
+						industrial_manufacturer = mio:USA_newport_news_shipbuilding_organization
+					}
+				}
+				else = {
+					hidden_effect = {
+						# USS Princeton launches on 1942.10.18.
+						set_temp_variable = { _capital_ship_launch_day = 709120 }
+						set_temp_variable = { _capital_ship_launch_event = 161 }
+						WA_AI_Capital_Ship_schedule_launch = yes
+					}
+				}
+			}
+			custom_override_tooltip = {
+				tooltip = {
+					localization_key = add_equipment_production_tt
+					EQ = usa_light_carrier_hull_3
+					PROGRESS = "50%"
+				}
+				if = {
+					limit = {
+						OR = {
+							is_ai = no
+							WA_AI_DIFFICULTY_is_historical = no
+						}
+					}
+					# Keep this entry in sync with the matching ship event in WA_AI_Capitals.txt.
+					add_equipment_production = {
+						equipment = {
+							type = usa_light_carrier_hull_3
+							creator = "USA"
+						}
+						name = "USS Belleau Wood"
+						requested_factories = 1
+						progress = 0.5
+						amount = 1
+						industrial_manufacturer = mio:USA_newport_news_shipbuilding_organization
+					}
+				}
+				else = {
+					hidden_effect = {
+						# USS Belleau Wood launches on 1942.12.6.
+						set_temp_variable = { _capital_ship_launch_day = 709169 }
+						set_temp_variable = { _capital_ship_launch_event = 162 }
+						WA_AI_Capital_Ship_schedule_launch = yes
+					}
+				}
+			}
+			custom_override_tooltip = {
+				tooltip = {
+					localization_key = add_equipment_production_tt
+					EQ = usa_light_carrier_hull_3
+					PROGRESS = "50%"
+				}
+				if = {
+					limit = {
+						OR = {
+							is_ai = no
+							WA_AI_DIFFICULTY_is_historical = no
+						}
+					}
+					# Keep this entry in sync with the matching ship event in WA_AI_Capitals.txt.
+					add_equipment_production = {
+						equipment = {
+							type = usa_light_carrier_hull_3
+							creator = "USA"
+						}
+						name = "USS Cowpens"
+						requested_factories = 1
+						progress = 0.5
+						amount = 1
+						industrial_manufacturer = mio:USA_newport_news_shipbuilding_organization
+					}
+				}
+				else = {
+					hidden_effect = {
+						# USS Cowpens launches on 1943.1.17.
+						set_temp_variable = { _capital_ship_launch_day = 709211 }
+						set_temp_variable = { _capital_ship_launch_event = 163 }
+						WA_AI_Capital_Ship_schedule_launch = yes
+					}
+				}
+			}
+			custom_override_tooltip = {
+				tooltip = {
+					localization_key = add_equipment_production_tt
+					EQ = usa_light_carrier_hull_3
+					PROGRESS = "50%"
+				}
+				if = {
+					limit = {
+						OR = {
+							is_ai = no
+							WA_AI_DIFFICULTY_is_historical = no
+						}
+					}
+					# Keep this entry in sync with the matching ship event in WA_AI_Capitals.txt.
+					add_equipment_production = {
+						equipment = {
+							type = usa_light_carrier_hull_3
+							creator = "USA"
+						}
+						name = "USS Monterey"
+						requested_factories = 1
+						progress = 0.5
+						amount = 1
+						industrial_manufacturer = mio:USA_newport_news_shipbuilding_organization
+					}
+				}
+				else = {
+					hidden_effect = {
+						# USS Monterey launches on 1943.2.28.
+						set_temp_variable = { _capital_ship_launch_day = 709253 }
+						set_temp_variable = { _capital_ship_launch_event = 164 }
+						WA_AI_Capital_Ship_schedule_launch = yes
+					}
+				}
+			}
+			custom_override_tooltip = {
+				tooltip = {
+					localization_key = add_equipment_production_tt
+					EQ = usa_light_carrier_hull_3
+					PROGRESS = "50%"
+				}
+				if = {
+					limit = {
+						OR = {
+							is_ai = no
+							WA_AI_DIFFICULTY_is_historical = no
+						}
+					}
+					# Keep this entry in sync with the matching ship event in WA_AI_Capitals.txt.
+					add_equipment_production = {
+						equipment = {
+							type = usa_light_carrier_hull_3
+							creator = "USA"
+						}
+						name = "USS Cabot"
+						requested_factories = 1
+						progress = 0.5
+						amount = 1
+						industrial_manufacturer = mio:USA_newport_news_shipbuilding_organization
+					}
+				}
+				else = {
+					hidden_effect = {
+						# USS Cabot launches on 1943.4.4.
+						set_temp_variable = { _capital_ship_launch_day = 709288 }
+						set_temp_variable = { _capital_ship_launch_event = 165 }
+						WA_AI_Capital_Ship_schedule_launch = yes
+					}
+				}
+			}
+			custom_override_tooltip = {
+				tooltip = {
+					localization_key = add_equipment_production_tt
+					EQ = usa_light_carrier_hull_3
+					PROGRESS = "50%"
+				}
+				if = {
+					limit = {
+						OR = {
+							is_ai = no
+							WA_AI_DIFFICULTY_is_historical = no
+						}
+					}
+					# Keep this entry in sync with the matching ship event in WA_AI_Capitals.txt.
+					add_equipment_production = {
+						equipment = {
+							type = usa_light_carrier_hull_3
+							creator = "USA"
+						}
+						name = "USS Langley II"
+						requested_factories = 1
+						progress = 0.5
+						amount = 1
+						industrial_manufacturer = mio:USA_newport_news_shipbuilding_organization
+					}
+				}
+				else = {
+					hidden_effect = {
+						# USS Langley II launches on 1943.5.22.
+						set_temp_variable = { _capital_ship_launch_day = 709336 }
+						set_temp_variable = { _capital_ship_launch_event = 166 }
+						WA_AI_Capital_Ship_schedule_launch = yes
+					}
+				}
+			}
+			custom_override_tooltip = {
+				tooltip = {
+					localization_key = add_equipment_production_tt
+					EQ = usa_light_carrier_hull_3
+					PROGRESS = "50%"
+				}
+				if = {
+					limit = {
+						OR = {
+							is_ai = no
+							WA_AI_DIFFICULTY_is_historical = no
+						}
+					}
+					# Keep this entry in sync with the matching ship event in WA_AI_Capitals.txt.
+					add_equipment_production = {
+						equipment = {
+							type = usa_light_carrier_hull_3
+							creator = "USA"
+						}
+						name = "USS Bataan"
+						requested_factories = 1
+						progress = 0.5
+						amount = 1
+						industrial_manufacturer = mio:USA_newport_news_shipbuilding_organization
+					}
+				}
+				else = {
+					hidden_effect = {
+						# USS Bataan launches on 1943.8.1.
+						set_temp_variable = { _capital_ship_launch_day = 709407 }
+						set_temp_variable = { _capital_ship_launch_event = 167 }
+						WA_AI_Capital_Ship_schedule_launch = yes
+					}
+				}
+			}
+			custom_override_tooltip = {
+				tooltip = {
+					localization_key = add_equipment_production_tt
+					EQ = usa_light_carrier_hull_3
+					PROGRESS = "50%"
+				}
+				if = {
+					limit = {
+						OR = {
+							is_ai = no
+							WA_AI_DIFFICULTY_is_historical = no
+						}
+					}
+					# Keep this entry in sync with the matching ship event in WA_AI_Capitals.txt.
+					add_equipment_production = {
+						equipment = {
+							type = usa_light_carrier_hull_3
+							creator = "USA"
+						}
+						name = "USS San Jacinto"
+						requested_factories = 1
+						progress = 0.5
+						amount = 1
+						industrial_manufacturer = mio:USA_newport_news_shipbuilding_organization
+					}
+				}
+				else = {
+					hidden_effect = {
+						# USS San Jacinto launches on 1943.9.26.
+						set_temp_variable = { _capital_ship_launch_day = 709463 }
+						set_temp_variable = { _capital_ship_launch_event = 168 }
+						WA_AI_Capital_Ship_schedule_launch = yes
+					}
+				}
+			}
+		}
+
+		ai_will_do = {
+			factor = 40
+
+			modifier = {
+				factor = 0
+				enemies_naval_strength_ratio < 0.1
+			}
+		}
+	}
+
+	saipan_ship_conversion = {
+
+		allowed = {
+            tag = USA
+        }
+
+        cost = 10
+        fire_only_once = yes
+
+        available = {
+            has_tech = usa_light_carrier_4
+        }
+
+        visible = {
+            has_war = yes
+        }
+
+        complete_effect = {
+			custom_override_tooltip = {
+				tooltip = {
+					localization_key = add_equipment_production_tt
+					EQ = usa_light_carrier_hull_4
+					PROGRESS = "50%"
+				}
+				if = {
+					limit = {
+						OR = {
+							is_ai = no
+							WA_AI_DIFFICULTY_is_historical = no
+						}
+					}
+					# Keep this entry in sync with the matching ship event in WA_AI_Capitals.txt.
+					add_equipment_production = {
+						equipment = {
+							type = usa_light_carrier_hull_4
+							creator = "USA"
+						}
+						name = "USS Saipan"
+						requested_factories = 1
+						progress = 0.5
+						amount = 1
+						industrial_manufacturer = mio:USA_newport_news_shipbuilding_organization
+					}
+				}
+				else = {
+					hidden_effect = {
+						# USS Saipan launches on 1945.7.8.
+						set_temp_variable = { _capital_ship_launch_day = 710113 }
+						set_temp_variable = { _capital_ship_launch_event = 219 }
+						WA_AI_Capital_Ship_schedule_launch = yes
+					}
+				}
+			}
+			custom_override_tooltip = {
+				tooltip = {
+					localization_key = add_equipment_production_tt
+					EQ = usa_light_carrier_hull_4
+					PROGRESS = "50%"
+				}
+				if = {
+					limit = {
+						OR = {
+							is_ai = no
+							WA_AI_DIFFICULTY_is_historical = no
+						}
+					}
+					# Keep this entry in sync with the matching ship event in WA_AI_Capitals.txt.
+					add_equipment_production = {
+						equipment = {
+							type = usa_light_carrier_hull_4
+							creator = "USA"
+						}
+						name = "USS Wright"
+						requested_factories = 1
+						progress = 0.5
+						amount = 1
+						industrial_manufacturer = mio:USA_newport_news_shipbuilding_organization
+					}
+				}
+				else = {
+					hidden_effect = {
+						# USS Wright launches on 1945.9.1.
+						set_temp_variable = { _capital_ship_launch_day = 710168 }
+						set_temp_variable = { _capital_ship_launch_event = 220 }
+						WA_AI_Capital_Ship_schedule_launch = yes
+					}
+				}
+			}
+		}
+
+		ai_will_do = {
+			factor = 40
+
+			modifier = {
+				factor = 0
+				enemies_naval_strength_ratio < 0.1
+			}
 		}
 	}
 

@@ -1,0 +1,135 @@
+# Run `event wa_test_capital_queue.1 USA` at the start of a fresh campaign.
+# Read the scope controls in logs/game.log before comparing the reported route.
+# In a fresh 1936 start, expect 0/1 for historical AI and 1/0 for a player or competitive AI.
+# A save from before this change should report event eligibility 0.
+# Compare the fresh-start report with actual production. Historical AI should receive one
+# USS Yorktown in its navy after the scheduled 94 days, with no line in the starting queue.
+#
+# Scheduler probe: in a disposable historical start, run event wa_test_capital_queue.2 ENG
+# while ENG is AI. The probe grants both carrier technologies. Check the scope controls in
+# logs/game.log. HMS Audacity should enter the reserve fleet immediately, HMS Vindex two days
+# later. Reload afterward.
+#
+# MIO probe: with Arms Against Tyranny, run event wa_test_capital_queue.3 ENG
+# while ENG is AI in a disposable save. Check the scope controls in logs/game.log.
+# Harland & Wolff should gain 24.60, then 12.30, then 24.60 funds. Cammell Laird should gain zero.
+# Reload afterward.
+#
+# Penalty probe: in a disposable campaign, run event wa_test_capital_queue.4 ENG while
+# ENG is AI and has dockyards. The two duration readings should be equal and positive.
+# The invalid manufacturer should leave the duration at the control value of -1. Reload afterward.
+add_namespace = wa_test_capital_queue
+
+country_event = {
+	id = wa_test_capital_queue.1
+	hidden = yes
+	is_triggered_only = yes
+
+	immediate = {
+		WA_TEST_capital_queue_report = yes
+	}
+}
+
+country_event = {
+	id = wa_test_capital_queue.2
+	hidden = yes
+	is_triggered_only = yes
+
+	trigger = {
+		is_ai = yes
+		WA_AI_DIFFICULTY_is_historical = yes
+	}
+
+	immediate = {
+		WA_TEST_capital_queue_report = yes
+
+		set_technology = {
+			eng_light_carrier_4 = 1
+			eng_light_carrier_5 = 1
+		}
+
+		set_temp_variable = { _capital_ship_launch_day = global.num_days }
+		set_temp_variable = { _capital_ship_launch_event = 142 }
+		WA_AI_Capital_Ship_schedule_launch = yes
+
+		set_temp_variable = { _capital_ship_launch_day = global.num_days }
+		add_to_temp_variable = { _capital_ship_launch_day = 2 }
+		set_temp_variable = { _capital_ship_launch_event = 143 }
+		WA_AI_Capital_Ship_schedule_launch = yes
+	}
+}
+
+country_event = {
+	id = wa_test_capital_queue.3
+	hidden = yes
+	is_triggered_only = yes
+
+	trigger = {
+		is_ai = yes
+		has_dlc = "Arms Against Tyranny"
+	}
+
+	immediate = {
+		WA_TEST_capital_queue_report = yes
+
+		mio:ENG_harland_wolff_organization = { set_mio_funds = 0 }
+		mio:ENG_cammell_laird_organization = {
+			set_temp_variable = { _capital_test_control_before = funds }
+		}
+
+		set_temp_variable = { _ship_ic_cost = 123 }
+		set_temp_variable = { _ship_mio_type = constant:wa_ai_capital_ship.mio_type.carrier }
+		WA_AI_Capital_Ship_prepare_spawn_ship = yes
+		mio:ENG_harland_wolff_organization = {
+			set_temp_variable = { _capital_test_default_award = funds }
+			set_mio_funds = 0
+		}
+
+		set_temp_variable = { _progress = 0.5 }
+		WA_AI_Capital_Ship_prepare_spawn_ship = yes
+		mio:ENG_harland_wolff_organization = {
+			set_temp_variable = { _capital_test_partial_award = funds }
+			set_mio_funds = 0
+		}
+
+		WA_AI_Capital_Ship_prepare_spawn_ship = yes
+		mio:ENG_harland_wolff_organization = {
+			set_temp_variable = { _capital_test_next_award = funds }
+		}
+		mio:ENG_cammell_laird_organization = {
+			set_temp_variable = { _capital_test_control_delta = funds }
+			subtract_from_temp_variable = { _capital_test_control_delta = _capital_test_control_before }
+		}
+		log = "  capital MIO funds : omitted=[?_capital_test_default_award|.2] (24.60)  partial=[?_capital_test_partial_award|.2] (12.30)  omitted again=[?_capital_test_next_award|.2] (24.60)  Cammell Laird delta=[?_capital_test_control_delta|.2] (0.00)"
+	}
+}
+
+country_event = {
+	id = wa_test_capital_queue.4
+	hidden = yes
+	is_triggered_only = yes
+
+	trigger = { is_ai = yes }
+
+	immediate = {
+		WA_TEST_capital_queue_report = yes
+
+		remove_ideas = WA_AI_Capital_Ship_cost
+		set_temp_variable = { _ship_ic_cost = 1000 }
+		set_temp_variable = { _progress = 0 }
+		WA_AI_Capital_Ship_calculate_dockyard_output_days = yes
+		set_temp_variable = { _capital_test_first_duration = _days_idea }
+
+		add_timed_idea = {
+			idea = WA_AI_Capital_Ship_cost
+			days = 30
+		}
+		WA_AI_Capital_Ship_calculate_dockyard_output_days = yes
+		set_temp_variable = { _capital_test_overlap_duration = _days_idea }
+
+		set_temp_variable = { _ship_mio_type = 0 }
+		set_temp_variable = { _days_idea = -1 }
+		WA_AI_Capital_Ship_prepare_spawn_ship = yes
+		log = "  capital penalty days : first=[?_capital_test_first_duration|.0]  overlap=[?_capital_test_overlap_duration|.0]  invalid manufacturer=[?_days_idea|.0] (expected -1)"
+	}
+}

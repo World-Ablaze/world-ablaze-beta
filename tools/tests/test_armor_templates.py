@@ -51,7 +51,9 @@ def sel(family, **kw):
 
 
 class LineAllocation(unittest.TestCase):
-    """A11: the variant block replaces medium support first, then main tanks."""
+    """A11: the variant block replaces medium support first, then main tanks.
+
+    [armor-12-3] owner ruling: 12 armour + 3 mobile infantry battalions per division."""
 
     MAIN = "medium_armor_battalion_line"
     SUP = "medium_support_armor_battalion_line"
@@ -59,62 +61,65 @@ class LineAllocation(unittest.TestCase):
 
     def test_quota_six_no_variant(self):
         s = sel("medium", quota=6)
-        self.assertEqual(s.line[self.MAIN], 4)
+        self.assertEqual(s.line[self.MAIN], 6)
         self.assertEqual(s.line[self.SUP], 6)
 
     def test_quota_three_no_variant(self):
         s = sel("medium", quota=3)
-        self.assertEqual(s.line[self.MAIN], 7)
+        self.assertEqual(s.line[self.MAIN], 9)
         self.assertEqual(s.line[self.SUP], 3)
 
     def test_quota_zero_no_variant(self):
         s = sel("medium", quota=0)
-        self.assertEqual(s.line[self.MAIN], 10)
+        self.assertEqual(s.line[self.MAIN], 12)
         self.assertNotIn(self.SUP, s.line)
 
     def test_quota_six_with_variant(self):
         s = sel("medium", quota=6, variant="medium_inf_support")
-        self.assertEqual(s.line[self.MAIN], 4)
+        self.assertEqual(s.line[self.MAIN], 6)
         self.assertEqual(s.line[self.SUP], 3)
         self.assertEqual(s.line["medium_infantry_support_armor_battalion_line"], 3)
 
-    def test_quota_three_with_variant_keeps_seven_tanks(self):
+    def test_quota_three_with_variant_keeps_nine_tanks(self):
         s = sel("medium", quota=3, variant="medium_inf_support")
-        self.assertEqual(s.line[self.MAIN], 7)
+        self.assertEqual(s.line[self.MAIN], 9)
         self.assertNotIn(self.SUP, s.line)
 
-    def test_budget_is_ten_before_waves(self):
+    def test_budget_is_twelve_before_waves(self):
         for quota in (6, 3, 0):
             for variant in (E, "medium_assault", "medium_inf_support"):
                 s = sel("medium", quota=quota, variant=variant)
                 armoured = sum(v for k, v in s.line.items()
                                if not k.startswith("infantry_heavy_"))
-                self.assertEqual(armoured, 10, (quota, variant))
+                self.assertEqual(armoured, 12, (quota, variant))
 
-    def test_mobile_infantry_is_five(self):
+    def test_mobile_infantry_is_three(self):
         s = sel("medium", quota=6)
-        self.assertEqual(s.line["infantry_heavy_mechanized_battalion_line"], 5)
+        self.assertEqual(s.line["infantry_heavy_mechanized_battalion_line"], 3)
 
 
 class Waves(unittest.TestCase):
-    """A9: -1 main tank, -2 mechanized, applied once."""
+    """A9 under [armor-12-3]: -3 main tanks, no infantry change, applied once."""
 
     def test_deltas(self):
         base = sel("medium", quota=0)
         wave = sel("medium", quota=0, waves=True)
         self.assertEqual(wave.line["medium_armor_battalion_line"],
-                         base.line["medium_armor_battalion_line"] - 1)
+                         base.line["medium_armor_battalion_line"] - 3)
         self.assertEqual(wave.line["infantry_heavy_mechanized_battalion_line"],
-                         base.line["infantry_heavy_mechanized_battalion_line"] - 2)
+                         base.line["infantry_heavy_mechanized_battalion_line"])
 
     def test_twelve_battalions_reach_thirty(self):
         wave = sel("medium", quota=0, waves=True)
         self.assertEqual(sum(wave.line.values()), 12)
         self.assertAlmostEqual(wave.width, 30.0)
 
-    def test_motorized_has_no_wave_plane_by_default(self):
+    def test_motorized_has_a_wave_plane(self):
+        # A14 closed by [armor-12-3]: the motorized twin takes -3 armour and lands on 30 too.
         values = resolve.axis_values(REGISTRY, "medium", "waves", "motorized")
-        self.assertEqual(values, [False])
+        self.assertEqual(values, [False, True])
+        wave = sel("medium", quota=0, waves=True, mobile_infantry="motorized")
+        self.assertAlmostEqual(wave.width, 30.0)
 
 
 class Width(unittest.TestCase):
@@ -220,14 +225,19 @@ class RegimentalSupport(unittest.TestCase):
         s = sel("medium", rockets=True)
         self.assertEqual(s.regimental["mechanized_sp_rocket_artillery_company_regimental"], 5)
 
-    def test_spg_alone_fills_five(self):
+    def test_spg_line_column_takes_no_regimental_company(self):
+        # [regimental-group-fit] the SPG line is mobile_combat_support, a group no regimental
+        # company attaches to: its column is lost to both blocks, five becomes four.
         s = sel("medium", variant="medium_spg")
-        self.assertEqual(s.regimental["medium_self_propelled_gun_company_regimental"], 5)
+        self.assertEqual(s.regimental["medium_self_propelled_gun_company_regimental"], 4)
+        self.assertEqual(s.regimental["mechanized_anti_tank_company_regimental"
+                                      if "mechanized_anti_tank_company_regimental" in s.regimental
+                                      else "anti_tank_mot_company_regimental"], 4)
 
-    def test_two_rockets_plus_three_spg(self):
+    def test_two_rockets_plus_two_spg(self):
         s = sel("medium", variant="medium_spg", rockets=True)
         self.assertEqual(s.regimental["mechanized_sp_rocket_artillery_company_regimental"], 2)
-        self.assertEqual(s.regimental["medium_self_propelled_gun_company_regimental"], 3)
+        self.assertEqual(s.regimental["medium_self_propelled_gun_company_regimental"], 2)
 
     def test_heavy_spg_owns_no_regimental_company_so_the_chain_never_offers_it(self):
         # A21: the registry can no longer list a candidate in a chain whose slot it does not
@@ -236,7 +246,8 @@ class RegimentalSupport(unittest.TestCase):
         self.assertNotIn("heavy_spg", REGISTRY.chains["regimental_artillery"]["order"])
         s = sel("heavy", variant="heavy_spg")
         self.assertNotIn("heavy_self_propelled_gun_company_regimental", s.regimental)
-        self.assertEqual(s.regimental["pack_artillery_mot_company_regimental"], 5)
+        # the heavy SPG line column (mobile_combat_support) takes no regimental company
+        self.assertEqual(s.regimental["pack_artillery_mot_company_regimental"], 4)
 
     def test_a_line_variant_without_a_regimental_company_leaves_the_block_to_the_assault_gun(self):
         """A21, the defect this axis exists to close.
@@ -542,17 +553,35 @@ class RegimentalGeometry(unittest.TestCase):
         self.assertEqual(sum(s.line.values()), 12)
         self.assertEqual(sorted(s.regimental.values()), [4, 4])
 
-    def test_the_rocket_cap_still_holds_in_a_four_slot_block(self):
+    def test_the_rocket_cap_still_holds_in_a_three_slot_block(self):
+        # 12 battalions, 3 of them an SPG line (mobile_combat_support): 3 attachable columns.
         s = sel("medium", quota=0, waves=True, rockets=True, variant="medium_spg")
         rockets = s.regimental["mechanized_sp_rocket_artillery_company_regimental"]
         self.assertEqual(rockets, 2)
-        self.assertEqual(sum(s.regimental.values()), 8)
+        self.assertEqual(sum(s.regimental.values()), 6)
 
     def test_no_emitted_target_asks_for_more_than_it_can_place(self):
         for family_id in ENUMERATED:
             for s in resolve.enumerate_family(family_id, REGISTRY, GAME)[0]:
-                per_row = resolve.regimental_columns(sum(s.line.values()), GAME, REGISTRY)
-                self.assertEqual(sum(s.regimental.values()), per_row * 2, s.name)
+                for family, units, count, fit in validate.regimental_fit(s, GAME, REGISTRY):
+                    self.assertEqual(count, fit, (s.name, family))
+
+    def test_no_declared_target_asks_for_more_than_it_can_place(self):
+        for family_id in DECLARED:
+            for s in resolve.declared_profiles(REGISTRY, family_id, GAME):
+                for family, units, count, fit in validate.regimental_fit(s, GAME, REGISTRY):
+                    self.assertLessEqual(count, fit, (s.name, family))
+
+    def test_columns_count_only_the_groups_the_company_attaches_to(self):
+        # [regimental-group-fit] 9 tanks + 3 TD line + 3 mechanized = 5 columns, but the TD
+        # line column is mobile_combat_support, which the regimental AT company does not list.
+        line = {"medium_armor_battalion_line": 9, "medium_tank_destroyer_battalion_line": 3,
+                "infantry_heavy_mechanized_battalion_line": 3}
+        self.assertEqual(GAME.unit("medium_tank_destroyer_battalion_line").group,
+                         "mobile_combat_support")
+        self.assertEqual(resolve.regimental_columns(
+            line, GAME, REGISTRY, ("anti_tank_mot_company_regimental",)), 4)
+        self.assertEqual(resolve.regimental_columns(15, GAME, REGISTRY), 5)
 
 
 class DeclaredFamilies(unittest.TestCase):
@@ -664,7 +693,9 @@ class ReinforcePriority(unittest.TestCase):
         # 1502 -> 2286 with A21: the regimental-artillery chain became an axis of its own, and
         # the joint (line winner, artillery winner) digit carries 11 medium / 5 modern / 9 heavy
         # reachable pairs where the line winner alone carried 7 / 4 / 4.
-        self.assertEqual(seen, 2286)
+        # 2286 -> 4482 with [modern-tier-ladder] (every modern composition emitted once per tier)
+        # and [armor-12-3] (motorized wave twins, tier ceiling 12).
+        self.assertEqual(seen, 4482)
 
     def test_a21_every_chain_candidate_owns_the_slot_it_fills(self):
         """The mechanism, not the instance.

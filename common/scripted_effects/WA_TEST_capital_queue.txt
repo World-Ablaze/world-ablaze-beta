@@ -1,0 +1,37 @@
+WA_TEST_capital_queue_report = {
+	### Context header printed first. harness-contract: v1
+	log = "  who   : THIS = [This.GetName]   ROOT = [Root.GetName]   FROM = [From.GetName]"
+	set_temp_variable = { _capital_e1_ = 0 }
+	set_temp_variable = { _capital_e2_ = 0 }
+	set_temp_variable = { _capital_e3_ = 0 }
+	set_temp_variable = { _capital_e4_ = 0 }
+	set_temp_variable = { _capital_e5_ = 0 }
+	if = { limit = { always = yes } set_temp_variable = { _capital_e1_ = 1 } }
+	if = { limit = { tag = ROOT } set_temp_variable = { _capital_e2_ = 1 } }
+	if = { limit = { tag = THIS } set_temp_variable = { _capital_e3_ = 1 } }
+	if = { limit = { ROOT = { always = yes } } set_temp_variable = { _capital_e4_ = 1 } }
+	if = { limit = { NOT = { always = yes } } set_temp_variable = { _capital_e5_ = 1 } }
+	log = "  scope : always=[?_capital_e1_|.0]  I-am-ROOT=[?_capital_e2_|.0]  I-am-THIS=[?_capital_e3_|.0]  ROOT-scope-usable=[?_capital_e4_|.0]  control-false=[?_capital_e5_|.0]"
+	log = "  STOP if the scope line differs from 1 1 1 1 0. Check scope with event wa_iso.3."
+
+	set_temp_variable = { _capital_expected_queue = 0 }
+	set_temp_variable = { _capital_event_eligible = 0 }
+	if = {
+		limit = {
+			OR = {
+				is_ai = no
+				WA_AI_DIFFICULTY_is_historical = no
+			}
+		}
+		set_temp_variable = { _capital_expected_queue = 1 }
+	}
+	if = {
+		limit = {
+			is_ai = yes
+			WA_AI_DIFFICULTY_is_historical = yes
+			has_country_flag = WA_AI_Capital_Ship_schedule_starting_queue
+		}
+		set_temp_variable = { _capital_event_eligible = 1 }
+	}
+	log = "  capital queue : expected-history-queue=[?_capital_expected_queue|.0]  scheduled-event-eligible=[?_capital_event_eligible|.0]"
+}
