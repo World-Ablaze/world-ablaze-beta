@@ -1259,41 +1259,87 @@ _PC_BUILDING = {
     17: "supply_hub",   # Fix 95: supply_node, province building (corridor depots)
 }
 
-# wa_ai_pc_type_id is the STRATEGY tag, not the building type. Only callers that
-# need an independent _project_queue_max budget set one (Fix 47); most call sites
-# leave it 0, so "-" is the normal reading, not a missing value.
-_PC_TYPE_ID = {
-    0: "-",                # unscoped: shares the country-wide per-building budget
-    13: "rail",            # constant:wa_ai_pc.type_id.rail  (railway_core / _helpers)
-    14: "port",            # frontier-port helper       (railway_helpers)
-    20: "uk_air",          # constant:wa_ai_pc.type_id.uk_air      (strategies)
-    21: "theatre_air",     # constant:wa_ai_pc.type_id.theatre_air (strategies)
-    23: "islands",         # constant:wa_ai_pc.type_id.islands     (strategies, Fix 90)
-    24: "supply_line",     # constant:wa_ai_pc.type_id.supply_line (strategies, Fix 90b)
-    25: "inf_resource",    # constant:wa_ai_pc.type_id.inf_resource (queue_functions, Fix 90b)
-    27: "corridor",        # constant:wa_ai_pc.type_id.corridor (railway_core corridor pass, Fix 95)
-    28: "corridor_levant", # constant:wa_ai_pc.type_id.corridor_levant ([levant-iraq] Jordan->Iraq corridor)
+# The PC numbers (allocation fractions, stall weeks, priority bands, strategy tags)
+# are READ from common/script_constants/wa_ai_pc.txt - the file the game reads -
+# never copied here: a copy drifted silently (hard cap 0.50 here vs 0.25 in game).
+# Limit: the values are this checkout's, not necessarily the build the save ran.
+
+
+def _read_script_constants(category):
+    """{group: {key: number}} of common/script_constants/<category>.txt (schema skipped)."""
+    path = os.path.join(REPO, "common", "script_constants", f"{category}.txt")
+    try:
+        with open(path, encoding="utf-8-sig") as fh:
+            text = re.sub(r"#[^\n]*", "", fh.read())
+    except OSError as exc:
+        sys.exit(f"cannot read the script constants the analysis needs: {exc}")
+    tokens = re.findall(r"[{}=]|[^\s{}=]+", text)
+    root, stack, i = {}, [], 0
+    stack.append(root)
+    while i < len(tokens):
+        tok = tokens[i]
+        if tok == "}":
+            stack.pop()
+            i += 1
+        elif tok == "{":                       # anonymous block (schema data lists)
+            stack.append({})
+            i += 1
+        elif i + 2 < len(tokens) and tokens[i + 1] == "=" and tokens[i + 2] == "{":
+            child = {}
+            stack[-1][tok] = child
+            stack.append(child)
+            i += 3
+        elif i + 2 < len(tokens) and tokens[i + 1] == "=":
+            raw = tokens[i + 2]
+            try:
+                stack[-1][tok] = int(raw)
+            except ValueError:
+                try:
+                    stack[-1][tok] = float(raw)
+                except ValueError:
+                    stack[-1][tok] = raw
+            i += 3
+        else:
+            sys.exit(f"{path}: unexpected token {tok!r} - the parser needs updating")
+    if category not in root:
+        sys.exit(f"{path}: no top-level `{category} = {{ ... }}` block")
+    return {k: v for k, v in root[category].items() if k != "schema"}
+
+
+_PC_CONSTANTS = None
+
+
+def _pc_constants():
+    global _PC_CONSTANTS
+    if _PC_CONSTANTS is None:
+        _PC_CONSTANTS = _read_script_constants("wa_ai_pc")
+    return _PC_CONSTANTS
+
+
+def _pc_alloc(key):
+    """constant:wa_ai_pc.alloc.<key>"""
+    return _pc_constants()["alloc"][key]
+
+
+def _pc_type_names():
+    """wa_ai_pc_type_id value -> constant:wa_ai_pc.type_id.<name>.
+
+    The STRATEGY tag, not the building type. Only callers that need an independent
+    _project_queue_max budget set one; most leave it 0, so "-" is the normal reading."""
+    names = {0: "-"}
+    for name, value in _pc_constants()["type_id"].items():
+        names.setdefault(int(value), name)
+    return names
+
+
+# Display names of constant:wa_ai_pc.prio.<key>. Labels only - the floors come
+# from the script; a key missing here is shown under its own name.
+_PC_BAND_LABELS = {
+    "rail_connect": "rail-war+",   # also rail-war x1.1 on a high-value route
+    "rail_war": "rail-war", "rail_prewar": "rail-prewar",
+    "air_front": "air-front", "air_basing": "air-basing",
+    "strategic": "strategic", "default": "default",
 }
-
-# Fix 41 priority band table - one declaration, common/script_constants/wa_ai_pc.txt
-# (constant:wa_ai_pc.prio.*), read by core / strategies / queue_functions / railway_*.
-# 1100 = rail-war x1.1 for a high-value route and is the highest value a post-Fix-41
-# build can write; anything above it is a legacy pre-Fix-41 priority that the next
-# assign_factories pass clamps to 1000.
-# REGISTRY: every value in _PC_TYPE_ID, _PC_BANDS and the _PC_* allocation constants
-# below is a mirror registered in tools/constants_registry.json;
-# `python tools/check_constants.py` fails when the script and this table disagree.
-_PC_BANDS = ((1100, "rail-war+"), (1000, "rail-war"), (500, "rail-prewar"),
-             (350, "air-front"), (300, "air-basing"), (250, "strategic"),
-             (100, "default"))
-
-# Allocation constants: constant:wa_ai_pc.alloc.* (common/script_constants/wa_ai_pc.txt).
-_PC_ALLOC_FRACTION = 0.40
-_PC_STABLE_BASE_FRACTION = 0.30
-_PC_ALLOC_HARD_CAP_FRACTION = 0.50
-_PC_STALL_CANCEL_WEEKS = 30
-_PC_AGING_LANE_WEEKS = 12
-_PC_MAX_PER_PROJECT = 20
 
 # Families cleared by WA_AI_PC_end_project_by_id and never initialised by
 # WA_AI_PC_start_project: an index is absent until something writes it.
@@ -1301,13 +1347,20 @@ _PC_SPARSE = ("assigned_factories", "stall_weeks", "build_time")
 
 
 def _pc_band(prio):
+    """Name the priority band. Above prio.legacy_max = a pre-band legacy save that
+    the next assign_factories pass clamps."""
     if prio is None:
         return "?"
-    if prio > 1100:
+    prios = _pc_constants()["prio"]
+    if prio > prios["legacy_max"]:
         return "LEGACY!"
-    for floor, name in _PC_BANDS:
+    bands = {}
+    for key, floor in prios.items():
+        if key != "legacy_max":
+            bands.setdefault(floor, _PC_BAND_LABELS.get(key, key.replace("_", "-")))
+    for floor in sorted(bands, reverse=True):
         if prio >= floor:
-            return name
+            return bands[floor]
     return "sub-default"
 
 
@@ -1360,10 +1413,12 @@ def _pc_median(vals):
 
 def cmd_pc(args):
     """Priority-construction queue: per-project table + per-country summary."""
+    print("# PC constants read from common/script_constants/wa_ai_pc.txt in THIS checkout "
+          "- a save from an older build may have run other values.")
     print("# Rows are in QUEUE ORDER. WA_AI_PC_assign_factories rebuilds wa_ai_pc_queue "
           "sorted by")
     print("#   priority descending and then fills winner-takes-most from the top - "
-          f"min(pool, {_PC_MAX_PER_PROJECT})")
+          f"min(pool, {_pc_alloc('max_civs_per_project')})")
     print("#   each - so the funded projects are the head of the queue and everything "
           "below them sits")
     print("#   at 0 until they complete. The order is only sorted AS OF the last assign "
@@ -1466,8 +1521,8 @@ def cmd_pc(args):
                   "with no states and no units this is the annihilated-country freeze: "
                   "the country block survives and every variable in it keeps its last "
                   "live value")
-        cap = _PC_ALLOC_HARD_CAP_FRACTION * civ
-        floor = _PC_STABLE_BASE_FRACTION * civ
+        cap = _pc_alloc('hard_cap_fraction') * civ
+        floor = _pc_alloc('stable_base_fraction') * civ
         share = f"{100.0 * summed / civ:.1f}%" if civ else "n/a"
         capshare = f"{100.0 * summed / cap:.0f}%" if cap else "n/a"
         print(f"  civ levels controlled={civ}   PC is using {share} of them   "
@@ -1479,11 +1534,11 @@ def cmd_pc(args):
         if ovr is not None or live:
             state = (f"flag LIVE (set {live.group(2)}) -> base x{_pc_num(ovr)}"
                      if live else
-                     f"flag EXPIRED -> base x{_PC_ALLOC_FRACTION} "
+                     f"flag EXPIRED -> base x{_pc_alloc('fraction')} "
                      f"(stale variable {_pc_num(ovr)} is inert without the flag)")
             print(f"  alloc override: {state}")
         else:
-            print(f"  alloc override: none -> base x{_PC_ALLOC_FRACTION} "
+            print(f"  alloc override: none -> base x{_pc_alloc('fraction')} "
                   "(constant:wa_ai_pc.alloc.fraction)")
         if active is not None and active != len(order):
             print(f"  (!) wa_ai_pc_active_projects={active:g} but the queue holds "
@@ -1519,7 +1574,7 @@ def cmd_pc(args):
             print(f"  {label:<20}{len(pids):>4}{funded:>8}{civs:>6.0f}   "
                   f"{bandtxt:<30}{sttxt:<26}{agtxt}")
         tags = collections.Counter(
-            _PC_TYPE_ID.get(int(val("type_id", p) or 0), f"id {val('type_id', p):g}")
+            _pc_type_names().get(int(val("type_id", p) or 0), f"id {val('type_id', p):g}")
             for p in order)
         if tags:
             print("  strategy tags (wa_ai_pc_type_id): "
@@ -1550,15 +1605,15 @@ def cmd_pc(args):
                   "synchronised whole-queue reset, so per-project age is not "
                   "measurable from this save alone")
         aged = [p for p in order
-                if (val("stall_weeks", p) or 0) > _PC_STALL_CANCEL_WEEKS]
+                if (val("stall_weeks", p) or 0) > _pc_alloc('stall_cancel_weeks')]
         if aged:
-            print(f"  (!) {len(aged)} project(s) past the {_PC_STALL_CANCEL_WEEKS}-week "
+            print(f"  (!) {len(aged)} project(s) past the {_pc_alloc('stall_cancel_weeks')}-week "
                   "stall-sweep bar are still queued - the sweep only fires when "
                   "assigned_factories_total > 0")
         lane = [p for p in order
-                if _PC_AGING_LANE_WEEKS <= (val("stall_weeks", p) or 0)]
+                if _pc_alloc('aging_lane_weeks') <= (val("stall_weeks", p) or 0)]
         if lane:
-            print(f"  {len(lane)} project(s) at or past the {_PC_AGING_LANE_WEEKS}-week "
+            print(f"  {len(lane)} project(s) at or past the {_pc_alloc('aging_lane_weeks')}-week "
                   "overtake-lane bar (one is served per weekly pass)")
         broken = [p for p in order if not val("target_state", p)]
         if broken:
@@ -1578,7 +1633,7 @@ def cmd_pc(args):
             bt = val("building_type", pid)
             btn = _PC_BUILDING.get(int(bt), f"type{bt:g}") if bt is not None else "?"
             tid = val("type_id", pid)
-            tidn = _PC_TYPE_ID.get(int(tid), f"id{tid:g}") if tid is not None else "?"
+            tidn = _pc_type_names().get(int(tid), f"id{tid:g}") if tid is not None else "?"
             prio = val("priority", pid)
             cost = val("project_cost", pid)
             prog = val("progress", pid)

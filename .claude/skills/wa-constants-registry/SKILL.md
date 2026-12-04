@@ -1,6 +1,6 @@
 ---
 name: wa-constants-registry
-description: How World Ablaze declares tunable numbers and keeps every copy of a number equal. Since 2026-08-16 shared AI constants are HOI4 1.18 SCRIPT CONSTANTS in `common/script_constants/wa_ai_*.txt`, read as `constant:<category>.<group>.<key>` — one declaration visible from every file, replacing the file-scoped `@` copies that had to be kept in sync by hand. `@` constants remain legal ONLY when a single file reads them. Cross-format copies (05_defines.lua, 00_buildings.txt costs/caps, the `_PC_*` tables in savegame.py, `global.` price variables) are tracked by `tools/constants_registry.json` and verified by `python tools/check_constants.py`, which also fails on a `@` shared between two WA files, an unresolved `constant:` reference, or an unused `wa_ai_*` constant. Use this whenever you add / rename / retune any AI number, touch `common/script_constants/`, `05_defines.lua`, `00_buildings.txt`, `savegame.py` `_PC_*`, and ALWAYS before committing a change to `WA_AI_*` scripted effects/triggers. Also the home of the rule that a legacy gate needs a recorded purpose.
+description: How World Ablaze declares tunable numbers and keeps every copy of a number equal. Since 2026-08-16 shared AI constants are HOI4 1.18 SCRIPT CONSTANTS in `common/script_constants/wa_ai_*.txt`, read as `constant:<category>.<group>.<key>` — one declaration visible from every file, replacing the file-scoped `@` copies that had to be kept in sync by hand. `@` constants remain legal ONLY when a single file reads them. Cross-format copies (05_defines.lua, 00_buildings.txt costs/caps, ai_strategy literals, `global.` price variables; savegame.py reads the script constants directly) are tracked by `tools/constants_registry.json` and verified by `python tools/check_constants.py`, which also fails on a `@` shared between two WA files, an unresolved `constant:` reference, or an unused `wa_ai_*` constant. Use this whenever you add / rename / retune any AI number, touch `common/script_constants/`, `05_defines.lua`, `00_buildings.txt`, and ALWAYS before committing a change to `WA_AI_*` scripted effects/triggers. Also the home of the rule that a legacy gate needs a recorded purpose.
 ---
 
 # Constants: script constants first, `@` only when private, a registry for the rest
@@ -17,9 +17,11 @@ description: How World Ablaze declares tunable numbers and keeps every copy of a
    (`05_defines.lua` - an override layer over the install's `00_defines.lua`, not the whole table;
    `wa-engine-reference`, section "`common/defines` is an override layer", says which file a value
    actually comes from), building facts (`00_buildings.txt` `base_cost` / `state_max` — the PC
-   shadow-price table `constant:wa_ai_pc.cost.*` mirrors them), and the savegame-analysis tables in
-   `savegame.py` (`_PC_BANDS`, `_PC_TYPE_ID`, `_PC_*`) cannot read `constant:` — they are copies,
-   and `tools/constants_registry.json` + `python tools/check_constants.py` is what holds them equal.
+   shadow-price table `constant:wa_ai_pc.cost.*` mirrors them), and `ai_strategy value =` payloads
+   cannot read `constant:` — they are copies, and `tools/constants_registry.json` +
+   `python tools/check_constants.py` is what holds them equal. A Python tool is NOT a copy: it reads
+   `common/script_constants/` itself (`savegame.py` `_pc_constants()` does for `wa_ai_pc`), so the
+   game value and the analysis value cannot diverge.
 
 ## Script constants — what was validated in-game (2026-08-16, HOI4 1.18)
 
@@ -47,7 +49,7 @@ Facts to keep in mind:
 
 | Category file (`common/script_constants/`) | Groups | Read by |
 | --- | --- | --- |
-| `wa_ai_pc.txt` — priority construction | `alloc` (fraction 0.40, stable_base 0.30, hard cap 0.50, stall/aging weeks, 20-civ slot, air lane 20 %), `prio` (Fix 41 bands 1100/1000/500/350/300/250/100), `type_id` (13 rail, 14 port … 25 inf_resource), `qmax` (Fix 90 budgets), `air_prio`, `air` (UK / theatre basing tunables), `cost` (shadow prices = registered mirrors of `00_buildings.txt`; were `global.WA_AI_PC_BUILDING_*_COST`) | `WA_AI_CONSTRUCTION_PRIORITY_core / _strategies / _railway_*`, `queue_functions`, `WA_AI_CONSTRUCTION_triggers.txt`, `wa_events_debug.txt` |
+| `wa_ai_pc.txt` — priority construction | `alloc` (fraction 0.40, stable_base 0.30, hard cap 0.25, stall/aging weeks, 20-civ slot, air lane 20 %), `prio` (Fix 41 bands 1100/1000/500/350/300/250/100), `type_id` (13 rail, 14 port … 25 inf_resource), `qmax` (Fix 90 budgets), `air_prio`, `air` (UK / theatre basing tunables), `cost` (shadow prices = registered mirrors of `00_buildings.txt`; were `global.WA_AI_PC_BUILDING_*_COST`) | `WA_AI_CONSTRUCTION_PRIORITY_core / _strategies / _railway_*`, `queue_functions`, `WA_AI_CONSTRUCTION_triggers.txt`, `wa_events_debug.txt` |
 | `wa_ai_railway.txt` — railway control panel | `interval`, `eligibility` (Fix 43 hatch), `routes` (incl. `queue_full` = skip threshold = admission cap, Fix 77), `supply`, `cost` (naval-base per-level taper + segment estimate; base prices are `wa_ai_pc.cost.*`) | `railway_core / helpers / strategies`, `WA_AI_CONSTRUCTION_triggers.txt` (eligibility filter, per-enemy budget) |
 | `wa_ai_aifc.txt` | `eligibility`, `selection` (anchor feasibility floor, [aifc-traction]), `sector` | `WA_AI_AIFC_triggers / core / helpers` |
 | `wa_ai_posture.txt` | `enter`, `local`, `manpower`, `brake`, `alive`, `xr`, `air` (three `fighting_army_strength_ratio` bars stay `@` in the effects file — untested context) | `WA_AI_MILITARY_posture_triggers / effects` |
@@ -81,14 +83,15 @@ Other flags: `--strict` (WARN fails), `--json`, `--list`, `--markdown` (regenera
 ## When to touch what
 
 - **Retune a number** → edit the key in `common/script_constants/wa_ai_*.txt`; if the group has a
-  cross-format mirror (savegame.py band/type tables, `00_buildings` cost/cap, a define) the checker
+  cross-format mirror (`00_buildings` cost/cap, a define, an `ai_strategy` literal) the checker
   tells you which copies to update. Full game restart to see it.
 - **Add a new shared number** → new key in the right group (or new group), `# doc` + `# was` lines,
-  read it as `constant:`. If it mirrors an engine/building fact or is read by `savegame.py`, add a
-  registry group with the engine file as owner (`lua_define` / `pdx_block_key`) or the script
-  constant as owner and the `py_*` table as mirror. `--markdown` to regenerate `references/registry.md`.
-- **Add a new PC strategy tag / band** → `wa_ai_pc.type_id.*` / `prio.*` **and** `savegame.py`
-  `_PC_TYPE_ID` / `_PC_BANDS` **and** a registry group (`py_literal_has`).
+  read it as `constant:`. If it mirrors an engine/building fact, add a registry group with the
+  engine file as owner (`lua_define` / `pdx_block_key`). If a Python tool needs it, the tool reads
+  `common/script_constants/` (see `_read_script_constants` in `savegame.py`) - never a `py_*` copy. `--markdown` to regenerate `references/registry.md`.
+- **Add a new PC strategy tag / band** → `wa_ai_pc.type_id.*` / `prio.*` only; `savegame.py` reads
+  both groups from the file. A new band may get a display name in `savegame.py` `_PC_BAND_LABELS`
+  (optional - an unlabelled band shows its key).
 - **Rename a key** → grep `constant:old.path` across `common/`, `events/`, `documentation/`,
   `.claude/`, `tools/`; keep the `# was` trail.
 - **Need a number in `ai_strategy`** → not possible; keep the literal, comment which script constant

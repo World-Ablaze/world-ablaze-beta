@@ -373,8 +373,8 @@ not on the routes it just pathfound — except one paid past
 holds its slot until completion. Two corridors under one tag would therefore cancel each other's
 in-flight segments on every pass — the same failure the `max_routes_per_run` note above describes,
 one level up. The per-tag `queue_max` follows from the same split, so the corridors do not compete
-for one budget either. **A third corridor takes a third id and a third `type_id`** (`wa_ai_pc.txt`,
-`savegame.py` `_PC_TYPE_ID`, `tools/constants_registry.json`).
+for one budget either. **A third corridor takes a third id and a third `type_id`** (`wa_ai_pc.txt`
+only; `savegame.py` reads the `type_id` group from it).
 
 **Corridor 2 — `levant_iraq`, Ma'an 7151 → Amman 4017 → Ruwaished 4440.** Owner order: while the
 holder of Jordan is at war with the Iraqi power, put a depot on the last friendly province before
