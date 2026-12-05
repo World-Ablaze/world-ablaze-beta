@@ -181,6 +181,7 @@ NDefines.NBuildings.SUPPLY_ROUTE_RESOURCE_BONUS = 0.1  								-- multiplicative
 NDefines.NBuildings.MAX_BUILDING_LEVELS = 55  										-- Max levels a building can have.
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- Production
+NDefines.NProduction.MAX_MIL_FACTORIES_PER_LINE = 50 --test
 
 NDefines.NProduction.RESOURCE_TO_ENERGY_COEFFICIENT = 1.0							-- How much energy per coal produces
 NDefines.NProduction.BASE_ENERGY_COST = 1.0											-- How much energy per factory consumes
