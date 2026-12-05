@@ -209,6 +209,29 @@ Region entries are 0x4e8 bytes: `+0x8` region type, `+0x10` score, `+0x18` selec
 | `FUN_141358e30` / `FUN_14135a040` / `FUN_14135aa00` / `FUN_14135a890` | Land combat / naval / strategic bombing / mine planting scoring | reads `LAND_COMBAT_*`, `NAVAL_*`, `STR_BOMB_*`, `MINES_PLANTING_*` | MEASURED |
 | `FUN_14135ccd0` | Assignment: pool per mission (fighters split by the interception fraction); walks regions by priority; selects at most `MAX_AIR_REGIONS_TO_CARE_ABOUT` regions with score > 0, type != 5, and int demand > 0 on a mission that has planes; then `FUN_14135d760` assigns (not read) | reads both defines | MEASURED |
 
+## AI air-wing rebasing (which base a wing moves to) - hoi4.exe 1.20.1.0, mapped 2026-12-05
+
+Follows `FUN_14135ccd0` -> `FUN_14135d760`. A wing only leaves its base for a region that was selected (demand > 0) AND for which some base in the list below has room and range.
+
+| Address | What it is | Anchor | Label |
+| --- | --- | --- | --- |
+| `FUN_14135e310` | Builds the base list (`airAI+0x2e8`, 0x18-byte entries: base, free capacity, pointer to the host country's budget) from the country's air container. Land bases only (carriers excluded), capacity > 0, access checks `FUN_140cb6390` / `FUN_140cb9d30`. Free capacity = full capacity when the base state's controller is us or in our group (`FUN_140c0a340`, a per-country table at gamestate `+0x340`), else `FUN_140cabea0` = capacity minus every plane stationed there | assert `"Country thinks it has access to an airbase that it should not have access to."` | MEASURED (code) / ASSUMED (meaning of the `+0x340` group) |
+| `FUN_141361830` -> `FUN_1407405e0` | Per-host-country plane budget: the air-volunteer cap (host base capacity / `DAT_1433e6254` × `AIR_VOLUNTEER_BASES_CAPACITY_LIMIT`, plus modifier 0xf5 on both sides, capped by `FUN_140734f60`, which uses `AIR_VOLUNTEER_PLANES_RATIO`). Applies only when the host is in the country's list at `+0x1428` (`FUN_140746060`); otherwise -1 (unlimited) | define readers `FUN_14083fef0`, `FUN_140840100` | MEASURED (code, define names) / DERIVED (`+0x1428` = volunteer recipients) |
+| `FUN_140fe6100` | Wing range in map pixels = wing `+0x500` / `MAP_SCALE_PIXEL_TO_KM` (`DAT_1433e6b98`, reader `FUN_14088b0c0`), × (1 + range modifiers) | define reader string | MEASURED |
+| `FUN_140a20280` | Squared pixel distance between an air base point and a province point (map-wrap aware). `FUN_14109c680` counts the region provinces with distance² ≤ range² | — | MEASURED |
+| `FUN_14135da80` | Per region: keeps the wings already on its missions while their base still has room | — | MEASURED |
+| `FUN_14135e630` | Next wing for (mission, region): one already flying it, otherwise the nearest wing, idle wings first | — | MEASURED |
+| `FUN_14135d360` | Base choice. Stays put above `AI_AIR_MISSION_COVERAGE_TO_STAY_PUT`; otherwise picks the base that covers the most region provinces (`FUN_14109c680`, squared distance ≤ range², range from `FUN_140fe6100`) among bases with free capacity ≥ the wing's planes and budget left. **No base -> return: that mission of that region gets nothing more, and no other wing is tried** | — | MEASURED |
+| `FUN_14135eb10` tail | Distance factor = distance from the CAPITAL (`FUN_1407356a0`, assert `"all nations need a capital!"`) to the region, weighted by `AIR_SCORE_DISTANCE_IMPACT` (`DAT_1433ebc08`). It scales score only, never demand | — | MEASURED |
+| `FUN_14135aa00` + `FUN_14135d760` head | In a type-4 (enemy-only) region the fighter demand (slot 0) is non-zero only as an escort: bomber demand (slot 3 or 9) > 0 and enemy fighters ≤ `STR_BOMB_MIN_ENEMY_FIGHTERS_IN_AREA`; `d760` zeroes it again when we own no wing for slot 3/4 | reads `STR_BOMB_MIN_EXCORT_PLANES` | MEASURED |
+
+| `FUN_141358e30` tail | Land-combat demands (fighter, CAS, bomber) are multiplied by `max(min(1, MIN_ALLIED_DEFENSE_FACTOR_AIRWING_REQUESTS × max(1, LAND_COMBAT_GUIDE_DISTANCE / distance capital→region)), min(1, our divisions / other friendly divisions in the region's friendly provinces))`. A junior partner far from home asks for as little as 7% of the full demand | `DAT_1433e92b8` = `MIN_ALLIED_DEFENSE_FACTOR_AIRWING_REQUESTS` (reader `FUN_1407ed7d0`), `DAT_1433e6808` = `LAND_COMBAT_GUIDE_DISTANCE` | MEASURED |
+
+| `FUN_140cab840` → `FUN_140cac0c0` | "Enemy planes" in a region = for each enemy, planes (wing `+0x7c`) of the active wings in that enemy's per-region list (air container `+0x98`, indexed by region id), split in three classes, plus a SAM term | — | MEASURED (code) / ASSUMED (that the per-region list = wings on missions in the region) |
+| `FUN_14135d760` carry | A region takes ALL leftover planes carried from regions ranked above it, adds its own pool share (pool × score / Σ selected scores), assigns up to its demand, and passes the rest DOWN. A region never gets back the leftovers of regions ranked below it | — | MEASURED |
+
+**Consequence (DERIVED; save `test_why_usa_planes_in_homeland`, 1944-01):** the engine creates no fighter demand in a region the Allies hold no land in, except as an escort for the country's OWN bombers. When France is fully Axis, Western Europe is type 4 for the USA, so its fighters wait at home despite free room on UK bases.
+
 ## AI wanted planes (`build_airplane`) - hoi4.exe 1.20.1.0, mapped 2026-12-04
 
 Anchor: the five `WANTED_*_PLANES_*` define readers each write one global, and all five globals have a single consumer, `FUN_14069a320`. Fixed-point values are scaled by 100000.
@@ -229,3 +252,40 @@ Anchor: the five `WANTED_*_PLANES_*` define readers each write one global, and a
 **Cadence.** **DERIVED**: `UpdateStrategy` runs on the daily AI tick, because the focus pass it calls unconditionally is labelled `focusweight.daily`. Its direct callers are a virtual slot (`FUN_14069f770`) and `FUN_14074e8f0`. **MEASURED**: the dynamic values are removed and recomputed on every pass.
 
 **Owner check.** In the imgui AI window, the `Desire` tab shows `Nr Wanted Divisions` (= D), and the production window shows `build_airplane` per role.
+
+## Resource-import AI - hoi4.exe 1.20.1.0 (sha256 `b6eac19f…e432`), mapped 2026-12-05
+
+One pass per AI country inside the AI economy update. Defines are fixed-point (100000 = 1.0).
+
+| Address | What it is | Anchor | Label |
+| --- | --- | --- | --- |
+| `FUN_141399b90` | AI economy update. Runs the trade block on one call in two (a flag toggled every call); runs `14139ed10`, then `141396050`, and starts new trades (`1413a5b30`) only if `141396050` changed nothing | callee of all below | MEASURED |
+| `FUN_14139ed10` | Want list: for each resource with a negative balance (`FUN_140d0fe80`), want = −balance (plus a fuel term for oil), sorted by amount. Gated per resource by `MIN_FACTORIES_TO_WANT_TO_IMPORT` against the civ count | reads `DAT_1433ec430` | MEASURED |
+| `FUN_141396050` | Reviews existing imports: cancels when the route is gone or convoy efficiency is low; SHRINKS an import when that resource's balance is positive by at least one trade lot; cancels when 0 < balance < one lot and the deal's amount / (its civs × lot) < `MIN_DELIVERED_TRADE_FRACTION` (a fill ratio, not deliveries over time). Returns true if anything changed | reads `DAT_1433eb180`, `DAT_1433eaf00` | MEASURED |
+| `FUN_141397400` | Seller list: every country except self and except those the buyer is at war with (buyer diplo `+0x98`). Unless the seller's overlord is the buyer, also drops it when either side holds a wargoal on the other (`FUN_140da6d80`, diplo `+0x68`), justifies one (`FUN_140da80e0`, diplo `+0xe0`), or appears in the other's diplo `+0xc8` list (`FUN_140da8160`). Then drops embargo (relation `+0x2f0`), relation `+0x268` set, delivery route state 0 or 3, and convoy efficiency below threshold (land routes = 1.0, `FUN_140d0acd0`). Sorted DESCENDING by score (`FUN_140df52f0`); score = trade factor / 3 + other terms + route convoys × a define | reads `DAT_1433eb020` (`MIN_CONVOY_EFFICIENCY_TO_START_TRADES`) | MEASURED; meaning of `+0xc8` unknown; score terms DERIVED |
+| `FUN_1413a5b30` | Starts trades: walks wants × sellers; needs seller max-export (`FUN_140d0e650`) ≥ clamp(1 − civs × `MINIMUM_GOOD_TRADE_RATIO_PER_CIV`, 0.5, 1) lots; amounts in whole lots; convoy check; budget from `141394490` | reads `DAT_1433ea2b0` | MEASURED |
+| `FUN_1413a5b30` (decrement) | After choosing a seller, the remaining want is reduced by the deal's NEW TOTAL (existing amount + increase), not by the increase; budget and convoys by the total's cost too. The trade order (`CCreateTradeCommand`, `FUN_1416dd560`) is only posted when both countries have `+0x484 > 0` (a liveness count, DERIVED), but the want and budget are reduced either way | — | MEASURED |
+| `FUN_1416ddf50` → `FUN_140d17390` | Executes the trade order: finds the seller's existing deal with the buyer (exports `+0x728`[resource]) and replaces it, or creates one (`FUN_140d071d0`); amount 0 cancels. Validity (`FUN_1416de2a0`): both tags exist, resource tradable | vtable `142a64128` slots 9/10 | MEASURED |
+| diplo lists (`country+0xf88`) | `+0x98` = countries at war with (`has_war` = list non-empty, `FUN_140da7bb0`); `+0x68` = wargoals (`has_wargoal_against`, `FUN_1403f85b0`); `+0xe0` = justifying against (`is_justifying_wargoal_against`, vtable `142817c00`); `+0x188` = overlord tag. Relation `+0x2e8` = war (`has_war_with`, `FUN_1403f82b0`) | trigger vtables | MEASURED |
+| `FUN_141394490` | Import budget = min(available civs `FUN_140edc9e0`, civs × `TRADEABLE_FACTORIES_FRACTION` − civs already on imports) | reads `DAT_1433ea188` | MEASURED |
+| `FUN_140d08d40` | Trade lot (resource units per civ) for a buyer/seller pair = units / cic / cost factor, where cost factor = 1 + modifier `0x179` read from the SELLER's relation to the buyer (the seller's `trade_cost_for_target_factor` targeted at the buyer; × overlord factor when the buyer is the seller's overlord). Cost factor <= 0 returns lot 0, and `FUN_1413a5b30` silently skips a seller whose lot is 0: a targeted total of -1.00 or less makes that seller invisible to the buyer's AI. Seen 2026-12-05: CAN->USA = -0.25 -0.50 -0.25 | modifier ids `0x179`, `0x113`, `0x17a` | MEASURED (code); modifier name DERIVED (save totals) |
+| `FUN_140d0e650` | Max a seller can export to a buyer — the SAME function as the trade UI tooltip | strings `TRADE_MAX_EXPORT_DETAILS_CANT_TRADE`, `_NO_IC` | MEASURED |
+| `FUN_140d07d10` | Seller-side delivery: an export deal whose buyer's trade factor is ≤ `NTrade.ALLOW_TRADE_CUT_OFF` gets nothing | reads `DAT_1433e59c8` | MEASURED |
+| `FUN_1407354c0` | Cached trade factor ("trade influence") per country pair. Not serialised in the save | assert `"Trying to get cached trade influence…"` | MEASURED |
+| `FUN_1406b4580` | The ONLY reader of `RESOURCE_WANT_PER_MISSING_BALANCE` / `RESOURCE_WANT_PER_CONSUMED` - not part of the import path above | `DAT_1433e81b0`, `DAT_1433e8250` | MEASURED (xrefs) |
+
+## AI ship production need (`build_ship`, `role_ratio`) - hoi4.exe 1.20.1.0 (sha256 `b6eac19f…e432`), mapped 2026-12-05
+
+Question answered: is ship production tied to the task-force templates? **No.** No pass of the need builder `FUN_1413a7700` reads a task-force template or the naval objective tracker. Fixed-point: 100000 = 1.0, except `FUN_14069e620` which uses 0x8000 = 1.0.
+
+| Address | What it is | Anchor | Label |
+| --- | --- | --- | --- |
+| `FUN_14069e620` | Writes the dynamic `build_ship` (strategy 7) inside `CStrategicAI::UpdateStrategy` (`FUN_1406b27b0`). N = round(dockyards x `NAVAL_DOCKYARDS_SHIP_FACTOR`) is only a gate (N > 0, > 9, > 19), never a magnitude. Shares, each x (1 + `unit_ratio`[type]/100): carrier 0.2 if N > 19; capital_ship 0.2 if N > 9 (0.4 when the carrier share is 0); submarine 0.1 if N > 9; convoy 0.1; screen_ship = max(0.2, 1 - the others). `build_ship`[type] = round(100 x share). Convoy adds min(convoy shortfall x `CONVOY_NEED_SAFETY_BUFFER`, `CONVOY_DEFICIT_BUILD_BOOST_MAX`); floating_harbor = `unit_ratio` - held | reads `DAT_1433ea368` (`NAVAL_DOCKYARDS_SHIP_FACTOR`), `DAT_1433e83a8`, `DAT_1433e8448` | MEASURED; dockyards = country `+0xf68 -> +0x330` DERIVED |
+| `FUN_140695540` | `AddDynamicStrategy`: with add flag 0 it writes only when the current value is exactly 0, so any scripted `build_ship` for a type REPLACES the dynamic one | log `"CStrategicAI::AddDynamicStrategy ..."` | MEASURED |
+| `FUN_141c2af80` | Archetype need: `build_ship`[type] split across that type's ship archetypes by a cost weight (`SHIPS_PRODUCTION_BASE_COST` `DAT_1433e6028`, `NEEDED_NAVAL_FACTORIES_EXPENSIVE_SHIP_BONUS` `DAT_1433e6094`). Does NOT read `role_ratio` | — | MEASURED |
+| `FUN_141c2aa50` | Role need (`_NeededEquipmentByRole`, need object `+0x18`): for each naval role with a chosen design, need = `build_ship`[role's ship type] x `role_ratio`[role] / 100 | — | MEASURED |
+| `FUN_1413946d0` | Need -> needed factories (x unit cost, x (1 + `equipment_production_factor`/100)); per-pool totals | — | MEASURED (code) / DERIVED (cost field) |
+| `FUN_1413a5660` | Shares the factory pools between archetypes AND roles together (asserts `FactoryWeightsByRole`, `NeededFactoriesByRole`); sub-calls `FUN_14139cc40`, `FUN_1413980d0` not read yet | asserts | MEASURED |
+| `FUN_1413a9770` | Credits factories of EXISTING lines to a role only when the line's variant is that role's chosen design | — | MEASURED (code) / DERIVED (meaning) |
+| strategy ids | 0x10 `role_ratio`, 0x16 `equipment_stockpile_surplus_ratio`, 0x18 `equipment_production_factor`, 0x1c `equipment_production_min_factories_archetype`, 0x2c `save_equipment`, 0x5a `railway_gun_divisions_ratio` | table `142a49940` + lexer registrations | MEASURED |
+| unit-type enum | 5 capital_ship, 6 submarine, 7 screen_ship, 8 convoy, 0x13 carrier, 0x21 floating_harbor | `FUN_1406a57f0` tokens | MEASURED |
