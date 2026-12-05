@@ -2,12 +2,14 @@
 """
 check_constants.py - the World Ablaze constants registry checker.
 
-HOI4 `@` constants are FILE-SCOPED. The mod therefore redeclares the same
-constant in several files (with "# must match <file>" comments), mirrors a few
-engine defines (05_defines.lua) and building facts (00_buildings.txt) into
-script constants / global variables, and mirrors script constants into the
-savegame-analysis tables in savegame.py. Every one of those copies drifts
-silently: the game never complains, the behaviour just splits.
+A number shared between script files lives once in common/script_constants/
+(`constant:cat.sub.key`), so it has no copies to check. What remains are the
+copies that system cannot reach: engine defines (05_defines.lua) and building
+facts (00_buildings.txt) mirrored into script, ai_strategy `value =` payloads
+(constant: does not resolve there), generator sources, and `@` mirrors in data
+blocks. Every one of those copies drifts silently: the game never complains,
+the behaviour just splits. (Python tools read common/script_constants/
+directly - savegame.py does - rather than carrying a mirror.)
 
 This script is the single machine-checkable source of truth for those
 contracts. The contracts themselves live in tools/constants_registry.json;

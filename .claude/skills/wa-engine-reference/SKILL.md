@@ -25,18 +25,29 @@ two - go back and re-read, do not pick a side.
 
 ## Paths
 
-| Source | Path |
+This skill writes down no machine path: every machine puts Steam somewhere different.
+
+| Source | Where it is |
 | --- | --- |
-| Game install | `C:\Jeux\steamapps\common\Hearts of Iron IV` |
-| Expert AI 5.0 | `C:\Jeux\steamapps\workshop\content\394360\741805475` |
+| Game install (`<install>` below) | `<steam library>/steamapps/common/Hearts of Iron IV` |
+| Expert AI 5.0 | `<steam library>/steamapps/workshop/content/394360/741805475`, in the same Steam library as the game when it is subscribed |
 | Wiki | `https://hoi4.paradoxwikis.com/Hearts_of_Iron_4_Wiki` (WebFetch) |
 
-Steam libraries move. If a path is gone, locate it with
-`find <drive>:/ -maxdepth 5 -type d -iname "Hearts of Iron IV"` rather than concluding the
-reference is unavailable.
+`python -I .claude/skills/wa-engine-decompile/scripts/hoi4_env.py` prints the install path. It looks
+in three places, in this order:
 
-**Version.** The install reads `1.19.2.0` (`launcher-settings.json`, field `rawVersion`) - the same
-version the analysed campaigns ran. Expert AI 5.0 declares `supported_version="1.19.2.0"`. This
+1. the `HOI4_INSTALL` environment variable;
+2. the user file `~/.hoi4-ghidra.env`;
+3. Steam's `libraryfolders.vdf` (app 394360).
+
+If it finds nothing, ask the user where the game is, or search with
+`find <root> -maxdepth 5 -type d -iname "Hearts of Iron IV"`. Never decide the reference is
+unavailable without doing one of the two.
+
+**Version.** The install reads `1.20.1.0` (`launcher-settings.json`, field `rawVersion`; Steam
+updated it on 2026-11-26) - the version WA campaigns run on since (owner, 2026-12-04). Facts in these
+skills dated before that were measured on 1.19.2 and keep that label; re-check one before relying on
+a line number or a default value. Expert AI 5.0 still declares `supported_version="1.19.2.0"`. This
 repo's `descriptor.mod` still says `1.18.0`; that is stale metadata, not the version campaigns run
 on. Read the install's `launcher-settings.json` rather than trusting either descriptor.
 
@@ -58,6 +69,7 @@ on. Read the install's `launcher-settings.json` rather than trusting either desc
 | How the engine groups a faction's members into theatres | install `common/ai_faction_theaters/_documentation.md` for the FORMAT. The live content is **WA's own** since 2026-08-18 (`common/ai_faction_theaters/`, generated) - vanilla's region lists no longer described WA's re-cut map. |
 | Vanilla AI plan structure | install `common/ai_strategy_plans/`, and Expert AI's for a second reading |
 | Does this token exist AT ALL, when no doc mentions it? | **grep `hoi4.exe` for the literal string** - and put a control string that cannot exist in the same run, or the test proves nothing. This settled `naval_invasion_support_priority` (2026-08-18): absent from both editions of the type doc, present in the binary, used 7x by vanilla `ENG.txt` - a documentation-only audit had called it an invented type. `force_ratio`, checked the same way, really is absent. **"Not in `_documentation.md`" is not evidence a token does not exist.** |
+| What does the engine's compiled code DO in this case (AI internals no doc, define or imgui window explains), and is the misbehaviour ours or the base game's? | skill `wa-engine-decompile`: the Ghidra project of `hoi4.exe`, searched read-only. The owner must agree before anything is installed or analysed. Decompiled code never leaves the machine. |
 
 ## The per-folder documentation layer - the part everyone misses
 
@@ -160,18 +172,18 @@ rebinds **one key**. `05_defines.lua` is a diff, not a state.
 
 | File | Keys it names |
 | --- | --- |
-| install `common/defines/00_defines.lua` (1.19.2.0) | **3230** |
-| WA `common/defines/05_defines.lua` | **854** - 26 % of the table; of `NDefines.NAI` alone, 288 of 946 |
+| install `common/defines/00_defines.lua` (1.20.1.0) | **3246** |
+| WA `common/defines/05_defines.lua` | **903** - 28 % of the table; of `NDefines.NAI` alone, 315 of 947 |
 
 Two readings of that diff are wrong, and both come from opening only WA's file:
 
 - **"WA does not set it, so it is unset / zero / disabled."** It has vanilla's value, and vanilla's
   value is in the install, not in this repo. `NDefines.NAI.AIFC_MAX_NR_FRONTS` is **4**
-  (install `00_defines.lua:3500`) and WA names **none** of the 50 `AIFC_*` keys - the whole AI force
+  (install `00_defines.lua:3517`) and WA names **none** of the 50 `AIFC_*` keys - the whole AI force
   concentration system runs on vanilla numbers.
 - **"I changed WA's value, so the behaviour is now X."** Incomplete until you know what it was.
-  `NDefines.NAI.MAX_DEPLOYED_ARMY_HQS` is `5` (install `00_defines.lua:3423`) and `20`
-  (`05_defines.lua:1040`) - a 4x that neither file states on its own.
+  `NDefines.NAI.MAX_DEPLOYED_ARMY_HQS` is `4` (install `00_defines.lua:3440`; it was `5` on 1.19.2)
+  and `20` (`05_defines.lua:1045`) - a 5x that neither file states on its own.
 
 So a define's live value is `05_defines.lua` when the key is there and the install's `00_defines.lua` when it is not. Grep both before quoting one.
 
@@ -185,7 +197,7 @@ engine version. Its AI surface is large: `EAI_MILITARY_strategies.txt`,
 
 Use it for:
 
-- **Existence proof.** If EAI uses `type = X`, that token works on 1.19.2.
+- **Existence proof.** If EAI uses `type = X`, that token worked on 1.19.2 (EAI's declared version) - re-check on 1.20.1.
 - **Magnitude calibration.** Its values for a given type show the scale the engine responds to -
   something no documentation states and that WA has repeatedly had to guess.
 - **Prior art on decomposition.** How another author split the same problem into files.

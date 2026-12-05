@@ -1142,10 +1142,6 @@ WA_series_g_bonds_trigger = {
 	}
 }
 
-test_jam = {
-    335 = { has_contested_owner = JAP }
-}
-
 # [refineries] The refinery panel and the counter family behind it are PLAYER bookkeeping:
 # open_*_target is a setpoint only a human sets, and manage_* is a controller only a human runs.
 # They are maintained for an AI country only in a -debug launch, where the owner watches one with
@@ -1156,4 +1152,86 @@ WA_REFINERY_panel_is_live = {
 		is_ai = no
 		is_debug = yes
 	}
+}
+
+has_allied_free_trade_zone = {
+	OR = {
+		has_idea = ENG_commonwealth_free_trade_zone
+		has_idea = ENG_allied_free_trade_zone_1
+		has_idea = ENG_allied_free_trade_zone_2
+		has_idea = ENG_allied_free_trade_zone_3
+	}
+}
+
+WA_using_civs_for_contracts = {
+	set_temp_variable = { _civs_cg = num_of_civilian_factories }
+	add_to_temp_variable = { _civs_cg = num_of_military_factories }
+	multiply_temp_variable = { _civs_cg = modifier@consumer_goods_expected_value }
+	round_temp_variable = _civs_cg
+
+	# Copied from effect civilian_factories_trade_percentage, since effects cannot be run in triggers
+	set_temp_variable = { tmp_civ = resource_imported@oil }
+	divide_temp_variable = { tmp_civ = 20 } # 20 oil / civ
+	round_temp_variable = tmp_civ
+	add_to_temp_variable = { _civs_trade_percentage = tmp_civ }
+
+	set_temp_variable = { tmp_civ = resource_imported@aluminium }
+	divide_temp_variable = { tmp_civ = 10 } # 10 alu / civ
+	round_temp_variable = tmp_civ
+	add_to_temp_variable = { _civs_trade_percentage = tmp_civ }
+
+	set_temp_variable = { tmp_civ = resource_imported@rubber }
+	divide_temp_variable = { tmp_civ = 10 } # 10 rubber / civ
+	round_temp_variable = tmp_civ
+	add_to_temp_variable = { _civs_trade_percentage = tmp_civ }
+
+	set_temp_variable = { tmp_civ = resource_imported@tungsten }
+	divide_temp_variable = { tmp_civ = 16 } # 16 tungsten / civ
+	round_temp_variable = tmp_civ
+	add_to_temp_variable = { _civs_trade_percentage = tmp_civ }
+
+	set_temp_variable = { tmp_civ = resource_imported@steel }
+	divide_temp_variable = { tmp_civ = 16 } # 16 steel / civ
+	round_temp_variable = tmp_civ
+	add_to_temp_variable = { _civs_trade_percentage = tmp_civ }
+
+	set_temp_variable = { tmp_civ = resource_imported@chromium }
+	divide_temp_variable = { tmp_civ = 16 } # 16 chromium / civ
+	round_temp_variable = tmp_civ
+	add_to_temp_variable = { _civs_trade_percentage = tmp_civ }
+
+	set_temp_variable = { tmp_civ = resource_imported@coal }
+	divide_temp_variable = { tmp_civ = 100 } # 100 coal / civ
+	round_temp_variable = tmp_civ
+	add_to_temp_variable = { _civs_trade_percentage = tmp_civ }
+
+	set_temp_variable = { tmp_civ = resource_imported@bauxite }
+	divide_temp_variable = { tmp_civ = 32 } # 32 bauxite / civ
+	round_temp_variable = tmp_civ
+	add_to_temp_variable = { _civs_trade_percentage = tmp_civ }
+
+	set_temp_variable = { tmp_civ = resource_imported@iron }
+	divide_temp_variable = { tmp_civ = 25 } # 25 iron / civ
+	round_temp_variable = tmp_civ
+	add_to_temp_variable = { _civs_trade_percentage = tmp_civ }
+
+	divide_temp_variable = { _civs_trade_percentage = num_of_civilian_factories }
+
+	if = {
+		limit = {
+			has_allied_free_trade_zone = yes
+		}
+		multiply_temp_variable = { _civs_trade_percentage = 0.75 }
+	}
+
+	set_temp_variable = { _civs_trade = num_of_civilian_factories }
+	multiply_temp_variable = { _civs_trade = _civs_trade_percentage }
+	round_temp_variable = _civs_trade
+	set_temp_variable = { _civs_contracts = num_of_civilian_factories }
+	subtract_from_temp_variable = { _civs_contracts = _civs_cg }
+	subtract_from_temp_variable = { _civs_contracts = _civs_trade }
+	subtract_from_temp_variable = { _civs_contracts = modifier@civilian_factory_use }
+	subtract_from_temp_variable = { _civs_contracts = num_of_civilian_factories_available_for_projects }
+	check_variable = { _civs_contracts > 2 }
+	# log = "WA_using_civs_for_contracts variables: _civs_contracts = [?_civs_contracts], _civs_trade = [?_civs_trade], _civs_cg = [?_civs_cg], num_of_civilian_factories = [?num_of_civilian_factories], modifier@civilian_factory_use = [?modifier@civilian_factory_use], num_of_civilian_factories_available_for_projects = [?num_of_civilian_factories_available_for_projects]"
 }

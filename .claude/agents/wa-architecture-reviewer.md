@@ -76,7 +76,7 @@ Do not read savegames, and do not open more code than the change itself referenc
 - **Bands are the only priorities.** Every `_project_priority` is one of the Fix 41 band constants
   (1000 rail-war / 500 rail-prewar / 350 air-front / 300 air-basing / 250 strategic / 100 default;
   1100 = rail-war ×1.1 is the ceiling). A new number is a new band: it goes into the table in
-  core.txt, every redeclaration, `savegame.py` `_PC_BANDS`, and the registry.
+  core.txt and `constant:wa_ai_pc.prio.*` (`savegame.py` reads that group itself).
 - **Winner-takes-most.** Allocation walks the priority-sorted queue and funds from the head; a
   band below the head starves unless a lane reserves for it (Fix 41 overtake lane at
   `constant:wa_ai_pc.alloc.aging_lane_weeks`, Fix 78 air lane, Fix 87 second slot at
@@ -88,7 +88,7 @@ Do not read savegames, and do not open more code than the change itself referenc
   building type that must not share a budget set `_project_queue_max_scoped = 1` with a private
   `_project_type_id` (Fix 47; the switch is CLEAR-ON-READ, the type id is not — do not clear it).
   Type ids share one numbering space (13 rail, 14 port, 20 uk_air, 21 theatre_air, 23 islands): a
-  new one is registered and added to `savegame.py` `_PC_TYPE_ID`. Uncapped admission floods
+  new one is declared in `constant:wa_ai_pc.type_id.*` (`savegame.py` reads it). Uncapped admission floods
   (Fix 77 railway sawtooth).
 - **Shared temps are set at every call site or cleared after read.** Any `_project_*` or other
   chain-global temp introduced by the change is either an explicit input at every caller or

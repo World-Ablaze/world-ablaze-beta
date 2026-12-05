@@ -157,3 +157,5 @@ A 09-20 A min_factories floor takes rank, it does not preempt a full factory poo
 - B 09-22 A chassis switch is paced by the factory pool (~a quarter); no need/factor lever shortens it - grep:"moves factories to a new chassis over a quarter"
 - A 09-22 A fill-stepped ladder also needs an adoption term (requirement grown since last step) - grep:"must also require adoption"
 - E 09-22 imgui ai_templates lists all targets; only the arrow and Best lines are readings; log= is buffered - grep:"lists every target of an entry"
+- A 12-04 Regimental battalion_mult applies once per division; put stacking bonuses flat on the company - grep:"does not stack across companies"
+- A 12-04 Unit suppression = 0 does not cancel equipment suppression; keep the stat off equipment - grep:"does not cancel the suppression its equipment carries"

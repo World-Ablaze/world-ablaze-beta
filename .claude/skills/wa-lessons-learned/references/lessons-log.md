@@ -2865,3 +2865,19 @@ process caveats (stale process, and the absence of a load-time hook).
 - **Cause:** MEASURED (owner-run bisection; each variant of the text save differs by one `decision_to_remove` block): the crash needs `USA_provide_emergency_food_SOV` expiring, and it stops if ANY one of the USA's six removal entries is deleted, including one unrelated to Japan. The expiring `remove_effect` does `activate_decision` on a `days_remove` decision, which adds an entry to the list the engine is iterating. ASSUMED (engine): the list reallocates under the loop when it is full. The Japan link was only `USA_execute_war_plan_orange` holding one of the six slots.
 - **Rule:** never re-arm a `days_remove` decision with `activate_decision` inside a `remove_effect`. Fire a hidden event `hours = 1` that does it (`wa_usa_decisions.1`). A crash that stops when a country is annexed does not mean that country's data holds the bug; edit the text save one block at a time and bisect.
 - **Evidence:** WORK.md `decision-remove-reactivation`. Same latent pattern, not changed yet: `GER_atlantik_wall_*` (`common/decisions/GER.txt`, human-player path).
+
+### A regimental support company's `battalion_mult` does not stack across companies
+
+- **Date:** 2026-12-04
+- **Symptom:** regimental garrison companies carrying `battalion_mult = { category = category_all_infantry suppression = 0.03 }` gave +3 % to the division with 1 company and still +3 % with 5 (expected +15 %).
+- **Cause:** MEASURED (owner, division designer, cold exe restart, 2026-12-04): a `battalion_mult` is applied once per division, whatever the number of companies carrying it. An earlier reading in a hot-reloaded session showed the +3 % line twice in the company tooltip; that duplicate was a reload artefact and disappeared after the restart.
+- **Rule:** a bonus that must grow with the number of support companies goes on the company itself as a flat stat (`suppression = X`), never in `battalion_mult`. Read unit stats only after a full exe restart: a hot reload of `common/units/` stacks old and new definitions in the tooltips.
+- **Evidence:** `[garrison-suppression]` header in `common/units/support_military_police.txt` (light_tank / scout_car `_garrison_company_regimental`).
+
+### A sub-unit's `suppression = 0` does not cancel the suppression its equipment carries
+
+- **Date:** 2026-12-04
+- **Symptom:** with the scout car chassis suppression restored and `suppression = 0` on `scout_car_battalion_line`, the line battalion still showed +5.7 suppression; the garrison company (unit value 1.5, 12 scout cars) showed +16.1.
+- **Cause:** MEASURED (owner, division designer, 2026-12-04): the unit value is added to the equipment value, it does not replace it. How the two combine is not a plain sum (16.1 is not 1.5 + 5.7) - ASSUMED a different design or a multiplication, not settled.
+- **Rule:** to keep a stat off one unit while another unit using the same equipment keeps it, put the stat on the sub-units, never on the equipment. A stat on an equipment archetype reaches every sub-unit that needs it.
+- **Evidence:** `[garrison-suppression]` test, scout car chassis in `common/units/equipment/tank_chassis.txt` (suppression kept off the chassis).
