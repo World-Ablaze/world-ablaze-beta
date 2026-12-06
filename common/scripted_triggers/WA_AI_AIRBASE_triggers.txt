@@ -1,0 +1,111 @@
+####################################################################################################
+# [ai-airbase-double] Triggers of the AI air-base doubling - a TEMPORARY workaround for an engine
+# bug that lets a guest air force use only about half of an allied air base. Why, how, and the
+# removal checklist: documentation/WA_AI_AIRBASE_DOUBLING.md. Effects: WA_AI_AIRBASE_effects.txt.
+####################################################################################################
+
+# THIS = state. The areas where the doubling is switched on: Great Britain (no Northern Ireland,
+# Shetland, Isle of Man), Malta, Tunisia, Libya, Algeria - the Mediterranean and home-island bases
+# Allied guest air forces fly from. State ids from history/states; add a state here to extend it.
+WA_AI_AIRBASE_is_doubling_area = {
+	OR = {
+		# Great Britain
+		state = 120	# Scottish Highlands
+		state = 121	# Lothian
+		state = 122	# Wales
+		state = 123	# Cornwall
+		state = 125	# Essex
+		state = 126	# North London
+		state = 127	# Sussex
+		state = 128	# Warwickshire
+		state = 129	# Leicestershire
+		state = 130	# Yorkshire
+		state = 131	# N. England
+		state = 132	# Lancashire
+		state = 133	# Lanark
+		state = 136	# Aberdeenshire
+		state = 338	# Gloucestershire
+		state = 857	# Kent
+		state = 858	# Berkshire
+		state = 859	# Dorset
+		state = 860	# Norfolk
+		state = 961	# South London
+		# Malta
+		state = 116	# Malta
+		# Tunisia
+		state = 458	# Tunisia
+		state = 665	# Gabes
+		state = 1061	# Bizerte
+		# Libya
+		state = 448	# Tripoli
+		state = 449	# Sirte
+		state = 450	# Benghasi
+		state = 451	# Derna
+		state = 661	# Gharyan
+		state = 662	# Al-Gufra
+		state = 663	# Cyrenaica
+		state = 273	# Libyan Desert
+		# Algeria
+		state = 459	# Algiers
+		state = 460	# Constantine
+		state = 513	# Tlemcen
+		state = 514	# Algerian Desert
+		state = 1057	# Batna
+	}
+}
+
+# THIS = state. Doubling is on while an AI Allied country controls the state. Any other controller
+# (a player, or an AI outside the Allies) gets the real levels only - the strip runs at once from
+# on_state_control_changed. DMZ is excluded because air_base is disabled_in_dmz. The global flag
+# WA_AI_AIRBASE_disabled (set by WA_AI_AIRBASE_strip_all) is the off switch.
+WA_AI_AIRBASE_should_double_state = {
+	NOT = { has_global_flag = WA_AI_AIRBASE_disabled }
+	WA_AI_AIRBASE_is_doubling_area = yes
+	is_demilitarized_zone = no
+	CONTROLLER = {
+		is_ai = yes
+		WA_AI_CONFIG_AIRBASE_is_doubling_country = yes
+	}
+}
+
+# THIS = country. Holds any of the hidden 2x air-base cap techs.
+WA_AI_AIRBASE_has_shadow_tech = {
+	OR = {
+		has_tech = WA_AI_AIRBASE_shadow_cap_8
+		has_tech = WA_AI_AIRBASE_shadow_cap_16
+		has_tech = WA_AI_AIRBASE_shadow_cap_24
+		has_tech = WA_AI_AIRBASE_shadow_cap_32
+	}
+}
+
+# THIS = state, temp _ab_cmp_level_ set by the caller. "The REAL air-base level is below N" -
+# the level the AI built, without the free shadow levels. Use it wherever a trigger used
+# `building_level@air_base < N`. WA_AI_AIRBASE_real_level is refreshed by every reconcile (daily
+# sweep, PC completion, capture), so it can lag an engine-built level by at most one day.
+WA_AI_AIRBASE_is_real_level_below = {
+	OR = {
+		AND = {
+			NOT = { check_variable = { WA_AI_AIRBASE_shadow_levels > 0 } }
+			check_variable = { building_level@air_base < _ab_cmp_level_ }
+		}
+		AND = {
+			check_variable = { WA_AI_AIRBASE_shadow_levels > 0 }
+			check_variable = { WA_AI_AIRBASE_real_level < _ab_cmp_level_ }
+		}
+	}
+}
+
+# THIS = state, temp _ab_cmp_level_ set by the caller. "The REAL air-base level equals N" - same
+# contract as WA_AI_AIRBASE_is_real_level_below.
+WA_AI_AIRBASE_is_real_level_equal = {
+	OR = {
+		AND = {
+			NOT = { check_variable = { WA_AI_AIRBASE_shadow_levels > 0 } }
+			check_variable = { building_level@air_base = _ab_cmp_level_ }
+		}
+		AND = {
+			check_variable = { WA_AI_AIRBASE_shadow_levels > 0 }
+			check_variable = { WA_AI_AIRBASE_real_level = _ab_cmp_level_ }
+		}
+	}
+}
