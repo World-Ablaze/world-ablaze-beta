@@ -161,9 +161,11 @@ WA_AI_PC_get_building_cost = {
 	}
 	else_if = { limit = { check_variable = { _project_building_type = 2 } }
 		set_temp_variable = { building_cost_ = constant:wa_ai_pc.cost.air_base }
-		set_temp_variable = { _level_cost = building_level@air_base }
+		# [ai-airbase-double] REAL level: the shadow levels' surcharge is cancelled by a state speed bonus
+		WA_AI_AIRBASE_get_real_level = yes
+		set_temp_variable = { _level_cost = _ab_real_level_ }
 		# mirrors air_base.per_level_extra_cost in 00_buildings.txt
-		multiply_temp_variable = { _level_cost = 300 }
+		multiply_temp_variable = { _level_cost = constant:wa_ai_pc.cost.air_base_per_level }
 		add_to_temp_variable = { building_cost_ = _level_cost }
 	}
 	else_if = { limit = { check_variable = { _project_building_type = 3 } }
@@ -1339,6 +1341,8 @@ WA_AI_PC_add_finished_building_by_id = {
 	}
 	else_if = { limit = { check_variable = { _build_type = 2 } }
 		add_building_construction = { type = air_base level = 1 instant_build = yes }
+		# [ai-airbase-double] double the new level now instead of at the next daily sweep
+		if = { limit = { WA_AI_AIRBASE_is_doubling_area = yes } WA_AI_AIRBASE_reconcile_state = yes }
 	}
 	else_if = { limit = { check_variable = { _build_type = 3 } }
 		add_building_construction = { type = anti_air_building level = 1 instant_build = yes }
@@ -1594,7 +1598,9 @@ WA_AI_PC_start_project = {
 						set_temp_variable = { final_building_level_ = infrastructure_level }
 					}
 					else_if = { limit = { check_variable = { _project_building_type = 2 } }
-						set_temp_variable = { final_building_level_ = building_level@air_base }
+						# [ai-airbase-double] REAL level, or a project to level N closes at N/2 real
+						WA_AI_AIRBASE_get_real_level = yes
+						set_temp_variable = { final_building_level_ = _ab_real_level_ }
 					}
 					else_if = { limit = { check_variable = { _project_building_type = 4 } }
 						set_temp_variable = { final_building_level_ = building_level@radar_station }
