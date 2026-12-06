@@ -46,12 +46,12 @@ same source). It does not remove the bug: above the new ceiling the re-basing go
 | PC completion | `WA_AI_CONSTRUCTION_PRIORITY_core.txt`, `_build_type = 2` | a level priority construction finishes is doubled the same day |
 | Tech cap | `common/technologies/WA_AI_airbase_shadow.txt` | shadow levels count against the tech cap (**ASSUMED**), so a hidden tech gives 2× the real air-base tech (8/16/24/32 for 4/8/12/16); granted to an AI Allied controller by every reconcile, never to a player. **Permanent**: `set_technology = 0` removes nothing (harness runs 2-3), so the system never tries to take it back (owner ruling 2026-12-06) |
 | State cap | `common/buildings/00_buildings.txt` `state_max` 20 → 40 | room for real + shadow. Players are capped by tech at 16, so they never see it |
-| Cost | dynamic modifier `WA_AI_AIRBASE_cost_compensation` (`state_production_speed_air_base_factor`) | the engine prices the next level on the total level (**ASSUMED**); the bonus `(1 + F) × (cost(total) / cost(real) − 1)` cancels the surcharge, F = the controller's air-base and all-buildings speed factors plus the state's all-buildings factor (`modifier@`), 0 when `1 + F ≤ 0` — a flat bonus would cancel ENG's start spirit (−100 % air-base speed) in doubled states only. F skips `state_production_speed_air_base_factor`: the bonus itself lives there, and reading it back would make the bonus feed on itself; the only other writer in these areas is the wasteland state category (−5, `273` Libyan Desert, `514` Algerian Desert), which blocks the build either way (**MEASURED** grep of `common/`) |
+| Cost | priority construction's own ledger (`WA_AI_PC_get_building_cost`) | PC prices the next level on the REAL level and finishes it with `instant_build`, so the shadow levels cost it nothing. **No state speed bonus** (owner ruling 2026-12-06): a state modifier serves every builder in the state, and air bases are `allied_build`, so a human ally building there through the engine queue shared it. The retired modifier `WA_AI_AIRBASE_cost_compensation` is kept only so `WA_AI_AIRBASE_drop_cost_compensation` (every reconcile and strip) removes it from older saves |
 | Priority construction | every PC read of an air-base level | reads the REAL level (`WA_AI_AIRBASE_get_real_level`, `WA_AI_AIRBASE_is_real_level_below/_equal`); PC plans as if the system did not exist |
 
-Only noticeable by a player: AI Allied air bases in those areas show twice the level, with a
-construction-speed modifier on the state. A player who builds in such an AI-controlled state
-(air bases are `allied_build`) gets the doubling and the speed bonus there too — accepted.
+Only noticeable by a player: AI Allied air bases in those areas show twice the level. A player who
+builds in such an AI-controlled state (air bases are `allied_build`) pays the price of the total
+level, like any engine-queue build, and gets no speed bonus.
 
 ### Timing at the real cadences
 
@@ -60,7 +60,6 @@ construction-speed modifier on the state. A player who builds in such an AI-cont
 | Engine (not PC) finishes a real level in a doubled state | level +1, shadow unchanged, `real_level` var 1 low | next daily sweep (day +1, or day +2 if a `days = 1` global flag survives to the next day's first pulse): shadow +1, var exact | — | **DERIVED**; flag expiry timing **ASSUMED** |
 | PC finishes a real level | level +1 and the same effect reconciles: shadow +1, var exact | — | — | **DERIVED** |
 | An eligible country loses its last doubled state | capture on_action strips the state at once | — | it keeps the 2× tech for good (owner-accepted) | **DERIVED** |
-| A speed factor changes (spirit step, law, focus) | engine applies it at once; the bonus still scaled on the old F | next daily sweep: bonus rescaled on the new F | — | **DERIVED**: at most one day of a bonus off by `ΔF × (cost(total)/cost(real) − 1)`, no feedback (F never reads the bonus) |
 | Bombing damages a doubled base | if `building_level` drops (**ASSUMED**, harness test 5): real reads low, clamped at 0; PC may see room for a project | sweep: shadow unchanged (shadow only grows), var low | repair: real back, var exact on the next sweep | **DERIVED** |
 
 ### Known residuals
@@ -72,8 +71,8 @@ construction-speed modifier on the state. A player who builds in such an AI-cont
 | `WA_AI_airbase_priority` (`WA_AI_CONSTRUCTION_triggers.txt`) still tests the total `air_base < 4`; reachable only when the SOV builds in a doubled state next to a German-held one. | **DERIVED** from the trigger |
 | The hidden tech is country-wide and permanent: an Allied AI country that once controlled a doubled state can build any of its states to 2× its tech, for the rest of the game, even after it loses the areas (owner-accepted 2026-12-06, twice). | **DERIVED** |
 | `WA_AI_AIRBASE_real_level` can lag an engine-built level by one day (daily sweep). | **DERIVED** |
-| The compensation is exact only if the engine ADDS country and state speed factors (**ASSUMED**: unproven, since at the 1936 start ENG's 1 + F ≤ 0 makes the bonus 0; check once ENG's spirit is gone), a state air-base factor other than the wasteland one is absent, and F changes no faster than the daily reconcile. | **DERIVED** |
-| F is read on the CONTROLLER. An ally building in the state through the engine queue builds at its own country factors (**ASSUMED**), so its compensation is off by the difference. Priority construction is not affected: it accumulates its own progress on the real-level price and finishes with `instant_build`. | **DERIVED** |
+| Engine-queue builds in a doubled state — the engine's own construction AI, WA's standard queue (`WA_AI_add_AIR`, `WA_AI_CONSTRUCTION_queue_functions.txt:888`, e.g. ENG in Britain) and any human ally — pay the price of the TOTAL level (**ASSUMED**: the engine prices on the total level, §3 row 5), so they build slower there than in an undoubled state of the same real level. Priority construction is not affected. | **DERIVED** |
+| A human ally building in an AI-controlled doubled state still gets the controller's 2× cap (`free_building_slots` answers for the controller, test `.6`) and the shadow capacity for its own wings. No per-builder gate exists in the engine (`00_buildings.txt` has no `allowed` block) — accepted. | **DERIVED** |
 | The real tech caps 4/8/12/16 (`WA_AI_AIRBASE_get_real_tech_cap`) and the hidden techs 8/16/24/32 copy the `enable_building` levels of `common/technologies/industry.txt` by hand; no checker holds them equal. Re-check both if the air-base techs change. | **MEASURED** (all 8 match on 2026-12-06) |
 | `free_building_slots` (PC's slot gate) counts total levels against the CONTROLLER's cap: the USA, own cap 4, gets a free slot on Cornwall at total 4 (harness run 2, test 6), so a guest PC build is not stopped at half its tech. | **DERIVED** |
 | `set_technology = { tech = 0 }` removes nothing: `has_tech` stays true (harness run 2) and the 2× cap stays (run 3, test `.7`: Essex free slot at total 4 = real cap 4, control Derna none; the same Essex row before any grant, run 5: none). A country that once hosted a doubled state keeps its 2× cap for good. | **MEASURED** |
@@ -92,8 +91,7 @@ triggers); every test prints a scope line that must read `1 1 1 1 0`, or the run
 | 7 | Whose tech cap `free_building_slots` uses when the builder is not the controller | `.6`, fired once as the controller and once as an ally (`event wa_test_airbase_double.6 USA`) |
 | 6 | `building_level@air_base` counts damaged levels (or not); shadow levels survive a reconcile under damage | `.5` |
 | 8 | The 2× cap is gone after `set_technology = 0`, even though `has_tech` stays true | settled: it stays (**MEASURED** `.7`, runs 3 and 5). `.7` is now a probe of the permanent cap: Essex free-slot 1 once granted, 0 before |
-| 9 | The compensation reads the other speed factors (`modifier@`) | `.8` at the 1936 start: Essex country-ab −1.00, shadow > 0, comp-mod 1, comp 0.000 (country read **MEASURED** run 5) |
-| 5 | The engine prices the next level on the total level; the bonus cancels it | owner, in the UI: queue an air base in a doubled state and compare its days with an undoubled state of the same real level |
+| 5 | The engine prices the next level on the total level (no bonus any more) | owner, in the UI: queue an air base in a doubled state and compare its days with an undoubled state of the same real level; `.1` must read `comp-mod 0` on every state |
 
 ## 4. Tuning
 
@@ -126,8 +124,6 @@ level-2 base must still be there two days later.
    `events/WA_TEST_airbase_double.txt`,
    `localisation/replace/WA_AI_airbase_l_english.yml`, and this document.
 3. Remove `WA_AI_CONFIG_AIRBASE_is_doubling_country` from `common/scripted_triggers/WA_AI_CONFIG.txt`.
-   Remove the `[ai-airbase-double]` comment and the `state_production_speed_air_base_factor` line
-   from `common/synchronized_dynamic_tokens/tokens.txt`.
 4. `common/buildings/00_buildings.txt`: `air_base` `state_max` back to **20**.
 5. Put back every reader (grep `ai-airbase-double` across `common/`):
    - `WA_AI_CONSTRUCTION_PRIORITY_core.txt`: `_level_cost = building_level@air_base` (cost) and

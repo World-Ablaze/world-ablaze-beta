@@ -16,9 +16,13 @@
 #
 # Bookkeeping, per state:   WA_AI_AIRBASE_shadow_levels  free levels this system placed
 #                           WA_AI_AIRBASE_real_level     building_level@air_base - shadow, as of the last reconcile
-#                           WA_AI_AIRBASE_cost_comp      speed bonus that cancels the shadow levels' price
 # Per country: WA_AI_AIRBASE_shadow_cap_8/16/24/32 hidden techs (2x the real air-base tech cap).
 # They are PERMANENT once granted: set_technology = 0 removes neither has_tech nor the cap.
+#
+# Price: priority construction prices the next level on the REAL level itself (its own ledger, then
+# instant_build). No state speed bonus: a state modifier serves every builder in the state, so a
+# human ally building there through the engine queue would share it (owner ruling). Engine-queue
+# builds, AI or human, pay the price of the total level.
 ####################################################################################################
 
 
@@ -90,6 +94,7 @@ WA_AI_AIRBASE_grant_shadow_tech = {
 # on_state_control_changed. Shadow levels only GROW while the state qualifies: a real level lost to
 # bombing damage must not delete a shadow level (assumed: damage can lower building_level).
 WA_AI_AIRBASE_reconcile_state = {
+	WA_AI_AIRBASE_drop_cost_compensation = yes
 	if = {
 		limit = { WA_AI_AIRBASE_should_double_state = yes }
 
@@ -131,7 +136,6 @@ WA_AI_AIRBASE_reconcile_state = {
 		}
 
 		set_variable = { WA_AI_AIRBASE_real_level = _ab_real_ }
-		WA_AI_AIRBASE_update_cost_compensation = yes
 	}
 	else_if = {
 		limit = { check_variable = { WA_AI_AIRBASE_shadow_levels > 0 } }
@@ -167,64 +171,20 @@ WA_AI_AIRBASE_strip_state = {
 		clear_variable = WA_AI_AIRBASE_shadow_levels
 		clear_variable = WA_AI_AIRBASE_real_level
 	}
-	clear_variable = WA_AI_AIRBASE_cost_comp
+	WA_AI_AIRBASE_drop_cost_compensation = yes
+}
+
+
+# THIS = state. Save migration for the retired speed bonus (any builder shared it, a human ally
+# included). Rides the daily sweep, which reaches every state that ever held it (only listed areas),
+# instead of a console migration. Delete it and WA_AI_AIRBASE_modifiers.txt once no save written
+# with the bonus is in play, or with the system.
+WA_AI_AIRBASE_drop_cost_compensation = {
 	if = {
 		limit = { has_dynamic_modifier = { modifier = WA_AI_AIRBASE_cost_compensation } }
 		remove_dynamic_modifier = { modifier = WA_AI_AIRBASE_cost_compensation }
 	}
-}
-
-
-# THIS = state. Speed bonus cancelling the shadow levels' price (engine prices the TOTAL level):
-# comp = (1 + F) x (cost(total) / cost(real) - 1), 0 when 1 + F <= 0; F = the other speed factors,
-# since the engine adds them (assumed) - a flat bonus would cancel ENG's -100 % start spirit.
-# F skips state_production_speed_air_base_factor: our own bonus lives there (no read-back loop); its
-# other writer in these areas, the wasteland -5, blocks the build either way. Own sum, not
-# WA_AI_PC_get_build_speed: that one reads ROOT and PC's temps.
-WA_AI_AIRBASE_update_cost_compensation = {
-	if = {
-		limit = { check_variable = { WA_AI_AIRBASE_shadow_levels > 0 } }
-		set_temp_variable = { _ab_cost_total_ = building_level@air_base }
-		multiply_temp_variable = { _ab_cost_total_ = constant:wa_ai_pc.cost.air_base_per_level }
-		add_to_temp_variable = { _ab_cost_total_ = constant:wa_ai_pc.cost.air_base }
-		set_temp_variable = { _ab_cost_real_ = WA_AI_AIRBASE_real_level }
-		multiply_temp_variable = { _ab_cost_real_ = constant:wa_ai_pc.cost.air_base_per_level }
-		add_to_temp_variable = { _ab_cost_real_ = constant:wa_ai_pc.cost.air_base }
-		set_temp_variable = { _ab_comp_ = _ab_cost_total_ }
-		divide_temp_variable = { _ab_comp_ = _ab_cost_real_ }
-		subtract_from_temp_variable = { _ab_comp_ = 1 }
-
-		# 1 + F
-		CONTROLLER = {
-			set_temp_variable = { _ab_speed_ = modifier@production_speed_air_base_factor }
-			add_to_temp_variable = { _ab_speed_ = modifier@production_speed_buildings_factor }
-		}
-		add_to_temp_variable = { _ab_speed_ = modifier@state_production_speed_buildings_factor }
-		add_to_temp_variable = { _ab_speed_ = 1 }
-		if = {
-			limit = { check_variable = { _ab_speed_ < 0 } }
-			set_temp_variable = { _ab_speed_ = 0 }
-		}
-		multiply_temp_variable = { _ab_comp_ = _ab_speed_ }
-
-		if = {
-			limit = { NOT = { has_dynamic_modifier = { modifier = WA_AI_AIRBASE_cost_compensation } } }
-			set_variable = { WA_AI_AIRBASE_cost_comp = _ab_comp_ }
-			add_dynamic_modifier = { modifier = WA_AI_AIRBASE_cost_compensation }
-		}
-		else_if = {
-			limit = { NOT = { check_variable = { WA_AI_AIRBASE_cost_comp = _ab_comp_ } } }
-			set_variable = { WA_AI_AIRBASE_cost_comp = _ab_comp_ }
-			force_update_dynamic_modifier = yes
-		}
-	}
-	else = {
-		clear_variable = WA_AI_AIRBASE_cost_comp
-		if = {
-			limit = { has_dynamic_modifier = { modifier = WA_AI_AIRBASE_cost_compensation } }
-			remove_dynamic_modifier = { modifier = WA_AI_AIRBASE_cost_compensation }
-		}
-	}
+	clear_variable = WA_AI_AIRBASE_cost_comp
 }
 
 

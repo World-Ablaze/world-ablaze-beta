@@ -22,7 +22,7 @@ commits, code comments (`# [slug] ...`), console harness, campaign probe. Rules:
 
 ## OPEN
 
-### ai-airbase-double — TESTED (2026-12-06)
+### ai-airbase-double — SHIPPED-UNTESTED (2026-12-06)
 - Owner order 2026-12-06. Intended behaviour: in Great Britain, Malta, Tunisia, Libya and Algeria,
   while an AI Allied country (ENG, USA or their faction) controls the state, every real air-base level
   carries one free shadow level, so Allied guest air forces can use the room the engine bug takes away.
@@ -121,6 +121,42 @@ commits, code comments (`# [slug] ...`), console harness, campaign probe. Rules:
   now prints shadow and comp-mod. Owed: `.8` once more on the next boot (expected as run 5, plus
   shadow > 0 comp-mod 1); additivity of country + state factors once ENG's spirit is gone (doc §2);
   the save-load test of §5 step 1 before the system is ever removed; the campaign verification above.
+- **Campaign `e5274e03` scored 2026-12-06** (cloud, BHU observer, 126 saves 1936.2-1946.7, saves
+  written from 08:33 after `f63edee4ab` 08:25; fingerprint MEASURED: 18 states carry
+  `wa_ai_airbase_shadow_levels` at 1936.3, ENG holds `WA_AI_AIRBASE_shadow_cap_8`, flag
+  `WA_AI_AIRBASE_swept` set, `WA_AI_AIRBASE_disabled` absent). **Criterion MET.**
+  - Doubling (MEASURED, 8 saves 1936.3-1946.7, 37 listed states): every Allied-AI-held state with an
+    air base reads shadow = total/2 exactly from 1942.6 on (28/28, 34/34, 34/34, 34/34, 33/33, 33/33);
+    0 shadow levels under a non-eligible controller; the compensation modifier sits exactly where
+    shadow > 0; strips seen on 458 (FRT leaves the Allies), 1061 (to VIC, later to TUN).
+  - 1940.6 has 3 non-doubled states (128 real 5 shadow 3, 338 real 6 shadow 2, 459 FRN real 8
+    shadow 0): DERIVED, the code's own ceiling min(real, 2 x cap - real) with ENG on cap_8 until
+    1941.10. Side reading: real levels above the real tech cap exist, so the AI builds REAL levels
+    into the doubled cap (DERIVED; capacity still 2 x cap, the extra real levels cost civ IC).
+  - Guest load (MEASURED, `airload`): USA guest planes on GB bases 2 600 (1943.6) -> 4 500 (1944.1)
+    -> 6 507 (1945.1); the 7-save baseline `bfe042fb` (verified pre-change: 0 shadow vars, 0 techs)
+    reads 869-930 at 1944.1 on a similar real GB base (136 vs 143). Confound: USA is the HUMAN
+    player in every baseline save (ASSUMED part of the 5x is AI vs human air management).
+  - Not measurable from monthly saves: the "> 24 h stay" leg. Side effect (MEASURED, 1946.7): one
+    state outside the areas above level 10, USA 629 at 24 via the permanent cap_24 (owner-accepted).
+    FRA also climbed the ladder to cap_32 (1946.5); VIC/FRN/FRT hold cap_8 from FRA's 1938.4 date
+    (ASSUMED copied at tag creation).
+- **Change 2 (owner order 2026-12-06): speed bonus retired.** Symptom (owner screenshot): a human
+  building in an AI ally's doubled state (Leicestershire, +135 % air-base speed) shared the state
+  bonus - a state modifier serves every builder, air bases are `allied_build`. Owner chose "bonus
+  limited to PC projects"; MEASURED in code, PC never used it (prices the REAL level in its own
+  ledger, `WA_AI_CONSTRUCTION_PRIORITY_core.txt:162-170`; finishes with `instant_build`, `:1343`;
+  `WA_AI_PC_get_build_speed`, `:66-148`, reads the builder's country factors and only the state's
+  all-buildings factor), so "PC only" = no bonus at all - this covers the owner's pick because PC
+  never read the modifier (owner to acknowledge). The modifier definition
+  stays only for `WA_AI_AIRBASE_drop_cost_compensation` (save migration, every reconcile/strip);
+  harness test `.8`, its event and the synchronized token are gone. Accepted cost (DERIVED):
+  engine-queue builds in doubled states - the engine AI, WA's standard queue (`WA_AI_add_AIR`,
+  ENG in Britain) and humans - pay the total-level price.
+  Residual: a human ally still gets the controller's 2x cap and the shadow capacity (no per-builder
+  gate in the engine). Harness owed (fresh exe start): unpause 3 days, `.1` - shadow = real as in
+  run 4 and **comp-mod 0** on every state; on an old save that carries the bonus, one day later
+  comp-mod 0.
 
 ### sov-surface-navy — PARKED (2026-11-20)
 - State: code in the working tree on `ai-rework`, not committed; PARKED at creation because OPEN is over its four-subject WIP limit. No harness owed (CONFIG archetype lists, one production trigger, `ai_navy` templates; < 40 lines of `WA_AI_*` triggers, no on_action effect).
@@ -386,6 +422,7 @@ commits, code comments (`# [slug] ...`), console harness, campaign probe. Rules:
   major after its land front stalled, with no posture flapping.
 
 ### phoney-war-no-reich-bombing — SHIPPED-UNTESTED (2026-09-20)
+- **Campaign `e5274e03` scored 2026-12-06** (cloud, 1.20.1): NOT MET (strict), same shape as `73c03fd3`. War GER-POL 1939.9.21.3, GER-ENG/FRA/Commonwealth 1939.9.21.4; France falls 1940.6.30. Five GER states stamped `last_strategic_bombing` 1939.9.22-23 (50, 51, 54, 800, 810 E. Berlin), frozen through 1940.7; no other stamp, no `building_damage_*` anywhere; no Allied wing on ANY mission over 6/7/8 in the 10 saves 1939.10-1940.7 (MEASURED). Attacker not identifiable from monthly saves (DERIVED); ASSUMED an opening-day Allied raid before the ladder arms, rival = a Polish raid (E. Berlin in reach, POL carries recon over 7/8 at 1939.10). The gap is day 1-2 of the war, not the phoney war.
 - **Campaign `73c03fd3` scored 2026-09-23** (cloud, build proven through `cddb2f605d`): NOT MET (strict). War 1939.10.11, France falls 1940.6.30. States 54 Franken + 55 Hessen (region 7) carry `last_strategic_bombing` 1939.10.12 - the day after the declaration - frozen through 1940.7; no other GER state stamped, no `building_damage_*` anywhere (MEASURED, 11 saves). No Allied wing on a strategic-bombing mission over 6/7/8 in 1939.11-1940.6 (ENG/FRA strike bombers over 206 at 1940.5 and region 5 at 1940.6). Ladder-armed leg NOT CHECKABLE from a save. ASSUMED: the day-1 raid precedes the first ai_strategy evaluation; one console read at war start settles it.
 - Owner order 2026-09-20 ("pendant la drôle de guerre, l'aviation alliée ne devrait pas bombarder
   l'Allemagne"). Intended behaviour: while the western Allies face Germany with no bomber arm, no

@@ -2,7 +2,7 @@
 # events/WA_TEST_airbase_double.txt (namespace wa_test_airbase_double); output in game.log, lines
 # starting "WA_TEST_airbase". What each test proves: documentation/WA_AI_AIRBASE_DOUBLING.md.
 
-# THIS = state. One row: total, shadow, real, compensation, verdict, controller and its techs.
+# THIS = state. One row: total, shadow, real, retired-bonus check, verdict, controller and its techs.
 WA_TEST_airbase_double_state_row = {
 	set_temp_variable = { _ab_t_total_ = building_level@air_base }
 	set_temp_variable = { _ab_t_shadow_ = 0 }
@@ -20,11 +20,12 @@ WA_TEST_airbase_double_state_row = {
 		if = { limit = { has_tech = WA_AI_AIRBASE_shadow_cap_24 } set_temp_variable = { _ab_t_shtech_ = 24 } }
 		if = { limit = { has_tech = WA_AI_AIRBASE_shadow_cap_32 } set_temp_variable = { _ab_t_shtech_ = 32 } }
 	}
-	log = "WA_TEST_airbase  [This.GetID] [This.GetName] | controller [This.Controller.GetTag] | total [?_ab_t_total_|.0] shadow [?_ab_t_shadow_|.0] real [?_ab_real_level_|.0] real-var [?WA_AI_AIRBASE_real_level|.0] | should [?_ab_t_should_|.0] | comp-mod [?_ab_t_mod_|.0] comp [?WA_AI_AIRBASE_cost_comp|.3] | tech-cap [?_ab_tech_cap_|.0] shadow-tech [?_ab_t_shtech_|.0]"
+	log = "WA_TEST_airbase  [This.GetID] [This.GetName] | controller [This.Controller.GetTag] | total [?_ab_t_total_|.0] shadow [?_ab_t_shadow_|.0] real [?_ab_real_level_|.0] real-var [?WA_AI_AIRBASE_real_level|.0] | should [?_ab_t_should_|.0] | comp-mod [?_ab_t_mod_|.0] | tech-cap [?_ab_tech_cap_|.0] shadow-tech [?_ab_t_shtech_|.0]"
 }
 
 # Test 1 - REPORT: one row per doubled-area state. Expected on an AI Allied state: shadow = real
-# (up to the caps), comp-mod 1, shadow-tech = 2 x tech-cap. On any other controller: shadow 0.
+# (up to the caps), comp-mod 0 (the speed bonus is retired), shadow-tech = 2 x tech-cap. On any
+# other controller: shadow 0.
 WA_TEST_airbase_double_report = {
 	### Context header printed first, inline. harness-contract: v1
 	log = "WA_TEST_airbase  who   : THIS = [This.GetName]   ROOT = [Root.GetName]   FROM = [From.GetName]"
@@ -256,43 +257,4 @@ WA_TEST_airbase_double_slot_row = {
 		if = { limit = { WA_AI_AIRBASE_has_shadow_tech = yes } set_temp_variable = { _ab_t_shtech_ = 1 } }
 	}
 	log = "WA_TEST_airbase  TEST 7 cap after removal | [This.GetID] [This.GetName] | controller [This.Controller.GetTag] | free-slot [?_ab_t_free_|.0] | total [?_ab_t_total_|.0] | real tech-cap [?_ab_tech_cap_|.0] | has-shadow-tech [?_ab_t_shtech_|.0]"
-}
-
-# TEST 8 - the cost compensation scales with every other air-base speed factor. Prints, for Essex
-# (125, doubled) and the control Derna (451, ITL), the speed factors (the compensation reads all but state-ab, its own token).
-# At the 1936 start ENG holds ENG_the_war_to_end_all_wars (production_speed_air_base_factor -1.0):
-# Essex must show country-ab -1.00, shadow > 0, comp-mod 1 and comp 0.000 (1 + F <= 0). shadow 0 or
-# comp-mod 0 = the state was never doubled, and comp 0.000 then proves nothing.
-# Positive control = Essex country-ab -1.00: a 0 there means modifier@ reads nothing (false zero).
-# Derna is the undoubled comparison (state-ab 0, no comp).
-WA_TEST_airbase_double_speed_factors = {
-	### Context header printed first, inline. harness-contract: v1
-	log = "WA_TEST_airbase  who   : THIS = [This.GetName]   ROOT = [Root.GetName]   FROM = [From.GetName]"
-	set_temp_variable = { _ab_t_e1_ = 0 }
-	set_temp_variable = { _ab_t_e2_ = 0 }
-	set_temp_variable = { _ab_t_e3_ = 0 }
-	set_temp_variable = { _ab_t_e4_ = 0 }
-	set_temp_variable = { _ab_t_e5_ = 0 }
-	if = { limit = { always = yes } set_temp_variable = { _ab_t_e1_ = 1 } }
-	if = { limit = { tag = ROOT } set_temp_variable = { _ab_t_e2_ = 1 } }
-	if = { limit = { tag = THIS } set_temp_variable = { _ab_t_e3_ = 1 } }
-	if = { limit = { ROOT = { always = yes } } set_temp_variable = { _ab_t_e4_ = 1 } }
-	if = { limit = { NOT = { always = yes } } set_temp_variable = { _ab_t_e5_ = 1 } }
-	log = "WA_TEST_airbase  scope : always=[?_ab_t_e1_|.0]  I-am-ROOT=[?_ab_t_e2_|.0]  I-am-THIS=[?_ab_t_e3_|.0]  ROOT-scope-usable=[?_ab_t_e4_|.0]  control-false=[?_ab_t_e5_|.0]"
-	log = "WA_TEST_airbase  STOP if the scope line differs from 1 1 1 1 0. Check scope with event wa_iso.3."
-	125 = { WA_TEST_airbase_double_speed_row = yes }
-	451 = { WA_TEST_airbase_double_speed_row = yes }
-}
-
-# One TEST 8 row. THIS = state.
-WA_TEST_airbase_double_speed_row = {
-	CONTROLLER = {
-		set_temp_variable = { _ab_t_cab_ = modifier@production_speed_air_base_factor }
-		set_temp_variable = { _ab_t_cbd_ = modifier@production_speed_buildings_factor }
-	}
-	set_temp_variable = { _ab_t_sab_ = modifier@state_production_speed_air_base_factor }
-	set_temp_variable = { _ab_t_sbd_ = modifier@state_production_speed_buildings_factor }
-	set_temp_variable = { _ab_t_mod_ = 0 }
-	if = { limit = { has_dynamic_modifier = { modifier = WA_AI_AIRBASE_cost_compensation } } set_temp_variable = { _ab_t_mod_ = 1 } }
-	log = "WA_TEST_airbase  TEST 8 speed factors | [This.GetID] [This.GetName] | controller [This.Controller.GetTag] | country-ab [?_ab_t_cab_|.2] country-bld [?_ab_t_cbd_|.2] | state-ab [?_ab_t_sab_|.3] state-bld [?_ab_t_sbd_|.2] | shadow [?WA_AI_AIRBASE_shadow_levels|.0] comp-mod [?_ab_t_mod_|.0] comp [?WA_AI_AIRBASE_cost_comp|.3]"
 }
