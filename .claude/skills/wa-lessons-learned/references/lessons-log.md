@@ -2881,3 +2881,11 @@ process caveats (stale process, and the absence of a load-time hook).
 - **Cause:** MEASURED (owner, division designer, 2026-12-04): the unit value is added to the equipment value, it does not replace it. How the two combine is not a plain sum (16.1 is not 1.5 + 5.7) - ASSUMED a different design or a multiplication, not settled.
 - **Rule:** to keep a stat off one unit while another unit using the same equipment keeps it, put the stat on the sub-units, never on the equipment. A stat on an equipment archetype reaches every sub-unit that needs it.
 - **Evidence:** `[garrison-suppression]` test, scout car chassis in `common/units/equipment/tank_chassis.txt` (suppression kept off the chassis).
+
+### `set_technology = { tech = 0 }` removes nothing - a granted tech is permanent
+
+- **Date:** 2026-12-06
+- **Symptom:** the hidden 2x air-base cap techs of `[ai-airbase-double]` stayed after `set_technology = { WA_AI_AIRBASE_shadow_cap_8 = 0 }`: `has_tech` still true in the same effect and two days later.
+- **Cause:** MEASURED (owner console harness, runs 2, 3, 5): the `enable_building` effect survives too - Essex (ENG, total 4 = real tech cap 4) has a free air-base slot after removal, none before the grant; control Derna (ITL) none. Vanilla uses the same `= 0` swap (`jungle_training_tech` / `desert_training_tech`, `common/decisions/AST.txt`), so that swap is likely a no-op as well (ASSUMED).
+- **Rule:** treat any tech granted by script as permanent. A temporary capability goes in an idea, a dynamic modifier or a flag-gated trigger, never in a tech. A test of removal reads the EFFECT (slots, stats), not `has_tech` alone.
+- **Evidence:** WORK.md `ai-airbase-double` runs 2-5; `documentation/WA_AI_AIRBASE_DOUBLING.md` §2 residuals.
