@@ -22,6 +22,142 @@ commits, code comments (`# [slug] ...`), console harness, campaign probe. Rules:
 
 ## OPEN
 
+### ai-airbase-double — SHIPPED-UNTESTED (2026-12-06)
+- Owner order 2026-12-06. Intended behaviour: in Great Britain, Malta, Tunisia, Libya and Algeria,
+  while an AI Allied country (ENG, USA or their faction) controls the state, every real air-base level
+  carries one free shadow level, so Allied guest air forces can use the room the engine bug takes away.
+  Players never get shadow levels; a capture by a player or a non-Allied country strips them at once.
+- Symptom, MEASURED (thread "HOI4 AI Idle US Air Squadrons", decompiled `hoi4.exe 1.20.1.0` + 7 saves
+  1944.1): on an allied base the engine subtracts a guest wing twice, so a guest holds about half the
+  free room; 35 % of guest wings above that left within 24 h (7 % below, 0 % on own bases).
+- TEMPORARY: remove when Paradox fixes the engine - checklist in `documentation/WA_AI_AIRBASE_DOUBLING.md` §5.
+- Change: new system `WA_AI_AIRBASE_*` (effects, triggers, on_actions, 4 hidden 2x-cap techs, state
+  cost-compensation modifier, script constants); `00_buildings.txt` air-base `state_max` 20 -> 40;
+  every priority-construction read of an air-base level now reads the REAL level.
+- Regression risk, DERIVED: priority construction plans on real levels, so its targets are unchanged;
+  the hidden tech is country-wide and permanent once granted, so an eligible country can build 2x
+  its tech outside the doubled areas, even after losing them (owner-accepted); a player building in an AI Allied state of those areas gets the doubling too.
+- Harness owed (owner console): `event wa_test_airbase_double.1` (report), `.2` (reconcile Essex:
+  immediate read + caps), `.3` (instant_build vs tech cap, tech removal), `.4` (strip Essex), `.5`
+  (damage read), `.6` (guest-builder slots, as ENG then as USA); cost check in the UI (doc §3 row 5). Fresh game start, scope line `1 1 1 1 0`.
+- Verification (campaign): savegame state variables `WA_AI_AIRBASE_shadow_levels` = real level on the
+  AI-held states of those areas; no shadow levels on a player- or Axis-held one; game.log carries no
+  "engine refused" line; Allied guest wings on British / North-African bases above the old half-room
+  ceiling stay more than 24 h.
+- Closed when: the harness output pasted here matches the doc §3 expectations, and one campaign
+  shows the doubled bases holding more Allied guest planes than the 7-save baseline.
+- **Harness run 1 (owner, 2026-12-06, fresh 1936 game, never unpaused, scope `1 1 1 1 0` on every test):**
+  ```
+  TEST 2  125 Essex | total 4 shadow 0 real 4            -> total 8 shadow 4 real 4 real-var 4 | comp-mod 1 comp 0.705 | tech-cap 4 shadow-tech 8
+  TEST 3  set_technology = 0 removed the shadow tech: 0 (expected 1)
+  TEST 3  tech cap 4 | level before 8 at-cap 8 after-one-more 9
+  TEST 4  strip: total 8 shadow 4 -> total 4 shadow 0 real-var 0 comp-mod 0
+  TEST 5  damage_building 2 on Essex: total 4 -> 4 (unchanged); reconcile -> total 8 shadow 4
+  TEST 6  ROOT ENG free-slot 0 | total 8 real 4 | controller-cap 4 root-cap 4 ; ROOT USA: identical
+  ```
+  Read: reconcile, immediate read, strip and compensation value (2900/1700 − 1 = 0.706) work
+  (MEASURED). `instant_build` ignores the tech cap (9 > 8, MEASURED). `building_level` does not drop
+  under `damage_building` (MEASURED). Tech removal NOT confirmed: `has_tech` still true in the same
+  effect - deferred or failed, unknown. Test 1 showed shadow 0 everywhere because the game never
+  ran a day (daily sweep untested). Test 6 inconclusive (both caps 4, state at cap) - moved to
+  Cornwall. Run 2 owed: unpause 3 days, `.1`, `.6` + `.6 USA`, then `.9` and `.1` again (tech column 0?).
+- **Harness run 2 (owner, 2026-12-06, same session unpaused to 1936.01.07, scope `1 1 1 1 0` on every test):**
+  ```
+  TEST 1 @01.07  every ENG area state: shadow = real (Malta 1/1, Cornwall 2/2, Essex 4/4, Lothian 3/3 ...),
+                 comp 0.375 / 0.545 / 0.642 / 0.705 for real 1/2/3/4, shadow-tech 8;
+                 ITL / FRT / FRN / FRA states: should 0, shadow 0, shadow-tech 0
+  TEST 6  Cornwall total 4 real 2 | ROOT ENG free-slot 1 | ROOT USA free-slot 1 | controller-cap 4 root-cap 4
+  .9      strip_all done @01.07
+  TEST 1 @01.09  every state shadow 0, should 0, comp-mod 0 ; every ENG state still shadow-tech 8
+  ```
+  Read: the daily sweep doubles every Allied AI state and leaves every other controller alone
+  (MEASURED); the compensation matches `cost(total)/cost(real) − 1` at every level (MEASURED); a
+  guest builder (USA) gets a free slot at total 4 although its own cap is 4, so the controller's
+  doubled cap governs a guest (DERIVED from test 6). strip_all and the off switch work (MEASURED).
+  **`set_technology = { tech = 0 }` does not clear `has_tech`, even two days later (MEASURED)** - the
+  vanilla jungle/desert swap (`common/decisions/AST.txt`) uses the same pattern. Whether the 2x CAP
+  also survives is unknown: test `.7` (Essex vs control Derna, free slot at total 4 = real cap 4) owed.
+- **Harness run 3 (owner, 2026-12-06, new 1936 game played as GER, `.9` at 01.04, `.7` at 01.06, scope `1 1 1 1 0`):**
+  ```
+  TEST 7  125 Essex | controller ENG | free-slot 1 | total 4 | real tech-cap 4 | has-shadow-tech 1
+  TEST 7  451 Derna | controller ITL | free-slot 0 | total 4 | real tech-cap 4 | has-shadow-tech 0
+  ```
+  Read: the control reads 0, Essex reads 1 at the same total and real cap (MEASURED), so ENG keeps
+  a cap above 4 two days after removal: the hidden tech's 2x cap is permanent once granted
+  (DERIVED; no pre-grant ENG row on Essex, the only known source above 4 is the hidden tech).
+  Owner ruling 2026-12-06: accept the permanent 2x cap. The removal code (daily country cleanup,
+  every `set_technology = 0`, the 3-day flag) is deleted; `.9` strips levels only. Run 4 owed
+  (fresh exe start): unpause 3 days, `.1` - same table as run 2, `shadow-tech` 8 on ENG states.
+- **Harness run 4 (owner, 2026-12-06, fresh exe start, new 1936 game, `.1` at 1936.01.06, scope
+  `1 1 1 1 0`):** row for row identical to run 2's 01.07 table (every ENG state shadow = real, comp
+  0.375 / 0.545 / 0.642 / 0.705, shadow-tech 8; ITL / FRT / FRN / FRA untouched) (MEASURED).
+  error.log: no line from any `WA_AI_AIRBASE` file; one harmless `Spawned event without any allowed
+  options` for the hidden harness event `.1`.
+- Owner report 2026-12-06: ENG has -100 % construction speed at the start. **MEASURED** source:
+  `ENG_the_war_to_end_all_wars` (`common/ideas/uk.txt`, `production_speed_air_base_factor = -1.0`,
+  later -0.75 / -0.5). **DERIVED**: the flat compensation (+0.705 on Essex) added to it gave doubled
+  states +0.705 speed where every other ENG state has 0 - it cancelled the spirit. Fixed: comp =
+  (1 + F) x (cost(total)/cost(real) - 1), F read with `modifier@` (controller + state). Run 5 owed
+  (fresh exe start, new game): unpause 3 days, `.8` - Essex country-ab -1.00 and comp 0.000; `.1`
+  comp 0.000 on every ENG state. Then the UI cost check (doc §3 row 5) once the spirit is gone
+  (or after `remove_ideas = ENG_the_war_to_end_all_wars` on ENG).
+- **Harness run 5 (owner, 2026-12-06, fresh exe start, scope `1 1 1 1 0`):**
+  ```
+  TEST 7 @01.01 (pre-grant)  125 Essex | ENG | free-slot 0 | total 4 | real tech-cap 4 | has-shadow-tech 0
+  TEST 8 @01.06  125 Essex | ENG | country-ab -1.00 country-bld -0.10 | state-ab 0.000 state-bld 0.00 | comp 0.000
+  TEST 8 @01.06  451 Derna | ITL | country-ab  0.00 country-bld  0.15 | state-ab 0.000 state-bld 0.00 | comp 0.000
+  TEST 1 @01.06  every ENG state shadow = real as in run 4, comp 0.000 everywhere
+  ```
+  Read: `modifier@` reads the spirit (-1.00, positive control) and 1 + F = -0.10 gives comp 0, so a
+  doubled state no longer escapes the spirit (MEASURED). The pre-grant Essex row (free-slot 0) is
+  the control run 3 lacked: run 3's free slot comes from the hidden tech (now MEASURED). error.log:
+  `Token state_production_speed_air_base_factor is a dynamic token ... OOS` (new with `modifier@`) -
+  fixed by adding it to `common/synchronized_dynamic_tokens/tokens.txt`; the next boot must not log it.
+  Clean boot after the token fix (owner, 2026-12-06 08:14): error.log carries no `dynamic token`
+  line and no line from any `WA_AI_AIRBASE` file (MEASURED). Console harness complete -> TESTED.
+- Review (architecture + lessons, 2026-12-06): F no longer reads `state_production_speed_air_base_factor`
+  (our own bonus lives there: reading it back made the bonus feed on itself if `modifier@` lags);
+  the only other writer in the areas is the wasteland -5, which blocks the build either way. Test 8
+  now prints shadow and comp-mod. Owed: `.8` once more on the next boot (expected as run 5, plus
+  shadow > 0 comp-mod 1); additivity of country + state factors once ENG's spirit is gone (doc §2);
+  the save-load test of §5 step 1 before the system is ever removed; the campaign verification above.
+- **Campaign `e5274e03` scored 2026-12-06** (cloud, BHU observer, 126 saves 1936.2-1946.7, saves
+  written from 08:33 after `f63edee4ab` 08:25; fingerprint MEASURED: 18 states carry
+  `wa_ai_airbase_shadow_levels` at 1936.3, ENG holds `WA_AI_AIRBASE_shadow_cap_8`, flag
+  `WA_AI_AIRBASE_swept` set, `WA_AI_AIRBASE_disabled` absent). **Criterion MET.**
+  - Doubling (MEASURED, 8 saves 1936.3-1946.7, 37 listed states): every Allied-AI-held state with an
+    air base reads shadow = total/2 exactly from 1942.6 on (28/28, 34/34, 34/34, 34/34, 33/33, 33/33);
+    0 shadow levels under a non-eligible controller; the compensation modifier sits exactly where
+    shadow > 0; strips seen on 458 (FRT leaves the Allies), 1061 (to VIC, later to TUN).
+  - 1940.6 has 3 non-doubled states (128 real 5 shadow 3, 338 real 6 shadow 2, 459 FRN real 8
+    shadow 0): DERIVED, the code's own ceiling min(real, 2 x cap - real) with ENG on cap_8 until
+    1941.10. Side reading: real levels above the real tech cap exist, so the AI builds REAL levels
+    into the doubled cap (DERIVED; capacity still 2 x cap, the extra real levels cost civ IC).
+  - Guest load (MEASURED, `airload`): USA guest planes on GB bases 2 600 (1943.6) -> 4 500 (1944.1)
+    -> 6 507 (1945.1); the 7-save baseline `bfe042fb` (verified pre-change: 0 shadow vars, 0 techs)
+    reads 869-930 at 1944.1 on a similar real GB base (136 vs 143). Confound: USA is the HUMAN
+    player in every baseline save (ASSUMED part of the 5x is AI vs human air management).
+  - Not measurable from monthly saves: the "> 24 h stay" leg. Side effect (MEASURED, 1946.7): one
+    state outside the areas above level 10, USA 629 at 24 via the permanent cap_24 (owner-accepted).
+    FRA also climbed the ladder to cap_32 (1946.5); VIC/FRN/FRT hold cap_8 from FRA's 1938.4 date
+    (ASSUMED copied at tag creation).
+- **Change 2 (owner order 2026-12-06): speed bonus retired.** Symptom (owner screenshot): a human
+  building in an AI ally's doubled state (Leicestershire, +135 % air-base speed) shared the state
+  bonus - a state modifier serves every builder, air bases are `allied_build`. Owner chose "bonus
+  limited to PC projects"; MEASURED in code, PC never used it (prices the REAL level in its own
+  ledger, `WA_AI_CONSTRUCTION_PRIORITY_core.txt:162-170`; finishes with `instant_build`, `:1343`;
+  `WA_AI_PC_get_build_speed`, `:66-148`, reads the builder's country factors and only the state's
+  all-buildings factor), so "PC only" = no bonus at all - this covers the owner's pick because PC
+  never read the modifier (owner to acknowledge). The modifier definition
+  stays only for `WA_AI_AIRBASE_drop_cost_compensation` (save migration, every reconcile/strip);
+  harness test `.8`, its event and the synchronized token are gone. Accepted cost (DERIVED):
+  engine-queue builds in doubled states - the engine AI, WA's standard queue (`WA_AI_add_AIR`,
+  ENG in Britain) and humans - pay the total-level price.
+  Residual: a human ally still gets the controller's 2x cap and the shadow capacity (no per-builder
+  gate in the engine). Harness owed (fresh exe start): unpause 3 days, `.1` - shadow = real as in
+  run 4 and **comp-mod 0** on every state; on an old save that carries the bonus, one day later
+  comp-mod 0.
+
 ### sov-surface-navy — PARKED (2026-11-20)
 - State: code in the working tree on `ai-rework`, not committed; PARKED at creation because OPEN is over its four-subject WIP limit. No harness owed (CONFIG archetype lists, one production trigger, `ai_navy` templates; < 40 lines of `WA_AI_*` triggers, no on_action effect).
 - Owner report 2026-11-20: "le SOV ne défend pas la mer noire avec sa flotte". Owner orders: "faire un build normal de surface, et adapter la taille des flottes SOV pour permettre un meilleur dispatch des navires"; SOV tag allowed in `ai_navy` files; submarine share 25; capital ships left to the default gate.
@@ -286,6 +422,7 @@ commits, code comments (`# [slug] ...`), console harness, campaign probe. Rules:
   major after its land front stalled, with no posture flapping.
 
 ### phoney-war-no-reich-bombing — SHIPPED-UNTESTED (2026-09-20)
+- **Campaign `e5274e03` scored 2026-12-06** (cloud, 1.20.1): NOT MET (strict), same shape as `73c03fd3`. War GER-POL 1939.9.21.3, GER-ENG/FRA/Commonwealth 1939.9.21.4; France falls 1940.6.30. Five GER states stamped `last_strategic_bombing` 1939.9.22-23 (50, 51, 54, 800, 810 E. Berlin), frozen through 1940.7; no other stamp, no `building_damage_*` anywhere; no Allied wing on ANY mission over 6/7/8 in the 10 saves 1939.10-1940.7 (MEASURED). Attacker not identifiable from monthly saves (DERIVED); ASSUMED an opening-day Allied raid before the ladder arms, rival = a Polish raid (E. Berlin in reach, POL carries recon over 7/8 at 1939.10). The gap is day 1-2 of the war, not the phoney war.
 - **Campaign `73c03fd3` scored 2026-09-23** (cloud, build proven through `cddb2f605d`): NOT MET (strict). War 1939.10.11, France falls 1940.6.30. States 54 Franken + 55 Hessen (region 7) carry `last_strategic_bombing` 1939.10.12 - the day after the declaration - frozen through 1940.7; no other GER state stamped, no `building_damage_*` anywhere (MEASURED, 11 saves). No Allied wing on a strategic-bombing mission over 6/7/8 in 1939.11-1940.6 (ENG/FRA strike bombers over 206 at 1940.5 and region 5 at 1940.6). Ladder-armed leg NOT CHECKABLE from a save. ASSUMED: the day-1 raid precedes the first ai_strategy evaluation; one console read at war start settles it.
 - Owner order 2026-09-20 ("pendant la drôle de guerre, l'aviation alliée ne devrait pas bombarder
   l'Allemagne"). Intended behaviour: while the western Allies face Germany with no bomber arm, no

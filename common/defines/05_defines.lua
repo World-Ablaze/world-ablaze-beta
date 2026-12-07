@@ -181,7 +181,7 @@ NDefines.NBuildings.SUPPLY_ROUTE_RESOURCE_BONUS = 0.1  								-- multiplicative
 NDefines.NBuildings.MAX_BUILDING_LEVELS = 55  										-- Max levels a building can have.
 
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- Production
-NDefines.NProduction.MAX_MIL_FACTORIES_PER_LINE = 50 --test
+NDefines.NProduction.MAX_MIL_FACTORIES_PER_LINE = 75 --test
 
 NDefines.NProduction.RESOURCE_TO_ENERGY_COEFFICIENT = 1.0							-- How much energy per coal produces
 NDefines.NProduction.BASE_ENERGY_COST = 1.0											-- How much energy per factory consumes
@@ -1234,7 +1234,7 @@ NDefines.NAI.NAVAL_MISSION_MINES_PLANTING_NEAR_OWNED = 100000
 NDefines.NAI.NAVAL_MISSION_MINES_SWEEPING_NEAR_OWNED = 100000	 					-- How likely the AI will do the sweeping missions. The value is scaled by the amount of mines to sweep.
 
 ------------------------------------------------- AIR
-
+NDefines.NAI.AI_AIR_MISSION_COVERAGE_TO_STAY_PUT = 0.1					-- AI will not rebase air wings on missions if their new mission target exceeds this percentage of region coverage
 NDefines.NAI.RAIDS_MIN_SUCCESS_FOR_LAUNCH = 0.3                  	 				-- The AI will not launch a raid if the chance of success is lower than this. Can be overridden per raid type via `ai_min_success_chance`.
 NDefines.NAI.RAIDS_AVOID_SAME_TARGET_DURATION_DAYS = 90           					-- After a raid is finished/canceled, AI is less likely to raid the same target for this time.
 
@@ -1300,9 +1300,9 @@ NDefines.NAI.NAVAL_COMBAT_TRANSFER_AIR_IMPORTANCE = 500.0							-- Naval combat 
 
 NDefines.NAI.STR_BOMB_AIR_SUPERIORITY_IMPORTANCE = 0.10								-- Strategic importance of air superiority ( amount of enemy planes in area )
 
-NDefines.NAI.STR_BOMB_MIN_ENEMY_FIGHTERS_IN_AREA = 2800								-- If amount of enemy fighters is higher than this mission won't perform
-NDefines.NAI.STR_BOMB_FIGHTERS_PER_PLANE = 1.5									-- Amount of air superiority planes requested per enemy plane
-NDefines.NAI.STR_BOMB_MIN_EXCORT_PLANES = 500										-- Min amount of planes requested to excort operations
+NDefines.NAI.STR_BOMB_MIN_ENEMY_FIGHTERS_IN_AREA = 3000							    -- If amount of enemy fighters is higher than this mission won't perform
+NDefines.NAI.STR_BOMB_FIGHTERS_PER_PLANE = 1.5									    -- Amount of air superiority planes requested per enemy plane
+NDefines.NAI.STR_BOMB_MIN_EXCORT_PLANES = 2000									    -- Min amount of planes requested to excort operations
 NDefines.NAI.RECON_PLANES_NAVAL = 500                           					-- scale on recon for naval areas
 NDefines.NAI.RECON_PLANES_LAND_COMBAT = 25                   	 					-- scale on recon for land combat areas
 NDefines.NAI.RECON_PLANES_STRATEGIC = 50                     	 					-- scale on recon for strategic areas
