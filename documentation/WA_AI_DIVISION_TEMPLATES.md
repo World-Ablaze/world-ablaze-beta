@@ -26,6 +26,14 @@ The current flow is:
 9. Template triggers decide whether a template can be selected after unlocks exist.
 10. Production triggers and `role_ratio` strategies decide whether the AI builds enough equipment and enough divisions for the selected roles.
 
+### Italian infantry design admission
+
+`[italian-infantry-focuses]` requires AI Italy to complete both Infantry Modernization
+and Artillery Modernization before its infantry target is selected, including after the
+normal wartime or 1941 admission deadline. Marines and suppression retain their existing
+admission. This strict focus requirement also applies if Italy changes focus trees; an
+unavailable focus leaves infantry designs blocked. Existing saves are not migrated.
+
 ### Italian light infantry retirement
 
 `[italian-light-infantry-retirement]` is an Italy-AI-only monthly cleanup from the first
