@@ -729,6 +729,10 @@ WA_AI_TEMPLATES_calculate_templates = {
 			WA_AI_TEMPLATES_ensure_correct_spirits = yes
 			# Still block templates this tick (spirits will be ready next check)
 			WA_AI_TEMPLATES_block_all_templates = yes
+			if = {
+				limit = { WA_AI_TEMPLATES_should_use_infantry_without_at = yes }
+				WA_AI_TEMPLATES_calculate_infantry_template = yes
+			}
 			# [historical-tank-park] Preserve SOV's exact starting corps target during the
 			# one-tick doctrine-spirit setup block; it must be trainable from game start.
 			if = {
@@ -907,8 +911,16 @@ WA_AI_TEMPLATES_calculate_all_templates = {
 		WA_AI_TEMPLATES_calculate_light_support_armor_template = yes
 	}
 	if = {
-		limit = { WA_AI_TEMPLATES_can_design_infantry = yes }
+		limit = { WA_AI_TEMPLATES_can_design_line_infantry = yes }
 		WA_AI_TEMPLATES_calculate_infantry_template = yes
+	}
+	else_if = {
+		# The window ended before normal infantry design opened. Retire its startup target.
+		limit = { has_country_flag = { flag = WA_INFANTRY_TEMPLATE value = 1007 } }
+		clr_country_flag = { flag = WA_INFANTRY_TEMPLATE }
+	}
+	if = {
+		limit = { WA_AI_TEMPLATES_can_design_infantry = yes }
 		WA_AI_TEMPLATES_calculate_marines_template = yes
 	}
 	if = {
@@ -941,6 +953,15 @@ WA_AI_TEMPLATES_calculate_infantry_template = {
 	set_temp_variable = { _template_type_code = 1 }
 	set_temp_variable = { _template_value = 0 }
 	set_temp_variable = { _template_claimed = 0 }
+	# [jap-infantry-at] The configured no-AT window takes priority over the ordinary infantry designs.
+	if = {
+		limit = {
+			check_variable = { _template_claimed = 0 }
+			WA_AI_TEMPLATES_should_use_infantry_without_at = yes
+		}
+		set_temp_variable = { _template_value = 1007 }
+		set_temp_variable = { _template_claimed = 1 }
+	}
 	if = {
 		limit = {
 			check_variable = { _template_claimed = 0 }
@@ -1084,6 +1105,15 @@ WA_AI_TEMPLATES_calculate_marines_template = {
 	set_temp_variable = { _template_type_code = 9 }
 	set_temp_variable = { _template_value = 0 }
 	set_temp_variable = { _template_claimed = 0 }
+	# [snlf-marines] Claim the marine role before the amphibious and generic designs.
+	if = {
+		limit = {
+			check_variable = { _template_claimed = 0 }
+			WA_AI_TEMPLATES_should_use_snlf = yes
+		}
+		set_temp_variable = { _template_value = 10006 }
+		set_temp_variable = { _template_claimed = 1 }
+	}
 	if = {
 		limit = {
 			check_variable = { _template_claimed = 0 }

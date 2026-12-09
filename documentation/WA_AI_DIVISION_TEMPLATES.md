@@ -93,6 +93,18 @@ an axis is added.
 | Rangers | `13000-13999` | `WA_RANGERS_TEMPLATE` | `12` |
 | Suppression | `14000-14999` | `WA_SUPPRESSION_TEMPLATE` | `13` |
 
+`WA_AI_CONFIG_DIVISIONS_use_infantry_without_at` selects line infantry target `1007`
+(11 heavy infantry, four artillery, three regimental pack artillery and the divisional support
+of `1004`). The config currently applies to Japan from startup through 1939, including during
+army spirit setup. On expiry the calculator resumes normal infantry selection. If ordinary
+infantry design is still closed, it clears the expired target.
+
+Japan's SNLF target (`10006`) takes priority over every other marine design when
+`WA_AI_CONFIG_should_use_snlf` and normal marine eligibility both hold. It uses the division
+creator's nine heavy infantry, three pack artillery and two anti-tank line battalions, with one
+SNLF battalion in divisional support. Japan starts with Pre-Assault Bombardment, which reduces
+each line pack artillery battalion from three width to two, bringing the design from 33 to 30.
+
 The garrison family (`9000-9999`, type code `8`) was removed on 2026-08-19 together with the
 `role = garrison` entry, its `role_ratio` share and its flag. Both range and code are free.
 See the header of `common/ai_templates/WA_AI_TEMPLATES_garrison.txt` before reusing either.

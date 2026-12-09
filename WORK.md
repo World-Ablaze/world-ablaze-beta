@@ -5098,6 +5098,32 @@ power capitulates.
 
 ## PARKED
 
+### jap-nsb-starting-army — PARKED (2026-12-10)
+- Owner request. Japan's AI starts No Step Back with motorized recon in every template
+  that used light-tank recon and without the Sensha mixed brigade or its two divisions.
+- Verification: Inspect fresh AI and player Japan starts with No Step Back. Compare
+  starting regiments, recon companies and deployed units against their respective OOBs.
+- Closed when the AI starts with the modified army and a player starts with the original army.
+
+### jap-infantry-at — PARKED (2026-12-10)
+- Owner request. The config selects infantry target 1007 for Japan through 1939. At expiry,
+  normal infantry selection resumes. Awaiting the owner-run console check.
+- Verification: In observer mode run `event wa_test_tmpl.1 JAP` at startup, in December 1939
+  and after the January 1940 calculation. Expect 1007 in both pre-1940 reports, then the
+  ordinary infantry target for Japan's current conditions (zero if design is still closed).
+- Closed when those selections are observed and the pre-1940 design has 11 heavy infantry,
+  four artillery and no anti-tank.
+
+### snlf-marines — PARKED (2026-12-09)
+- Owner request. Give Japan the SNLF target whenever it qualifies for marine designs.
+- Console: `event wa_test_tmpl.2 JAP` in observer mode. After recalculation, an admitted,
+  marine-eligible Japan must log `eligible=1 target_set=1 snlf_selected=1`. An ineligible
+  Japan must show three zeros. An eligible non-SNLF country must show `1 1 0`.
+- Closed when the console and campaign checks below pass. Awaiting an owner-run game test.
+- Verification: In a campaign, inspect Japan's completed marine design for 30 width with
+  Pre-Assault Bombardment, the 9/3/2 line, three companies of each regimental type and
+  one divisional SNLF battalion. Check all six regimental companies on an upgraded division.
+
 ### sov-finland-prewar-staging — PARKED (2026-09-25)
 - Parked pending an owner-run in-game check; the code is present in the working tree. `WORK.md` already exceeds its four-subject OPEN limit before this request.
 - Owner request: issue 18 in the attached playthrough report says Soviet AI divisions reach the Finnish border only after war is declared. No save or date accompanied the screenshot.

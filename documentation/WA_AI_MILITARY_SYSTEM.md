@@ -151,6 +151,11 @@ This is the master legend. For each `ai_strategy` `type` currently in use, it st
 
 ## 5. Authoring rules
 
+**Japan's Korea guard ([jap-korea-garrison]).** The Japan Country FRONT strategy applies an always-enabled
+negative garrison weight with strategic region 186 (Korea). Regional targeting is **ASSUMED**. Verify that
+the active strategy carries the Korea target and that a fresh AI Japan campaign assigns no standing
+area-defence divisions there. A Korea front and guards assigned outside Korea are the controls.
+
 1. **Every block must declare an `enable = { ... }` clause.** `always = yes` is forbidden except for an explicitly justified static defensive bias. Such blocks must include a comment beginning with `# always-on:` explaining why no dynamic gate is appropriate.
 2. **No `tag = X` or `original_tag = X` outside Country layer files.** Faction, Region, and Default layers must use `WA_AI_CONFIG_MILITARY_*` archetype/region triggers or `WA_AI_MILITARY_is_<faction>_member` triggers.
    - **Grace clause:** until Phase 3 is complete, existing tag lists in faction files (e.g. `WA_AI_MILITARY_COUNTRY_CHINA_FRONT.txt`) may remain in place. They must not be **extended**, and any modification of an existing block in those files must replace the tag list with an archetype trigger or relocate the block to a Country file.
