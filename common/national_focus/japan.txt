@@ -1431,6 +1431,10 @@ focus_tree = {
 				add_stability = 0.1
 				add_war_support = 0.1
 				add_political_power = 150
+				add_autonomy_score = {
+					value = -100
+					localization = JAP_the_manchurian_project
+				}
 			}
 			unlock_decision_tooltip = JAP_man_light_industry
 			unlock_decision_tooltip = JAP_man_heavy_industry
@@ -1559,21 +1563,6 @@ focus_tree = {
 						limit = { has_template = "Motorized-Division" }
 						delete_unit_template_and_units = { division_template = "Motorized-Division" disband = yes}
 					}
-					set_politics = {
-						ruling_party = neutrality
-						elections_allowed = no
-					}
-					set_party_name = {
-						ideology = neutrality
-						long_name = RNC_PARTY_NAME_LONG
-						name = RNC_PARTY_NAME_SHORT
-					}
-					set_popularities = {
-						democratic = 10
-						neutrality = 70
-						communism = 0
-						fascism = 20
-					}
 				}
 			}
 			#unlock_decision_tooltip = JAP_rnc_light_industry
@@ -1607,6 +1596,25 @@ focus_tree = {
 				set_autonomy = {
 					target = RNC
 					autonomous_state = autonomy_wtt_imperial_protectorate
+				}
+			}
+			hidden_effect = {
+				RNC = {
+					set_politics = {
+						ruling_party = neutrality
+						elections_allowed = no
+					}
+					set_party_name = {
+						ideology = neutrality
+						long_name = RNC_PARTY_NAME_LONG
+						name = RNC_PARTY_NAME_SHORT
+					}
+					set_popularities = {
+						democratic = 10
+						neutrality = 70
+						communism = 0
+						fascism = 20
+					}
 				}
 			}
 			if = {
@@ -2427,6 +2435,12 @@ focus_tree = {
 
 		completion_reward = {
 			custom_effect_tooltip = JAP_second_five_year_plan_tt
+			MAN = {
+				add_autonomy_score = {
+					value = -100
+					localization = JAP_second_five_year_plan
+				}
+			}
 			hidden_effect = {
 				MAN = {
 					set_country_flag = MAN_second_five_year_plan
@@ -4579,11 +4593,11 @@ focus_tree = {
 	focus = {
 		id = JAP_reinforce_the_expeditionary_army
 		icon = GFX_goal_generic_attack_manchukuo   # 汎用から割り当て
-		x = 43
-		y = 10
+		x = 42
+		y = 11
 		cost = 3
 
-		prerequisite = { focus = JAP_imperial_general_headquarters }
+		prerequisite = { focus = JAP_shift_to_protracted_war focus = JAP_shift_to_protracted_war_army }
 
 		# Wuhan and Guangzhou held, or the date the China Expeditionary Army was formed (Army Order 362, 12 September 1939).
 		available = {
@@ -4675,7 +4689,7 @@ focus_tree = {
 		id = JAP_shift_to_protracted_war
 		icon = GFX_focus_CHI_protracted_warfare
 		x = 43
-		y = 11
+		y = 10
 		cost = 10
 
 		# The version taken by hand. Once Imperial General Headquarters starts the focus on its own
@@ -4685,7 +4699,7 @@ focus_tree = {
 			NOT = { has_country_flag = JAP_shift_to_protracted_war_started }
 		}
 
-		prerequisite = { focus = JAP_reinforce_the_expeditionary_army }
+		prerequisite = { focus = JAP_imperial_general_headquarters }
 
 		available = {
 			has_war_with = CHI
@@ -4703,7 +4717,7 @@ focus_tree = {
 		# Gold title bar, like the vanilla German inner circle.
 		text_icon = JAP_army_focus_style
 		x = 43
-		y = 11
+		y = 10
 		cost = 10
 
 		# The army's version, in the same place as JAP_shift_to_protracted_war: only shown once Imperial General
@@ -4713,7 +4727,7 @@ focus_tree = {
 			has_country_flag = JAP_shift_to_protracted_war_started
 		}
 
-		prerequisite = { focus = JAP_reinforce_the_expeditionary_army }
+		prerequisite = { focus = JAP_imperial_general_headquarters }
 
 		available = {
 			if = {
@@ -4747,7 +4761,7 @@ focus_tree = {
 		# One of the focuses the army may take on its own: gold title bar, like the vanilla German inner circle.
 		text_icon = JAP_army_focus_style
 		x = 44
-		y = 12
+		y = 11
 		cost = 10
 
 		prerequisite = { focus = JAP_shift_to_protracted_war focus = JAP_shift_to_protracted_war_army }
@@ -4895,7 +4909,7 @@ focus_tree = {
 		y = 12
 		cost = 10
 
-		prerequisite = { focus = JAP_shift_to_protracted_war focus = JAP_shift_to_protracted_war_army }
+		prerequisite = { focus = JAP_reinforce_the_expeditionary_army }
 
 		# The South China Area Army takes this focus on its own on 20 June 1940, when the Governor-General of
 		# French Indochina gave in and closed the route to China, like the vanilla German inner circle
@@ -5520,6 +5534,110 @@ focus_tree = {
 	}
 
 	focus = {
+		id = JAP_northern_border_development_plan
+		icon = GFX_goal_generic_construct_infrastructure
+		# One of the focuses the army may take on its own: gold title bar, like the vanilla German inner circle.
+		text_icon = JAP_army_focus_style
+		x = 44
+		y = 12
+		cost = 5
+
+		prerequisite = { focus = JAP_border_conflict_guidelines }
+
+		# The Kwantung Army pushes through the 1-billion-yen Northern Border Development Plan (May 1939) on its own
+		# (events/JAP_army_autonomy.txt), even if the national policy funds fall short.
+		available = {
+			if = {
+				limit = { has_country_flag = JAP_northern_border_development_plan_in_progress_flag }
+				set_temp_variable = { temp_focus_days = 35 }
+				custom_override_tooltip = {
+					tooltip = {
+						localization_key = JAP_focus_army_in_progress_tt
+						ARMY = JAP_kwantung_army_originator
+						FLAG_DAYS = [?JAP_northern_border_development_plan_in_progress_flag:days]
+					}
+					always = no
+				}
+			}
+		}
+
+		completion_reward = {
+			custom_effect_tooltip = JAP_northern_border_development_plan_cost_tt
+			hidden_effect = {
+				# Spend up to 10 (= 1 billion yen) from national policy funds (JAP_zb_points, 1 = 100 million yen).
+				# Each 100 million yen short raises economic fatigue by 1%.
+				set_temp_variable = { JAP_nbd_needed = 10 }
+				if = {
+					limit = { check_variable = { JAP_zb_points > 0 } }
+					if = {
+						limit = { check_variable = { JAP_zb_points > 9.999 } }
+						subtract_from_variable = { JAP_zb_points = 10 }
+						set_temp_variable = { JAP_nbd_needed = 0 }
+					}
+					else = {
+						set_temp_variable = { JAP_nbd_spend = JAP_zb_points }
+						subtract_from_variable = { JAP_nbd_needed = JAP_nbd_spend }
+						set_variable = { JAP_zb_points = 0 }
+					}
+				}
+				while_loop_effect = {
+					limit = { check_variable = { JAP_nbd_needed > 0.001 } }
+					economy_fatigue_level_up_1 = yes
+					subtract_from_variable = { JAP_nbd_needed = 1 }
+				}
+			}
+			# Infrastructure and airfields across the six Manchurian border states (held by Japan or a subject).
+			every_state = {
+				limit = {
+					OR = {
+						state = 714
+						state = 717
+						state = 761
+						state = 942
+						state = 943
+						state = 951
+					}
+					is_controlled_by_ROOT_or_subject = yes
+				}
+				add_building_construction = {
+					type = infrastructure
+					level = 1
+					instant_build = yes
+				}
+			}
+			every_state = {
+				limit = {
+					OR = {
+						state = 714
+						state = 717
+						state = 761
+						state = 942
+					}
+					is_controlled_by_ROOT_or_subject = yes
+				}
+				add_building_construction = {
+					type = air_base
+					level = 1
+					instant_build = yes
+				}
+			}
+			if = {
+				limit = {
+					country_exists = MAN
+					MAN = { is_subject_of = ROOT }
+				}
+				MAN = {
+					economy_fatigue_level_up_2 = yes
+					add_autonomy_score = {
+						value = -100
+						localization = JAP_northern_border_development_plan
+					}
+				}
+			}
+		}
+	}
+
+	focus = {
 		id = JAP_border_fortifications
 		icon = GFX_goal_generic_fortify_city
 		# One of the focuses the army may take on its own: gold title bar, like the vanilla German inner circle.
@@ -5528,7 +5646,7 @@ focus_tree = {
 		y = 13
 		cost = 3
 
-		prerequisite = { focus = JAP_border_conflict_guidelines }
+		prerequisite = { focus = JAP_northern_border_development_plan }
 
 		# The Kwantung Army takes this focus on its own on 23 September 1940, alongside the occupation of
 		# Northern Indochina, like the vanilla German inner circle (events/JAP_army_autonomy.txt).
@@ -7206,9 +7324,9 @@ focus_tree = {
 		# bonds. A decision every 90 days until 30 November 2026; now a focus that can be taken again and again: the day after it is
 		# done, the hidden event jap_boj.1 (events/JAP_boj_underwriting.txt) opens it once more. Numbers and icon provisional.
 		completion_reward = {
-			custom_effect_tooltip = JAP_zb_funds_100_tt
+			custom_effect_tooltip = JAP_zb_funds_500_tt
 			hidden_effect = {
-				add_to_variable = { JAP_zb_points = 1 }
+				add_to_variable = { JAP_zb_points = 5 }
 				country_event = { id = jap_boj.1 days = 1 }
 			}
 			if = {
@@ -8304,17 +8422,7 @@ focus_tree = {
 					instant_build = yes
 				}
 			}
-			if = {
-				limit = {
-					is_ai = no
-				}
-					activate_mission = JAP_third_naval_replenishment_plan
-			}
-			else = {
-				effect_tooltip = {
-					activate_mission = JAP_third_naval_replenishment_plan
-				}
-			}
+			activate_mission = JAP_third_naval_replenishment_plan
 			if = {
 				limit = { has_aat = yes }
 				mio:JAP_kure_naval_arsenal_organization = {
@@ -8327,11 +8435,11 @@ focus_tree = {
 	focus = {
 		id = JAP_recruit_takeo_yoshikawa
 		icon = GFX_goal_CHI_fund_assassinations
-		x = 47
+		x = 46
 		y = 13
 		cost = 3
 
-		prerequisite = { focus = JAP_first_air_fleet focus = JAP_armoured_carrier_taiho }
+		prerequisite = { focus = JAP_first_air_fleet }
 
 		# The radio he reports by (as in the old tree) and an agency to report to: the reward is an agency upgrade.
 		# Without La Resistance there is no agency to ask for.
@@ -8574,21 +8682,11 @@ focus_tree = {
 	focus = {
 		id = JAP_carrier_warfare_experiments
 		icon = GFX_goal_JAP_ign_airforce
-		x = 37
+		x = 34
 		y = 6
 		cost = 3
 
-		prerequisite = { focus = JAP_torpedo_warfare_emphasis focus = JAP_expand_the_submarine_fleet focus = JAP_modernize_the_snlf }
-
-		# Any one of the three draws the lines; two of them are needed to take the focus.
-		available = {
-			count_triggers = {
-				amount = 2
-				has_completed_focus = JAP_torpedo_warfare_emphasis
-				has_completed_focus = JAP_expand_the_submarine_fleet
-				has_completed_focus = JAP_modernize_the_snlf
-			}
-		}
+		prerequisite = { focus = JAP_shokaku_class }
 
 		completion_reward = {
 			WA_add_mastery_carrier_50 = yes
@@ -8604,7 +8702,7 @@ focus_tree = {
 	focus = {
 		id = JAP_transoceanic_bombing
 		icon = GFX_goal_generic_air_bomber
-		x = 47
+		x = 46
 		y = 9
 		cost = 3
 
@@ -8988,9 +9086,9 @@ focus_tree = {
 	focus = {
 		id = JAP_cruiser_modernization
 		icon = GFX_goal_JAP_cruiser_modernization
-		prerequisite = { focus = JAP_transoceanic_bombing }
-		x = 48
-		y = 10
+		prerequisite = { focus = JAP_preparations_for_the_post_treaty_era }
+		x = 38
+		y = 4
 
 		cost = 3
 
@@ -9023,12 +9121,11 @@ focus_tree = {
 	focus = {
 		id = JAP_shokaku_class
 		icon = GFX_goal_JAP_shokaku_class
-		x = 37
-		y = 4
+		x = 34
+		y = 5
 		cost = 3
 
-		prerequisite = { focus = JAP_big_ships_big_guns }
-		prerequisite = { focus = JAP_preparations_for_the_post_treaty_era }
+		prerequisite = { focus = JAP_genda_circus }
 
 		# Shokaku was laid down on 12 December 1937, so the focus completes around then at the earliest.
 		available = {
@@ -9088,7 +9185,7 @@ focus_tree = {
 		y = 5
 		cost = 3
 
-		prerequisite = { focus = JAP_shokaku_class }
+		prerequisite = { focus = JAP_torpedo_warfare_emphasis focus = JAP_cruiser_modernization }
 
 		ai_will_do = {
 			factor = 1
@@ -9119,9 +9216,9 @@ focus_tree = {
 	focus = {
 		id = JAP_island_bulwarks
 		icon = GFX_goal_generic_construct_military
-		prerequisite = { focus = JAP_new_naval_estimates }
-		x = 42
-		y = 4
+		prerequisite = { focus = JAP_fourth_circle_plan }
+		x = 48
+		y = 10
 
 		cost = 3
 
@@ -9467,11 +9564,15 @@ focus_tree = {
 	focus = {
 		id = JAP_fourth_circle_plan
 		icon = GFX_goal_JAP_fourth_circle_plan
-		x = 48
-		y = 11
+		x = 49
+		y = 9
 		cost = 3
 
-		prerequisite = { focus = JAP_cruiser_modernization }
+		prerequisite = { focus = JAP_shanghai_expeditionary_army }
+
+		available = {
+			has_completed_focus = JAP_third_circle_plan
+		}
 
 		completion_reward = {
 			# The merge is shown until the Third Plan has been taken and its mission is over.
@@ -9490,7 +9591,6 @@ focus_tree = {
 			hidden_effect = {
 				if = {
 					limit = {
-						is_ai = no
 						has_active_mission = JAP_third_naval_replenishment_plan
 					}
 					set_variable = { JAP_naval_plans_merged_days = days_mission_timeout@JAP_third_naval_replenishment_plan }
@@ -9498,8 +9598,7 @@ focus_tree = {
 					remove_mission = JAP_third_naval_replenishment_plan
 					activate_mission = JAP_third_and_fourth_naval_plans
 				}
-				else_if = {
-					limit = { is_ai = no }
+				else = {
 					activate_mission = JAP_fourth_naval_expansion_plan
 				}
 			}
@@ -9844,11 +9943,11 @@ focus_tree = {
 	focus = {
 		id = JAP_armoured_carrier_taiho
 		icon = GFX_goal_generic_ships_light_carrier   # 汎用から割り当て
-		x = 48
-		y = 12
+		x = 50
+		y = 22
 		cost = 3
 
-		prerequisite = { focus = JAP_fourth_circle_plan }
+		prerequisite = { focus = JAP_imperial_navy_order_no_1 }
 
 		available = {
 			has_tech = jap_carrier_6
@@ -9878,11 +9977,11 @@ focus_tree = {
 	focus = {
 		id = JAP_torpedo_warfare_emphasis
 		icon = GFX_goal_JAP_torpedo_warfare_emphasis
-		x = 34
-		y = 5
+		x = 36
+		y = 4
 		cost = 3
 
-		prerequisite = { focus = JAP_genda_circus }
+		prerequisite = { focus = JAP_big_ships_big_guns }
 
 		# The night torpedo attack of the destroyer squadrons, and the oxygen torpedo behind it.
 		completion_reward = {
@@ -9899,10 +9998,10 @@ focus_tree = {
 		id = JAP_requisitioned_merchantmen
 		icon = GFX_goal_JAP_requisitioned_merchantmen   # 汎用から割り当て
 		x = 50
-		y = 22
+		y = 10
 		cost = 3
 
-		prerequisite = { focus = JAP_imperial_navy_order_no_1 }
+		prerequisite = { focus = JAP_fourth_circle_plan }
 
 		# available = { }   # TODO 実装側で
 
