@@ -14,6 +14,51 @@ on_actions = {
 				JAP_te_refresh_anchors_effect = yes
 				# the first value of the Yen Bloc run's length; on_daily_JAP keeps it up to date
 				JAP_yen_bloc_cooldown_effect = yes
+				if = {
+					limit = { is_ai = yes }
+					every_country = {
+						limit = {
+							capital_scope = { is_on_continent = europe }
+							NOT = { original_tag = SOV }
+						}
+						add_opinion_modifier = {
+							target = JAP
+							modifier = JAP_ai_avoid_european_trade
+						}
+					}
+					set_country_flag = JAP_ai_europe_trade_blocked
+				}
+			}
+		}
+	}
+
+	# Keep AI Japan from burning its convoy pool on long-distance European imports
+	# (other than the Soviet Union) while leaving human players and all other nations untouched.
+	on_monthly_JAP = {
+		effect = {
+			if = {
+				limit = { is_ai = yes }
+				every_country = {
+					limit = {
+						capital_scope = { is_on_continent = europe }
+						NOT = { original_tag = SOV }
+					}
+					add_opinion_modifier = {
+						target = JAP
+						modifier = JAP_ai_avoid_european_trade
+					}
+				}
+				set_country_flag = JAP_ai_europe_trade_blocked
+			}
+			else_if = {
+				limit = { has_country_flag = JAP_ai_europe_trade_blocked }
+				every_country = {
+					remove_opinion_modifier = {
+						target = JAP
+						modifier = JAP_ai_avoid_european_trade
+					}
+				}
+				clr_country_flag = JAP_ai_europe_trade_blocked
 			}
 		}
 	}
