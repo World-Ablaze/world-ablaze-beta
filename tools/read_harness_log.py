@@ -282,7 +282,51 @@ def interpret_naval(lines: list[str]) -> list[tuple[str, str, str]]:
     return v
 
 
-INTERPRETERS = {"pdx_semantics": interpret_pdx_semantics, "naval": interpret_naval}
+def interpret_landing(lines: list[str]) -> list[tuple[str, str, str]]:
+    """EXPLAIN LANDING: per region, request -> decision -> lifts; per operation, window -> eligible.
+    A request whose decision reads 0 is blocked by capability or a respected home-only writer."""
+    v: list[tuple[str, str, str]] = []
+    scope = next((_nums(t) for t in lines if "scope :" in t), None)
+    if scope is None:
+        return [("CONTEXT", "ABSENT", "no `scope :` line - not a run of this harness")]
+    ok = (scope.get("always") == 1 and scope.get("I-am-ROOT") == 1
+          and scope.get("I-am-THIS") == 1 and scope.get("ROOT-scope-usable") == 1
+          and scope.get("control-false") == 0)
+    v.append(("CONTEXT", "OK" if ok else "STOP",
+              "expected 1 1 1 1 0, read " + " ".join(str(scope.get(k)) for k in
+              ("always", "I-am-ROOT", "I-am-THIS", "ROOT-scope-usable", "control-false"))))
+    if not ok:
+        v.append(("EVERYTHING ELSE", "NOT MEASURED", "invalid context header"))
+        return v
+    cap = next((_nums(t) for t in lines if "capability :" in t), {})
+    v.append(("CAPABILITY", "naval=%s air=%s" % (cap.get("can_provide_naval"), cap.get("can_provide_air")),
+              "0 = the country cannot provide this domain (no surface ship / no fighter+bomber, not at war)"))
+    for t in lines:
+        m = re.search(r"window op=(\w+)", t)
+        if m:
+            v.append((f"op {m[1]}", "WINDOW", t.strip()))
+        m = re.search(r"eligible op=(\w+) armed=(\d)", t)
+        if m:
+            v.append((f"op {m[1]}", "ELIGIBLE" if m[2] == "1" else "BLOCKED",
+                      "launch conditions (launcher, target, variant, departure)" if m[2] == "0" else "requests published"))
+    decided = {}
+    for t in lines:
+        m = re.search(r"decision (naval|air) region=(\d+) armed=(\d)", t)
+        if m:
+            decided[(m[1], int(m[2]))] = m[3] == "1"
+    for (dom, reg), armed in sorted(decided.items()):
+        lifts = [t.split("against=")[1].strip() for t in lines
+                 if f"lift air region={reg} armed=1" in t and dom == "air"]
+        v.append((f"{dom} {reg}", "ARMED" if armed else "REFUSED",
+                  ("lifted: " + ", ".join(lifts)) if lifts else
+                  ("" if armed else "request present; blocked by capability or a respected home-only writer")))
+    if not decided:
+        v.append(("REQUESTS", "NONE", "no region requested for this country right now"))
+    return v
+
+
+INTERPRETERS = {"pdx_semantics": interpret_pdx_semantics, "naval": interpret_naval,
+                "landing": interpret_landing}
 
 
 def main() -> int:
