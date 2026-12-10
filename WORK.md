@@ -5098,6 +5098,10 @@ power capitulates.
 
 ## PARKED
 
+### saar-offensive — PARKED (2026-12-10)
+- Awaiting campaign verification. The French offensive checks for German divisions of any type in Saarland (800), Moselland (42) and Baden (801). A division in transit also counts.
+- Verification / closed when: in a pre-1940 Franco-German war with the other prerequisites met, the French Saar offensive strategy is active with all three states empty and switches to its defensive counterpart when a German armoured division enters Saarland. A German division in Dobrogea alone must leave the offensive eligible.
+
 ### sov-finland-prewar-staging — PARKED (2026-09-25)
 - Parked pending an owner-run in-game check; the code is present in the working tree. `WORK.md` already exceeds its four-subject OPEN limit before this request.
 - Owner request: issue 18 in the attached playthrough report says Soviet AI divisions reach the Finnish border only after war is declared. No save or date accompanied the screenshot.
