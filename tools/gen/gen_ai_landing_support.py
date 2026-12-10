@@ -249,6 +249,11 @@ def publish(op, index, group):
     return lines
 
 
+def record(op, days):
+    """THIS owns the delayed event: its due day = today + the real delay."""
+    return [f"set_variable = {{ {due(op)} = global.num_days }}", f"add_to_variable = {{ {due(op)} = {days} }}"]
+
+
 def op_blocks(op):
     key = op.id
     # The pending trigger is also read at strategy evaluation: expiry does not wait for a weekly tick.
@@ -350,8 +355,26 @@ def render(ops, lead):
                     uses[domain, region].add(term)
 
     for year, operations in sorted(by_year.items()):
-        entries = [f"{op.launcher} = {{ WA_AI_LANDING_record_due = {{ OP = {op.id} DAYS = {op.offset} }} }}" for op in operations]
+        entries = [f"{op.launcher} = {{ {line} }}" for op in operations for line in record(op, op.offset)]
         effects.extend(block(f"WA_AI_LANDING_record_year_{year}", entries) + [""])
+    # HOI4 scripted effects take no $PARAM$: one begin / finish per operation, one retry per delay used.
+    text = calendar.EVENTS_PATH.read_text(encoding="utf-8-sig")
+    known = {op.id for op in ops}
+    for op in ops:
+        for hook in ("begin", "finish"):
+            if text.count(f"WA_AI_LANDING_{hook}_{op.id} = yes") != 1:
+                raise ValueError(f"Event .{op.id} needs exactly one WA_AI_LANDING_{hook}_{op.id} = yes")
+        effects.extend(block(f"WA_AI_LANDING_begin_{op.id}", [
+            f"set_variable = {{ {due(op)} = 0 }}", "set_temp_variable = { _ls_created = 0 }"]) + [""])
+        effects.extend(block(f"WA_AI_LANDING_finish_{op.id}", [
+            *block("if", ["limit = { check_variable = { _ls_created > 0 } }", f"set_variable = {{ {due(op)} = 0 }}"]),
+            "WA_AI_LANDING_set_horizon = yes", f"WA_AI_LANDING_refresh_{op.id} = yes"]) + [""])
+    for eid, days in sorted(set(re.findall(r"\bWA_AI_LANDING_retry_(\w+?)_(\d+) = yes", text)), key=lambda x: (x[0], int(x[1]))):
+        if eid not in known:
+            raise ValueError(f"Retry for .{eid}, which is not a reachable operation")
+        op = next(o for o in ops if o.id == eid)
+        effects.extend(block(f"WA_AI_LANDING_retry_{eid}_{days}", [
+            *record(op, days), f"country_event = {{ id = WA_AI_invasions.{eid} days = {days} }}"]) + [""])
     on_actions = []
     for actor, operations in by_actor.items():
         name = f"WA_AI_LANDING_week_{actor}"
@@ -407,10 +430,7 @@ def render(ops, lead):
             op.target, *block("if", [f"limit = {{ WA_AI_LANDING_can_prepare_{op.id} = yes }}", f'log = "  eligible op={op.id} armed=1"']),
             *block("else", [f'log = "  eligible op={op.id} armed=0 (launcher, target, variant or staging)"'])]))
     harness.extend(HARNESS_INTRO + block("WA_TEST_explain_landing_support", HARNESS_HEADER + report + ['log = "  end"']))
-    # Same shape as WA_AI_LANDING_retry: proves $PARAM$ substitution inside an event id.
-    harness.extend([""] + block("WA_TEST_LANDING_param_event", [
-        'log = "  param-event : scheduled wa_explain_landing.$N$ in $D$ day(s) on [Root.GetName] day=[?global.num_days]"',
-        "country_event = { id = wa_explain_landing.$N$ days = $D$ }"]))
+
     subjects_file.extend(block("WA_TEST_LANDING_is_explain_subject", block("OR", sorted(set(subjects)))))
     config = [MARKER, "# Initial calendar only. Real schedules and retries take precedence."]
     for name, day in sorted(windows.items()):

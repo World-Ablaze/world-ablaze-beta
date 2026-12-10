@@ -2575,6 +2575,23 @@ process caveats (stale process, and the absence of a load-time hook).
   twin); install `common/ai_templates/_documentation.md` replace-with section; vanilla
   `common/ai_templates/generic.txt` era chain.
 
+### HOI4 scripted effects take no `$PARAM$` arguments
+
+- **Date:** 2026-12-10 (`scripted-landing-support`, owner boot, error.log)
+- **Symptom:** effects written as `WA_AI_LANDING_retry = { OP = 47 DAYS = 7 }` with `$OP$` / `$DAYS$`
+  in their body failed at load: `Invalid effect 'OP'`, `Unknown effect-type: WA_AI_LANDING_refresh_$OP$`,
+  then `unexpected token ( } )` on every caller line. All 78 invasion retries were dead.
+- **Cause:** MEASURED (error.log): HOI4 has no parameter substitution for scripted effects - that
+  syntax belongs to other Paradox games. The only text substitution is `meta_effect` /
+  `meta_trigger`. Two review passes and the generator's `--check` did not catch it, because nothing
+  in the repo parses the way the engine does.
+- **Rule:** never write `$NAME$` in a scripted effect or trigger body, nor `effect = { KEY = value }`
+  to call one. Pass values through temp variables, generate one effect per case, or use
+  `meta_effect` inside `common/scripted_effects/` (never inline in `events/`, see below). A
+  construct with no other instance in the repo is suspect until a boot error.log proves it.
+- **Evidence:** fix commit after `aa9a95efda`; `tools/gen/gen_ai_landing_support.py` now emits
+  `WA_AI_LANDING_begin_<op>` / `_finish_<op>` / `_retry_<op>_<days>`.
+
 ### meta_effect inline in an events/ file silently drops the rest of the event body
 
 - **Date:** 2026-08-31 (`dday-mulberry` harness control run, save 1944.6.1)

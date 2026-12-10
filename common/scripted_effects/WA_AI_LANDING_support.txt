@@ -1,29 +1,5 @@
-# [scripted-landing-support] THIS owns the delayed event. Recompute from the real enqueue day on each retry.
-WA_AI_LANDING_record_due = {
-	set_variable = { WA_AI_LANDING_due_$OP$ = global.num_days }
-	add_to_variable = { WA_AI_LANDING_due_$OP$ = $DAYS$ }
-}
-
-WA_AI_LANDING_retry = {
-	WA_AI_LANDING_record_due = { OP = $OP$ DAYS = $DAYS$ }
-	country_event = { id = WA_AI_invasions.$OP$ days = $DAYS$ }
-}
-
-WA_AI_LANDING_begin_attempt = {
-	set_variable = { WA_AI_LANDING_due_$OP$ = 0 }
-	set_temp_variable = { _ls_created = 0 }
-}
-
-# ROOT = THIS = event launcher, after all national waves and any retry. The per-province witness is set in spawn_invasion.
-WA_AI_LANDING_finish_attempt = {
-	if = {
-		limit = { check_variable = { _ls_created > 0 } }
-		set_variable = { WA_AI_LANDING_due_$OP$ = 0 }
-	}
-	WA_AI_LANDING_set_horizon = yes
-	WA_AI_LANDING_refresh_$OP$ = yes
-}
-
+# [scripted-landing-support] HOI4 scripted effects take no $PARAM$: the per-operation begin / finish /
+# retry effects are GENERATED (WA_AI_LANDING_support_generated.txt). Sets _ls_horizon, read by every refresh.
 WA_AI_LANDING_set_horizon = {
 	set_temp_variable = { _ls_horizon = global.num_days }
 	add_to_temp_variable = { _ls_horizon = constant:wa_ai_landing_support.window.lead_days }

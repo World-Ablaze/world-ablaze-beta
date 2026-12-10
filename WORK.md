@@ -37,9 +37,10 @@ commits, code comments (`# [slug] ...`), console harness, campaign probe. Rules:
   instead of a bare `country_event` - same delay, same event; the air lifts cancel existing negative
   Allied/Axis air writers on the requested regions for the beneficiary only, while it prepares;
   home-only (small Allied air force) writers are never lifted.
-- Harness owed (owner console): restart the exe (never a script reload), `tag ENG`, `event wa_explain_landing.3`,
-  unpause 1 day: expect `param-event : FIRED` (proves `WA_AI_LANDING_retry`'s event-id parameter). Then load a
-  save dated 1943-06-12..07-08 (Husky window), `tag ENG`, unpause 8 days, `event wa_explain_landing.2`; read with `python tools/read_harness_log.py --marker "EXPLAIN LANDING"
+- Boot 1 (owner, 2026-12-10): error.log showed `Invalid effect 'OP'` - HOI4 scripted effects take no
+  `$PARAM$`; replaced by generated per-operation effects. Boot owed: error.log clean of WA_AI_LANDING_*.
+- Harness owed (owner console): restart the exe (never a script reload), load a save dated
+  1943-06-12..07-08 (Husky window), `tag ENG`, unpause 8 days, `event wa_explain_landing.2`; read with `python tools/read_harness_log.py --marker "EXPLAIN LANDING"
   --interpret landing --errors`. Expected: scope `1 1 1 1 0`; ENG `capability : can_provide_naval=1`; op 47 window + eligible; naval 29/218 and air 238
   ARMED for ENG, naval 29/169 and air 238 for USA (op 5); one known-false: a country with no claim
   prints `REQUESTS NONE`.
