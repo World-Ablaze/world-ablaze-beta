@@ -2906,3 +2906,11 @@ process caveats (stale process, and the absence of a load-time hook).
 - **Cause:** MEASURED (owner console harness, runs 2, 3, 5): the `enable_building` effect survives too - Essex (ENG, total 4 = real tech cap 4) has a free air-base slot after removal, none before the grant; control Derna (ITL) none. Vanilla uses the same `= 0` swap (`jungle_training_tech` / `desert_training_tech`, `common/decisions/AST.txt`), so that swap is likely a no-op as well (ASSUMED).
 - **Rule:** treat any tech granted by script as permanent. A temporary capability goes in an idea, a dynamic modifier or a flag-gated trigger, never in a tech. A test of removal reads the EFFECT (slots, stats), not `has_tech` alone.
 - **Evidence:** WORK.md `ai-airbase-double` runs 2-5; `documentation/WA_AI_AIRBASE_DOUBLING.md` §2 residuals.
+
+### `naval_avoid_region` rejects the highest strategic region id
+
+- **Date:** 2026-12-10
+- **Symptom:** `Malformed token: 403` at load in `common/ai_strategy/WA_AI_NAVAL_DEFAULT.txt`, on `type = naval_avoid_region id = 403`, right after the White Sea was added as region 403 (the last of 403 contiguous ids). The region file, its provinces and its localisation were valid; `region = 403` triggers loaded without error.
+- **Cause:** MEASURED (decompiled hoi4.exe 1.20.1.0, the ai_strategy `id` reader; code stays local): for `naval_avoid_region` and one other type the engine accepts the id only when it is strictly below the strategic-region count. Two other types in the same reader accept `0 < id <= count`, so the strict bound is an engine off-by-one, not a convention. DERIVED: with N regions numbered 1..N, region N can never be named by `naval_avoid_region`.
+- **Rule:** never give the highest region id to a sea region that an `ai_strategy` must name; a new sea region takes a lower id (the fix swapped White Sea 403 with the land region Tunguska 402). When adding a strategic region, regenerate `tools/gen/gen_naval_sea_control.py` too: it emits a `naval_avoid_region` per sea region and hits the same bound.
+- **Evidence:** `map/strategicregions/402.txt` (White Sea), `WA_AI_NAVAL_DEFAULT_legacy_DONT_GET_TRAPPED_HERE_avoid_sea_region_402_area`.
