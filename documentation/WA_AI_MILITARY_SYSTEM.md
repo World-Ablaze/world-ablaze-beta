@@ -40,13 +40,21 @@ If the same intent can be expressed at multiple layers, prefer the **highest-sha
 
 ## 3. Domain split convention
 
-`[sov-finland-prewar-staging]` (2026-09-25): the Soviet Finland preparation in `_FRONT` uses
-`front_unit_request`, which sizes an existing front. The Country `_THEATRE` block now uses a
-separate `put_unit_buffers` order (9630, 0.10 of the army) in Soviet states 195/216/215/213
-while the Finnish war is being prepared. Its gate accepts the existing focus preparation window
-or a live Soviet justification/war goal against Finland, including late ahistorical cases. It
-ends at war with Finland or a major competing land war, and when the USSR owns Viipurin Karjala
-(146). Peace-time placement and competition with other orders require an in-game check.
+`[sov-finland-prewar-staging]` (2026-09-25, extended 2026-12-11): all Soviet pre-war Finland
+preparation now keys on one Layer-2 observation trigger (`WA_AI_MILITARY_is_sov_preparing_finland_war`
+in `WA_AI_MILITARY_triggers.txt`), which arms from `SOV_mol_rib_pact` (after Poland falls, under
+`before_1941`, ~45-60d lead) or any live Finnish focus/wargoal at any date, stays live through the
+6-day `karjala_demand` ultimatum (`@WA_AI_SOV_KARJALA_DEMAND_GRACE_DAYS = 30`), and exits on war,
+Soviet ownership of 146, `SOV_winter_war_phyrric_victory`, or German/major threat. It simultaneously
+releases the 27+ Stalin Line / interior buffers (`WA_AI_MILITARY_is_sov_free_of_leningrad_commitment`),
+arms `prepare_for_war` (`id = "FIN"`, `value = 200`, `_DIPLOMACY`), adds SR `274`/`288` (`+200`) to
+`_FRONT`, lifts `area_priority` on `finland`/`karelia`/`north_russia` plus theatre demand boost
+(`_THEATRE`), and splits pre-war border staging into two buffers: south `order_id = 9630`
+(`195/216`, `0.08`, non-yielding because `north_russia` includes Baltic region `37`) and north
+`order_id = 9631` (`215/1047/213`, `0.08`, yielding on FIN-only `karelia`). For the pre-Barbarossa /
+Continuation War window (disjoint from Winter War prep), `WA_AI_MILITARY_is_sov_facing_hostile_finland_prewar`
+arms a light northern screen (`order_id = 9632`, `215/1047/213`, `0.03`, yielding on `karelia`, plus
+`area_priority karelia = +200`) without pulling divisions away from the German front.
 
 Every country and every faction with content in more than one domain is split into one file per domain. This is a uniform structure, applied even for small files, so that adding a new strategy block always has a predictable destination.
 
@@ -56,7 +64,7 @@ Every country and every faction with content in more than one domain is split in
 | Invasion | `_INVASION` | `invasion_unit_request`, `invade`, `naval_invasion_focus` |
 | Naval | `WA_AI_NAVAL_*` | `naval_avoid_region`, `naval_convoy_raid_region`, `naval_dominance`, `naval_mission_threshold`, `strike_force_home_base`, `naval_invasion_dominance_weight`, `naval_invasion_support_priority`, `strategic_air_importance` (when the rule is sea-facing) |
 | Air | `_AIR` | `strategic_air_importance` (when the rule is land-theatre-facing). **The type ranks regions for the planes the engine already requests; it does not create demand** — requests come from own combats/armies, enemy planes in a combat region, enemy factories, ships (verified `a232d96c`, checklist R15 RECUT 2026-08-16), so a pull decides where wanted planes go and cannot stage an air force ahead of the ground war. **The demand side is the `NDefines.NAI` air block of `common/defines/05_defines.lua`, and WA overrides it.** Since 2026-08-18 that includes two request FLOORS: `NAVAL_MIN_EXCORT_PLANES = 100` (vanilla **0** - a floor where the engine had none) and `LAND_COMBAT_MIN_EXCORT_PLANES = 200` (vanilla **80**), alongside the older `STR_BOMB_MIN_EXCORT_PLANES = 500` (vanilla 200), `LAND_COMBAT_CAS_PER_COMBAT = 300` (vanilla 60) and `LAND_COMBAT_BOMBERS_PER_LAND_FORT_LEVEL = 30` (vanilla 6). A define is **global**: unlike an `ai_strategy` type it reaches every country at engine cadence and cannot be gated, so it is the wrong instrument whenever a type would do. None of these numbers is campaign-calibrated - they are **ASSUMED**. Generic theatre pulls live in `WA_AI_MILITARY_DEFAULT_AIR_theatres.txt`; coalition policy in `WA_AI_MILITARY_FACTION_ALLIES_AIR.txt` — the Reich ladder (gated on deployed strategic-bomber count rather than dates) and, since Phase 7d, the whole former ENG.txt Allied family (Channel-coast push/avoidance, Sicily push, home-islands threat/lost, occupied-Europe and out-of-theatre avoidance) gated on `WA_AI_MILITARY_is_allies_member` plus state triggers (staging armies, footholds, human enemy on the far shore) instead of tag lists and dates — all switches in `WA_AI_MILITARY_triggers.txt`; Phase 7e did the same for the GER.txt family: Axis-wide avoidance (front not open, unfronted France, British Isles outside the Battle-of-Britain window) in `WA_AI_MILITARY_FACTION_AXIS_AIR.txt`, the Reich air-defence pull in `WA_AI_MILITARY_COUNTRY_GER_AIR.txt` (the +100k schwerpunkt push was not carried over: the +50k contested pull composed with the -40k unfronted-France suppression already yields the north/south differential); contest detection in `WA_AI_MILITARY_AIR_theatre_contested_*` (`WA_AI_MILITARY_triggers.txt`). The companion state-membership triggers `WA_AI_MILITARY_AIR_theatre_state_*` (same file, must-match the contested lists) feed `WA_AI_build_theatre_air_bases` in the construction system, which builds the air-base capacity the pulls need — a pull with no friendly basing in range is inert. **Membership is a geographic block, not a target list:** since **Fix 114** (2026-08-20) that builder walks its ladder twice, admitting only states on the contested edge (`WA_AI_PC_state_is_near_contested_edge`, two neighbour rings from enemy-held ground) before falling back to the whole theatre, because campaign `3d68a183` put three of four North African air-base projects in Morocco while front-line Constantine ran at 150 % of nominal capacity. Probe: `WA_TLM_r114_thair_near_n` / `_far_n`, checklist R78. |
-| Diplomacy | `_DIPLOMACY` | `conquer`, `antagonize`, `protect`, `contain`, `ignore`, `ignore_claim`, `declare_war`, `diplo_action_desire`, `diplo_action_acceptance`, `dont_defend_ally_borders`, `force_defend_ally_borders` |
+| Diplomacy | `_DIPLOMACY` | `conquer`, `antagonize`, `prepare_for_war`, `protect`, `contain`, `ignore`, `ignore_claim`, `declare_war`, `diplo_action_desire`, `diplo_action_acceptance`, `dont_defend_ally_borders`, `force_defend_ally_borders` |
 | Theatre | `_THEATRE` | `theatre_distribution_demand_increase`, `area_priority`, `put_unit_buffers`, `spare_unit_factor` |
 | Garrison | `_GARRISON` | Only when garrison rules for one country are large enough to warrant their own file; otherwise garrison stays inside `_FRONT` |
 
@@ -112,6 +120,7 @@ This is the master legend. For each `ai_strategy` `type` currently in use, it st
 | `invade` | **I** - Sums per target | Additive per target | n/a | 0 to 200 |
 | `conquer` | **I** - Sums per target | Additive per target | n/a | 0 to 200 |
 | `antagonize` | **I** - Sums per target | Additive per target | n/a | 0 to 200 |
+| `prepare_for_war` | **I** - token listed under Diplomacy (`documentation.info` section `List of available strategy tokens`), no engine section; combination unverified | Additive per target | n/a | 100 to 200 (vanilla / EAI scale) |
 | `support` | **Unverified** — assumed to sum per target by analogy with its neighbours, never measured | Additive per target (assumed) | n/a | 100 (nudge) / 200 / 500 (strong) / -1000 to -5000 (suppress) |
 | `naval_avoid_region` | **I** - no engine section; the signed convention below is grounded in a 402-entry measurement, not in engine text | Additive per region | n/a | -10000 to +2000 — see the convention note below |
 | `naval_convoy_raid_region` | **I** - token listed, no engine section | Additive per region | n/a | -1000 to +1000 (negative = suppress raiding there) |

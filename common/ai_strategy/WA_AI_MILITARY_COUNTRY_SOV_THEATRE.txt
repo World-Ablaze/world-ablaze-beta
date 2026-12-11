@@ -6,9 +6,9 @@
 
 
 # [sov-finland-prewar-staging]
-# purpose: stage a Soviet reserve on the Finnish border before a front exists
-# range:   0 to 0.10 of the Soviet army
-# policy:  Additive per order (9630 is distinct from existing Soviet buffers)
+# purpose: stage a Soviet reserve on the southern Finnish border (Leningrad / Olonetsky) before war
+# range:   0 to 0.08 of the Soviet army
+# policy:  Additive per order (9630 is distinct from 9631 and existing Soviet buffers)
 # domain:  THEATRE
 WA_AI_MILITARY_COUNTRY_SOV_THEATRE_stage_finland_border = {
 	allowed = { tag = SOV }
@@ -18,11 +18,82 @@ WA_AI_MILITARY_COUNTRY_SOV_THEATRE_stage_finland_border = {
 	ai_strategy = {
 		type = put_unit_buffers
 		order_id = 9630
-		states = { 195 216 215 213 }
+		states = { 195 216 }
 		area = north_russia
+		ratio = 0.08
+		subtract_fronts_from_need = no # pool: north_russia includes Baltic region 37, so yielding lets Baltic fronts drain 195/216; disarms on war entry
+	}
+}
+
+# [sov-finland-prewar-staging]
+# purpose: stage a Soviet reserve on the northern Finnish border (Belomorsky / Monchegorsk / Murmansk) before war
+# range:   0 to 0.08 of the Soviet army
+# policy:  Additive per order (9631 is distinct from 9630; karelia = {274 288} is FIN-only so real FIN fronts absorb it)
+# domain:  THEATRE
+WA_AI_MILITARY_COUNTRY_SOV_THEATRE_stage_finland_north_border = {
+	allowed = { tag = SOV }
+	enable = { WA_AI_MILITARY_should_sov_stage_finland_border = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 9631
+		states = { 215 1047 213 }
 		area = karelia
-		ratio = 0.10
-		subtract_fronts_from_need = no
+		ratio = 0.08
+		subtract_fronts_from_need = yes
+	}
+}
+
+# [sov-finland-prewar-staging]
+# purpose: lift pre-war area priority across Finland, Karelia/Kola, and North Russia before war starts
+# range:   +200 (north_russia) to +1000 (narrow areas finland, karelia)
+# policy:  Additive per area (disjoint from wartime winter_war_THEATRE on has_war_with = FIN)
+# domain:  THEATRE
+WA_AI_MILITARY_COUNTRY_SOV_THEATRE_prepare_war_with_finland = {
+	allowed = { tag = SOV }
+	enable = { WA_AI_MILITARY_should_sov_prepare_war_with_finland = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = area_priority
+		id = finland
+		value = 1000
+	}
+	ai_strategy = {
+		type = area_priority
+		id = karelia
+		value = 1000
+	}
+	ai_strategy = {
+		type = area_priority
+		id = north_russia
+		value = 200
+	}
+}
+
+# [sov-finland-prewar-staging]
+# purpose: keep a light Soviet screen on the northern Finnish border (Belomorsky / Monchegorsk / Murmansk) before Barbarossa / Continuation War without weakening the German front
+# range:   0 to 0.03 of the Soviet army + area_priority +200 on karelia
+# policy:  Additive per order / area (9632 is distinct from 9630/9631; disjoint from Winter War prep; karelia = {274 288} is FIN-only so real FIN fronts absorb it)
+# domain:  THEATRE
+WA_AI_MILITARY_COUNTRY_SOV_THEATRE_screen_finland_north_pre_barbarossa = {
+	allowed = { tag = SOV }
+	enable = { WA_AI_MILITARY_should_sov_screen_finland_north_pre_barbarossa = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 9632
+		states = { 215 1047 213 }
+		area = karelia
+		ratio = 0.03
+		subtract_fronts_from_need = yes
+	}
+	ai_strategy = {
+		type = area_priority
+		id = karelia
+		value = 200
 	}
 }
 
@@ -41,6 +112,11 @@ WA_AI_MILITARY_SOV_winter_war_THEATRE = {
 		type = area_priority
 		id = finland
 		value = 1000 #more focus here
+	}
+	ai_strategy = {
+		type = area_priority
+		id = karelia
+		value = 1000
 	}
 	ai_strategy = {
 		type = area_priority
@@ -65,6 +141,11 @@ WA_AI_MILITARY_SOV_winter_war_invasion_time_THEATRE = {
 		type = area_priority
 		id = finland
 		value = 1000 #more focus here
+	}
+	ai_strategy = {
+		type = area_priority
+		id = karelia
+		value = 1000
 	}
 	ai_strategy = {
 		type = area_priority

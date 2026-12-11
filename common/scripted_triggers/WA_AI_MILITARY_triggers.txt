@@ -3885,11 +3885,114 @@ WA_AI_MILITARY_is_french_africa_flank_quiet = {
 	OR = { AND = { NOT = { 665 = { CONTROLLER = { OR = { has_war_with = ROOT tag = VIC is_subject_of = VIC } } } } NOT = { 458 = { CONTROLLER = { OR = { has_war_with = ROOT tag = VIC is_subject_of = VIC } } } } NOT = { 460 = { CONTROLLER = { OR = { has_war_with = ROOT tag = VIC is_subject_of = VIC } } } } NOT = { 513 = { CONTROLLER = { OR = { has_war_with = ROOT tag = VIC is_subject_of = VIC } } } } NOT = { 459 = { CONTROLLER = { OR = { has_war_with = ROOT tag = VIC is_subject_of = VIC } } } } NOT = { 461 = { CONTROLLER = { OR = { has_war_with = ROOT tag = VIC is_subject_of = VIC } } } } NOT = { 462 = { CONTROLLER = { OR = { has_war_with = ROOT tag = VIC is_subject_of = VIC } } } } NOT = { 1055 = { CONTROLLER = { OR = { has_war_with = ROOT tag = VIC is_subject_of = VIC } } } } NOT = { 1056 = { CONTROLLER = { OR = { has_war_with = ROOT tag = VIC is_subject_of = VIC } } } } } AND = { NOT = { 451 = { CONTROLLER = { has_war_with = ROOT } } } NOT = { 450 = { CONTROLLER = { has_war_with = ROOT } } } NOT = { 449 = { CONTROLLER = { has_war_with = ROOT } } } NOT = { 448 = { CONTROLLER = { has_war_with = ROOT } } } NOT = { 661 = { CONTROLLER = { has_war_with = ROOT } } } NOT = { 662 = { CONTROLLER = { has_war_with = ROOT } } } NOT = { 663 = { CONTROLLER = { has_war_with = ROOT } } } NOT = { 665 = { CONTROLLER = { has_war_with = ROOT } } } NOT = { 460 = { CONTROLLER = { has_war_with = ROOT } } } NOT = { 513 = { CONTROLLER = { has_war_with = ROOT } } } NOT = { 459 = { CONTROLLER = { has_war_with = ROOT } } } NOT = { 461 = { CONTROLLER = { has_war_with = ROOT } } } NOT = { 462 = { CONTROLLER = { has_war_with = ROOT } } } NOT = { 1055 = { CONTROLLER = { has_war_with = ROOT } } } NOT = { 1056 = { CONTROLLER = { has_war_with = ROOT } } } } }
 }
 
-# Observation shared by 8 SOV gates: the Soviet AI is NOT committed to the secure-Leningrad
-# push (focus done or in progress, early-game or Winter-War context, and no German war).
-# Holds the NOT inside - hosts read it as a plain positive term.
+# [sov-finland-prewar-staging] Ultimatum grace window covering soviet.31 (events/SovietUnion.txt:1309) -> finland.1 -> soviet.13 (6 days) without re-arming post-peace.
+@WA_AI_SOV_KARJALA_DEMAND_GRACE_DAYS = 30
+
+# [sov-finland-prewar-staging] Observation: SOV is preparing an imminent war with FIN.
+# Covers the historical MR->Karjala chain (~45-60d lead) under before_1941, plus any live FIN
+# focus or wargoal at any date; exits on war, 146 owned, karjala_demand >30d (events/SovietUnion.txt:1309),
+# SOV_winter_war_phyrric_victory (common/decisions/SOV.txt:95), or German/major threat.
+# Fact is gone when SOV's Winter War focus chain changes.
+WA_AI_MILITARY_is_sov_preparing_finland_war = {
+	country_exists = FIN
+	NOT = { owns_state = 146 }
+	NOT = { has_war_with = FIN }
+	NOT = { is_in_faction_with = FIN }
+	NOT = { FIN = { is_subject_of = ROOT } }
+	NOT = { has_war_with = GER }
+	NOT = { has_war_with = JAP }
+	NOT = { has_war_with = ROM }
+	NOT = { has_war_with = POL }
+	NOT = { any_enemy_country = { is_major = yes } }
+	NOT = { GER = { has_completed_focus = GER_prepare_barbarossa } }
+	NOT = { GER = { is_justifying_wargoal_against = ROOT } }
+	NOT = { GER = { has_wargoal_against = ROOT } }
+	OR = {
+		AND = {
+			WA_AI_CONFIG_before_1941 = yes
+			NOT = { has_country_flag = { flag = karjala_demand days > @WA_AI_SOV_KARJALA_DEMAND_GRACE_DAYS } }
+			NOT = { has_country_flag = SOV_winter_war_phyrric_victory }
+			OR = {
+				AND = {
+					has_completed_focus = SOV_mol_rib_pact
+					POL = {
+						OR = {
+							exists = no
+							has_capitulated = yes
+						}
+					}
+				}
+				has_completed_focus = SOV_claims_in_baltic
+				focus_progress = { focus = SOV_claims_in_baltic progress > 0 }
+				has_completed_focus = SOV_secure_leningrad
+				has_completed_focus = SOV_baltic_security
+				focus_progress = { focus = SOV_baltic_security progress > 0 }
+			}
+		}
+		focus_progress = { focus = SOV_secure_leningrad progress > 0 }
+		focus_progress = { focus = SOV_secure_finland progress > 0 }
+		is_justifying_wargoal_against = FIN
+		has_wargoal_against = FIN
+	}
+}
+
+# [sov-finland-prewar-staging] Observation shared by 7 SOV gates (Stalin Line, interior & Sevastopol
+# buffers): true when SOV is NOT preparing or fighting a standalone Finnish war.
+# Releases buffered divisions early enough to reach the Finnish border before war starts.
 WA_AI_MILITARY_is_sov_free_of_leningrad_commitment = {
-	NOT = { AND = { OR = { has_completed_focus = SOV_secure_leningrad focus_progress = { focus = SOV_secure_leningrad progress > 0.1 } } OR = { WA_AI_CONFIG_before_1940 = yes has_war_with = FIN } NOT = { has_war_with = GER } } }
+	NOT = { WA_AI_MILITARY_is_sov_preparing_finland_war = yes }
+	NOT = {
+		AND = {
+			has_war_with = FIN
+			NOT = { has_war_with = GER }
+		}
+	}
+}
+
+# [sov-finland-prewar-staging] Observation: SOV faces a hostile/Axis FIN before war (e.g. pre-Barbarossa).
+# Disjoint from Winter War prep; stands down on JAP/CHI war (matching barbarossa_preparation_THEATRE),
+# FIN war/NAP/alliance, or when GER is gone/defeated/allied. Covers ahistorical enemies via access/wargoal.
+WA_AI_MILITARY_is_sov_facing_hostile_finland_prewar = {
+	country_exists = FIN
+	NOT = { has_war_with = FIN }
+	NOT = { is_in_faction_with = FIN }
+	NOT = { FIN = { is_subject_of = ROOT } }
+	NOT = { has_non_aggression_pact_with = FIN }
+	NOT = { WA_AI_MILITARY_is_sov_preparing_finland_war = yes }
+	NOT = { has_war_with = JAP }
+	NOT = { has_war_with = CHI }
+	OR = {
+		controls_state = 213
+		controls_state = 1047
+		controls_state = 215
+	}
+	OR = {
+		AND = {
+			GER = {
+				exists = yes
+				has_capitulated = no
+				NOT = { is_in_faction_with = ROOT }
+			}
+			OR = {
+				FIN = { is_in_faction_with = GER }
+				AND = {
+					NOT = { has_war_with = GER }
+					GER = { has_completed_focus = GER_prepare_barbarossa }
+					NOT = { FIN = { has_government = communism } }
+				}
+			}
+		}
+		FIN = { is_justifying_wargoal_against = ROOT }
+		FIN = { has_wargoal_against = ROOT }
+		any_enemy_country = {
+			FIN = {
+				OR = {
+					is_in_faction_with = PREV
+					gives_military_access_to = PREV
+				}
+			}
+		}
+	}
 }
 
 # Observation: the German-Soviet war is live (SOV not defeated, GER at war with SOV).
