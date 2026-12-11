@@ -22,7 +22,7 @@ commits, code comments (`# [slug] ...`), console harness, campaign probe. Rules:
 
 ## OPEN
 
-### scripted-landing-support — SHIPPED-UNTESTED (2026-12-10)
+### scripted-landing-support — TESTED (2026-12-11)
 - Owner order 2026-12-10. Intended behaviour: from 28 days before each scripted invasion of the KDE
   calendar (74 direct events + the drawn D-Day variant), every AI country that lands a wave asks
   `naval_dominance` 100 on the sea regions touching its beaches and `strategic_air_importance`
@@ -36,19 +36,40 @@ commits, code comments (`# [slug] ...`), console harness, campaign probe. Rules:
 - Regression risk, DERIVED: every invasion event now records its retry date (`WA_AI_LANDING_retry`)
   instead of a bare `country_event` - same delay, same event; the air lifts cancel existing negative
   Allied/Axis air writers on the requested regions for the beneficiary only, while it prepares;
-  home-only (small Allied air force) writers are never lifted.
+  home-only (small Allied air force) writers are never lifted; the 102 naval lifts (54 strategy + 48
+  `avoid_lost_sea`) cancel positive `naval_avoid_region` writers to net `<= 0` for the beneficiary
+  only while it prepares (including seas already owned by an existing `naval_dominance` rule), while
+  respecting `ENG_med_is_lost` (refuses ENG's request and lifts on 29/68/218 without affecting USA).
 - Boot 1 (owner, 2026-12-10): error.log showed `Invalid effect 'OP'` - HOI4 scripted effects take no
-  `$PARAM$`; replaced by generated per-operation effects. Boot owed: error.log clean of WA_AI_LANDING_*.
-- Harness owed (owner console): restart the exe (never a script reload), load a save dated
-  1943-06-12..07-08 (Husky window), `tag ENG`, unpause 8 days, `event wa_explain_landing.2`; read with `python tools/read_harness_log.py --marker "EXPLAIN LANDING"
-  --interpret landing --errors`. Expected: scope `1 1 1 1 0`; ENG `capability : can_provide_naval=1`; op 47 window + eligible; naval 29/218 and air 238
-  ARMED for ENG, naval 29/169 and air 238 for USA (op 5); one known-false: a country with no claim
-  prints `REQUESTS NONE`.
-- Verification (campaign): before 1943-07-09, ENG/USA task forces on missions in 29/218/169 and
-  bombers + fighters over region 238 (imgui `ai_navy` / air view); after the landings the
-  `WA_AI_LANDING_claim_*` flags are gone.
-- Closed when: harness output pasted here matches the expectations above, and one campaign shows the
-  Husky fleets and air missions in place before the first wave.
+  `$PARAM$`; replaced by generated per-operation effects.
+- Harness run 1 (owner, 2026-12-11, `1943.7_Jul.hoi4` from `42afa6db`, `event wa_explain_landing.2`):
+  **MEASURED** — ENG (`op=47`) and USA (`op=5`) both printed `scope: 1 1 1 1 0`, `can_provide_naval=1
+  can_provide_air=1`, `window op=47/5 due=709384 today=709376`, `eligible armed=1`, yet BOTH printed
+  `REQUESTS NONE`. Root cause **MEASURED** in save (`1943.7_Jul.hoi4:758987-758991`):
+  `WA_AI_LANDING_claim_47_0` / `_5_0` serialized with `value=0 days=5` because
+  `gen_ai_landing_support.py:244` emitted `set_country_flag = { flag = ... days = 8 }` without
+  `value = 1`, making `has_country_flag` evaluate FALSE (100% of landing support silently disabled).
+  Also fixed `wa_explain_landing.1/.2` missing `option = {}` (`Spawned event without any allowed
+  options` in `error.log`) and added the naval `naval_avoid_region` lift generator (102 blocks) so
+  positive avoid walls (`italian_coastal_seas` +2000 on 169, `try_to_avoid_the_med` +2000 on 218,
+  `german_bight` +2000 on 242, `DONT_GET_TRAPPED_HERE` +2000 on 310, `avoid_lost_sea` +500, etc.)
+  do not block the `naval_dominance` objectives.
+- Existing-save recovery cadence (`value = 0` claims stamped by the old build; 7-day `on_weekly_<TAG>` pulse vs `days = 8` claim TTL):
+
+  | t (`1943.7_Jul.hoi4` example) | State of `WA_AI_LANDING_claim_47_0` / `_5_0` | Notes |
+  | --- | --- | --- |
+  | t0 = `1943-07-01` (`today=709376`, `due=709384`) | `value=0 days=5` (last weekly tick ran 3d ago at `709373`) | `has_country_flag` FALSE → `REQUESTS NONE` |
+  | t1 = `1943-07-05` (`today=709380`, t0 + 4d) | Weekly pulse fires → `clr` + `set_country_flag` with `value=1 days=8` | Requests + naval/air lifts arm immediately |
+  | t2 = `1943-07-06..07` (t0 + 5..6d) | `value=1 days=6..7`, before Husky launches | Safe window to run `event wa_explain_landing.2` |
+  | t3 = `1943-07-09` (`today=709384`, t0 + 8d) | Husky `.47`/`.5` launches → `finish` clears claims | Unpausing 8 days overshoots launch! |
+
+  Edge case not recovered on an old save: an operation whose `due - today < 7` AND whose next weekly pulse falls on/after `due` misses its preparation window on that save; every later operation recovers automatically.
+- Harness run 2 (owner, 2026-12-11, cold boot `v1.20.2.0 (82af)`, `1943.7_Jul.hoi4` advanced to `1943.07.06.07`, `event wa_explain_landing.2`): **PASS** (**MEASURED** in `logs/game.log` & `error.log`): 0 `error.log` lines from `WA_AI_LANDING_*` / `wa_explain_landing`; `scope: 1 1 1 1 0` on all 4 subjects (`GER`, `ENG`, `AST`, `USA`); `ENG` `op 47` (`due=709384 today=709381`) WINDOW + ELIGIBLE, `air 238 ARMED` (`lifted: allies_air_italian_blackout +150000`, `allies_air_avoid_italy_no_foothold +20000`), `naval 29 REFUSED` (Med corridor), `naval 218 ARMED`; `USA` `op 5` WINDOW + ELIGIBLE, `air 238 ARMED` (`lifted: +150000`, `+20000`), `naval 29 REFUSED`, `naval 169 ARMED` + `lift naval region=169 armed=1 against=allies_italian_coastal_seas value=-2000`; `GER` / `AST` controls: `REQUESTS NONE`.
+- Husky trial from `1943.6_Jun.hoi4` (owner, 2026-12-11, `v1.20.2.0 (82af)`): **PASS** (**MEASURED**):
+  - `1943.7.1.2` (`autosave.hoi4`, D−8, Sicily `24/24` ITA, 0 Allied troops ashore): `ENG Fleet 15` (`68` ships, `12H`, patrol+strike) in **`218`** (was `0` before fix); `USA USS Navy Group 23` (`76` ships, `12H`, patrol+strike) in **`169`** (was `0` before fix); `ENG` `20` wings (`air_superiority` + `strategic_bomber`) and `USA` `12` wings (`air_superiority` + `strategic_bomber` + `attack_logistics`) over **`238`** (was `0` before fix).
+  - `1943.7.9.2` (`ENG_1943_07_09_02.hoi4`, H+1): `ENG` `2 097` planes executing (`597` air sup + `1 500` strat bomb, `0` CAS) + `USA` `1 800` planes executing (`300` air sup + `1 300` strat bomb + `200` attack log, `0` CAS) over `238` vs `0` Axis planes; `ENG` `per_region_access` open on `218` (63.5% dominance), `USA` open on `169`; all Husky `claim_*` and `offers_*` flags cleared at `1943.7.9.1`.
+- Verification (campaign): one full fresh campaign on this build confirms Husky + D-Day fleets and air missions in place before the first wave, and clean flag removal after landing.
+- Closed when: one full fresh campaign meets the Verification line above (console harness and Husky reload trial already PASS).
 
 ### sov-surface-navy — PARKED (2026-11-20)
 - State: code in the working tree on `ai-rework`, not committed; PARKED at creation because OPEN is over its four-subject WIP limit. No harness owed (CONFIG archetype lists, one production trigger, `ai_navy` templates; < 40 lines of `WA_AI_*` triggers, no on_action effect).

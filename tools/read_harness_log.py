@@ -316,10 +316,16 @@ def interpret_landing(lines: list[str]) -> list[tuple[str, str, str]]:
             decided[(m[1], int(m[2]))] = m[3] == "1"
     for (dom, reg), armed in sorted(decided.items()):
         lifts = [t.split("against=")[1].strip() for t in lines
-                 if f"lift air region={reg} armed=1" in t and dom == "air"]
-        v.append((f"{dom} {reg}", "ARMED" if armed else "REFUSED",
-                  ("lifted: " + ", ".join(lifts)) if lifts else
-                  ("" if armed else "request present; blocked by capability or a respected home-only writer")))
+                 if f"lift {dom} region={reg} armed=1" in t]
+        if armed:
+            detail = ("lifted: " + ", ".join(lifts)) if lifts else ""
+        else:
+            reason = ("request present; already covered by an existing naval_dominance rule, "
+                      "blocked by capability, or blocked by a respected safety ban"
+                      if dom == "naval" else
+                      "request present; blocked by capability or a respected home-only writer")
+            detail = (f"lifted: {', '.join(lifts)} | {reason}") if lifts else reason
+        v.append((f"{dom} {reg}", "ARMED" if armed else "REFUSED", detail))
     if not decided:
         v.append(("REQUESTS", "NONE", "no region requested for this country right now"))
     return v

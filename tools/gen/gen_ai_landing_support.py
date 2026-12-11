@@ -36,6 +36,11 @@ PARATROOPERS = {6, 14}
 # Home-only writers keep a small air force at home on purpose: on the regions they cover, the
 # support gate is refused while such a writer can be armed, so their weight is never lifted.
 RESPECTED_AIR_WRITERS = "home_only"
+# Hard-safety naval bans (Mediterranean cut off for ENG): never lifted; the naval support request
+# and every naval lift on that region are refused while such a writer can be armed.
+RESPECTED_NAVAL_WRITERS = ("med_is_lost",)
+RE_SINGLE_TAG = re.compile(r"^(?:original_)?tag\s*=\s*([A-Z]{3})$")
+RE_RAW_TAG = re.compile(r"\b(?:original_)?tag\s*=")
 CONFIG_ANCHOR = "# ALWAYS-FLAGS"
 
 
@@ -241,7 +246,7 @@ def due(op):
 
 
 def publish(op, index, group):
-    lines = [f"set_country_flag = {{ flag = {claim(op, index)} days = 8 }}"]
+    lines = [f"set_country_flag = {{ flag = {claim(op, index)} value = 1 days = 8 }}"]
     if group.actor != op.launcher:
         lines = block("if", ["limit = { WA_AI_LANDING_can_support_partner = yes }", *lines])
     for kind, token in reversed(group.path):
@@ -330,6 +335,67 @@ def air_competitors(regions):
     return found, respected
 
 
+def naval_short(name):
+    short = re.sub(r"^WA_AI_NAVAL_(?:DEFAULT_|FACTION_|COUNTRY_)?", "", name).lower()
+    short = short.replace("legacy_", "")
+    short = re.sub(r"^([a-z]{3})_\1_", r"\1_", short)
+    return short.replace("dont_", "not_")
+
+
+def naval_competitors(sea_actors):
+    """Every positive naval_avoid_region writer on a requested landing sea.
+
+    Return ({region: [(strategy, value, owner_tag, hold)]} to lift, the same for respected writers).
+    A single-tag Country-layer writer whose tag never requests `region` is skipped; when it does,
+    `owner_tag` is resolved against that actor's own claim flags instead of emitting raw `tag =`
+    outside WA_AI_CONFIG.txt. Compound raw-tag allowed blocks raise loudly.
+    """
+    found = defaultdict(list)
+    respected = defaultdict(list)
+    for path in sorted((ROOT / AI).glob("*.txt")):
+        text = re.sub(r"#[^\n]*", "", path.read_text(encoding="utf-8-sig", errors="replace"))
+        if "naval_avoid_region" not in text or path.name.endswith("_landing_support_generated.txt"):
+            continue
+        for name, strategy in parse_file(path).named_blocks():
+            seen_regions = set()
+            for _, _, payload in strategy.all("ai_strategy"):
+                if payload.get_str("type") != "naval_avoid_region":
+                    continue
+                region, value = int(payload.get_str("id")), int(payload.get_str("value"))
+                if region not in sea_actors or value <= 0:
+                    continue
+                if region in seen_regions:
+                    raise ValueError(f"Duplicate naval_avoid_region id {region} in {name}")
+                seen_regions.add(region)
+                allowed = predicate(strategy.get_block("allowed").entries) if strategy.get_block("allowed") else ""
+                match = RE_SINGLE_TAG.fullmatch(allowed.strip()) if allowed else None
+                if match:
+                    owner_tag = match.group(1)
+                    if owner_tag not in sea_actors[region]:
+                        continue
+                    hold = []
+                else:
+                    if RE_RAW_TAG.search(allowed):
+                        raise ValueError(f"Compound tag allowed block in {name} on region {region}: {allowed}")
+                    owner_tag = None
+                    hold = [allowed] if allowed else []
+                if strategy.get_str("abort_when_not_enabled") == "yes":
+                    hold.append(predicate(strategy.get_block("enable").entries))
+                elif strategy.get_block("abort"):
+                    hold.append(f"NOT = {{ AND = {{ {predicate(strategy.get_block('abort').entries)} }} }}")
+                if not any(hold):
+                    raise ValueError(f"Unconditional positive naval_avoid_region writer {name} on region {region}")
+                entry = (name, value, owner_tag, " ".join(h for h in hold if h))
+                bucket = respected if any(tok in name for tok in RESPECTED_NAVAL_WRITERS) else found
+                bucket[region].append(entry)
+    return found, respected
+
+
+def actor_claim_clause(actor_terms):
+    terms = sorted(actor_terms)
+    return terms[0] if len(terms) == 1 else "OR = { " + " ".join(terms) + " }"
+
+
 def render(ops, lead):
     files = defaultdict(list)
     effects = files[FX + "WA_AI_LANDING_support_generated.txt"]
@@ -338,6 +404,7 @@ def render(ops, lead):
     harness = files[FX + "WA_TEST_explain_landing_support_generated.txt"]
     subjects_file = files[TR + "WA_TEST_LANDING_support_generated.txt"]
     uses = defaultdict(set)
+    uses_by_actor = defaultdict(lambda: defaultdict(set))
     by_year = defaultdict(list)
     by_actor = defaultdict(list)
     windows = {}
@@ -353,6 +420,7 @@ def render(ops, lead):
             for domain, regions in (("naval", group.sea), ("air", group.air)):
                 for region in regions:
                     uses[domain, region].add(term)
+                    uses_by_actor[domain, region][group.actor].add(term)
 
     for year, operations in sorted(by_year.items()):
         entries = [f"{op.launcher} = {{ {line} }}" for op in operations for line in record(op, op.offset)]
@@ -382,7 +450,10 @@ def render(ops, lead):
         on_actions.extend(block(f"on_weekly_{actor}", block("effect", [f"{name} = yes"])))
     hooks.extend(block("on_actions", on_actions))
     existing = naval_owners()
+    sea_actors = {r: set(uses_by_actor["naval", r]) for d, r in uses if d == "naval"}
+    naval_comp, naval_resp = naval_competitors(sea_actors)
     competitors, respected = air_competitors({r for d, r in uses if d == "air"})
+    naval_file = AI + "WA_AI_NAVAL_DEFAULT_landing_support_generated.txt"
     air_file = AI + "WA_AI_MILITARY_DEFAULT_AIR_landing_support_generated.txt"
     report = []
     for (domain, region), terms in sorted(uses.items()):
@@ -390,10 +461,16 @@ def render(ops, lead):
         gate = f"WA_AI_LANDING_should_prioritize_{domain}_{region}"
         gates.extend(block(ask, block("OR", sorted(terms))))
         body = [f"{ask} = yes", f"WA_AI_LANDING_can_provide_{domain} = yes"]
+        naval_respect_guards = []
         if domain == "naval":
+            for _, _, owner_tag, hold in naval_resp.get(region, ()):
+                guard_parts = ([actor_claim_clause(uses_by_actor["naval", region][owner_tag])] if owner_tag else []) + ([hold] if hold else [])
+                guard = f"NOT = {{ AND = {{ {' '.join(guard_parts)} }} }}"
+                naval_respect_guards.append(guard)
+                body.append(guard)
             for terms_owned in existing.get(region, ()):
                 body.append(f"NOT = {{ AND = {{ {terms_owned} }} }}")
-            file = AI + "WA_AI_NAVAL_DEFAULT_landing_support_generated.txt"
+            file = naval_file
             payload = f"type = naval_dominance id = {region} value = {DOMINANCE}"
             prefix = "WA_AI_NAVAL_DEFAULT"
         else:
@@ -408,17 +485,34 @@ def render(ops, lead):
         lines = [f"limit = {{ {ask} = yes }}", f'log = "  request {domain} region={region}"',
                  *block("if", [f"limit = {{ {gate} = yes }}", f'log = "  decision {domain} region={region} armed=1"']),
                  *block("else", [f'log = "  decision {domain} region={region} armed=0"'])]
-        # Only a beneficiary's own landing support lifts a writer that out-votes it on that region.
-        for name, value, hold in competitors.get(region, ()) if domain == "air" else ():
-            short = name.removeprefix("WA_AI_MILITARY_").lower()
-            lift = f"WA_AI_LANDING_should_lift_air_{region}_{short}"
-            gates.extend(block(lift, [f"{gate} = yes", *([hold] if hold else [])]) + [""])
-            files[air_file].extend([f"# Cancels {name} ({value}) while this region supports a landing."] + block(
-                f"WA_AI_MILITARY_DEFAULT_AIR_landing_lift_{region}_{short}", [
-                    f"enable = {{ {lift} = yes }}", "abort_when_not_enabled = yes",
-                    f"ai_strategy = {{ type = strategic_air_importance id = {region} value = {-value} }}"]) + [""])
-            lines += block("if", [f"limit = {{ {lift} = yes }}",
-                                  f'log = "  lift air region={region} armed=1 against={short} value={-value}"'])
+        # Only a beneficiary's own landing support lifts a writer that blocks or out-votes it on that region.
+        if domain == "naval":
+            seen_shorts = set()
+            for name, value, owner_tag, hold in naval_comp.get(region, ()):
+                short = naval_short(name)
+                if short in seen_shorts:
+                    raise ValueError(f"Duplicate naval lift short name {short} on region {region}")
+                seen_shorts.add(short)
+                lift = f"WA_AI_LANDING_should_lift_naval_{region}_{short}"
+                req = actor_claim_clause(uses_by_actor["naval", region][owner_tag]) if owner_tag else f"{ask} = yes"
+                gates.extend(block(lift, [req, "WA_AI_LANDING_can_provide_naval = yes", *naval_respect_guards, *([hold] if hold else [])]) + [""])
+                files[naval_file].extend([f"# Cancels {name} (+{value}) while this region supports a landing."] + block(
+                    f"WA_AI_NAVAL_DEFAULT_landing_lift_{region}_{short}", [
+                        f"enable = {{ {lift} = yes }}", "abort_when_not_enabled = yes",
+                        f"ai_strategy = {{ type = naval_avoid_region id = {region} value = {-value} }}"]) + [""])
+                lines += block("if", [f"limit = {{ {lift} = yes }}",
+                                      f'log = "  lift naval region={region} armed=1 against={short} value={-value}"'])
+        else:
+            for name, value, hold in competitors.get(region, ()):
+                short = name.removeprefix("WA_AI_MILITARY_").lower()
+                lift = f"WA_AI_LANDING_should_lift_air_{region}_{short}"
+                gates.extend(block(lift, [f"{gate} = yes", *([hold] if hold else [])]) + [""])
+                files[air_file].extend([f"# Cancels {name} ({value}) while this region supports a landing."] + block(
+                    f"WA_AI_MILITARY_DEFAULT_AIR_landing_lift_{region}_{short}", [
+                        f"enable = {{ {lift} = yes }}", "abort_when_not_enabled = yes",
+                        f"ai_strategy = {{ type = strategic_air_importance id = {region} value = {-value} }}"]) + [""])
+                lines += block("if", [f"limit = {{ {lift} = yes }}",
+                                      f'log = "  lift air region={region} armed=1 against={short} value={-value}"'])
         report.extend(block("if", lines))
     subjects = []
     for op in ops:
