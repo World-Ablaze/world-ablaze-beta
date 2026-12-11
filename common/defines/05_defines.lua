@@ -1579,6 +1579,10 @@ NDefines.NAI.DAYS_BETWEEN_CHECK_BEST_DOCTRINE = 7       -- Recalculate desired b
 -- modern chassis switch) is re-decided twice a month instead of four times. Mod-wide, not
 -- armour-only. UPGRADE_DIVISION_RELUCTANCE above is already 14, so the two cadences now agree.
 NDefines.NAI.DAYS_BETWEEN_CHECK_BEST_TEMPLATE = 14      -- Recalculate desired best template to upgrade with this many days inbetween.
+-- Keep the 1-slot editor active so AI_BATTALION_BUILD_ORDER stays read: in 1.20.2.0, DIRECT_MATCH = true
+-- bypasses AI_BATTALION_BUILD_ORDER, stacks 5-deep columns (MIN_DIVISION_BRIGADE_HEIGHT = 5) and never opens
+-- a new column in its rebalancer, leaving infantry templates short of regimental-support columns.
+NDefines.NAI.DIVISION_TEMPLATE_DIRECT_MATCH = false     -- If true, AI builds the scripted target template in one step. If false, AI changes one subunit at a time (old system).
 NDefines.NAI.DAYS_BETWEEN_CHECK_BEST_EQUIPMENT = 7      -- Recalculate desired best equipment to upgrade with this many days inbetween.
 
 NDefines.NAI.GARRISON_TEMPLATE_SCORE_IC_FACTOR = 1.0 -- ai uses these defines while calculating garrison template score of a template.
