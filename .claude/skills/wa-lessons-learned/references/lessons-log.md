@@ -2575,6 +2575,23 @@ process caveats (stale process, and the absence of a load-time hook).
   twin); install `common/ai_templates/_documentation.md` replace-with section; vanilla
   `common/ai_templates/generic.txt` era chain.
 
+### HOI4 scripted effects take no `$PARAM$` arguments
+
+- **Date:** 2026-12-10 (`scripted-landing-support`, owner boot, error.log)
+- **Symptom:** effects written as `WA_AI_LANDING_retry = { OP = 47 DAYS = 7 }` with `$OP$` / `$DAYS$`
+  in their body failed at load: `Invalid effect 'OP'`, `Unknown effect-type: WA_AI_LANDING_refresh_$OP$`,
+  then `unexpected token ( } )` on every caller line. All 78 invasion retries were dead.
+- **Cause:** MEASURED (error.log): HOI4 has no parameter substitution for scripted effects - that
+  syntax belongs to other Paradox games. The only text substitution is `meta_effect` /
+  `meta_trigger`. Two review passes and the generator's `--check` did not catch it, because nothing
+  in the repo parses the way the engine does.
+- **Rule:** never write `$NAME$` in a scripted effect or trigger body, nor `effect = { KEY = value }`
+  to call one. Pass values through temp variables, generate one effect per case, or use
+  `meta_effect` inside `common/scripted_effects/` (never inline in `events/`, see below). A
+  construct with no other instance in the repo is suspect until a boot error.log proves it.
+- **Evidence:** fix commit after `aa9a95efda`; `tools/gen/gen_ai_landing_support.py` now emits
+  `WA_AI_LANDING_begin_<op>` / `_finish_<op>` / `_retry_<op>_<days>`.
+
 ### meta_effect inline in an events/ file silently drops the rest of the event body
 
 - **Date:** 2026-08-31 (`dday-mulberry` harness control run, save 1944.6.1)
@@ -2889,3 +2906,19 @@ process caveats (stale process, and the absence of a load-time hook).
 - **Cause:** MEASURED (owner console harness, runs 2, 3, 5): the `enable_building` effect survives too - Essex (ENG, total 4 = real tech cap 4) has a free air-base slot after removal, none before the grant; control Derna (ITL) none. Vanilla uses the same `= 0` swap (`jungle_training_tech` / `desert_training_tech`, `common/decisions/AST.txt`), so that swap is likely a no-op as well (ASSUMED).
 - **Rule:** treat any tech granted by script as permanent. A temporary capability goes in an idea, a dynamic modifier or a flag-gated trigger, never in a tech. A test of removal reads the EFFECT (slots, stats), not `has_tech` alone.
 - **Evidence:** WORK.md `ai-airbase-double` runs 2-5; `documentation/WA_AI_AIRBASE_DOUBLING.md` §2 residuals.
+
+### `naval_avoid_region` rejects the highest strategic region id
+
+- **Date:** 2026-12-10
+- **Symptom:** `Malformed token: 403` at load in `common/ai_strategy/WA_AI_NAVAL_DEFAULT.txt`, on `type = naval_avoid_region id = 403`, right after the White Sea was added as region 403 (the last of 403 contiguous ids). The region file, its provinces and its localisation were valid; `region = 403` triggers loaded without error.
+- **Cause:** MEASURED (decompiled hoi4.exe 1.20.1.0, the ai_strategy `id` reader; code stays local): for `naval_avoid_region` and one other type the engine accepts the id only when it is strictly below the strategic-region count. Two other types in the same reader accept `0 < id <= count`, so the strict bound is an engine off-by-one, not a convention. DERIVED: with N regions numbered 1..N, region N can never be named by `naval_avoid_region`.
+- **Rule:** never give the highest region id to a sea region that an `ai_strategy` must name; a new sea region takes a lower id (the fix swapped White Sea 403 with the land region Tunguska 402). When adding a strategic region, regenerate `tools/gen/gen_naval_sea_control.py` too: it emits a `naval_avoid_region` per sea region and hits the same bound.
+- **Evidence:** `map/strategicregions/402.txt` (White Sea), `WA_AI_NAVAL_DEFAULT_legacy_DONT_GET_TRAPPED_HERE_avoid_sea_region_402_area`.
+
+### `set_country_flag = { flag = X days = N }` without `value = 1` sets `value = 0` and fails `has_country_flag`
+
+- **Date:** 2026-12-11
+- **Symptom:** `event wa_explain_landing.2` on `1943.7_Jul.hoi4` (campaign `42afa6db`) printed `scope: 1 1 1 1 0`, `can_provide_naval=1 can_provide_air=1`, `window op=47/5 due=709384 today=709376` and `eligible armed=1` for both ENG and USA, yet BOTH printed `REQUESTS NONE` (0 naval requests, 0 air requests across the entire campaign).
+- **Cause:** MEASURED (`1943.7_Jul.hoi4:758987-758991`): `WA_AI_LANDING_claim_47_0` and `WA_AI_LANDING_claim_5_0` serialized with `value=0` and `days=5`, because `tools/gen/gen_ai_landing_support.py:244` emitted `set_country_flag = { flag = ... days = 8 }` without `value = 1`. DERIVED (by elimination on `AND = { has_country_flag = WA_AI_LANDING_claim_47_0 ENG = { WA_AI_LANDING_has_pending_47 = yes } }`): a timed flag written with `value = 0` evaluates `has_country_flag` as FALSE, silently disabling every reader. Every working timed flag in WA (`WA_AI_NAVAL_posture_pulse`, `WA_AI_LANDING_beachhead_pulse`, `WA_AI_EQUIPMENT_*`, `WA_AI_PC_*`) passes `value = 1` explicitly.
+- **Rule:** always write `value = 1` in every timed block-form `set_country_flag` / `set_global_flag` / `set_state_flag` (`{ flag = X value = 1 days = N }`). Never rely on an implicit default value in the block form.
+- **Evidence:** WORK.md `scripted-landing-support` harness run 1; `tools/gen/gen_ai_landing_support.py:244`.

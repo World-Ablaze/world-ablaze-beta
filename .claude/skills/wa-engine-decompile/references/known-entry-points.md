@@ -308,3 +308,43 @@ Question answered: is ship production tied to the task-force templates? **No.** 
 | `FUN_1413a9770` | Credits factories of EXISTING lines to a role only when the line's variant is that role's chosen design | — | MEASURED (code) / DERIVED (meaning) |
 | strategy ids | 0x10 `role_ratio`, 0x16 `equipment_stockpile_surplus_ratio`, 0x18 `equipment_production_factor`, 0x1c `equipment_production_min_factories_archetype`, 0x2c `save_equipment`, 0x5a `railway_gun_divisions_ratio` | table `142a49940` + lexer registrations | MEASURED |
 | unit-type enum | 5 capital_ship, 6 submarine, 7 screen_ship, 8 convoy, 0x13 carrier, 0x21 floating_harbor | `FUN_1406a57f0` tokens | MEASURED |
+
+## Land combat strength damage - hoi4.exe 1.20.1.0 (sha256 `b6eac19f…e432`), mapped 2026-12-07
+
+Question answered: what can raise the strength damage a division TAKES? Fixed-point: 100000 = 1.0.
+
+| Address | What it is | Anchor | Label |
+| --- | --- | --- | --- |
+| `FUN_14134b930` | `CLandCombatant` vtable slot 19: one combat round; splits the attacker's hits across targets and calls `FUN_141346950` per target | vtable `142a28440` | MEASURED |
+| `FUN_141346950` | One attacker → one target. Hits = attack (soft/hard blend by the target's hardness) × (1 + GIE attack bonuses) × hit share. Strength damage = dice result × `LAND_COMBAT_STR_DAMAGE_MODIFIER` × `PIERCING_THRESHOLD_DAMAGE_VALUES`[bucket of attacker piercing / target armour]; org damage the same with `LAND_COMBAT_ORG_DAMAGE_MODIFIER`. Then calls the target's vtable `+0xc0` | only reader of `DAT_1433e66a8` (STR define); reads `DAT_1433ed3a0`/`DAT_1433ed3b8` (`PIERCING_THRESHOLDS` / `_DAMAGE_VALUES`) | MEASURED; piercing = unit stat `+0x2a0`, armour `+0x298` DERIVED from the define comment |
+| `FUN_14134d2f0` | Per-hit dice. A hit lands through `FUN_140c51240` (target defence, or breakthrough when the target is the attacker). Strength dice `LAND_COMBAT_STR_DICE_SIZE`, org dice `LAND_COMBAT_ORG_DICE_SIZE`; the `_ARMOR_ON_SOFT_` dice replace both when the target's piercing does not beat the attacker's armour | — | MEASURED (code); dice define names DERIVED (vanilla values 2/4/2/6) |
+| `FUN_140cee030` | `CArmy` vtable slot 24: applies the damage to the division. Strength × (1 + modifier `0x295`), org × (1 + modifier `0x294`) + low-org term (`FUN_140ce1650`), each floored at 0; modifier `0x296` drives war-support loss. The modifiers come ONLY from the division's leader modifier set (`division+0xc0 → +0x88`, then `+0x408`/`+0x4c8`); a division with no leader gets × 1.0 | vtable `1429db9c8` | MEASURED (code); `0x294`/`0x295`/`0x296` = `org_damage_multiplier` / `str_damage_multiplier` / `war_support_reduction_on_damage` DERIVED (registered consecutively, `1400f3f21`…`1400f3f93`, and the war-support side effect) |
+| `FUN_141348ab0` | Combat tactic tooltip. Knows only four damage lines: attacker damage, defender damage, attacker ORG damage, defender ORG damage. No strength-only tactic modifier string exists in the binary | strings `TACTICS_DAMAGE_ATTACKER`, `TACTICS_ATTACKER_ORG_DAMAGE_MODIFIER` | MEASURED |
+
+## Combat triggers - hoi4.exe 1.20.1.0, mapped 2026-12-08
+
+| Address | What it is | Anchor | Label |
+| --- | --- | --- | --- |
+| `142838af8` | vftable of `CIsAmphibiousInvasionTrigger`; slot 22 = evaluate, slot 21 = tooltip | RTTI; tooltip reads string `TRIGGER_IS_AMPHIBIOUS_INVASION` | MEASURED |
+| `FUN_140493500` | `is_amphibious_invasion` evaluate: reads the combatant pointer at scope `+0x60` (same field as `is_attacker` `FUN_140493540`, `has_combat_modifier` `FUN_140493350`, `is_fighting_in_terrain` `FUN_140493720`); null combatant -> true only for `= no` | — | MEASURED |
+| `FUN_141481e60` | true when at least one unit of the combatant passes `FUN_140c57b40(unit, 0)` | — | MEASURED |
+| `FUN_140c57b40` | per-division "moving as an amphibious invasion": has a path, current province is sea, next is land; with arg 0 also requires the next province's controller to pass `FUN_140749580` against the unit owner (a country-relation check, war ASSUMED) | same predicate (arg 1) gates the `MOVING_AMPHIBIOUS_INVASION` movement tooltip in `FUN_140cddba0` | MEASURED (relation meaning ASSUMED) |
+
+Behaviour: `is_amphibious_invasion` works in a tactic `trigger` (vanilla tactics rely on `is_attacker`, which reads the same pointer), but only the side whose divisions are still at sea answers yes - the landing attacker, never the coastal defender. DERIVED.
+
+## AI division template builder (`DIVISION_TEMPLATE_DIRECT_MATCH`, `AI_BATTALION_BUILD_ORDER`) - hoi4.exe 1.20.2.0 (sha256 `7c0be4ea…3ecf`), mapped 2026-12-11
+
+Question answered: why did `AI_BATTALION_BUILD_ORDER` stop producing 3-deep columns in 1.20.2.0? Because 1.20.2.0 added `NAI::DIVISION_TEMPLATE_DIRECT_MATCH` (default `true`), which branches around the old 1-slot editor (`FUN_141156400`, sole caller of the sole reader of `AI_BATTALION_BUILD_ORDER`) into a direct builder (`FUN_141143bc0`) that never reads `AI_BATTALION_BUILD_ORDER`.
+
+| Address | What it is | Anchor | Label |
+| --- | --- | --- | --- |
+| `FUN_1407cb490` | Reader of `NAI::DIVISION_TEMPLATE_DIRECT_MATCH` -> `DAT_1433efd1d` (bool, vanilla default `true`) | string `"DIVISION_TEMPLATE_DIRECT_MATCH"` | MEASURED |
+| `FUN_1407cb6a0` | Reader of `NAI::DIVISION_TEMPLATE_XP_COST_FACTOR` -> `DAT_1433f2000` (fixed-point, vanilla default `0.5`) | string `"DIVISION_TEMPLATE_XP_COST_FACTOR"` | MEASURED |
+| `FUN_14094b7d0` | Reader of `NMilitary::AI_BATTALION_BUILD_ORDER` -> `DAT_1433f7858` (count at `DAT_1433f7864`) | string `"AI_BATTALION_BUILD_ORDER"` | MEASURED |
+| `FUN_140971920` | Reader of `NMilitary::REGIMENTAL_SUPPORT_REQUIRED_BATTALIONS` -> `DAT_1433f7840` (count at `DAT_1433f784c`) | string `"REGIMENTAL_SUPPORT_REQUIRED_BATTALIONS"` | MEASURED |
+| `FUN_141159530` | AI template upgrade orchestrator (1.20.1.0: `FUN_141156860`). Checks `DAT_1433efd1d`: `0` calls `FUN_141156400` (old 1-slot editor), non-zero calls `FUN_141143bc0` (direct match). Then applies `FUN_1417333d0` (XP cost × `DIVISION_TEMPLATE_XP_COST_FACTOR`) to both paths | sole reader of `DAT_1433efd1d` | MEASURED |
+| `FUN_141156400` | Old 1-slot template editor (byte-identical size 5144 to 1.20.1.0 `FUN_141153730`), sole caller of `FUN_141144f10` | caller of `FUN_141144f10` | MEASURED |
+| `FUN_141144f10` | Sole consumer of `AI_BATTALION_BUILD_ORDER` (`DAT_1433f7858`, confirmed by `XrefsTo`). Weights battalion slot `(col, row)` by `(1000 - order[row * width + col]) * 100` (inverted on removal) | string `"Battalion grid size does not match with NDefines::NMilitary::AI_BATTALION_BUILD_ORDER"` | MEASURED |
+| `FUN_141143bc0` | New direct-match builder (`DIRECT_MATCH = true`): clears all regimental supports, battalions, and division supports; places battalions via `FUN_141142250`; runs a column rebalancer over already-occupied columns (`FUN_141049720`) from rightmost down to col 1 using `REGIMENTAL_SUPPORT_REQUIRED_BATTALIONS[0]` without ever opening a new empty column; then places division and regimental supports via `FUN_141142250` | called in `else` branch of `FUN_141159530` | MEASURED |
+| `FUN_141142250` | Greedy slot placer for `FUN_141143bc0`: for each target subunit, picks the first column `0..max` with height `< FUN_140738d10` (country brigade height cap, 5 in WA) that passes `FUN_141146b70`. Never reads `AI_BATTALION_BUILD_ORDER` | called 3x from `FUN_141143bc0` | MEASURED |
+| `FUN_1417333d0` | Scales positive AI template XP cost by `DAT_1433f2000` (`DIVISION_TEMPLATE_XP_COST_FACTOR`) | called after the `if/else` in `FUN_141159530` | MEASURED |

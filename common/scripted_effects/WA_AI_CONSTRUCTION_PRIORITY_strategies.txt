@@ -1002,8 +1002,7 @@ WA_AI_uk_air_queue_site = {
 	# capture the pre-build level HERE, in state scope: WA_AI_uk_air_dbg_best keeps its documented
 	# meaning ("the level a project was started at"; -2 = no deficit), which checklist R8's probes
 	# read verbatim. The south-first RANK goes to the WA_TLM rows below, never onto this gauge.
-	WA_AI_AIRBASE_get_real_level = yes	# [ai-airbase-double] real level, shadow levels excluded
-	set_temp_variable = { _uk_air_site_level_ = _ab_real_level_ }
+	set_temp_variable = { _uk_air_site_level_ = building_level@air_base }
 
 	set_temp_variable = { _project_building_type = 2 }
 	set_temp_variable = { _project_province_id = 0 }
@@ -1204,9 +1203,7 @@ WA_AI_build_uk_air_hosting_capacity = {
 					CONTROLLER = { is_in_faction_with = ROOT }
 				}
 			}
-			# [ai-airbase-double] real level: the shadow half only makes up for the engine's guest-room bug
-			WA_AI_AIRBASE_get_real_level = yes
-			add_to_temp_variable = { _uk_hosting_capacity_ = _ab_real_level_ }
+			add_to_temp_variable = { _uk_hosting_capacity_ = building_level@air_base }
 		}
 		for_each_loop = { array = WA_AI_PC_queue value = _uk_air_proj_id_
 			if = {
@@ -1304,8 +1301,6 @@ WA_AI_build_uk_air_hosting_capacity = {
 			# helper could now read constant:wa_ai_pc.air.uk_target_level_cap itself - left as an
 			# explicit input so the helper's inputs stay visible at the call site)
 			set_temp_variable = { _uk_air_level_cap_ = constant:wa_ai_pc.air.uk_target_level_cap }
-			# [ai-airbase-double] input of WA_AI_AIRBASE_is_real_level_below in the two walks below
-			set_temp_variable = { _ab_cmp_level_ = _uk_air_level_cap_ }
 
 			# [equipment-selection] band selection, resolved ONCE in country scope - the trigger is a
 			# faction scan and must not run per candidate state inside the walk below.
@@ -1342,7 +1337,7 @@ WA_AI_build_uk_air_hosting_capacity = {
 							# re-tested per candidate: the trigger, not this array, owns
 							# membership, so an id dropped from the trigger is filtered out here
 							WA_AI_uk_air_hosting_state = yes
-							WA_AI_AIRBASE_is_real_level_below = yes	# [ai-airbase-double] real level < _ab_cmp_level_ (uk cap)
+							check_variable = { building_level@air_base < constant:wa_ai_pc.air.uk_target_level_cap }
 							WA_AI_uk_air_site_buildable = yes
 						}
 						WA_AI_uk_air_queue_site = yes
@@ -1363,7 +1358,7 @@ WA_AI_build_uk_air_hosting_capacity = {
 				random_state = {
 					limit = {
 						WA_AI_uk_air_hosting_state = yes
-						WA_AI_AIRBASE_is_real_level_below = yes	# [ai-airbase-double] real level < _ab_cmp_level_ (uk cap)
+						check_variable = { building_level@air_base < constant:wa_ai_pc.air.uk_target_level_cap }
 						WA_AI_uk_air_site_buildable = yes
 					}
 					WA_AI_uk_air_queue_site = yes
@@ -1558,8 +1553,7 @@ WA_AI_build_theatre_air_bases = {
 					CONTROLLER = { OR = { tag = ROOT is_in_faction_with = ROOT has_war_together_with = ROOT } }
 				}
 
-				WA_AI_AIRBASE_get_real_level = yes	# [ai-airbase-double] real level, shadow levels excluded
-				set_temp_variable = { _thair_state_levels_ = _ab_real_level_ }
+				set_temp_variable = { _thair_state_levels_ = building_level@air_base }
 				if = {
 					limit = {
 						any_of = { array = WA_AI_PC_projects_in_state_of_@ROOT value = v_thair_proj
@@ -1707,8 +1701,6 @@ WA_AI_build_theatre_air_bases = {
 						check_variable = { _thair_try_level_ < _thair_level_cap_ }
 					}
 
-					# [ai-airbase-double] input of WA_AI_AIRBASE_is_real_level_equal below (the rung = real level)
-					set_temp_variable = { _ab_cmp_level_ = _thair_try_level_ }
 					random_state = {
 						limit = {
 							OR = {
@@ -1723,7 +1715,7 @@ WA_AI_build_theatre_air_bases = {
 								AND = { check_variable = { _thair_sea_ = 1 } WA_AI_MILITARY_AIR_theatre_state_southeast_asia = yes }
 								AND = { check_variable = { _thair_pac_ = 1 } WA_AI_MILITARY_AIR_theatre_state_pacific_islands = yes }
 							}
-							WA_AI_AIRBASE_is_real_level_equal = yes
+							check_variable = { building_level@air_base = _thair_try_level_ }
 							# [na-corridor] phase 1 restricts the rung to the contested edge; phase 2 lifts it.
 							# Placed AFTER the theatre and level tests on purpose - the ring walk is two
 							# nested any_neighbor_state and must not run on every state of the map.
