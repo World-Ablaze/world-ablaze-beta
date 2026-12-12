@@ -5011,6 +5011,167 @@ power capitulates.
 
 ## PARKED
 
+### sov-hub-defense — PARKED (2026-12-12)
+- Owner run 1 (1941.07.23, save loaded 07.21): scope 1 1 1 1 0, gate=1, surrender
+  0.022, army 364. 10 hubs funded = 200/1000: eight depth-0 states, Vitebsk 1 of 2
+  nodes (budget ran out), Zhytomyr (depth 1 now). Polesie marked but no longer held,
+  so its order is off by the live gate (harness flagged it as CHECK; now logged as a
+  stale marker). Not conclusive: no weekly tick is proven since the load, so the
+  markers may come from an older build. Run 2 owed after 7+ days.
+- Owner run 2 (1941.08.01): scope 1 1 1 1 0, gate=1, surrender 0.059, army 368.
+  Markers changed since run 1, so the weekly refresh ran on this build. Funded:
+  Nikolaev, Vinnytsia, Cherkasy 2/2, Bobruysk, Vitebsk 2/2, Latgale (all depth 0)
+  plus Minsk and Riga, lost since the tick (stale, order off). 10 hubs = 200/1000,
+  no CHECK, nothing past depth 0. Front holds 12 live nodes, so Vidzeme, Zhytomyr
+  and Gomel stay unfunded (budget). Live orders cover 8 hubs = 16% until the next
+  tick. Still owed: Far East, 1% boundary, war end / 1942 cleanup, placement.
+- Owner ruling 2026-12-12 after run 2: every eligible hub must be garrisoned. Retuned
+  to 1% per hub, front + 2 rear states, no binding cap, max 4 nodes counted per state
+  (323 generated orders). Replay on the 1941.8.1 autosave: 32 hubs = 32% of the army.
+  Excluding the Finnish front was measured and rejected (1 hub, Leningrad).
+- Owner run 3 (cold boot, 1941.07.08, retuned build): scope 1 1 1 1 0, surrender
+  0.00127 < 0.01, gate=0, 0 markers, 0 orders, 28 hub states walked to depth 2.
+  Below-threshold side of the 1% boundary PASSES. The unfunded-hub CHECK sat inside
+  the marker branch and could not fire; moved out and gated on gate=1.
+- Owner run 4 (same boot, 1941.07.25): gate=1, surrender 0.032, army 372. 31 hubs
+  funded = 310/1000, 26 live states + Odessa stale. CHECKs: Wolyn funded 1 / held 0,
+  Viipuri 1/2, Crimea, Kharkov, Bryansk, South Donetsk unfunded at depth 2. All fit
+  the front moving since the weekly tick (Odessa lost); not proven. Funded rear
+  states Rzhev, Novgorod, Virumaa hold 0 divisions. New `event wa_sov_hubs.2 SOV`
+  refreshes then reports, so a CHECK there is a real bug.
+- Owner run 5 (same boot, 1941.07.25, `wa_sov_hubs.2`; the game auto-reloaded only the
+  test event and test effect files, the AI files were loaded at boot): scope 1 1 1 1 0.
+  After the forced refresh: 29 states, 36 hubs = 360/1000, funded = held everywhere,
+  Wolyn (node lost) dropped, no CHECK, no stale marker. Run 4's CHECKs were tick lag.
+  PASS: walk, depth 2, per-hub share, per-state count, cleanup. Still owed: Far East
+  zero orders, war end / 1942 cleanup, placement (Crimea, Bryansk, Rzhev, Novgorod,
+  Virumaa at 0 divisions on 07.25; recheck mid-August).
+- Owner ruling 2026-12-12 after run 5: hub orders use `subtract_fronts_from_need = no`
+  to request cover independently of front demand. 323 orders regenerated; the 4 Stalin-line
+  remainders keep `yes`. Needs a cold boot before the next run.
+- **MEASURED** `test_hub.hoi4` (1941.8.24 03h, campaign 6a16d58d, saved as SOV)
+  has 377 divisions, 301 on fronts, 73 in buffers and 3 unassigned. Autosave
+  1941.8.1 had 221 on fronts and 146 in buffers out of 371. The buffer orders in
+  each snapshot share a creation date (7.31.10, then 8.20.5).
+- **DERIVED** Joining army members to state markers and division locations corrects
+  the earlier count of 46. The 24 marked states have 47 assigned, 44 inside their
+  target state, 27 on its held hubs. The other 26 reserves belong to three armies
+  targeting Stalingrad. SOV units of any kind occupy 21 of 31 held hubs. Only Kiev
+  among the ten empty hubs has a recorded SOV route ending there. In seven states
+  with two held hubs, assigned reserves occupy the higher-VP hub in seven cases
+  and the other hub in one. This association does not establish a scoring rule.
+- **ASSUMED** Front-first arbitration and proportional redistribution are unverified.
+  At a fixed reserve total, even moving all 26 to the hubs gives 73/31 = 2.35
+  assigned per hub. The save predates validation of the new subtraction setting.
+- Owner ruling 2026-12-12: suspend only the legacy Stalingrad order (2, 14%) for the
+  full national hub window, even outside the western rings. Keep hub 10217 eligible.
+  Verify `city_gate=0` with `gate=1`, then check the original Leningrad and date
+  requirements on exit. Compare occupied held provinces and front strength after
+  two weekly ticks, including both hubs in Moscow and Kursk. No front weights changed.
+- **MEASURED** Ghidra 1.20.2.0, see `wa-engine-decompile/references/known-entry-points.md`
+  under "Area defence and hub placement" and "Buffer requests and distribution".
+  In `test_hub` all 27 SOV area orders have settings 102. The other 64 countries
+  with area orders account for 57 at 102 and 76 at 100. That build disabled railway defence
+  in `05_defines.lua`. The hub and junction bonuses both require its flag (128).
+- **DERIVED** Eight held inland hubs had no port or fort and at most one recorded
+  VP. None hosted an assigned reserve. Six were empty (6724, 11489, 6373, 11330,
+  9542, 11230) and two had front units only (434, 11234). The four other empty
+  hubs (13243, 525, 11241, 11504) had a fort or more VP. Check actual deployment
+  separately from initial demand. With a 377-unit base, 17 one-node orders and
+  7 two-node orders request 38 minimum, 100 desired and 131 maximum in aggregate.
+  Stalingrad's former 14% request adds 26, 52 and 63 respectively. These are
+  integer requests, not guaranteed assignments. No generated hub order declares
+  an AI area, so changing only the front subtraction flag skips the same loop.
+- Owner ruling 2026-12-12. Enabled `AREA_DEFENSE_SETTING_RAILWAYS` globally
+  with the original supply hub and junction weights. **DERIVED** With other
+  flags unchanged, expect 102 to become 230 and 100 to become 228. Compare
+  assigned reserves on the eight hubs, total SOV hub coverage and non-SOV
+  port coverage with Stalingrad suspended in both builds.
+- **MEASURED** Railway trial, autosave.hoi4 written 2026-12-12 05:45:08,
+  1941.08.01 01h (campaign 6a16d58d, saved as SOV). `plans.py SOV` counts
+  319 front, 58 area defence, 3 without orders. All 23 area orders were created
+  15 hours earlier with settings 228 (railways on). No Stalingrad order.
+- **DERIVED** Joining order states to markers, division locations and paths
+  identifies all 58 as hub reserves despite the generic area label. Of 32 marked
+  hubs, 28 remain held. Of the 58 divisions, 18 stand on 17 assigned hubs and
+  15 head to 13 hubs, including the other 11. The remaining 25 stand or head
+  elsewhere. At saved destinations, 23 hubs have one reserve and five have two.
+  Actual occupation by any SOV division is 20/28. Routes can change.
+- **DERIVED** Replaying the two rings with WA land connections and current
+  controllers gives 31 eligible hubs. Dedicated reserves present or en route
+  cover 9/9 on the front, 12/12 one state back and 7/10 two states back.
+  Orel 9355 and Kursk 9542 are empty with no incoming SOV path. Kursk 3580
+  has one division. **ASSUMED** Weekly refresh lag explains the missing orders.
+  Verify with `event wa_sov_hubs.2 SOV` while the AI controls SOV.
+- **DERIVED** On 22 matched held and marked hubs, test_hub vs this autosave
+  gives 11 vs 14 with dedicated reserves present, 13 vs 22 counting routes,
+  and 14 vs 14 with any SOV division present. On the six matched low-VP hubs,
+  dedicated presence is 0 vs 5, with a route to Moscow 11330 in the new run.
+  Different branches, dates and Stalingrad settings prevent a causal comparison.
+- **DERIVED** Side effect of the global define, test_hub (8.24, off) vs autosave (8.1,
+  on): on 324 ports held in both by 47 other countries, ports with an area-defence
+  division present 166 -> 154 (lost 20, gained 8). GER 7 -> 6 (Brittany), ENG 17 -> 16
+  (Wales, Kent lost, Suez gained), ITA 13 -> 13. Masks 102 -> 230 and 100 -> 228 on
+  every country. Different dates, so not causal; a same-save control is owed.
+- **MEASURED** Ghidra: the engine spreads an area order's divisions round-robin over every
+  province of the state scoring > 0 (fewest-held first, score only breaks ties). Of the
+  25 off-hub reserves above, 12 target forts, 2 VP-1 provinces and 11 none of VP/port/fort.
+  Owner ruling 2026-12-12: `PLAN_AREA_DEFENSE_HAS_RAIL_IMPORTANCE = 0` (junctions out,
+  hub score kept); forts stay on. Then `MIN_VP_NEEDED_FOR_DEFENSE_ORDER_ASSIGNMENTS = 500`
+  (VP no longer makes a candidate; global, all 316 other buffer orders lose city targeting;
+  capital bonus kept). Verify the next save has fewer off-hub targets.
+- **MEASURED** autosave 2026-12-12 06:22, 1941.08.01 (rails 0 + VP off build, 25 hub orders
+  at 230 created 7.30 13h): 378 div = 242 front, 80 other area orders (Moscow 25, Zaporozhe 19,
+  Luga 18, Mozyr 10, Krasnodar 9), 54 hub reserves (14.3%; desired sum 106). Of the 54:
+  34 on a hub, 4 en route, 16 elsewhere. Off-hub route ends (17, one leaves a hub): 13 forts,
+  2 coast, 2 other state; 0 junction/none (was 11). Held hubs with no SOV division: 1/32 (was 8/28).
+- Owner ruling 2026-12-12: suspend Moscow (17), Mozyr (20), Luga (36), Zaporozhe (41) and
+  Krasnodar (43) while `WA_AI_MILITARY_should_defend_sov_hubs` holds (their gate triggers).
+  Verify the next save: no area order on 219/208/200/234/194 outside a hub order; where the
+  80 divisions go (front or hubs).
+- **MEASURED** autosave 2026-12-12 06:35, 1941.08.01 (suspension build; 28 hub orders at 230,
+  created 7.30 14h): 381 div = 292 front, 69 hub reserves (18.1%; desired sum 116), 20 without
+  order (Armies 61 and 62, 9 each, scattered), 0 other area orders. Of the 69: 33 on a hub,
+  17 en route, 19 elsewhere (off-hub ends: 14 forts, 4 coast, 4 other state, 1 coast+VP).
+  9/36 held hubs have no SOV division, each with a reserve en route. Separate run from the
+  06:22 save, so the 80 -> front/hub/no-order split (+50/+15/+18) is not causal.
+- Owner ruling 2026-12-12: double the hub reserve, `per_hub_permille` 10 -> 20 (2% per hub,
+  ceiling 50 hubs at budget 1000). Regenerated: ratios 0.02-0.08. Verify the next save has about
+  twice the 69 hub reserves and what the front loses.
+- **MEASURED** autosave 2026-12-12 06:41, 1941.08.01 (2% build, 27 hub orders created 7.30 14h,
+  same start as the 06:35 run): 379 div = 238 front (was 292), 138 hub reserves (36.4%, was 69),
+  3 without order (was 20). 73 on a hub (was 33), 31 en route, 34 elsewhere (forts 26, coast 6,
+  other state 3, none 1). 4/34 held hubs empty, each with a reserve en route. Fortless one-hub
+  states hold 4 divisions on the hub; Viipurin Karjala 0/7 and Leningrad 2/10 on hubs.
+- Owner trial 2026-12-12: 3% per hub (`per_hub_permille` 30, `budget_permille` 1500 so 36 hubs stay
+  funded; the generator now allows a budget above the army). Ratios 0.03-0.12.
+- **MEASURED** autosave 2026-12-12 06:47, 1941.08.01 (3% build; hub orders created 7.25 6h, an
+  earlier start than the 2% run): 371 div = 179 front, 177 hub reserves (47.7%), 12 on order 19
+  (state 199), 3 without order. 87 on a hub, 25 en route, 65 elsewhere (forts 46, coast 18, none 2,
+  other state 1). Per held hub: 2.6 on the node (2% run: 2.1), 3.3 counting routes (3.1).
+  **DERIVED** +39 reserves bought +14 on hubs; the rest went to forts and coasts (round-robin).
+  Stale orders: Wolyn funded with its hub lost (5 div elsewhere); Viipurin Karjala 0 assigned.
+- Owner ruling 2026-12-12: keep 3%. Reviewer concerns carried (not blocking): measure other
+  countries' buffer/area orders (GER, ENG, USA, RAJ, AST, CAN) against a pre-change save, the
+  VP and junction defines are global; city-only states may have no candidate; Moscow and the
+  five suspended orders have zero reserve outside the ring; the 1942.1.1 handover releases the
+  hub reserve at once.
+- SHIPPED-UNTESTED locally, awaiting the owner's console run. AI SOV requests a fixed
+  3% of its army per held land hub in the Barbarossa theatre on the front and through
+  two rear states, before 1942, above 1% surrender and at war with a major.
+  See `documentation/WA_AI_MILITARY_SYSTEM.md` §29.
+- Console verification after a weekly tick from another country: `event wa_sov_hubs.1 SOV`.
+  Paste the SOV HUBS log here. Require scope 1 1 1 1 0, SOV-AI=1, matching selected,
+  marked and cleanup counts, no CHECK lines and requested_per_1000 = 30 × funded_hubs,
+  every held node through depth 2 funded. Confirm a Far East front gets zero new orders. Compare 1% with >1%,
+  end of the last major war and 1942.1.1. Recheck after a hub changes hands.
+- Verification (campaign): check actual divisions on the reported provinces, including
+  a two-hub state, on the next two weekly ticks. Check the original city orders
+  outside the selected states, front strength and game speed against a control.
+- Closed when the owner confirms the window and cleanup, nearest-first coverage
+  through depth two with no third ring, no duplicate reserve orders, and
+  acceptable placement and front strength in campaign.
+
 ### jap-nsb-starting-army — PARKED (2026-12-10)
 - Owner request. Japan's AI starts No Step Back with motorized recon in every template
   that used light-tank recon and without the Sensha mixed brigade or its two divisions.

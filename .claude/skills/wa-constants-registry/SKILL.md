@@ -54,7 +54,7 @@ Facts to keep in mind:
 | `wa_ai_aifc.txt` | `eligibility`, `selection` (anchor feasibility floor, [aifc-traction]), `sector` | `WA_AI_AIFC_triggers / core / helpers` |
 | `wa_ai_posture.txt` | `enter`, `local`, `manpower`, `brake`, `alive`, `xr`, `air` (three `fighting_army_strength_ratio` bars stay `@` in the effects file — untested context) | `WA_AI_MILITARY_posture_triggers / effects` |
 | `wa_ai_landing_support.txt` | `window` (`lead_days` = 28, the J-minus opening of scripted-landing support; also read by `tools/gen/gen_ai_landing_support.py` to size the CONFIG date windows) | `WA_AI_LANDING_support.txt` (effects), the generated harness |
-| `wa_ai_theatre.txt` | `usa_pacific` (`cap_min_div`, the one-way latch bar of the Pacific garrison share cap, `[usa-pacific-hoard]`; the 0.49 budget itself is literal `put_unit_buffers` ratios — `ai_strategy` cannot read a constant) | `WA_AI_misc_effects.txt` (latch), `WA_TEST_usa_pacific_hoard.txt` |
+| `wa_ai_theatre.txt` | `usa_pacific` (`cap_min_div`, the one-way latch bar of the Pacific garrison share cap, `[usa-pacific-hoard]`; the 0.49 budget itself is literal `put_unit_buffers` ratios — `ai_strategy` cannot read a constant) | `WA_AI_misc_effects.txt` (latch), `WA_TEST_usa_pacific_hoard.txt`; `sov_hubs` (`[sov-hub-defense]` window, depth, per-hub share, budget, per-state cap) read by `WA_AI_MILITARY_sov_hubs.txt`, `WA_TEST_sov_hubs.txt` and `tools/gen/gen_sov_hub_defense.py` (it bakes share × count into the generated ratios — regenerate after a change) |
 
 Not yet migrated / still `@` by design: standard-queue constants in `WA_AI_CONSTRUCTION_triggers.txt`
 (`@WA_AI_*_STATE_MAX` mirrors of `00_buildings`, `@WA_AI_QUEUE_DEPTH_*`) and `queue_functions`

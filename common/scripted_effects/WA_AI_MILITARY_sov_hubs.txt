@@ -1,0 +1,114 @@
+# [sov-hub-defense] Weekly, THIS = ROOT = country. Keep scope references for cleanup
+# even if an enemy has taken the state. Only the current plan survives this pass.
+WA_AI_MILITARY_refresh_sov_hubs = {
+	set_temp_variable = { _sh_clear_stop = 0 }
+	for_each_scope_loop = {
+		array = WA_AI_sov_hub_states
+		break = _sh_clear_stop
+		clear_variable = WA_AI_sov_hub_count
+		# Retire markers from saves made with the variable-rate version.
+		clear_variable = WA_AI_sov_hub_permille
+	}
+	clear_array = WA_AI_sov_hub_states
+
+	if = {
+		limit = { WA_AI_MILITARY_should_defend_sov_hubs = yes }
+		set_temp_variable = { _sh_left = constant:wa_ai_theatre.sov_hubs.budget_permille }
+		clear_temp_array = _sh_seen
+		clear_temp_array = _sh_ring
+		every_controlled_state = {
+			limit = {
+				impassable = no
+				WA_AI_MILITARY_is_barbarossa_hub_state = yes
+				any_neighbor_state = { impassable = no CONTROLLER = { has_war_with = ROOT } }
+			}
+			add_to_temp_array = { _sh_ring = THIS.id }
+			add_to_temp_array = { _sh_seen = THIS.id }
+		}
+
+		# Visit a whole ring before spending on the next. Mark on discovery to merge fronts.
+		set_temp_variable = { _sh_depth = 0 }
+		set_temp_variable = { _sh_walk_stop = 0 }
+		while_loop_effect = {
+			break = _sh_walk_stop
+			limit = {
+				check_variable = { _sh_ring^num > 0 }
+				NOT = { check_variable = { _sh_left < constant:wa_ai_theatre.sov_hubs.per_hub_permille } }
+				NOT = { check_variable = { _sh_depth > constant:wa_ai_theatre.sov_hubs.rear_depth } }
+			}
+			clear_temp_array = _sh_next
+			set_temp_variable = { _sh_ring_stop = 0 }
+			for_each_scope_loop = {
+				array = _sh_ring
+				break = _sh_ring_stop
+				if = {
+					limit = { supply_node > 0 }
+					WA_AI_MILITARY_allocate_sov_hub = yes
+				}
+				if = {
+					limit = { check_variable = { _sh_left < constant:wa_ai_theatre.sov_hubs.per_hub_permille } }
+					set_temp_variable = { _sh_ring_stop = 1 }
+				}
+				else_if = {
+					limit = { check_variable = { _sh_depth < constant:wa_ai_theatre.sov_hubs.rear_depth } }
+					every_neighbor_state = {
+						limit = {
+							is_controlled_by = ROOT
+							impassable = no
+							NOT = { is_in_array = { _sh_seen = THIS.id } }
+							WA_AI_MILITARY_is_barbarossa_hub_state = yes
+						}
+						add_to_temp_array = { _sh_seen = THIS.id }
+						add_to_temp_array = { _sh_next = THIS.id }
+					}
+				}
+			}
+			clear_temp_array = _sh_ring
+			set_temp_variable = { _sh_copy_stop = 0 }
+			for_each_scope_loop = {
+				array = _sh_next
+				break = _sh_copy_stop
+				add_to_temp_array = { _sh_ring = THIS.id }
+			}
+			add_to_temp_variable = { _sh_depth = 1 }
+		}
+		clear_temp_array = _sh_seen
+		clear_temp_array = _sh_ring
+		clear_temp_array = _sh_next
+	}
+}
+
+# [sov-hub-defense] STATE, ROOT = SOV. Spend one fixed share per held land node.
+# The state gets a single order even when several of its nodes are funded.
+WA_AI_MILITARY_allocate_sov_hub = {
+	set_temp_variable = { _sh_count = 0 }
+	set_temp_variable = { _sh_prov_stop = 0 }
+	for_each_loop = {
+		array = global.WA_AI_MAP_state_province_ids@THIS
+		value = _province_hub_id
+		break = _sh_prov_stop
+		if = {
+			limit = {
+				WA_AI_PC_prov_has_supply_node = yes
+				ROOT = { controls_province = var:_province_hub_id }
+			}
+			add_to_temp_variable = { _sh_count = 1 }
+			subtract_from_temp_variable = { _sh_left = constant:wa_ai_theatre.sov_hubs.per_hub_permille }
+			# Generated orders stop at max_hubs_per_state; a larger count would match none.
+			if = {
+				limit = {
+					OR = {
+						check_variable = { _sh_left < constant:wa_ai_theatre.sov_hubs.per_hub_permille }
+						NOT = { check_variable = { _sh_count < constant:wa_ai_theatre.sov_hubs.max_hubs_per_state } }
+					}
+				}
+				set_temp_variable = { _sh_prov_stop = 1 }
+			}
+		}
+	}
+	if = {
+		limit = { check_variable = { _sh_count > 0 } }
+		set_variable = { WA_AI_sov_hub_count = _sh_count }
+		add_to_array = { array = ROOT.WA_AI_sov_hub_states value = THIS.id }
+	}
+}

@@ -2059,3 +2059,114 @@ the air file also cancels, for the beneficiary only, every negative air writer o
 (`home_only` excepted). Spec, NET table and per-operation IDs:
 `documentation/WA_AI_SCRIPTED_LANDING_SUPPORT_SPEC.md` §7 and `WA_AI_SCRIPTED_LANDING_SUPPORT_CATALOGUE.md`.
 **Probe**: `events/wa_test_explain_landing_support.txt` (`--interpret landing`).
+
+## 29. Soviet hub defence (`[sov-hub-defense]`)
+
+**MEASURED** — `WA_AI_MILITARY_should_defend_sov_hubs` in
+`WA_AI_MILITARY_THEATRE_gate_triggers.txt` requires AI SOV, before 1 January 1942,
+war with any major and surrender progress strictly above 1%. The same window
+applies against Germany or an ahistorical major. The geography stays fixed.
+
+**MEASURED** — `THEATRE` in `tools/gen/gen_sov_hub_defense.py` lists 83 states
+along the Baltic–Leningrad, Minsk–Moscow and Ukraine–Rostov axes, including
+Crimea. The rear margin extends to Yaroslavl, Ivanovo, Vladimir, Ryazan, Tambov,
+the lower Don, Stalingrad and Krasnodar. The same list defines the weekly walk,
+live handover, generated orders and console test. Northern Finland and the
+Far East are outside this list.
+
+**MEASURED** — `on_weekly` in `WA_AI_misc_on_actions.txt` calls
+`WA_AI_MILITARY_refresh_sov_hubs` in `WA_AI_MILITARY_sov_hubs.txt`. It clears the
+previous plan through the country's saved state references, including lost states.
+Depth zero means a passable, Soviet-controlled state in the theatre next to a
+passable enemy-controlled state, which may be outside it. Two more steps
+through Soviet-controlled states stay inside the theatre, even in transit
+states without hubs. The scan does not detect a front entirely
+inside one state. Within a depth, first discovery wins. Only held provinces
+with a supply node count, including new construction. A port alone does not count.
+
+**DERIVED** — In campaign `6a16d58d-c4ea-4c01-9f51-31fa7386ce3b`, the SOV
+deployed divisions in `1940.9_Sep.hoi4` and `1941.9_Sep.hoi4` numbered 235
+and 379. Summing their manpower with `tools/campaign_report/extract.py` gives
+3,943,150 and 5,959,499 men, excluding training. At 4M men,
+`0.02 × divisions × 4,000,000 / deployed manpower` gives 4.77 and 5.09
+divisions per hub for those compositions. The owner then chose 1% per hub
+(about 2.5 divisions) so that every eligible hub is garrisoned, then raised it to 2% and 3%
+after the engine assigned only about the minimum (half the request) per state.
+
+**DERIVED** — From `wa_ai_theatre.sov_hubs`, each funded hub costs 30/1000
+of the army, regardless of current army size. `budget_permille = 1500` only
+stops the request at 50 hubs, above the army on purpose; at most 36 held hubs were eligible
+at once, so every eligible hub is funded. A replay of the weekly walk on the
+1941.8.1 autosave found 32 hubs on the front and two rear states: a requested
+ratio sum of 0.96 at 3% on top of the surviving city and Stalin Line orders. What the
+engine assigns when buffers and fronts compete is unmeasured. Two funded hubs
+share one 6% state order. A state counts at most
+`max_hubs_per_state` (4) nodes; extra nodes share that order.
+Each state has one mutually exclusive variant per feasible funded count,
+limited by that cap and the number of provinces (`supply_node` has
+`province_max = 1` in `00_buildings.txt`). This includes future construction.
+
+**MEASURED** — In `WA_AI_MILITARY_THEATRE_gate_triggers.txt`,
+`WA_AI_MILITARY_should_sov_defense_of_stalingrad` suspends the old 14% city
+reserve (order 2) whenever `WA_AI_MILITARY_should_defend_sov_hubs` is true.
+This includes a war against any major even when no western hub qualifies.
+State 217 can still qualify for the ordinary hub order 10217. Outside the
+window the original pre-October 1942 and Leningrad conditions apply again.
+If the front is far away, Stalingrad can lose its dedicated cover.
+The same suspension applies to Moscow (order 17, 12%) and to the single-state
+reserves of Mozyr (20), Luga (36), Zaporozhe (41) and Krasnodar (43): outside
+the front + 2 ring they kept about half their ratio (80 of 378 divisions in a
+1941.8.1 save) while the hub orders received their minimum.
+
+**MEASURED** — The Country THEATRE file yields other city and Stalin Line
+orders only where the state has a current plan and the window is open. Remaining
+states of orders 18 and 24 retain their original pool and ratio. The northern
+screen and the Sevastopol FRONT rule remain independent. Orders 9630/9631
+already exclude major wars via `WA_AI_MILITARY_is_sov_preparing_finland_war`.
+The generated orders use `10000 + state ID` and set `subtract_fronts_from_need = no`.
+The Stalin Line remainders
+keep their original `yes`. Orders abort when disabled. Loss of state control closes the gate.
+Individual province changes in a still-controlled state are re-counted weekly.
+Run `python tools/gen/gen_sov_hub_defense.py --check` after changes to the map,
+reserves, share or cap. Use `--write` to refresh the orders and gates together.
+
+**DERIVED** — The 1.20.2.0 reader stores the ratio and states when parsing the order.
+The effect appends entries and the reserve consumer reads a separate data record.
+There is no verified inverse for that operation. Keep the switchable static orders
+until a replacement can retire them. See `wa-engine-decompile`, known entry points,
+“AI state reserves”. Each generated gate tests the funded count before the live
+checks shared with the old reserves in `WA_AI_MILITARY_can_hold_sov_hub`.
+
+**DERIVED** — The 1.20.2.0 pool calculation checks the two subtraction flags
+inside a loop over declared AI areas. The 323 hub variants declare none. The
+front subtraction switch alone therefore cannot recover missing hub divisions
+in that pass. The allocator processes minimum, desired and maximum requests
+per accessible pool. See the "Buffer requests and distribution" entry in
+`wa-engine-decompile/references/known-entry-points.md`.
+
+**MEASURED** — The same engine's province scorer tests the railway flag before
+both the supply node and junction bonuses. `05_defines.lua` now enables
+`AREA_DEFENSE_SETTING_RAILWAYS` for all AI countries. The original `test_hub`
+save predates the change. All 27 SOV area orders there carried settings 102.
+**DERIVED** — With other flags unchanged, expect 230 after the AI updates
+those orders. Check actual node coverage and port coverage in other countries.
+See "Area defence and hub placement" in the same reference.
+
+**MEASURED** (Ghidra) — The engine spreads an area order's divisions round-robin
+over every province of its states scoring above 0; the score only gates
+candidacy and breaks ties. Two `NMilitary` defines therefore apply to every AI
+country: `PLAN_AREA_DEFENSE_HAS_RAIL_IMPORTANCE = 0` keeps rail junctions out
+of the candidates, and `MIN_VP_NEEDED_FOR_DEFENSE_ORDER_ASSIGNMENTS = 500`
+(equal to vanilla `VP_MAX_PROVINCE_WORTH`; raising that key undoes it) stops
+victory points making a candidate. **ASSUMED** — Every other country's buffer
+and area orders lose city targeting; a city-only state with no fort, coast,
+port or supply node may leave an order with no candidate. Unmeasured outside SOV.
+
+**ASSUMED** — Actual assignment, time to arrive and distribution between hub
+provinces require a campaign check. The main risks are weaker city defence,
+front thinning, and the cost of evaluating the generated orders. From another
+country fire `event wa_sov_hubs.1 SOV` after a weekly tick. Read
+`python tools/read_harness_log.py --marker "SOV HUBS" --errors`. During the
+window require `city_gate=0` regardless of `hub_217_eligible`. These fields
+test script conditions only. Compare the province IDs on the map with the
+state totals, which include ordinary front units.

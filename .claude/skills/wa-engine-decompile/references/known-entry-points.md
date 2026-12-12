@@ -348,3 +348,43 @@ Question answered: why did `AI_BATTALION_BUILD_ORDER` stop producing 3-deep colu
 | `FUN_141143bc0` | New direct-match builder (`DIRECT_MATCH = true`): clears all regimental supports, battalions, and division supports; places battalions via `FUN_141142250`; runs a column rebalancer over already-occupied columns (`FUN_141049720`) from rightmost down to col 1 using `REGIMENTAL_SUPPORT_REQUIRED_BATTALIONS[0]` without ever opening a new empty column; then places division and regimental supports via `FUN_141142250` | called in `else` branch of `FUN_141159530` | MEASURED |
 | `FUN_141142250` | Greedy slot placer for `FUN_141143bc0`: for each target subunit, picks the first column `0..max` with height `< FUN_140738d10` (country brigade height cap, 5 in WA) that passes `FUN_141146b70`. Never reads `AI_BATTALION_BUILD_ORDER` | called 3x from `FUN_141143bc0` | MEASURED |
 | `FUN_1417333d0` | Scales positive AI template XP cost by `DAT_1433f2000` (`DIVISION_TEMPLATE_XP_COST_FACTOR`) | called after the `if/else` in `FUN_141159530` | MEASURED |
+
+## AI state reserves (`put_unit_buffers`) - hoi4.exe 1.20.2.0 (sha256 `7c0be4ea…3ecf`), mapped 2026-12-12
+
+| Anchor | Local evidence | Finding |
+|---|---|---|
+| `CAddAIStrategyEffect` vftable `1427fb900`, slots 4 and 13 | `140354600.c:13-16`, `1403c83b0.c:10-18`, `1406a9370.c:41-46` | **MEASURED** The effect embeds the same `CAIStrategyReader` as a database entry. The effect delegates strategy fields to that reader. |
+| `CAIStrategyReader` vftable `1427ee688`, slot 4 | `1406a9a40.c:151-188`, `14068fd70.c:99-101`, `14068c8b0.c:30,49-74` | **MEASURED** Strategy 0x46 allocates a new `CBufferUnitsAtStateData` record. Its index goes in the target field, distinct from the scalar value. |
+| `CBufferUnitsAtStateData` vftable `14286ab40`, slot 1 | `1406aadc0.c:17-25,83-99`, `14254d970.c:10-15`, `142552310.c:24-65`, `1402102c0.c:118` | **MEASURED** Token 0x2b6 reads a fixed-point number at +0x28. Token 0x2e3b reads an integer list at +8. **DERIVED** From their consumers and the strategy documentation these are the ratio and states. No live variable lookup was identified for either field. |
+| Effect execution and strategy refresh | `140361560.c:98-101`, `140695ab0.c:13-18`, `140695fb0.c:12-38`, `1406b2c00.c:59-75`, `1406b3fa0.c:23-68` | **MEASURED** The effect appends a 12-byte entry to the list at +0x1660 plus the type stride. Refresh clears a different list (+0xbb0). The save writer walks both lists. |
+| Consumer of 0x46 and the assertion about the strategy-specific index | `1411214b0.c:108-152,303-340,525-536` | **MEASURED** The consumer reads the entry's index, counts matching order IDs and divides the stored ratio by the matching count. **DERIVED** A negative scalar value or another order with the same ID is not a verified way to retire the previous reserve. |
+
+**ASSUMED** Runtime placement and persistence across reloads need a disposable campaign.
+For a discriminating test, compare a single order with a second emission on a different state
+using the same order ID. Check both area-defence orders and assigned divisions after the
+next strategy update and again after reloading. Do not equate an empty order with its removal.
+
+## Area defence and hub placement — hoi4.exe 1.20.2.0 (sha256 `7c0be4ea…3ecf`), mapped 2026-12-12
+
+| Anchor | Local evidence | Finding |
+|---|---|---|
+| Scripted buffer identity | `1411214b0.c:389-398`, `1410f1680.c:378-391`, `141123380.c:245-252,317-321,345-349` | **MEASURED** The strategy consumer marks a buffer at +0x1dc, also used to print its debug label. When updating that order the AI forces victory points even with the global VP switch off. A new area order starts from the global settings. A separate coastline fallback can also turn on VP. **DERIVED** A saved value of 102 alone does not prove which strategy created the order. |
+| `AREA_DEFENSE_SETTING_RAILWAYS` | `1407a91b0.c:46` (1433efd6d), `141123380.c:245-252,345-349`, `141122ed0.c:98-108`, `1410bf580.c:8`, `1418d3af0.c:22` | **MEASURED** This global contributes 128 to the order settings. The AI compares it with the order field at +0xf8 and queues a setting change on a mismatch. Other flags are VP 2, ports 4, airbases 8, borders 16, forts 32, coasts 64 and facilities 256. **DERIVED** With WA defaults, 102 means VP + ports + forts + coasts. Turning on railways with the other flags unchanged gives 230, or 228 for a former 100. |
+| Type 5 order dispatch and scoring | `1415766f0.c:282-323`, `14156c880.c:200-201,782-787`, `1415790e0.c:372-376`, `141566200.c:183-247`, `14096b990.c:47`, `14096bba0.c:47` | **MEASURED** Order type 5 passes the field at +0xf8 to the province scorer. The 128 flag gates both `PLAN_AREA_DEFENSE_HAS_RAIL_IMPORTANCE` (1433f01f0) and `PLAN_AREA_DEFENSE_HAS_SUPPLY_NODE` (1433f0278). Each has an additional network test. Their increments are separate. **DERIVED** Raising the node weight alone has no effect on a 102 order. A physical supply building alone does not prove the network test passes. |
+| VP and placement | `140963e80.c` (1433f6360), `141566200.c:56-99,123-181,279-294`, `1415675b0.c:25-33,59-64`, `141562e40.c:25-44`, `141567240.c:56-99`, `14156c880.c:808-821` | **MEASURED** VP contribution requires a value strictly above the minimum (1 in the install). Capital bonus, forts, ports and coasts have their own rules. The candidate builder accepts positive scores and sorts small lists in descending order. Assignment also checks existing destinations and occupancy. **DERIVED** A score increase is not a dedicated division or a quota per node. |
+| Province distribution (round-robin) | `1415675b0.c:31,62-63`, `14156c880.c:809-819,815-819,858-876`, `141567240.c:58-64,94-97`, `1415766f0.c:93,262-272` | **MEASURED** Candidates = the state's provinces with score > 0, sorted by descending score (no top-N cut). Each division goes to the candidate holding the strictly fewest divisions; ties go to the higher score. Soft cap per province = max(1, state divisions ÷ candidates). No province-level distance term. `PLAN_PROVINCE_PRIO_DISTRIBUTION_*` feed order type 2 only, not area defence. **DERIVED** Score only gates candidacy and breaks ties: hub 20 vs fort 2.5 with 2 divisions gives 1 + 1. Hubs-only placement needs every non-hub province at score ≤ 0, or divisions per state ≤ hubs per state. |
+| Script surface | `1406aadc0.c:17-101`, installed `common/ai_strategy/_documentation.md:348-380` | **MEASURED** The buffer reader handles the order ID, ratio, states, areas and the two demand switches. No per-order railway setting appears here. **DERIVED** The national hub trigger cannot scope the global railway switch to SOV. |
+
+**ASSUMED** The net change in coverage needs a controlled campaign. Compare cold boots
+from one pre-window save with only the railway switch changed. Match settings on
+the same target states after an AI update, then count held nodes with an assigned
+division on the node itself. Separate front units and en-route units. Check other
+countries' ports and coastlines before considering the global change.
+
+## Buffer requests and distribution — hoi4.exe 1.20.2.0 (sha256 `7c0be4ea…3ecf`), mapped 2026-12-12
+
+| Anchor | Local evidence | Finding |
+|---|---|---|
+| Initial three requests | `1411214b0.c:525-535`, `1410edaa0.c:24-31`, `140718210.c:8`, `1410ea060.c:117-143` | **MEASURED** The buffer branch multiplies the number of entries in the country's list at +0x290 by the effective ratio. Three separate integer truncations use factors 0.5, 1 and 1.2 (constants 1427a8dd4 and 142a108dc). These are initial requests. The caller can adjust the middle one. **DERIVED** The install's strategy documentation and unit iteration in `141807d50.c:994-1007` identify the list as country units. Use the actual list length if it differs from a save census. |
+| Min / Desired / Max | `14110dc50.c:113-127,148-152,410,470-514,594-663,684-747,762-830`, labels 142a10c38 and 142a10c48 | **MEASURED** The allocator computes accessible requests for each pool, first the minimum, then the increment to desired, then the increment to maximum. The passes use shares of remaining capacity and can exhaust it. **DERIVED** This does not support a universal front-before-buffer rule or a guaranteed minimum. |
+| Area subtraction | `14068c8b0.c:24-40`, `1406aadc0.c:24-80,90-100`, `1411214b0.c:536-556`, `14110dc50.c:212-230,308-315,355-388` | **MEASURED** The parsed AI areas are copied to the request at +0x1c0 with length at +0x1cc. The two subtraction flags are tested inside the iteration over those areas. **DERIVED** A state-only buffer with an empty area list skips these subtractions even when the flag is true. It still competes for divisions in the allocator. |

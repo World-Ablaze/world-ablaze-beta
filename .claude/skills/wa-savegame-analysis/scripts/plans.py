@@ -46,11 +46,10 @@ Order types attested in a full 1944 save (all countries, 567 order_instance bloc
        Mauritius, plus `convoys={ convoys=N total=N }` and one `scheduled_member=` per
        assigned division). --invasions resolves both ends to state names.
     5  area defence    has `states`, `area_defense_settings`:
-                         102 = a scripted `put_unit_buffers` garrison (WA ai_strategy)
-                         100 = an engine-generated area-defence order
-       The 102/100 split is how you separate WA's own garrisons from the engine's. Verified
-       by matching 102 state sets against the `states = { }` lists in
-       common/ai_strategy/WA_AI_MILITARY_COUNTRY_*_THEATRE.txt.
+                         102 / 230 = likely scripted buffer, rail defence off / on
+                         100 / 228 = ordinary area defence, rail defence off / on
+       This is a heuristic. Railway defence adds 128 to either mask. Confirm the
+       target states against the strategy when attribution matters.
 
 ORDER OF BATTLE (--oob / --templates). What a division IS is not in its own block: the
 division carries `division_template_id={ id=N type=52 }` and nothing else, and the template
@@ -119,7 +118,7 @@ def order_class(order):
     if t == "3":
         return "invasion"
     if t == "5":
-        return "buffer" if order["ads"] == "102" else "areadef"
+        return "buffer" if order["ads"] in ("102", "230") else "areadef"
     return "type=%s" % t
 
 
