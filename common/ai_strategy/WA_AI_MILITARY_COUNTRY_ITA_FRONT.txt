@@ -24,7 +24,10 @@ WA_AI_MILITARY_ITA_ignore_the_turks_FRONT = {
 }
 
 
-# Phase 6 split from WA_AI_MILITARY_ITA_war_with_greece (FRONT domain)
+# purpose: [ita-greece-africa] keep execution independent of the extra divisions below
+# range:   execute_order = yes
+# policy:  Exclusive per opponent and order type
+# domain:  FRONT
 WA_AI_MILITARY_ITA_war_with_greece_FRONT = {
 
 	allowed = {
@@ -44,9 +47,26 @@ WA_AI_MILITARY_ITA_war_with_greece_FRONT = {
 		ordertype = front
 		execute_order = yes
 	}
+}
+
+# purpose: [ita-greece-africa] While Italy requests troops on the Libyan
+#          front, let Greece use normal demand. Germany keeps its full bonus.
+# range:   +75 (E2)
+# policy:  Additive per region
+# domain:  FRONT
+WA_AI_MILITARY_COUNTRY_ITA_FRONT_greece_extra_units = {
+	allowed = { OR = { tag = ITA tag = GER } }
+	enable = {
+		WA_AI_MILITARY_should_ita_war_with_greece = yes
+		OR = {
+			tag = GER
+			NOT = { WA_AI_MILITARY_should_ita_north_africa_offensive_units_front = yes }
+		}
+	}
+	abort_when_not_enabled = yes
+
 	ai_strategy = {
 		type = front_unit_request
-
 		strategic_region = 25
 		value = 75
 	}

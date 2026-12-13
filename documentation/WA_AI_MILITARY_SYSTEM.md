@@ -547,6 +547,15 @@ the 1943 flip keeps the ITA tag, RIT is a released tag, and ITL is annexed the s
 
 ---
 
+### Greek reinforcements while Libya needs troops [ita-greece-africa]
+
+| Question | Answer |
+| --- | --- |
+| Baseline | **DERIVED** From campaign `6a16d58d`, 4 of 33 Italian divisions in Libya and Egypt on 1940.10.1 appear on Greek orders in the next three monthly saves. Three reached Albania. The orders predate completion of the Greek focus. |
+| Decision | **MEASURED** In `WA_AI_MILITARY_COUNTRY_ITA_FRONT.txt`, `WA_AI_MILITARY_COUNTRY_ITA_FRONT_greece_extra_units` keeps the focus and Greek existence checks. Italy forgoes the region 25 bonus of +75 while `WA_AI_MILITARY_should_ita_north_africa_offensive_units_front` requests +60. The same test covers any enemy holding the Egyptian anchors. Germany retains the old rule. |
+| Release | **DERIVED** The bonus returns if the Libyan foothold is lost, the Egyptian enemy leaves, or home defence takes precedence, provided the Greek condition still holds. Plan execution and diplomacy retain their own original condition. |
+| Limit | **ASSUMED** Normal demand can fill the Greek front from nearby divisions. Measure origins by division ID and verify that the Greek line is manned. The rule cannot specify where replacements come from. |
+
 ## 12. East Africa - a theatre, not a sink (Fix 97, 2026-08-17)
 
 Campaign `0edbc955`: Italy lost the 1936 Ethiopian war, ITS never existed, and every East-Africa rule on both sides
@@ -684,6 +693,16 @@ with the front forming (in `15176ce6` both brakes were on and no front formed; i
 was). Both are the campaign probe's job.
 
 ---
+
+### Italian prepositioning and defence of the colonial border [ita-aoi-front]
+
+| Question | Answer |
+| --- | --- |
+| Baseline | **MEASURED** In `6a16d58d`, Army 9 had 10 Italian divisions on area defence on 1940.6.1. **DERIVED** The July and November saves contain no local Italian front order. |
+| Before entry | **MEASURED** In `WA_AI_MILITARY_COUNTRY_ITA_THEATRE.txt`, both variants of order 9607 use the five states and region 17. Within the existing garrison window, a neutral Italy stages 0.24 when it or its subject holds the colony. Otherwise the ratio is 0.20. **DERIVED** The largest non-yielding country budget is 0.08 + 0.06 + 0.25 + 0.10 + 0.24 = 0.73. |
+| At war | **MEASURED** `WA_AI_MILITARY_should_defend_east_african_subject` in the DIPLOMACY gates requires the Italian homeland power, the initial colonial war finished, and a non-capitulated ITS subject sharing a war and controlling at least one of the five states. The Axis refusal to defend ITS yields only for this case. Italy reuses the sole +500 ITS commitment, even if the original Ethiopian rule also fires. |
+| Other setups | **DERIVED** Direct administration needs no subject commitment. An unrelated ally receives no exemption. The original staging window, adjacent-region penalties, hostile-Suez theatre penalty and sea avoidance remain in place. |
+| Verification | **ASSUMED** A 0.24 request can stage 12 Italian divisions and the border commitment can draw them onto the local front. Check both separately. Watch for transports through hostile waters or an empty Libyan line. Use `event wa_ita_africa.1 ITA` from another country for both subjects, then compare `plans.py ITA --where`, `--oob` and `--fronts` on the same saves. The event reports conditions only. |
 
 **[east-africa-stand-down] (2026-08-31, campaign `5ee2d112`) - the faction-wide conquest drive
 retires against a rump.**
