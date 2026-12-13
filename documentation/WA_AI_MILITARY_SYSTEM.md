@@ -40,13 +40,21 @@ If the same intent can be expressed at multiple layers, prefer the **highest-sha
 
 ## 3. Domain split convention
 
-`[sov-finland-prewar-staging]` (2026-09-25): the Soviet Finland preparation in `_FRONT` uses
-`front_unit_request`, which sizes an existing front. The Country `_THEATRE` block now uses a
-separate `put_unit_buffers` order (9630, 0.10 of the army) in Soviet states 195/216/215/213
-while the Finnish war is being prepared. Its gate accepts the existing focus preparation window
-or a live Soviet justification/war goal against Finland, including late ahistorical cases. It
-ends at war with Finland or a major competing land war, and when the USSR owns Viipurin Karjala
-(146). Peace-time placement and competition with other orders require an in-game check.
+`[sov-finland-prewar-staging]` (2026-09-25, extended 2026-12-11): all Soviet pre-war Finland
+preparation now keys on one Layer-2 observation trigger (`WA_AI_MILITARY_is_sov_preparing_finland_war`
+in `WA_AI_MILITARY_triggers.txt`), which arms from `SOV_mol_rib_pact` (after Poland falls, under
+`before_1941`, ~45-60d lead) or any live Finnish focus/wargoal at any date, stays live through the
+6-day `karjala_demand` ultimatum (`@WA_AI_SOV_KARJALA_DEMAND_GRACE_DAYS = 30`), and exits on war,
+Soviet ownership of 146, `SOV_winter_war_phyrric_victory`, or German/major threat. It simultaneously
+releases the 27+ Stalin Line / interior buffers (`WA_AI_MILITARY_is_sov_free_of_leningrad_commitment`),
+arms `prepare_for_war` (`id = "FIN"`, `value = 200`, `_DIPLOMACY`), adds SR `274`/`288` (`+200`) to
+`_FRONT`, lifts `area_priority` on `finland`/`karelia`/`north_russia` plus theatre demand boost
+(`_THEATRE`), and splits pre-war border staging into two buffers: south `order_id = 9630`
+(`195/216`, `0.08`, non-yielding because `north_russia` includes Baltic region `37`) and north
+`order_id = 9631` (`215/1047/213`, `0.08`, yielding on FIN-only `karelia`). For the pre-Barbarossa /
+Continuation War window (disjoint from Winter War prep), `WA_AI_MILITARY_is_sov_facing_hostile_finland_prewar`
+arms a light northern screen (`order_id = 9632`, `215/1047/213`, `0.03`, yielding on `karelia`, plus
+`area_priority karelia = +200`) without pulling divisions away from the German front.
 
 Every country and every faction with content in more than one domain is split into one file per domain. This is a uniform structure, applied even for small files, so that adding a new strategy block always has a predictable destination.
 
@@ -56,7 +64,7 @@ Every country and every faction with content in more than one domain is split in
 | Invasion | `_INVASION` | `invasion_unit_request`, `invade`, `naval_invasion_focus` |
 | Naval | `WA_AI_NAVAL_*` | `naval_avoid_region`, `naval_convoy_raid_region`, `naval_dominance`, `naval_mission_threshold`, `strike_force_home_base`, `naval_invasion_dominance_weight`, `naval_invasion_support_priority`, `strategic_air_importance` (when the rule is sea-facing) |
 | Air | `_AIR` | `strategic_air_importance` (when the rule is land-theatre-facing). **The type ranks regions for the planes the engine already requests; it does not create demand** — requests come from own combats/armies, enemy planes in a combat region, enemy factories, ships (verified `a232d96c`, checklist R15 RECUT 2026-08-16), so a pull decides where wanted planes go and cannot stage an air force ahead of the ground war. **The demand side is the `NDefines.NAI` air block of `common/defines/05_defines.lua`, and WA overrides it.** Since 2026-08-18 that includes two request FLOORS: `NAVAL_MIN_EXCORT_PLANES = 100` (vanilla **0** - a floor where the engine had none) and `LAND_COMBAT_MIN_EXCORT_PLANES = 200` (vanilla **80**), alongside the older `STR_BOMB_MIN_EXCORT_PLANES = 500` (vanilla 200), `LAND_COMBAT_CAS_PER_COMBAT = 300` (vanilla 60) and `LAND_COMBAT_BOMBERS_PER_LAND_FORT_LEVEL = 30` (vanilla 6). A define is **global**: unlike an `ai_strategy` type it reaches every country at engine cadence and cannot be gated, so it is the wrong instrument whenever a type would do. None of these numbers is campaign-calibrated - they are **ASSUMED**. Generic theatre pulls live in `WA_AI_MILITARY_DEFAULT_AIR_theatres.txt`; coalition policy in `WA_AI_MILITARY_FACTION_ALLIES_AIR.txt` — the Reich ladder (gated on deployed strategic-bomber count rather than dates) and, since Phase 7d, the whole former ENG.txt Allied family (Channel-coast push/avoidance, Sicily push, home-islands threat/lost, occupied-Europe and out-of-theatre avoidance) gated on `WA_AI_MILITARY_is_allies_member` plus state triggers (staging armies, footholds, human enemy on the far shore) instead of tag lists and dates — all switches in `WA_AI_MILITARY_triggers.txt`; Phase 7e did the same for the GER.txt family: Axis-wide avoidance (front not open, unfronted France, British Isles outside the Battle-of-Britain window) in `WA_AI_MILITARY_FACTION_AXIS_AIR.txt`, the Reich air-defence pull in `WA_AI_MILITARY_COUNTRY_GER_AIR.txt` (the +100k schwerpunkt push was not carried over: the +50k contested pull composed with the -40k unfronted-France suppression already yields the north/south differential); contest detection in `WA_AI_MILITARY_AIR_theatre_contested_*` (`WA_AI_MILITARY_triggers.txt`). The companion state-membership triggers `WA_AI_MILITARY_AIR_theatre_state_*` (same file, must-match the contested lists) feed `WA_AI_build_theatre_air_bases` in the construction system, which builds the air-base capacity the pulls need — a pull with no friendly basing in range is inert. **Membership is a geographic block, not a target list:** since **Fix 114** (2026-08-20) that builder walks its ladder twice, admitting only states on the contested edge (`WA_AI_PC_state_is_near_contested_edge`, two neighbour rings from enemy-held ground) before falling back to the whole theatre, because campaign `3d68a183` put three of four North African air-base projects in Morocco while front-line Constantine ran at 150 % of nominal capacity. Probe: `WA_TLM_r114_thair_near_n` / `_far_n`, checklist R78. |
-| Diplomacy | `_DIPLOMACY` | `conquer`, `antagonize`, `protect`, `contain`, `ignore`, `ignore_claim`, `declare_war`, `diplo_action_desire`, `diplo_action_acceptance`, `dont_defend_ally_borders`, `force_defend_ally_borders` |
+| Diplomacy | `_DIPLOMACY` | `conquer`, `antagonize`, `prepare_for_war`, `protect`, `contain`, `ignore`, `ignore_claim`, `declare_war`, `diplo_action_desire`, `diplo_action_acceptance`, `dont_defend_ally_borders`, `force_defend_ally_borders` |
 | Theatre | `_THEATRE` | `theatre_distribution_demand_increase`, `area_priority`, `put_unit_buffers`, `spare_unit_factor` |
 | Garrison | `_GARRISON` | Only when garrison rules for one country are large enough to warrant their own file; otherwise garrison stays inside `_FRONT` |
 
@@ -112,6 +120,7 @@ This is the master legend. For each `ai_strategy` `type` currently in use, it st
 | `invade` | **I** - Sums per target | Additive per target | n/a | 0 to 200 |
 | `conquer` | **I** - Sums per target | Additive per target | n/a | 0 to 200 |
 | `antagonize` | **I** - Sums per target | Additive per target | n/a | 0 to 200 |
+| `prepare_for_war` | **I** - token listed under Diplomacy (`documentation.info` section `List of available strategy tokens`), no engine section; combination unverified | Additive per target | n/a | 100 to 200 (vanilla / EAI scale) |
 | `support` | **Unverified** — assumed to sum per target by analogy with its neighbours, never measured | Additive per target (assumed) | n/a | 100 (nudge) / 200 / 500 (strong) / -1000 to -5000 (suppress) |
 | `naval_avoid_region` | **I** - no engine section; the signed convention below is grounded in a 402-entry measurement, not in engine text | Additive per region | n/a | -10000 to +2000 — see the convention note below |
 | `naval_convoy_raid_region` | **I** - token listed, no engine section | Additive per region | n/a | -1000 to +1000 (negative = suppress raiding there) |
@@ -150,6 +159,11 @@ This is the master legend. For each `ai_strategy` `type` currently in use, it st
 ---
 
 ## 5. Authoring rules
+
+**Japan's Korea guard ([jap-korea-garrison]).** The Japan Country FRONT strategy applies an always-enabled
+negative garrison weight with strategic region 186 (Korea). Regional targeting is **ASSUMED**. Verify that
+the active strategy carries the Korea target and that a fresh AI Japan campaign assigns no standing
+area-defence divisions there. A Korea front and guards assigned outside Korea are the controls.
 
 1. **Every block must declare an `enable = { ... }` clause.** `always = yes` is forbidden except for an explicitly justified static defensive bias. Such blocks must include a comment beginning with `# always-on:` explaining why no dynamic gate is appropriate.
 2. **No `tag = X` or `original_tag = X` outside Country layer files.** Faction, Region, and Default layers must use `WA_AI_CONFIG_MILITARY_*` archetype/region triggers or `WA_AI_MILITARY_is_<faction>_member` triggers.
@@ -2033,3 +2047,126 @@ our country (install doc, section `front_unit_request` / `invasion_unit_request`
 assumption); -9999 cancels an existing plan.
 
 **Probe**: `WA_TLM_nid_*` (TLM doc §6j); harness `events/wa_test_naval_discipline.txt`.
+
+## 28. Scripted-landing support (`[scripted-landing-support]`, 2026-12-10)
+
+From 28 days before each scripted invasion of the KDE calendar, every AI country that lands a wave asks
+`naval_dominance` 100 on the sea regions touching its beaches and `strategic_air_importance` +100 000 on
+the strategic regions of its targets; the request ends when the attempt executes, fails without retry or
+expires. Everything is GENERATED by `tools/gen/gen_ai_landing_support.py` (strategy files
+`WA_AI_NAVAL_DEFAULT_landing_support_generated.txt`, `WA_AI_MILITARY_DEFAULT_AIR_landing_support_generated.txt`);
+the air file also cancels, for the beneficiary only, every negative air writer on those regions
+(`home_only` excepted). Spec, NET table and per-operation IDs:
+`documentation/WA_AI_SCRIPTED_LANDING_SUPPORT_SPEC.md` §7 and `WA_AI_SCRIPTED_LANDING_SUPPORT_CATALOGUE.md`.
+**Probe**: `events/wa_test_explain_landing_support.txt` (`--interpret landing`).
+
+## 29. Soviet hub defence (`[sov-hub-defense]`)
+
+**MEASURED** — `WA_AI_MILITARY_should_defend_sov_hubs` in
+`WA_AI_MILITARY_THEATRE_gate_triggers.txt` requires AI SOV, before 1 January 1942,
+war with any major and surrender progress strictly above 1%. The same window
+applies against Germany or an ahistorical major. The geography stays fixed.
+
+**MEASURED** — `THEATRE` in `tools/gen/gen_sov_hub_defense.py` lists 83 states
+along the Baltic–Leningrad, Minsk–Moscow and Ukraine–Rostov axes, including
+Crimea. The rear margin extends to Yaroslavl, Ivanovo, Vladimir, Ryazan, Tambov,
+the lower Don, Stalingrad and Krasnodar. The same list defines the weekly walk,
+live handover, generated orders and console test. Northern Finland and the
+Far East are outside this list.
+
+**MEASURED** — `on_weekly` in `WA_AI_misc_on_actions.txt` calls
+`WA_AI_MILITARY_refresh_sov_hubs` in `WA_AI_MILITARY_sov_hubs.txt`. It clears the
+previous plan through the country's saved state references, including lost states.
+Depth zero means a passable, Soviet-controlled state in the theatre next to a
+passable enemy-controlled state, which may be outside it. Two more steps
+through Soviet-controlled states stay inside the theatre, even in transit
+states without hubs. The scan does not detect a front entirely
+inside one state. Within a depth, first discovery wins. Only held provinces
+with a supply node count, including new construction. A port alone does not count.
+
+**DERIVED** — In campaign `6a16d58d-c4ea-4c01-9f51-31fa7386ce3b`, the SOV
+deployed divisions in `1940.9_Sep.hoi4` and `1941.9_Sep.hoi4` numbered 235
+and 379. Summing their manpower with `tools/campaign_report/extract.py` gives
+3,943,150 and 5,959,499 men, excluding training. At 4M men,
+`0.02 × divisions × 4,000,000 / deployed manpower` gives 4.77 and 5.09
+divisions per hub for those compositions. The owner then chose 1% per hub
+(about 2.5 divisions) so that every eligible hub is garrisoned, then raised it to 2% and 3%
+after the engine assigned only about the minimum (half the request) per state.
+
+**DERIVED** — From `wa_ai_theatre.sov_hubs`, each funded hub costs 30/1000
+of the army, regardless of current army size. `budget_permille = 1500` only
+stops the request at 50 hubs, above the army on purpose; at most 36 held hubs were eligible
+at once, so every eligible hub is funded. A replay of the weekly walk on the
+1941.8.1 autosave found 32 hubs on the front and two rear states: a requested
+ratio sum of 0.96 at 3% on top of the surviving city and Stalin Line orders. What the
+engine assigns when buffers and fronts compete is unmeasured. Two funded hubs
+share one 6% state order. A state counts at most
+`max_hubs_per_state` (4) nodes; extra nodes share that order.
+Each state has one mutually exclusive variant per feasible funded count,
+limited by that cap and the number of provinces (`supply_node` has
+`province_max = 1` in `00_buildings.txt`). This includes future construction.
+
+**MEASURED** — In `WA_AI_MILITARY_THEATRE_gate_triggers.txt`,
+`WA_AI_MILITARY_should_sov_defense_of_stalingrad` suspends the old 14% city
+reserve (order 2) whenever `WA_AI_MILITARY_should_defend_sov_hubs` is true.
+This includes a war against any major even when no western hub qualifies.
+State 217 can still qualify for the ordinary hub order 10217. Outside the
+window the original pre-October 1942 and Leningrad conditions apply again.
+If the front is far away, Stalingrad can lose its dedicated cover.
+The same suspension applies to Moscow (order 17, 12%) and to the single-state
+reserves of Mozyr (20), Luga (36), Zaporozhe (41) and Krasnodar (43): outside
+the front + 2 ring they kept about half their ratio (80 of 378 divisions in a
+1941.8.1 save) while the hub orders received their minimum.
+
+**MEASURED** — The Country THEATRE file yields other city and Stalin Line
+orders only where the state has a current plan and the window is open. Remaining
+states of orders 18 and 24 retain their original pool and ratio. The northern
+screen and the Sevastopol FRONT rule remain independent. Orders 9630/9631
+already exclude major wars via `WA_AI_MILITARY_is_sov_preparing_finland_war`.
+The generated orders use `10000 + state ID` and set `subtract_fronts_from_need = no`.
+The Stalin Line remainders
+keep their original `yes`. Orders abort when disabled. Loss of state control closes the gate.
+Individual province changes in a still-controlled state are re-counted weekly.
+Run `python tools/gen/gen_sov_hub_defense.py --check` after changes to the map,
+reserves, share or cap. Use `--write` to refresh the orders and gates together.
+
+**DERIVED** — The 1.20.2.0 reader stores the ratio and states when parsing the order.
+The effect appends entries and the reserve consumer reads a separate data record.
+There is no verified inverse for that operation. Keep the switchable static orders
+until a replacement can retire them. See `wa-engine-decompile`, known entry points,
+“AI state reserves”. Each generated gate tests the funded count before the live
+checks shared with the old reserves in `WA_AI_MILITARY_can_hold_sov_hub`.
+
+**DERIVED** — The 1.20.2.0 pool calculation checks the two subtraction flags
+inside a loop over declared AI areas. The 323 hub variants declare none. The
+front subtraction switch alone therefore cannot recover missing hub divisions
+in that pass. The allocator processes minimum, desired and maximum requests
+per accessible pool. See the "Buffer requests and distribution" entry in
+`wa-engine-decompile/references/known-entry-points.md`.
+
+**MEASURED** — The same engine's province scorer tests the railway flag before
+both the supply node and junction bonuses. `05_defines.lua` now enables
+`AREA_DEFENSE_SETTING_RAILWAYS` for all AI countries. The original `test_hub`
+save predates the change. All 27 SOV area orders there carried settings 102.
+**DERIVED** — With other flags unchanged, expect 230 after the AI updates
+those orders. Check actual node coverage and port coverage in other countries.
+See "Area defence and hub placement" in the same reference.
+
+**MEASURED** (Ghidra) — The engine spreads an area order's divisions round-robin
+over every province of its states scoring above 0; the score only gates
+candidacy and breaks ties. Two `NMilitary` defines therefore apply to every AI
+country: `PLAN_AREA_DEFENSE_HAS_RAIL_IMPORTANCE = 0` keeps rail junctions out
+of the candidates, and `MIN_VP_NEEDED_FOR_DEFENSE_ORDER_ASSIGNMENTS = 500`
+(equal to vanilla `VP_MAX_PROVINCE_WORTH`; raising that key undoes it) stops
+victory points making a candidate. **ASSUMED** — Every other country's buffer
+and area orders lose city targeting; a city-only state with no fort, coast,
+port or supply node may leave an order with no candidate. Unmeasured outside SOV.
+
+**ASSUMED** — Actual assignment, time to arrive and distribution between hub
+provinces require a campaign check. The main risks are weaker city defence,
+front thinning, and the cost of evaluating the generated orders. From another
+country fire `event wa_sov_hubs.1 SOV` after a weekly tick. Read
+`python tools/read_harness_log.py --marker "SOV HUBS" --errors`. During the
+window require `city_gate=0` regardless of `hub_217_eligible`. These fields
+test script conditions only. Compare the province IDs on the map with the
+state totals, which include ordinary front units.

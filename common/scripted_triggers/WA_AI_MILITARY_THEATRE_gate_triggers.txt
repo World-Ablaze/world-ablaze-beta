@@ -987,8 +987,34 @@ WA_AI_MILITARY_should_sov_barbarossa_preparation_theatre = {
 		}
 }
 
+# [sov-hub-defense] COUNTRY. Any major opponent opens the window in the western theatre.
+WA_AI_MILITARY_should_defend_sov_hubs = {
+	WA_AI_CONFIG_uses_sov_hub_defense = yes
+	is_ai = yes
+	WA_AI_CONFIG_before_global_war_begins = yes
+	surrender_progress > constant:wa_ai_theatre.sov_hubs.surrender
+	has_war_with_major = yes
+}
+
+# [sov-hub-defense] STATE, ROOT = country. Both sides of the handover use the same live checks.
+WA_AI_MILITARY_can_hold_sov_hub = {
+	WA_AI_MILITARY_is_barbarossa_hub_state = yes
+	is_controlled_by = ROOT
+	supply_node > 0
+	ROOT = { WA_AI_MILITARY_should_defend_sov_hubs = yes }
+}
+
+# [sov-hub-defense] STATE. Leave the existing reserve alone unless a new order has funding.
+WA_AI_MILITARY_should_replace_sov_reserve = {
+	has_variable = WA_AI_sov_hub_count
+	check_variable = { WA_AI_sov_hub_count > 0 }
+	WA_AI_MILITARY_can_hold_sov_hub = yes
+}
+
 # gate of WA_AI_MILITARY_SOV_defense_of_south_ukraine (WA_AI_MILITARY_COUNTRY_SOV_THEATRE.txt)
 WA_AI_MILITARY_should_sov_defense_of_south_ukraine = {
+	# [sov-hub-defense] Suspended while the hub window is open; the hub orders take the reserve.
+	NOT = { WA_AI_MILITARY_should_defend_sov_hubs = yes }
 		has_full_control_of_state = 234
 		WA_AI_MILITARY_SOV_stalin_line_base = yes
 }
@@ -1007,6 +1033,8 @@ WA_AI_MILITARY_should_sov_defense_of_stalin_line_24 = {
 
 # gate of WA_AI_MILITARY_SOV_defense_of_stalin_line_23 (WA_AI_MILITARY_COUNTRY_SOV_THEATRE.txt)
 WA_AI_MILITARY_should_sov_defense_of_stalin_line_23 = {
+	# [sov-hub-defense] Suspended while the hub window is open; the hub orders take the reserve.
+	NOT = { WA_AI_MILITARY_should_defend_sov_hubs = yes }
 		has_full_control_of_state = 200
 		WA_AI_MILITARY_SOV_stalin_line_base = yes
 }
@@ -1037,6 +1065,8 @@ WA_AI_MILITARY_should_sov_defense_of_stalin_line_19 = {
 
 # gate of WA_AI_MILITARY_SOV_defense_of_stalin_line_18 (WA_AI_MILITARY_COUNTRY_SOV_THEATRE.txt)
 WA_AI_MILITARY_should_sov_defense_of_stalin_line_18 = {
+	# [sov-hub-defense] Suspended while the hub window is open; the hub orders take the reserve.
+	NOT = { WA_AI_MILITARY_should_defend_sov_hubs = yes }
 		has_full_control_of_state = 208
 		WA_AI_MILITARY_SOV_stalin_line_base = yes
 }
@@ -1127,6 +1157,8 @@ WA_AI_MILITARY_should_sov_defense_of_stalin_line_4 = {
 
 # gate of WA_AI_MILITARY_SOV_defense_of_stalin_line_3 (WA_AI_MILITARY_COUNTRY_SOV_THEATRE.txt)
 WA_AI_MILITARY_should_sov_defense_of_stalin_line_3 = {
+	# [sov-hub-defense] Suspended while the hub window is open; the hub orders take the reserve.
+	NOT = { WA_AI_MILITARY_should_defend_sov_hubs = yes }
 		has_full_control_of_state = 194
 		WA_AI_MILITARY_SOV_stalin_line_base = yes
 }
@@ -1146,6 +1178,8 @@ WA_AI_MILITARY_should_sov_defense_of_stalin_line = {
 
 # gate of WA_AI_MILITARY_SOV_defense_of_moscow (WA_AI_MILITARY_COUNTRY_SOV_THEATRE.txt)
 WA_AI_MILITARY_should_sov_defense_of_moscow = {
+	# [sov-hub-defense] Suspended while the hub window is open; the hub orders take the reserve.
+	NOT = { WA_AI_MILITARY_should_defend_sov_hubs = yes }
 		date < 1944.1.1
 		NOT = {
 			has_offensive_war_with = GER
@@ -1322,14 +1356,10 @@ WA_AI_MILITARY_should_sov_defense_of_kiev = {
 
 # gate of WA_AI_MILITARY_SOV_defense_of_stalingrad (WA_AI_MILITARY_COUNTRY_SOV_THEATRE.txt)
 WA_AI_MILITARY_should_sov_defense_of_stalingrad = {
-		#OR = {
-		#	surrender_progress > 0.2
-		#	NOT = {
-		#		controls_state = 218
-		#	}
-		#}
-		WA_AI_CONFIG_before_1942_10 = yes
-		WA_AI_MILITARY_is_sov_free_of_leningrad_commitment = yes
+	# [sov-hub-defense] Suspend the 14% city reserve even when the front is far from 217.
+	NOT = { WA_AI_MILITARY_should_defend_sov_hubs = yes }
+	WA_AI_CONFIG_before_1942_10 = yes
+	WA_AI_MILITARY_is_sov_free_of_leningrad_commitment = yes
 }
 
 # gate of WA_AI_MILITARY_SOV_war_with_germany_THEATRE (WA_AI_MILITARY_COUNTRY_SOV_THEATRE.txt)
@@ -1347,31 +1377,23 @@ WA_AI_MILITARY_should_sov_war_with_germany_theatre = {
 		}
 }
 
-# [sov-finland-prewar-staging] Keep a border reserve while the Soviet AI prepares a Finnish war.
-# The existing focus window covers the historical lead-up; a live war goal covers later setups.
-# State 146 changing hands ends the original border objective after a Soviet victory.
-# karjala_demand is set when the ultimatum fires; it stops the focus branch rearming after peace.
+# [sov-finland-prewar-staging] gate of WA_AI_MILITARY_COUNTRY_SOV_THEATRE_stage_finland_border
+# and _stage_finland_north_border (WA_AI_MILITARY_COUNTRY_SOV_THEATRE.txt).
 WA_AI_MILITARY_should_sov_stage_finland_border = {
-	country_exists = FIN
-	NOT = { owns_state = 146 }
-	NOT = { has_war_with = FIN }
-	NOT = { has_war_with = GER }
-	NOT = { has_war_with = JAP }
-	NOT = { has_war_with = ROM }
-	OR = {
-		AND = {
-			WA_AI_MILITARY_should_sov_prepare_war_with_finland = yes
-			NOT = { has_country_flag = karjala_demand }
-		}
-		is_justifying_wargoal_against = FIN
-		has_wargoal_against = FIN
-	}
+	WA_AI_MILITARY_is_sov_preparing_finland_war = yes
+}
+
+# [sov-finland-prewar-staging] gate of WA_AI_MILITARY_COUNTRY_SOV_THEATRE_screen_finland_north_pre_barbarossa
+# (WA_AI_MILITARY_COUNTRY_SOV_THEATRE.txt).
+WA_AI_MILITARY_should_sov_screen_finland_north_pre_barbarossa = {
+	WA_AI_MILITARY_is_sov_facing_hostile_finland_prewar = yes
 }
 
 # gate of WA_AI_MILITARY_SOV_theatre_boost_finland (WA_AI_MILITARY_COUNTRY_SOV_THEATRE.txt)
 WA_AI_MILITARY_should_sov_theatre_boost_finland = {
 		OR = {
 			has_war_with = FIN
+			WA_AI_MILITARY_is_sov_preparing_finland_war = yes
 			FIN = {
 				OR = {
 					is_justifying_wargoal_against = ROOT

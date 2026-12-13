@@ -98,11 +98,57 @@ ENG_CALC_army_effect = {
 }
 
 ENG_CALC_navy_effect = {
-    set_variable = { ENG_royal_navy_carriers = num_ships_with_type@carrier }
-    subtract_from_variable = { ENG_royal_navy_carriers = num_ships_with_type@light_carrier }
+    if = {
+        limit = { NOT = { has_country_flag = ENG_royal_navy_carriers_done } }
+        set_variable = { ENG_royal_navy_carriers = num_ships_with_type@carrier }
+        subtract_from_variable = { ENG_royal_navy_carriers = num_ships_with_type@light_carrier }
+        if = {
+            limit = { check_variable = { ENG_royal_navy_carriers > 8 } }
+            set_country_flag = ENG_royal_navy_carriers_done
+        }
+    }
 
-    set_variable = { ENG_royal_navy_submarines = num_ships_with_type@submarine }
-    subtract_from_variable = { ENG_royal_navy_submarines = num_ships_with_type@cruiser_submarine }
+    if = {
+        limit = { NOT = { has_country_flag = ENG_royal_navy_battleships_done } }
+        set_variable = { ENG_royal_navy_battleships = num_ships_with_type@battleship }
+        if = {
+            limit = { check_variable = { ENG_royal_navy_battleships > 16 } }
+            set_country_flag = ENG_royal_navy_battleships_done
+        }
+    }
+
+    if = {
+        limit = { NOT = { has_country_flag = ENG_royal_navy_light_cruisers_done } }
+        set_variable = { ENG_royal_navy_light_cruisers = num_ships_with_type@light_cruiser }
+        if = {
+            limit = { check_variable = { ENG_royal_navy_light_cruisers > 51 } }
+            set_country_flag = ENG_royal_navy_light_cruisers_done
+        }
+    }
+
+    if = {
+        limit = { NOT = { has_country_flag = ENG_royal_navy_light_destroyers_done } }
+        set_variable = { ENG_royal_navy_light_destroyers = num_ships_with_type@destroyer }
+        if = {
+            limit = { check_variable = { ENG_royal_navy_light_destroyers > 194 } }
+            set_country_flag = ENG_royal_navy_light_destroyers_done
+        }
+    }
+
+    if = {
+        limit = { NOT = { has_country_flag = ENG_royal_navy_submarines_done } }
+        set_variable = { ENG_royal_navy_submarines = num_ships_with_type@submarine }
+        subtract_from_variable = { ENG_royal_navy_submarines = num_ships_with_type@cruiser_submarine }
+        if = {
+            limit = {
+                OR = {
+                    check_variable = { ENG_royal_navy_submarines > 29 }
+                    check_variable = { num_ships_with_type@cruiser_submarine > 29 }
+                }
+            }
+            set_country_flag = ENG_royal_navy_submarines_done
+        }
+    }
 }
 
 ### USA

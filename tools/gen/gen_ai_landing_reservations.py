@@ -58,6 +58,8 @@ OUT_PATH = REPO / "common" / "scripted_effects" / "WA_AI_LANDING_reservations_da
 
 RE_YEAR = re.compile(r"WA_KDE_yearly_event_fire_(\d{4})\s*=\s*\{")
 RE_TAG = re.compile(r"^\t([A-Z][A-Z0-9]{2})\s*=\s*\{")
+# The calendar comments read "Sep 4 #Operation Postern"; the date is re-rendered from `days`.
+RE_DATE_PREFIX = re.compile(r"^[A-Z][a-z]{2}\s+\d{1,2}\s*#\s*")
 RE_EVENT = re.compile(
     r"^(?P<comment>#?)\s*country_event\s*=\s*\{\s*id\s*=\s*WA_AI_invasions\.(?P<id>\d+)"
     r"\s+days\s*=\s*(?P<days>\d+)\s*\}\s*(?:#\s*(?P<name>.*))?$"
@@ -87,7 +89,8 @@ def parse_kde(text):
         if m and year is not None and tag is not None:
             if raw.lstrip().startswith("#") or m.group("comment"):
                 continue  # deliberately disabled operation
-            yield year, tag, int(m.group("id")), int(m.group("days")), (m.group("name") or "").strip()
+            name = RE_DATE_PREFIX.sub("", (m.group("name") or "").strip())
+            yield year, tag, int(m.group("id")), int(m.group("days")), name
 
 
 def split_events(text):

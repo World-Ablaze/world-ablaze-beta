@@ -308,3 +308,83 @@ Question answered: is ship production tied to the task-force templates? **No.** 
 | `FUN_1413a9770` | Credits factories of EXISTING lines to a role only when the line's variant is that role's chosen design | — | MEASURED (code) / DERIVED (meaning) |
 | strategy ids | 0x10 `role_ratio`, 0x16 `equipment_stockpile_surplus_ratio`, 0x18 `equipment_production_factor`, 0x1c `equipment_production_min_factories_archetype`, 0x2c `save_equipment`, 0x5a `railway_gun_divisions_ratio` | table `142a49940` + lexer registrations | MEASURED |
 | unit-type enum | 5 capital_ship, 6 submarine, 7 screen_ship, 8 convoy, 0x13 carrier, 0x21 floating_harbor | `FUN_1406a57f0` tokens | MEASURED |
+
+## Land combat strength damage - hoi4.exe 1.20.1.0 (sha256 `b6eac19f…e432`), mapped 2026-12-07
+
+Question answered: what can raise the strength damage a division TAKES? Fixed-point: 100000 = 1.0.
+
+| Address | What it is | Anchor | Label |
+| --- | --- | --- | --- |
+| `FUN_14134b930` | `CLandCombatant` vtable slot 19: one combat round; splits the attacker's hits across targets and calls `FUN_141346950` per target | vtable `142a28440` | MEASURED |
+| `FUN_141346950` | One attacker → one target. Hits = attack (soft/hard blend by the target's hardness) × (1 + GIE attack bonuses) × hit share. Strength damage = dice result × `LAND_COMBAT_STR_DAMAGE_MODIFIER` × `PIERCING_THRESHOLD_DAMAGE_VALUES`[bucket of attacker piercing / target armour]; org damage the same with `LAND_COMBAT_ORG_DAMAGE_MODIFIER`. Then calls the target's vtable `+0xc0` | only reader of `DAT_1433e66a8` (STR define); reads `DAT_1433ed3a0`/`DAT_1433ed3b8` (`PIERCING_THRESHOLDS` / `_DAMAGE_VALUES`) | MEASURED; piercing = unit stat `+0x2a0`, armour `+0x298` DERIVED from the define comment |
+| `FUN_14134d2f0` | Per-hit dice. A hit lands through `FUN_140c51240` (target defence, or breakthrough when the target is the attacker). Strength dice `LAND_COMBAT_STR_DICE_SIZE`, org dice `LAND_COMBAT_ORG_DICE_SIZE`; the `_ARMOR_ON_SOFT_` dice replace both when the target's piercing does not beat the attacker's armour | — | MEASURED (code); dice define names DERIVED (vanilla values 2/4/2/6) |
+| `FUN_140cee030` | `CArmy` vtable slot 24: applies the damage to the division. Strength × (1 + modifier `0x295`), org × (1 + modifier `0x294`) + low-org term (`FUN_140ce1650`), each floored at 0; modifier `0x296` drives war-support loss. The modifiers come ONLY from the division's leader modifier set (`division+0xc0 → +0x88`, then `+0x408`/`+0x4c8`); a division with no leader gets × 1.0 | vtable `1429db9c8` | MEASURED (code); `0x294`/`0x295`/`0x296` = `org_damage_multiplier` / `str_damage_multiplier` / `war_support_reduction_on_damage` DERIVED (registered consecutively, `1400f3f21`…`1400f3f93`, and the war-support side effect) |
+| `FUN_141348ab0` | Combat tactic tooltip. Knows only four damage lines: attacker damage, defender damage, attacker ORG damage, defender ORG damage. No strength-only tactic modifier string exists in the binary | strings `TACTICS_DAMAGE_ATTACKER`, `TACTICS_ATTACKER_ORG_DAMAGE_MODIFIER` | MEASURED |
+
+## Combat triggers - hoi4.exe 1.20.1.0, mapped 2026-12-08
+
+| Address | What it is | Anchor | Label |
+| --- | --- | --- | --- |
+| `142838af8` | vftable of `CIsAmphibiousInvasionTrigger`; slot 22 = evaluate, slot 21 = tooltip | RTTI; tooltip reads string `TRIGGER_IS_AMPHIBIOUS_INVASION` | MEASURED |
+| `FUN_140493500` | `is_amphibious_invasion` evaluate: reads the combatant pointer at scope `+0x60` (same field as `is_attacker` `FUN_140493540`, `has_combat_modifier` `FUN_140493350`, `is_fighting_in_terrain` `FUN_140493720`); null combatant -> true only for `= no` | — | MEASURED |
+| `FUN_141481e60` | true when at least one unit of the combatant passes `FUN_140c57b40(unit, 0)` | — | MEASURED |
+| `FUN_140c57b40` | per-division "moving as an amphibious invasion": has a path, current province is sea, next is land; with arg 0 also requires the next province's controller to pass `FUN_140749580` against the unit owner (a country-relation check, war ASSUMED) | same predicate (arg 1) gates the `MOVING_AMPHIBIOUS_INVASION` movement tooltip in `FUN_140cddba0` | MEASURED (relation meaning ASSUMED) |
+
+Behaviour: `is_amphibious_invasion` works in a tactic `trigger` (vanilla tactics rely on `is_attacker`, which reads the same pointer), but only the side whose divisions are still at sea answers yes - the landing attacker, never the coastal defender. DERIVED.
+
+## AI division template builder (`DIVISION_TEMPLATE_DIRECT_MATCH`, `AI_BATTALION_BUILD_ORDER`) - hoi4.exe 1.20.2.0 (sha256 `7c0be4ea…3ecf`), mapped 2026-12-11
+
+Question answered: why did `AI_BATTALION_BUILD_ORDER` stop producing 3-deep columns in 1.20.2.0? Because 1.20.2.0 added `NAI::DIVISION_TEMPLATE_DIRECT_MATCH` (default `true`), which branches around the old 1-slot editor (`FUN_141156400`, sole caller of the sole reader of `AI_BATTALION_BUILD_ORDER`) into a direct builder (`FUN_141143bc0`) that never reads `AI_BATTALION_BUILD_ORDER`.
+
+| Address | What it is | Anchor | Label |
+| --- | --- | --- | --- |
+| `FUN_1407cb490` | Reader of `NAI::DIVISION_TEMPLATE_DIRECT_MATCH` -> `DAT_1433efd1d` (bool, vanilla default `true`) | string `"DIVISION_TEMPLATE_DIRECT_MATCH"` | MEASURED |
+| `FUN_1407cb6a0` | Reader of `NAI::DIVISION_TEMPLATE_XP_COST_FACTOR` -> `DAT_1433f2000` (fixed-point, vanilla default `0.5`) | string `"DIVISION_TEMPLATE_XP_COST_FACTOR"` | MEASURED |
+| `FUN_14094b7d0` | Reader of `NMilitary::AI_BATTALION_BUILD_ORDER` -> `DAT_1433f7858` (count at `DAT_1433f7864`) | string `"AI_BATTALION_BUILD_ORDER"` | MEASURED |
+| `FUN_140971920` | Reader of `NMilitary::REGIMENTAL_SUPPORT_REQUIRED_BATTALIONS` -> `DAT_1433f7840` (count at `DAT_1433f784c`) | string `"REGIMENTAL_SUPPORT_REQUIRED_BATTALIONS"` | MEASURED |
+| `FUN_141159530` | AI template upgrade orchestrator (1.20.1.0: `FUN_141156860`). Checks `DAT_1433efd1d`: `0` calls `FUN_141156400` (old 1-slot editor), non-zero calls `FUN_141143bc0` (direct match). Then applies `FUN_1417333d0` (XP cost × `DIVISION_TEMPLATE_XP_COST_FACTOR`) to both paths | sole reader of `DAT_1433efd1d` | MEASURED |
+| `FUN_141156400` | Old 1-slot template editor (byte-identical size 5144 to 1.20.1.0 `FUN_141153730`), sole caller of `FUN_141144f10` | caller of `FUN_141144f10` | MEASURED |
+| `FUN_141144f10` | Sole consumer of `AI_BATTALION_BUILD_ORDER` (`DAT_1433f7858`, confirmed by `XrefsTo`). Weights battalion slot `(col, row)` by `(1000 - order[row * width + col]) * 100` (inverted on removal) | string `"Battalion grid size does not match with NDefines::NMilitary::AI_BATTALION_BUILD_ORDER"` | MEASURED |
+| `FUN_141143bc0` | New direct-match builder (`DIRECT_MATCH = true`): clears all regimental supports, battalions, and division supports; places battalions via `FUN_141142250`; runs a column rebalancer over already-occupied columns (`FUN_141049720`) from rightmost down to col 1 using `REGIMENTAL_SUPPORT_REQUIRED_BATTALIONS[0]` without ever opening a new empty column; then places division and regimental supports via `FUN_141142250` | called in `else` branch of `FUN_141159530` | MEASURED |
+| `FUN_141142250` | Greedy slot placer for `FUN_141143bc0`: for each target subunit, picks the first column `0..max` with height `< FUN_140738d10` (country brigade height cap, 5 in WA) that passes `FUN_141146b70`. Never reads `AI_BATTALION_BUILD_ORDER` | called 3x from `FUN_141143bc0` | MEASURED |
+| `FUN_1417333d0` | Scales positive AI template XP cost by `DAT_1433f2000` (`DIVISION_TEMPLATE_XP_COST_FACTOR`) | called after the `if/else` in `FUN_141159530` | MEASURED |
+
+## AI state reserves (`put_unit_buffers`) - hoi4.exe 1.20.2.0 (sha256 `7c0be4ea…3ecf`), mapped 2026-12-12
+
+| Anchor | Local evidence | Finding |
+|---|---|---|
+| `CAddAIStrategyEffect` vftable `1427fb900`, slots 4 and 13 | `140354600.c:13-16`, `1403c83b0.c:10-18`, `1406a9370.c:41-46` | **MEASURED** The effect embeds the same `CAIStrategyReader` as a database entry. The effect delegates strategy fields to that reader. |
+| `CAIStrategyReader` vftable `1427ee688`, slot 4 | `1406a9a40.c:151-188`, `14068fd70.c:99-101`, `14068c8b0.c:30,49-74` | **MEASURED** Strategy 0x46 allocates a new `CBufferUnitsAtStateData` record. Its index goes in the target field, distinct from the scalar value. |
+| `CBufferUnitsAtStateData` vftable `14286ab40`, slot 1 | `1406aadc0.c:17-25,83-99`, `14254d970.c:10-15`, `142552310.c:24-65`, `1402102c0.c:118` | **MEASURED** Token 0x2b6 reads a fixed-point number at +0x28. Token 0x2e3b reads an integer list at +8. **DERIVED** From their consumers and the strategy documentation these are the ratio and states. No live variable lookup was identified for either field. |
+| Effect execution and strategy refresh | `140361560.c:98-101`, `140695ab0.c:13-18`, `140695fb0.c:12-38`, `1406b2c00.c:59-75`, `1406b3fa0.c:23-68` | **MEASURED** The effect appends a 12-byte entry to the list at +0x1660 plus the type stride. Refresh clears a different list (+0xbb0). The save writer walks both lists. |
+| Consumer of 0x46 and the assertion about the strategy-specific index | `1411214b0.c:108-152,303-340,525-536` | **MEASURED** The consumer reads the entry's index, counts matching order IDs and divides the stored ratio by the matching count. **DERIVED** A negative scalar value or another order with the same ID is not a verified way to retire the previous reserve. |
+
+**ASSUMED** Runtime placement and persistence across reloads need a disposable campaign.
+For a discriminating test, compare a single order with a second emission on a different state
+using the same order ID. Check both area-defence orders and assigned divisions after the
+next strategy update and again after reloading. Do not equate an empty order with its removal.
+
+## Area defence and hub placement — hoi4.exe 1.20.2.0 (sha256 `7c0be4ea…3ecf`), mapped 2026-12-12
+
+| Anchor | Local evidence | Finding |
+|---|---|---|
+| Scripted buffer identity | `1411214b0.c:389-398`, `1410f1680.c:378-391`, `141123380.c:245-252,317-321,345-349` | **MEASURED** The strategy consumer marks a buffer at +0x1dc, also used to print its debug label. When updating that order the AI forces victory points even with the global VP switch off. A new area order starts from the global settings. A separate coastline fallback can also turn on VP. **DERIVED** A saved value of 102 alone does not prove which strategy created the order. |
+| `AREA_DEFENSE_SETTING_RAILWAYS` | `1407a91b0.c:46` (1433efd6d), `141123380.c:245-252,345-349`, `141122ed0.c:98-108`, `1410bf580.c:8`, `1418d3af0.c:22` | **MEASURED** This global contributes 128 to the order settings. The AI compares it with the order field at +0xf8 and queues a setting change on a mismatch. Other flags are VP 2, ports 4, airbases 8, borders 16, forts 32, coasts 64 and facilities 256. **DERIVED** With WA defaults, 102 means VP + ports + forts + coasts. Turning on railways with the other flags unchanged gives 230, or 228 for a former 100. |
+| Type 5 order dispatch and scoring | `1415766f0.c:282-323`, `14156c880.c:200-201,782-787`, `1415790e0.c:372-376`, `141566200.c:183-247`, `14096b990.c:47`, `14096bba0.c:47` | **MEASURED** Order type 5 passes the field at +0xf8 to the province scorer. The 128 flag gates both `PLAN_AREA_DEFENSE_HAS_RAIL_IMPORTANCE` (1433f01f0) and `PLAN_AREA_DEFENSE_HAS_SUPPLY_NODE` (1433f0278). Each has an additional network test. Their increments are separate. **DERIVED** Raising the node weight alone has no effect on a 102 order. A physical supply building alone does not prove the network test passes. |
+| VP and placement | `140963e80.c` (1433f6360), `141566200.c:56-99,123-181,279-294`, `1415675b0.c:25-33,59-64`, `141562e40.c:25-44`, `141567240.c:56-99`, `14156c880.c:808-821` | **MEASURED** VP contribution requires a value strictly above the minimum (1 in the install). Capital bonus, forts, ports and coasts have their own rules. The candidate builder accepts positive scores and sorts small lists in descending order. Assignment also checks existing destinations and occupancy. **DERIVED** A score increase is not a dedicated division or a quota per node. |
+| Province distribution (round-robin) | `1415675b0.c:31,62-63`, `14156c880.c:809-819,815-819,858-876`, `141567240.c:58-64,94-97`, `1415766f0.c:93,262-272` | **MEASURED** Candidates = the state's provinces with score > 0, sorted by descending score (no top-N cut). Each division goes to the candidate holding the strictly fewest divisions; ties go to the higher score. Soft cap per province = max(1, state divisions ÷ candidates). No province-level distance term. `PLAN_PROVINCE_PRIO_DISTRIBUTION_*` feed order type 2 only, not area defence. **DERIVED** Score only gates candidacy and breaks ties: hub 20 vs fort 2.5 with 2 divisions gives 1 + 1. Hubs-only placement needs every non-hub province at score ≤ 0, or divisions per state ≤ hubs per state. |
+| Script surface | `1406aadc0.c:17-101`, installed `common/ai_strategy/_documentation.md:348-380` | **MEASURED** The buffer reader handles the order ID, ratio, states, areas and the two demand switches. No per-order railway setting appears here. **DERIVED** The national hub trigger cannot scope the global railway switch to SOV. |
+
+**ASSUMED** The net change in coverage needs a controlled campaign. Compare cold boots
+from one pre-window save with only the railway switch changed. Match settings on
+the same target states after an AI update, then count held nodes with an assigned
+division on the node itself. Separate front units and en-route units. Check other
+countries' ports and coastlines before considering the global change.
+
+## Buffer requests and distribution — hoi4.exe 1.20.2.0 (sha256 `7c0be4ea…3ecf`), mapped 2026-12-12
+
+| Anchor | Local evidence | Finding |
+|---|---|---|
+| Initial three requests | `1411214b0.c:525-535`, `1410edaa0.c:24-31`, `140718210.c:8`, `1410ea060.c:117-143` | **MEASURED** The buffer branch multiplies the number of entries in the country's list at +0x290 by the effective ratio. Three separate integer truncations use factors 0.5, 1 and 1.2 (constants 1427a8dd4 and 142a108dc). These are initial requests. The caller can adjust the middle one. **DERIVED** The install's strategy documentation and unit iteration in `141807d50.c:994-1007` identify the list as country units. Use the actual list length if it differs from a save census. |
+| Min / Desired / Max | `14110dc50.c:113-127,148-152,410,470-514,594-663,684-747,762-830`, labels 142a10c38 and 142a10c48 | **MEASURED** The allocator computes accessible requests for each pool, first the minimum, then the increment to desired, then the increment to maximum. The passes use shares of remaining capacity and can exhaust it. **DERIVED** This does not support a universal front-before-buffer rule or a guaranteed minimum. |
+| Area subtraction | `14068c8b0.c:24-40`, `1406aadc0.c:24-80,90-100`, `1411214b0.c:536-556`, `14110dc50.c:212-230,308-315,355-388` | **MEASURED** The parsed AI areas are copied to the request at +0x1c0 with length at +0x1cc. The two subtraction flags are tested inside the iteration over those areas. **DERIVED** A state-only buffer with an empty area list skips these subtractions even when the flag is true. It still competes for divisions in the allocator. |

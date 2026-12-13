@@ -423,6 +423,8 @@ NDefines.NMilitary.PLAN_MAX_PROGRESS_TO_JOIN = 1000000.0							--  "Progress" re
 
 NDefines.NMilitary.PLAN_AREA_DEFENSE_ENEMY_UNIT_FACTOR = -100.0						-- Factor applied to province score in area defense order per enemy unit in that province, stops ai from shuffling defense orders
 NDefines.NMilitary.PLAN_AREA_DEFENSE_ENEMY_CONTROLLER_SCORE = -100.0				-- Score applied to provinces in the defense area order controlled by enemies, stops ai from shuffling defense orders
+NDefines.NMilitary.PLAN_AREA_DEFENSE_HAS_RAIL_IMPORTANCE = 0.0					-- [sov-hub-defense] Rail junctions stay out of area-defence candidates; AREA_DEFENSE_SETTING_RAILWAYS is on only for the supply-node score. The engine spreads an order's divisions round-robin over every province scoring > 0, so a junction would take a hub's share.
+NDefines.NMilitary.MIN_VP_NEEDED_FOR_DEFENSE_ORDER_ASSIGNMENTS = 500.0			-- [sov-hub-defense] VP no longer makes a province an area-defence candidate (buffer orders force the VP setting on). Strictly above this, capped at VP_MAX_PROVINCE_WORTH = 500, never holds; the capital bonus is separate and stays.
 
 --NDefines.NMilitary.PLAN_EXECUTE_BALANCED_LIMIT = -20								-- When looking for an attach target, this score limit is required in the battle plan to consider province for attack
 
@@ -1005,7 +1007,7 @@ NDefines.NAI.AREA_DEFENSE_SETTING_PORTS = true
 NDefines.NAI.AREA_DEFENSE_SETTING_AIRBASES = false
 NDefines.NAI.AREA_DEFENSE_SETTING_FORTS = true
 NDefines.NAI.AREA_DEFENSE_SETTING_COASTLINES = true
-NDefines.NAI.AREA_DEFENSE_SETTING_RAILWAYS = false
+NDefines.NAI.AREA_DEFENSE_SETTING_RAILWAYS = true -- [sov-hub-defense] Score supply hubs and rail junctions for all AI countries.
 
 ----------- COHESION/FRONTS
 
@@ -1579,6 +1581,10 @@ NDefines.NAI.DAYS_BETWEEN_CHECK_BEST_DOCTRINE = 7       -- Recalculate desired b
 -- modern chassis switch) is re-decided twice a month instead of four times. Mod-wide, not
 -- armour-only. UPGRADE_DIVISION_RELUCTANCE above is already 14, so the two cadences now agree.
 NDefines.NAI.DAYS_BETWEEN_CHECK_BEST_TEMPLATE = 14      -- Recalculate desired best template to upgrade with this many days inbetween.
+-- Keep the 1-slot editor active so AI_BATTALION_BUILD_ORDER stays read: in 1.20.2.0, DIRECT_MATCH = true
+-- bypasses AI_BATTALION_BUILD_ORDER, stacks 5-deep columns (MIN_DIVISION_BRIGADE_HEIGHT = 5) and never opens
+-- a new column in its rebalancer, leaving infantry templates short of regimental-support columns.
+NDefines.NAI.DIVISION_TEMPLATE_DIRECT_MATCH = false     -- If true, AI builds the scripted target template in one step. If false, AI changes one subunit at a time (old system).
 NDefines.NAI.DAYS_BETWEEN_CHECK_BEST_EQUIPMENT = 7      -- Recalculate desired best equipment to upgrade with this many days inbetween.
 
 NDefines.NAI.GARRISON_TEMPLATE_SCORE_IC_FACTOR = 1.0 -- ai uses these defines while calculating garrison template score of a template.

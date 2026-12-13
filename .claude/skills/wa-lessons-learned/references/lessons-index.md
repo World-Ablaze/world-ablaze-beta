@@ -159,3 +159,4 @@ A 09-20 A min_factories floor takes rank, it does not preempt a full factory poo
 - E 09-22 imgui ai_templates lists all targets; only the arrow and Best lines are readings; log= is buffered - grep:"lists every target of an entry"
 - A 12-04 Regimental battalion_mult applies once per division; put stacking bonuses flat on the company - grep:"does not stack across companies"
 - A 12-04 Unit suppression = 0 does not cancel equipment suppression; keep the stat off equipment - grep:"does not cancel the suppression its equipment carries"
+- B 12-11 Timed set_*_flag block form without value = 1 sets value = 0 and fails has_*_flag · grep:"without `value = 1` sets `value = 0`"

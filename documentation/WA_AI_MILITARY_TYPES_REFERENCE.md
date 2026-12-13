@@ -28,6 +28,7 @@ This is the **single source of truth** for which domain file every `ai_strategy`
 | `strategic_air_importance` | NAVAL / AIR | `WA_AI_NAVAL_*` (sea-facing) or `_AIR` (land-theatre-facing) | Strategic air emphasis per strategic region. |
 | `conquer` | DIPLOMACY | `_DIPLOMACY` | Inter-country posture: targets to subdue. |
 | `antagonize` | DIPLOMACY | `_DIPLOMACY` | Inter-country posture: increase friction. |
+| `prepare_for_war` | DIPLOMACY | `_DIPLOMACY` | Inter-country posture: stage peacetime border fronts against an imminent target without raising war-justification desire. |
 | `protect` | DIPLOMACY | `_DIPLOMACY` | Inter-country posture: prioritise survival of an ally. |
 | `contain` | DIPLOMACY | `_DIPLOMACY` | Inter-country posture: contain expansion. |
 | `ignore` | DIPLOMACY | `_DIPLOMACY` | Inter-country posture: do not model as a threat. |

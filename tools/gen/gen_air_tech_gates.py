@@ -11,6 +11,8 @@ The registry makes every entry a decision:
   tools/air_tech_registry.json
     triggers.<trigger>.trees.<tree>.base     tech ids of the non-BBA game (any one passes)
     triggers.<trigger>.trees.<tree>.ad_tech  tech ids of the BBA game (any one passes)
+    triggers.<trigger>.trees.<tree>.comments  optional {tech id: reason}, rendered at the end of
+                                             that has_tech line - an exception keeps its why
     triggers.<trigger>.note                  the protected-behaviour comment rendered above it
     exclude.airframes                        airframe ids the equipment evaluator must keep
                                              KEEP_OLD (read by tools/equipment_evaluator)
@@ -22,6 +24,7 @@ Checks (--check, exit 1 on any ERROR):
   ERROR  UNKNOWN-TECH   an id that no file under common/technologies/ declares
   ERROR  OUT-OF-DATE    the file on disk differs from what the registry renders
   ERROR  BAD-TREE       a tree key that is neither "generic" nor a 3-letter tag
+  ERROR  BAD-COMMENT    a `comments` key that the same tree does not list
   WARN   TREE-GAP       a tree that owns entries in other lines but none in this one -
                         legal (the archetype decides who builds) but must be deliberate
 
@@ -103,16 +106,17 @@ def render(reg: dict) -> str:
                 lines.append(f"# {row}")
         lines.append(f"{name} = {{")
         lines.append("\tOR = {")
-        base, ad = [], []
+        base, ad, comments = [], [], {}
         for tree, kinds in spec["trees"].items():
             base += kinds.get("base", [])
             ad += kinds.get("ad_tech", [])
+            comments.update(kinds.get("comments", {}))
         for tid in base:
-            lines.append(f"\t\thas_tech = {tid}")
+            lines.append(tech_line(tid, comments))
         if base and ad:
             lines.append("")
         for tid in ad:
-            lines.append(f"\t\thas_tech = {tid}")
+            lines.append(tech_line(tid, comments))
         lines.append("\t}")
         lines.append("}")
 
@@ -132,6 +136,12 @@ def render(reg: dict) -> str:
                 lines.append("\t}")
                 lines.append("}")
     return "\n".join(lines) + "\n"
+
+
+def tech_line(tid: str, comments: dict) -> str:
+    """One has_tech row; a registry `comments` entry is rendered as its end-of-line reason."""
+    note = comments.get(tid, "").strip()
+    return f"\t\thas_tech = {tid} # {note}" if note else f"\t\thas_tech = {tid}"
 
 
 def capability_name(trigger: str) -> str:
@@ -168,9 +178,15 @@ def check(reg: dict, rendered: str) -> tuple[list[str], list[str]]:
                 errors.append(f"BAD-TREE      {name}: tree key {tree!r}")
             if tree != "generic":
                 all_trees.add(tree)
+            listed = set(kinds.get("base", [])) | set(kinds.get("ad_tech", []))
+            for tid in kinds.get("comments", {}):
+                if tid not in listed:
+                    errors.append(f"BAD-COMMENT   {name}.{tree}: comment for {tid}, which the tree does not list")
             for kind, ids in kinds.items():
+                if kind == "comments":
+                    continue
                 if kind not in ("base", "ad_tech"):
-                    errors.append(f"BAD-TREE      {name}.{tree}: kind {kind!r} (base | ad_tech)")
+                    errors.append(f"BAD-TREE      {name}.{tree}: kind {kind!r} (base | ad_tech | comments)")
                 for tid in ids:
                     if tid not in techs:
                         errors.append(f"UNKNOWN-TECH  {name}.{tree}.{kind}: {tid}")
