@@ -5011,6 +5011,34 @@ power capitulates.
 
 ## PARKED
 
+### ita-aoi-front — PARKED (2026-12-13)
+- Owner request, local implementation pending console and campaign verification. PARKED for
+  capacity only. See `documentation/WA_AI_MILITARY_SYSTEM.md` §12.
+- **MEASURED** BHU `6a16d58d`, 1940.6.1, Army 9 had 10 Italian divisions on area defence.
+  **DERIVED** No local Italian front order on 1940.7.1 or 1940.11.1.
+- Verification: from another country run `event wa_ita_africa.1 ITA` before and after common
+  war with the colonial subject. Expect scope 1 1 1 1 0, reserve 24 then 20, defend-ITS=1
+  and ignore-ITS=0 in the common war. Check direct rule and non-overlord controls separately.
+  Use a fresh campaign for staging. Run `plans.py ITA <save> --oob --limit 0` and separately
+  `--fronts` at entry and monthly. Check for cross-Suez transfers and depletion of Libya.
+- Closed when: a campaign shows 12 or more Italian divisions in one army in states
+  550/559/271/909/910 at entry and a local Italian front order with divisions at the first
+  monthly save after entry while the colony is contested. Exclude ITS divisions.
+
+### ita-greece-africa — PARKED (2026-12-13)
+- Owner request, local implementation pending console and campaign verification. PARKED for
+  capacity only. See `documentation/WA_AI_MILITARY_SYSTEM.md` §11.
+- **DERIVED** BHU `6a16d58d`, 4/33 Italian divisions in Libya/Egypt on 1940.10.1
+  appeared on Greek orders in November through January. Three were observed in Albania.
+- Verification: `event wa_ita_africa.1 ITA` from another country after the Greek focus.
+  Expect scope 1 1 1 1 0, request-NA=1, execute-GRE=1, extra-GRE=0 on concurrent fronts.
+  Expect extra-GRE=1 when request-NA ends and Greece still exists. Check the German exception.
+  With `plans.py` match pre-war ITA division IDs in 448/449/450/451/452/663/960 against
+  the union of Greek army and army-group front orders over the next three monthly saves.
+- Closed when: a comparable campaign keeps both fronts manned and the share of the initial
+  North African divisions assigned to Greek orders falls below 4/33. An absent Greek war
+  or a lost Libyan foothold before the comparison ends is inconclusive.
+
 ### sov-hub-defense — PARKED (2026-12-12)
 - Owner run 1 (1941.07.23, save loaded 07.21): scope 1 1 1 1 0, gate=1, surrender
   0.022, army 364. 10 hubs funded = 200/1000: eight depth-0 states, Vitebsk 1 of 2
