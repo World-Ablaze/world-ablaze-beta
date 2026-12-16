@@ -31,7 +31,6 @@ WA_TEST_ita_africa = {
 				any_subject_country = {
 					tag = ITS
 					has_capitulated = no
-					has_war_together_with = ROOT
 					any_controlled_state = {
 						OR = { state = 550 state = 559 state = 271 state = 909 state = 910 }
 					}
@@ -45,19 +44,24 @@ WA_TEST_ita_africa = {
 			limit = { any_enemy_country = { OR = { controls_state = 446 controls_state = 447 controls_state = 453 } } }
 			set_temp_variable = { _ia_egypt = 1 }
 		}
-		log = "  inputs war=[?_ia_war|.0] ITS-held-common-war=[?_ia_subject|.0] hostile-Suez=[?_ia_suez|.0] Greek-focus-and-country=[?_ia_greece|.0] enemy-in-Egypt=[?_ia_egypt|.0]"
+		log = "  inputs war=[?_ia_war|.0] ITS-subject-holds-colony=[?_ia_subject|.0] hostile-Suez=[?_ia_suez|.0] Greek-focus-and-country=[?_ia_greece|.0] enemy-in-Egypt=[?_ia_egypt|.0]"
 
 		# Report the decisions separately. This does not read active engine strategies.
 		set_temp_variable = { _ia_ratio = 0 }
 		set_temp_variable = { _ia_force = 0 }
 		set_temp_variable = { _ia_ignore = 0 }
+		set_temp_variable = { _ia_trim = 0 }
+		set_temp_variable = { _ia_its = 0 }
+		set_temp_variable = { _ia_frs = 0 }
+		if = { limit = { WA_AI_MILITARY_should_ita_leave_french_somaliland = yes } set_temp_variable = { _ia_frs = 1 } }
+		if = { limit = { WA_AI_MILITARY_should_cover_east_africa_colony = yes } set_temp_variable = { _ia_trim = 1 } }
+		if = { limit = { ITS = { WA_AI_MILITARY_should_its_release_garrison = yes } } set_temp_variable = { _ia_its = 1 } }
 		set_temp_variable = { _ia_north = 0 }
 		set_temp_variable = { _ia_execute = 0 }
 		set_temp_variable = { _ia_extra = 0 }
 		if = {
 			limit = { WA_AI_MILITARY_should_ita_east_africa_garrison_theatre = yes }
 			set_temp_variable = { _ia_ratio = 20 }
-			if = { limit = { WA_AI_MILITARY_should_ita_stage_east_africa = yes } set_temp_variable = { _ia_ratio = 24 } }
 		}
 		if = {
 			limit = { OR = { WA_AI_MILITARY_should_ita_crush_ethiopia_1 = yes WA_AI_MILITARY_should_defend_east_african_subject = yes } }
@@ -76,7 +80,7 @@ WA_TEST_ita_africa = {
 			set_temp_variable = { _ia_execute = 1 }
 			if = { limit = { check_variable = { _ia_north = 0 } } set_temp_variable = { _ia_extra = 1 } }
 		}
-		log = "  decisions reserve-percent=[?_ia_ratio|.0] defend-ITS=[?_ia_force|.0] ignore-ITS=[?_ia_ignore|.0] request-NA=[?_ia_north|.0] execute-GRE=[?_ia_execute|.0] extra-GRE=[?_ia_extra|.0]"
+		log = "  decisions reserve-percent=[?_ia_ratio|.0] defend-ITS=[?_ia_force|.0] ignore-ITS=[?_ia_ignore|.0] colony-trim=[?_ia_trim|.0] ITS-no-garrison=[?_ia_its|.0] leave-268=[?_ia_frs|.0] request-NA=[?_ia_north|.0] execute-GRE=[?_ia_execute|.0] extra-GRE=[?_ia_extra|.0]"
 	}
 	else = { log = "  STOP. Run event wa_ita_africa.1 ITA from another country." }
 	log = "=========================================================================================="

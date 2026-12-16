@@ -5016,14 +5016,39 @@ power capitulates.
   capacity only. See `documentation/WA_AI_MILITARY_SYSTEM.md` §12.
 - **MEASURED** BHU `6a16d58d`, 1940.6.1, Army 9 had 10 Italian divisions on area defence.
   **DERIVED** No local Italian front order on 1940.7.1 or 1940.11.1.
-- Verification: from another country run `event wa_ita_africa.1 ITA` before and after common
-  war with the colonial subject. Expect scope 1 1 1 1 0, reserve 24 then 20, defend-ITS=1
-  and ignore-ITS=0 in the common war. Check direct rule and non-overlord controls separately.
-  Use a fresh campaign for staging. Run `plans.py ITA <save> --oob --limit 0` and separately
-  `--fronts` at entry and monthly. Check for cross-Suez transfers and depletion of Libya.
-- Closed when: a campaign shows 12 or more Italian divisions in one army in states
-  550/559/271/909/910 at entry and a local Italian front order with divisions at the first
-  monthly save after entry while the colony is contested. Exclude ITS divisions.
+- **MEASURED** Before the change, `test_ita_eth` (1940.4.4) had 12 Italian divisions on
+  area defence order 165 and no Italian front in the colony. ITS had two front orders.
+- **MEASURED** Owner-confirmed `autosave.hoi4`, 6a16d58d session 2372, 1940.6.1.2 after
+  pre-war defence opened. ITA had 9+2+9 front divisions and 9 in reserve, ITS had 10 of its own.
+  **DERIVED** 29/68 Italian divisions in the five states, 12 above the owner's limit of 17.
+- 2026-12-16 owner request. Calibrate fixed values together using owner-run tests and saves.
+- **MEASURED** Trial 1, `autosave.hoi4` session 2275, 1940.6.1.2 (0.20 reserve shared with the
+  fronts, region 17 at −35). ITA had 18 front divisions, 1 without order and no reserve in the
+  five states, 1 more inbound. **DERIVED** 19/69 = 28%, limit 17. ITS kept 3 of its 10 divisions on its own
+  engine-generated area defence. Scripts were hot-reloaded that session, confirm after a restart.
+- **MEASURED** Trial 2, `test_ita_eth_2.hoi4` session 1762, 1940.6.8.11, started from `1940.2_Feb`, still
+  at peace. No Italian reserve on ITS soil, `garrison` -5000 for ITS, region 17 at -35. ITS went from 5/10
+  divisions on area defence to 0/10. ITA had 18 front divisions and no reserve in the five states, 1 without order,
+  and 1 more with no state, assigned to the British Somaliland front. **DERIVED** 19/69 = 28%, 20 with that one, limit 17.
+- **MEASURED** Trial 2 split of the Italian front divisions: 8 facing French Somaliland (268, FRP has no army),
+  8 British Somaliland (3 enemy divisions), 3 Sudan and Kenya (3 enemy divisions). Process not restarted since 11:44.
+- 2026-12-16 owner ruling: about 19 Italian divisions in total in the colony is right. It replaces the 25% cap (17 of 69).
+- Trial 3 pending: extra `front_unit_request` `state = 268` value -65 for ITA while ITS holds the colony
+  and 268 stays foreign with no massed army.
+  If the total falls well below 19, raise the British fronts next.
+  Compare the same start and June checkpoint. Record fronts, reserves, other orders,
+  total present, deployed army and Libya separately. Change one value per subsequent trial.
+- Verification: from another country with AI Italy run `event wa_ita_africa.1 ITA` during
+  staging and again in a common war. Expect scope 1 1 1 1 0, ITS-subject-holds-colony=1,
+  reserve-percent=0, defend-ITS=1 ignore-ITS=0 colony-trim=1 ITS-no-garrison=1 leave-268=1 in both. Check reserve-percent=0 if Italy enters first and
+  reserve-percent=20 under eligible direct administration. Check non-overlords separately.
+  Run `plans.py ITA,ITS <save> --where --limit 0`, `--oob` and `--fronts` separately just before
+  entry, at entry and the next month. Watch for cross-Suez transfers and depletion of Libya.
+- Closed when: no Italian or ITS area defence order holds divisions in ITS during preparation or war,
+  and Italian divisions in 550/559/271/909/910 across all orders stay
+  around 19 (owner ruling, for an army of 69), with occupied Italian fronts facing Sudan,
+  Kenya and British Somaliland before war and at entry. Recheck at the first monthly save
+  while contested. Exclude ITS divisions. Report inbound divisions at sea separately.
 
 ### ita-greece-africa — PARKED (2026-12-13)
 - Owner request, local implementation pending console and campaign verification. PARKED for
