@@ -336,6 +336,8 @@ NDefines.NMilitary.PLANNING_DECAY = 0.001
 NDefines.NMilitary.PLAYER_ORDER_PLANNING_DECAY = 0.03								-- Amount of planning lost due to player manual order
 NDefines.NMilitary.PLANNING_GAIN = 0.01
 NDefines.NMilitary.PLANNING_MAX = 0.1                           					-- can get more from techs
+NDefines.NMilitary.PLANNING_CAP_NO_HQ_SCALING = 0.95								-- Max planning scaling when no Army HQ is deployed (vanilla 0.8 = -20%; WA -5%)
+NDefines.NMilitary.PLANNING_SPEED_NO_HQ_SCALING = 0.95								-- Same as PLANNING_CAP_NO_HQ_SCALING but for planning speed
 NDefines.NMilitary.DIG_IN_FACTOR = 0.01						   						-- bonus factor for each dug-in level
 
 NDefines.NMilitary.ZERO_ORG_MOVEMENT_MODIFIER = -0.25								-- speed impact at 0 org.
