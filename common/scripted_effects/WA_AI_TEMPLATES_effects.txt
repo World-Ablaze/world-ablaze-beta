@@ -672,8 +672,8 @@ WA_AI_TEMPLATES_update_motorized_hospital_latch = {
 }
 
 # [mot-field-hospital] +100 turns a 100%-horse target into the same line with a motorised field
-# hospital. Call it ONLY on a value that HAS a mirror block - 1003/1004 (infantry), 2000/2002
-# (mountaineers), 10000/10002 (marines). On any other value it lands on a target that does not
+# hospital. Call it ONLY on a value that HAS a mirror block - 1003/1004 (infantry), 2000/2002/
+# 2004/2006 (mountaineers), 10000/10002 (marines). On any other value it lands on a target that does not
 # exist and the role is left with no enabled template at all.
 WA_AI_TEMPLATES_apply_motorized_hospital_mirror = {
 	if = {
@@ -1060,12 +1060,18 @@ WA_AI_TEMPLATES_calculate_mountaineer_template = {
 	set_temp_variable = { _template_type_code = 11 }
 	set_temp_variable = { _template_value = 0 }
 	set_temp_variable = { _template_claimed = 0 }
+	# [mountaineer-line-support] Each of the four shapes splits on the pack-artillery width: with
+	# pre_assault_bombardment the 7/2/1 - 10/3/2 line (2000-2003), without it the 6/2/1 - 11/2/1
+	# line (2004-2007, +4), so the target is 20/30 wide either way. Doctrine branch FIRST in each
+	# pair: the no-doctrine branch is the same condition set minus that term. Horse leaves take
+	# the +100 hospital mirror (2100/2102, 2104/2106).
 	if = {
 		limit = {
 			check_variable = { _template_claimed = 0 }
 			WA_AI_TEMPLATES_use_mountaineers = yes
 			WA_AI_CONFIG_DIVISIONS_is_expected_marshes_or_mountains = yes
 			WA_AI_CONFIG_DIVISIONS_can_motorize_support = yes
+			WA_AI_TEMPLATES_has_pack_artillery_width_cut = yes
 		}
 		set_temp_variable = { _template_value = 2001 }
 		set_temp_variable = { _template_claimed = 1 }
@@ -1075,6 +1081,17 @@ WA_AI_TEMPLATES_calculate_mountaineer_template = {
 			check_variable = { _template_claimed = 0 }
 			WA_AI_TEMPLATES_use_mountaineers = yes
 			WA_AI_CONFIG_DIVISIONS_is_expected_marshes_or_mountains = yes
+			WA_AI_CONFIG_DIVISIONS_can_motorize_support = yes
+		}
+		set_temp_variable = { _template_value = 2005 }
+		set_temp_variable = { _template_claimed = 1 }
+	}
+	if = {
+		limit = {
+			check_variable = { _template_claimed = 0 }
+			WA_AI_TEMPLATES_use_mountaineers = yes
+			WA_AI_CONFIG_DIVISIONS_is_expected_marshes_or_mountains = yes
+			WA_AI_TEMPLATES_has_pack_artillery_width_cut = yes
 		}
 		set_temp_variable = { _template_value = 2000 }
 		WA_AI_TEMPLATES_apply_motorized_hospital_mirror = yes
@@ -1084,7 +1101,18 @@ WA_AI_TEMPLATES_calculate_mountaineer_template = {
 		limit = {
 			check_variable = { _template_claimed = 0 }
 			WA_AI_TEMPLATES_use_mountaineers = yes
+			WA_AI_CONFIG_DIVISIONS_is_expected_marshes_or_mountains = yes
+		}
+		set_temp_variable = { _template_value = 2004 }
+		WA_AI_TEMPLATES_apply_motorized_hospital_mirror = yes
+		set_temp_variable = { _template_claimed = 1 }
+	}
+	if = {
+		limit = {
+			check_variable = { _template_claimed = 0 }
+			WA_AI_TEMPLATES_use_mountaineers = yes
 			WA_AI_CONFIG_DIVISIONS_can_motorize_support = yes
+			WA_AI_TEMPLATES_has_pack_artillery_width_cut = yes
 		}
 		set_temp_variable = { _template_value = 2003 }
 		set_temp_variable = { _template_claimed = 1 }
@@ -1093,8 +1121,27 @@ WA_AI_TEMPLATES_calculate_mountaineer_template = {
 		limit = {
 			check_variable = { _template_claimed = 0 }
 			WA_AI_TEMPLATES_use_mountaineers = yes
+			WA_AI_CONFIG_DIVISIONS_can_motorize_support = yes
+		}
+		set_temp_variable = { _template_value = 2007 }
+		set_temp_variable = { _template_claimed = 1 }
+	}
+	if = {
+		limit = {
+			check_variable = { _template_claimed = 0 }
+			WA_AI_TEMPLATES_use_mountaineers = yes
+			WA_AI_TEMPLATES_has_pack_artillery_width_cut = yes
 		}
 		set_temp_variable = { _template_value = 2002 }
+		WA_AI_TEMPLATES_apply_motorized_hospital_mirror = yes
+		set_temp_variable = { _template_claimed = 1 }
+	}
+	if = {
+		limit = {
+			check_variable = { _template_claimed = 0 }
+			WA_AI_TEMPLATES_use_mountaineers = yes
+		}
+		set_temp_variable = { _template_value = 2006 }
 		WA_AI_TEMPLATES_apply_motorized_hospital_mirror = yes
 		set_temp_variable = { _template_claimed = 1 }
 	}

@@ -1109,8 +1109,8 @@ WA_AI_MILITARY_commonwealth_east_africa_available = {
 # reactive - WA_AI_MILITARY_ALLIES_east_africa_contested_FRONT ([med-axis-posture]) needs
 # WA_AI_MILITARY_east_africa_theatre_contested, which needs an ENEMY already holding East-African
 # ground, and WA_AI_MILITARY_ENG_el_alamein_guard_active needs an enemy on Libyan ground - so NEITHER
-# frontier can be manned before the declaration. The Axis side has no such gap: ITA's
-# east_africa_garrison_THEATRE stands on 550/559 in peace.
+# frontier can be manned before the declaration. The Axis side has no such gap: ITA mans
+# the colony's borders in peace ([ita-aoi-front]).
 #
 # The Italian and German powers share an ideology group, i.e. Italy is likely to come in on the
 # German side. Enumerated over the four groups because HOI4 1.19.2 has NO "same ideology as"
@@ -2155,6 +2155,40 @@ WA_AI_MILITARY_east_africa_enemy_is_substantial = {
 			num_divisions_in_states = {
 				count > @WA_AI_EA_RUMP_ARMY_BAR
 				states = { 550 559 268 269 271 909 910 }
+			}
+		}
+	}
+}
+
+# [ita-aoi-front] ROOT's subject ITS still fights for at least one of the five states. Border
+# commitment and reserve 9607 both read it, so one of them always covers the colony. Enable-block use only.
+WA_AI_MILITARY_is_east_africa_held_by_its = {
+	country_exists = ITS
+	ITS = {
+		is_subject_of = ROOT
+		has_capitulated = no
+		OR = {
+			controls_state = 550
+			controls_state = 559
+			controls_state = 271
+			controls_state = 909
+			controls_state = 910
+		}
+	}
+}
+
+# [ita-aoi-front] French Somaliland 268 is not ours and no foreign country masses an army in it, more
+# than the bar ITS can screen alone. Gone once 268 is garrisoned or taken. Enable-block use only.
+@WA_AI_EA_ENCLAVE_ARMY_BAR = 2
+WA_AI_MILITARY_is_french_somaliland_undefended = {
+	NOT = { 268 = { CONTROLLER = { OR = { tag = ROOT is_subject_of = ROOT is_in_faction_with = ROOT } } } }
+	NOT = {
+		any_other_country = {
+			NOT = { is_subject_of = ROOT }
+			NOT = { is_in_faction_with = ROOT }
+			num_divisions_in_states = {
+				count > @WA_AI_EA_ENCLAVE_ARMY_BAR
+				states = { 268 }
 			}
 		}
 	}

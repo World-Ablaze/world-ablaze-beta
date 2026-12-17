@@ -100,6 +100,14 @@ commits, code comments (`# [slug] ...`), console harness, campaign probe. Rules:
 - Closed when: the owner loads the original crash save on this build and it runs past 1941.12.28 with `USA_food_lend_lease` in the USA's `decision_to_remove` list on the next save (`decisions USA <save> --match food_lend_lease`).
 
 ### espionage-priorities — PARKED (2026-09-27)
+- Owner follow-up 2026-12-17, local changes pending console and campaign checks. All AI countries,
+  independent of the Soviet build. Give army infiltration first access to operatives after rescue.
+  Prioritize defensive cipher strength and postpone optional naval work in a low-stakes land war.
+- Verification on a test copy in observe mode, before and during a minor war, then during a major war:
+  record agents, network strength, target, running operations, army token and upgrade sequence before
+  `event wa_it.1 SOV`. Repeat with a maritime power. Check the context header and ranking in game.log.
+  For this follow-up, require army infiltration first when available, no dropped rescue, defensive
+  encryption ahead of optional diplomatic training, and naval work still available at sea.
 - State: code committed on `ai-rework`, SHIPPED-UNTESTED (owner console run owed, harness shared with `intel-adversary-targeting`); PARKED at creation because OPEN is over its four-subject WIP limit.
 - Owner orders 2026-09-27: "Il faut des opérations pour libérer les agents capturés. Il faut que l'IA fasse les améliorations de cryptage et décryptage, avec les opérations de capture de cipher. Seulement après l'IA doit faire la résistance." Owner choices: resistance only lower priority (no hard gate); capture_cipher on the primary intel target only. Owner order 2026-09-27 (supersedes "only the crypto department jumps to the head"): agency upgrade build order "tous les niveaux de défense, puis création département crypto, puis les suicide pills, puis renseignement terrestre, puis naval, puis aérien, puis les améliorations du département crypto, et le reste"; operation order "rescue operative > infiltration operations > capture cipher > resistance" (owner: the infiltrate civilian / armed forces operations; blueprint stealing stays at 0; training centers — the only extra operative slot — right after defense; re-infiltrate a target whose token a steal-tech operation consumed); then "Anti partisan doit être sélectionné seulement si le pays occupe des territoires qui ont une résistance notable" and "réduit d'un ordre de grandeur les poids numériques".
 - Cause, **MEASURED** (code): the WA rescue chain (`WA_AI_rescue_*`, 50 000 / 100 000) was dead — its setter `WA_AI_set_rescue_operative_target` was commented out in `events/WA_AI_misc.txt` and nothing else sets the variable; no strategy ran `operation_capture_cipher`; `upgrade_form_department` had `ai_will_do` factor 2 against 100-1000 for army/naval intel, passive defense, interrogation and suicide pills (`intelligence_agency_upgrades.txt`); resistance network missions sat at 50 000, level with the intel networks.
@@ -121,6 +129,11 @@ commits, code comments (`# [slug] ...`), console harness, campaign probe. Rules:
 - Closed when: console PASS, and one campaign shows an AI major with the crypto department before its second upgrade, at least one finished `operation_capture_cipher`, and a captured operative freed by `operation_rescue_operative`.
 
 ### intel-adversary-targeting — PARKED (2026-09-27)
+- Owner follow-up 2026-12-17, local and unverified. Keep a threatening major on the land frontier
+  eligible during a secondary war. Compare the stored and independently ranked targets with
+  `event wa_it.1 SOV` during the Winter War and after peace. Repeat with an allied Germany.
+  A hostile major sharing the frontier must outrank a distant peacetime rival. An ally must never
+  be picked. Check both targets are distinct and compare the selected target with the actual network.
 - State: code committed on `ai-rework`, SHIPPED-UNTESTED (owner console run owed); PARKED at creation because OPEN is over its four-subject WIP limit.
 - Owner report: "GER currently spies on POL and then BEL. Would prefer if they spy on ENG and then SOV." Owner ruling 2026-09-27: keep a generic system; the inherited Expert-AI collaboration logic is wrong for WA, where collaboration is worth little; countries spy on their adversaries, priority on the most powerful. Owner choices: at peace the adversaries are the majors `WA_AI_THIS_is_threat_to_PREV` names; power = factories + 5 × divisions; remove every collaboration strategy.
 - Cause, **MEASURED** (code): `WA_AI_set_collaboration_target` (`WA_AI_espionage_effects.txt`, GER only, fascist only) walked a fixed list POL → FRA → BEL → HOL → YUG → SOV and put intel network + `operation_collaboration_government` on the first valid one at weight 50 000, drowning the engine scorer (majors/enemies at 100-300, `scorers/country/operative_mission_scorer.txt`). ENG was never a candidate. The filter skips a target already under a running collaboration operation, which moves the target down the list (POL → BEL is that shape; **ASSUMED** which filter term skipped FRA). The effect also leaked `break = 1` into `WA_AI_set_boost_resistance_target`'s default-break loop in the same event (lessons-log "The shared `break` temp variable leaks").
@@ -5011,19 +5024,74 @@ power capitulates.
 
 ## PARKED
 
+### sov-preparation-1941 — PARKED (2026-12-17)
+- Owner request, local work pending game checks. Use one CONFIG profile for the AI's research,
+  army expansion, armour share, existing Soviet hub coverage and the Soviet construction exception.
+  Keep the behaviour names generic and leave the other countries' baseline choices intact.
+- **MEASURED** Owner's June 1941 division-production panel shows infantry current 183, wanted 183,
+  building 0. Heavy/light/medium wanted 10/21/21. **DERIVED** Transferring all 52 to infantry at
+  fixed role total would still leave 15 short. **ASSUMED** The size adjustment and the temporary
+  armour share together can close the gap. Check the panel independently of the monthly role book.
+- Verification after a cold start in observe mode, July and October 1940, January and June 1941
+  and immediately before the attack. Compare `event wa_landprep.1 SOV`, `event wa_abg.1 SOV`,
+  `imgui show ai-strategy` and `imgui show ai_division_production`. Record the nine completed
+  technologies, active size strategy, light floor, infantry wanted/deployed/queued, equipment
+  deficits and actual naval research. Repeat on GER and on a country with an adopted Soviet tree.
+  At peace with an allied Germany and no other major land threat, check that the preparation
+  decisions are off. The hub and construction conditions are independent.
+- Closed when: all nine support technologies are held and infantry wanted reaches at least 250
+  by June 1 and before Barbarossa in a historical run, the size adjustments do not stack, and
+  controls show no research or army boost outside the profile. Record owner console output first.
+
+### mountaineer-line-support — PARKED (2026-12-17)
+- Owner request, local work pending game checks. All AI mountain targets should include pack
+  artillery and anti-tank line battalions while retaining their regimental companies.
+- Verification: run `event wa_test_tmpl.1 FIN` and `event wa_test_tmpl.1 SOV` from observe mode
+  on countries using the role. Compare enabled targets with adopted divisions (`x/y` grid layouts
+  for RS column convergence and any national-template decommission pass when `pre_assault_bombardment`
+  unlocks) before and after the artillery width reduction. Check regimental columns, hospital and
+  motorized variants, special forces classification, equipment and possible losses to infantry training.
+- Closed when: both widths show both weapons in the field with their support companies intact
+  outside and inside the Soviet profile, and a country without the role still has no demand for it.
+
 ### ita-aoi-front — PARKED (2026-12-13)
 - Owner request, local implementation pending console and campaign verification. PARKED for
   capacity only. See `documentation/WA_AI_MILITARY_SYSTEM.md` §12.
 - **MEASURED** BHU `6a16d58d`, 1940.6.1, Army 9 had 10 Italian divisions on area defence.
   **DERIVED** No local Italian front order on 1940.7.1 or 1940.11.1.
-- Verification: from another country run `event wa_ita_africa.1 ITA` before and after common
-  war with the colonial subject. Expect scope 1 1 1 1 0, reserve 24 then 20, defend-ITS=1
-  and ignore-ITS=0 in the common war. Check direct rule and non-overlord controls separately.
-  Use a fresh campaign for staging. Run `plans.py ITA <save> --oob --limit 0` and separately
-  `--fronts` at entry and monthly. Check for cross-Suez transfers and depletion of Libya.
-- Closed when: a campaign shows 12 or more Italian divisions in one army in states
-  550/559/271/909/910 at entry and a local Italian front order with divisions at the first
-  monthly save after entry while the colony is contested. Exclude ITS divisions.
+- **MEASURED** Before the change, `test_ita_eth` (1940.4.4) had 12 Italian divisions on
+  area defence order 165 and no Italian front in the colony. ITS had two front orders.
+- **MEASURED** Owner-confirmed `autosave.hoi4`, 6a16d58d session 2372, 1940.6.1.2 after
+  pre-war defence opened. ITA had 9+2+9 front divisions and 9 in reserve, ITS had 10 of its own.
+  **DERIVED** 29/68 Italian divisions in the five states, 12 above the owner's limit of 17.
+- 2026-12-16 owner request. Calibrate fixed values together using owner-run tests and saves.
+- **MEASURED** Trial 1, `autosave.hoi4` session 2275, 1940.6.1.2 (0.20 reserve shared with the
+  fronts, region 17 at −35). ITA had 18 front divisions, 1 without order and no reserve in the
+  five states, 1 more inbound. **DERIVED** 19/69 = 28%, limit 17. ITS kept 3 of its 10 divisions on its own
+  engine-generated area defence. Scripts were hot-reloaded that session, confirm after a restart.
+- **MEASURED** Trial 2, `test_ita_eth_2.hoi4` session 1762, 1940.6.8.11, started from `1940.2_Feb`, still
+  at peace. No Italian reserve on ITS soil, `garrison` -5000 for ITS, region 17 at -35. ITS went from 5/10
+  divisions on area defence to 0/10. ITA had 18 front divisions and no reserve in the five states, 1 without order,
+  and 1 more with no state, assigned to the British Somaliland front. **DERIVED** 19/69 = 28%, 20 with that one, limit 17.
+- **MEASURED** Trial 2 split of the Italian front divisions: 8 facing French Somaliland (268, FRP has no army),
+  8 British Somaliland (3 enemy divisions), 3 Sudan and Kenya (3 enemy divisions). Process not restarted since 11:44.
+- 2026-12-16 owner ruling: about 19 Italian divisions in total in the colony is right. It replaces the 25% cap (17 of 69).
+- Trial 3 pending: extra `front_unit_request` `state = 268` value -65 for ITA while ITS holds the colony
+  and 268 stays foreign with no massed army.
+  If the total falls well below 19, raise the British fronts next.
+  Compare the same start and June checkpoint. Record fronts, reserves, other orders,
+  total present, deployed army and Libya separately. Change one value per subsequent trial.
+- Verification: from another country with AI Italy run `event wa_ita_africa.1 ITA` during
+  staging and again in a common war. Expect scope 1 1 1 1 0, ITS-subject-holds-colony=1,
+  reserve-percent=0, defend-ITS=1 ignore-ITS=0 colony-trim=1 ITS-no-garrison=1 leave-268=1 in both. Check reserve-percent=0 if Italy enters first and
+  reserve-percent=20 under eligible direct administration. Check non-overlords separately.
+  Run `plans.py ITA,ITS <save> --where --limit 0`, `--oob` and `--fronts` separately just before
+  entry, at entry and the next month. Watch for cross-Suez transfers and depletion of Libya.
+- Closed when: no Italian or ITS area defence order holds divisions in ITS during preparation or war,
+  and Italian divisions in 550/559/271/909/910 across all orders stay
+  around 19 (owner ruling, for an army of 69), with occupied Italian fronts facing Sudan,
+  Kenya and British Somaliland before war and at entry. Recheck at the first monthly save
+  while contested. Exclude ITS divisions. Report inbound divisions at sea separately.
 
 ### ita-greece-africa — PARKED (2026-12-13)
 - Owner request, local implementation pending console and campaign verification. PARKED for
@@ -5040,6 +5108,12 @@ power capitulates.
   or a lost Libyan foothold before the comparison ends is inconclusive.
 
 ### sov-hub-defense — PARKED (2026-12-12)
+- Owner follow-up 2026-12-17, pending game checks. Leningrad's city order 6 takes precedence
+  at 5% (`subtract_fronts_from_need = no`) independently of the Soviet build. Check
+  `event wa_sov_hubs.1 SOV` after a weekly tick
+  and `imgui show ai-strategy` at takeover, loss and recapture. Require no simultaneous order
+  10195, no spending on the city while reserved, continued traversal to rear states and a return
+  to normal hub eligibility when the city order ends. Check units at 3151 separately from the order.
 - Owner run 1 (1941.07.23, save loaded 07.21): scope 1 1 1 1 0, gate=1, surrender
   0.022, army 364. 10 hubs funded = 200/1000: eight depth-0 states, Vitebsk 1 of 2
   nodes (budget ran out), Zhytomyr (depth 1 now). Polesie marked but no longer held,

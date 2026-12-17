@@ -403,6 +403,43 @@ Army composition triggers:
 
 In `WA_AI_PRODUCTION_DEFAULT_army_composition.txt`, keep role-ratio strategies additive. The current base is infantry `100`; each role modifier subtracts from infantry and adds the same amount to the new role.
 
+### Mountaineers (`mountaineer-line-support`)
+
+**MEASURED** All countries using the role read
+`WA_AI_TEMPLATES_calculate_mountaineer_template` in `WA_AI_TEMPLATES_effects.txt`.
+The templates in `WA_AI_TEMPLATES_mountaineers.txt` keep their regimental companies,
+hospital options and divisional support. The artillery battalions use pack artillery.
+
+| Target width | Before pre_assault_bombardment | With pre_assault_bombardment |
+|---|---|---|
+| 20 | 6 mountaineer, 2 artillery, 1 anti-tank | 7 mountaineer, 2 artillery, 1 anti-tank |
+| 30 | 11 mountaineer, 2 artillery, 1 anti-tank | 10 mountaineer, 3 artillery, 2 anti-tank |
+
+**DERIVED** From the line widths in `land_special_forces.txt`, `land_artillery.txt`,
+`land_anti_tank.txt` and the reduction in `artillery_subdoctrines.txt`, each artillery
+battalion costs three width before the doctrine and two after it. The pre-doctrine
+target code is four above its counterpart. The motorized hospital mirror adds 100.
+Compare the requested target with the equipped division after each change.
+
+### Land preparation (`sov-preparation-1941`)
+
+**MEASURED** The preparation decision in `WA_AI_COUNTRY_preparation_triggers.txt`
+requires an AI with the custom build, the 1940–41 window and a major land threat.
+`WA_AI_PRODUCTION_army_composition.txt` selects +20 on the desired division factor
+before July 1940 and +40 from July. Both exclude the existing early Axis increase.
+From October the monthly armour budget is capped at 10 points before the role split.
+The historical light tank floor still applies afterwards and can lift the total above 10.
+The normal calendar ladder applies when the preparation condition ends.
+
+**DERIVED** With light, medium and heavy open in 1941, the 2/2/1 weights in
+`wa_ai_production.txt` split 20 into 8/8/4 or the capped 10 into 4/4/2. If the
+historical floor of 15 applies, the two totals become 27 and 21 respectively.
+
+**ASSUMED** These settings can bring infantry demand to 250 by June 1941.
+Compare the `landprep` and `expect` rows of `event wa_abg.1 SOV` with the infantry
+Wanted row in `imgui show ai_division_production`. Record deployed and queued counts
+separately. Changing the role split does not set a numerical minimum on that row.
+
 ### Historical Soviet park after the mission
 
 The mission's own AI cleanup (`common/decisions/SOV_factions.txt`, `complete_effect` /

@@ -1,0 +1,42 @@
+# [sov-preparation-1941] COUNTRY, ROOT = the country preparing. Check its neighbours
+# rather than scanning the world for each tech. A remote naval war alone does not qualify.
+# An enemy remains a threat even when the two governments have the same ideology.
+WA_AI_COUNTRY_has_major_land_threat = {
+	any_neighbor_country = { WA_AI_COUNTRY_is_major_land_threat_to_root = yes }
+}
+
+# THIS = a neighbour, ROOT = the country preparing. Also names qualifying borders in the console report.
+WA_AI_COUNTRY_is_major_land_threat_to_root = {
+	has_capitulated = no
+	OR = {
+		has_war_with = ROOT
+		WA_AI_is_threat = yes
+	}
+	OR = {
+		is_major = yes
+		WA_AI_CONFIG_is_major_country = yes
+		AND = {
+			is_in_faction = yes
+			var:faction_leader = {
+				has_capitulated = no
+				OR = {
+					has_war_with = ROOT
+					WA_AI_is_threat = yes
+				}
+				OR = {
+					is_major = yes
+					WA_AI_CONFIG_is_major_country = yes
+				}
+			}
+		}
+	}
+}
+
+# [sov-preparation-1941] Shared eligibility only. The profile also controls independent
+# construction and hub policies which must not end with this preparation window.
+WA_AI_COUNTRY_is_preparing_for_land_war = {
+	is_ai = yes
+	WA_AI_CONFIG_uses_soviet_custom_build = yes
+	WA_AI_CONFIG_land_preparation_window = yes
+	WA_AI_COUNTRY_has_major_land_threat = yes
+}

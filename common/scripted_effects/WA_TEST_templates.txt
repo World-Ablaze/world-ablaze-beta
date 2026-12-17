@@ -65,6 +65,55 @@ WA_TEST_TMPL_report = {
 	if = { limit = { WA_AI_CONFIG_DIVISIONS_can_motorize_support = yes } set_temp_variable = { _tm_c3 = 1 } }
 	log = "  inf   : value=[?_tm_v|.0]  heavy_inf=[?_tm_c1|.0] marsh_or_mtn=[?_tm_c2|.0] can_motorize=[?_tm_c3|.0]"
 	log = "            (heavy_inf=1 marsh_or_mtn=1 can_motorize=1 must give value=1002; before this ship it gave 1001 and the motorised regimental companies went unused)"
+
+	### [mountaineer-line-support] Mountaineer value, all twelve targets, against the value its
+	### four inputs imply. The expectation is rebuilt here from the inputs, never read from the
+	### calculator's temp variables: shape 2001/2000/2003/2002, +4 without pre_assault_bombardment,
+	### +100 on a horse shape with the hospital latch.
+	set_temp_variable = { _tm_mv = 0 }
+	if = { limit = { has_country_flag = { flag = WA_MOUNTAINEERS_TEMPLATE value = 2000 } } set_temp_variable = { _tm_mv = 2000 } }
+	if = { limit = { has_country_flag = { flag = WA_MOUNTAINEERS_TEMPLATE value = 2001 } } set_temp_variable = { _tm_mv = 2001 } }
+	if = { limit = { has_country_flag = { flag = WA_MOUNTAINEERS_TEMPLATE value = 2002 } } set_temp_variable = { _tm_mv = 2002 } }
+	if = { limit = { has_country_flag = { flag = WA_MOUNTAINEERS_TEMPLATE value = 2003 } } set_temp_variable = { _tm_mv = 2003 } }
+	if = { limit = { has_country_flag = { flag = WA_MOUNTAINEERS_TEMPLATE value = 2004 } } set_temp_variable = { _tm_mv = 2004 } }
+	if = { limit = { has_country_flag = { flag = WA_MOUNTAINEERS_TEMPLATE value = 2005 } } set_temp_variable = { _tm_mv = 2005 } }
+	if = { limit = { has_country_flag = { flag = WA_MOUNTAINEERS_TEMPLATE value = 2006 } } set_temp_variable = { _tm_mv = 2006 } }
+	if = { limit = { has_country_flag = { flag = WA_MOUNTAINEERS_TEMPLATE value = 2007 } } set_temp_variable = { _tm_mv = 2007 } }
+	if = { limit = { has_country_flag = { flag = WA_MOUNTAINEERS_TEMPLATE value = 2100 } } set_temp_variable = { _tm_mv = 2100 } }
+	if = { limit = { has_country_flag = { flag = WA_MOUNTAINEERS_TEMPLATE value = 2102 } } set_temp_variable = { _tm_mv = 2102 } }
+	if = { limit = { has_country_flag = { flag = WA_MOUNTAINEERS_TEMPLATE value = 2104 } } set_temp_variable = { _tm_mv = 2104 } }
+	if = { limit = { has_country_flag = { flag = WA_MOUNTAINEERS_TEMPLATE value = 2106 } } set_temp_variable = { _tm_mv = 2106 } }
+	set_temp_variable = { _tm_m1 = 0 }
+	set_temp_variable = { _tm_m2 = 0 }
+	set_temp_variable = { _tm_m3 = 0 }
+	set_temp_variable = { _tm_m4 = 0 }
+	set_temp_variable = { _tm_m5 = 0 }
+	set_temp_variable = { _tm_m6 = 0 }
+	if = { limit = { WA_AI_TEMPLATES_use_mountaineers = yes } set_temp_variable = { _tm_m1 = 1 } }
+	if = { limit = { WA_AI_CONFIG_DIVISIONS_is_expected_marshes_or_mountains = yes } set_temp_variable = { _tm_m2 = 1 } }
+	if = { limit = { WA_AI_CONFIG_DIVISIONS_can_motorize_support = yes } set_temp_variable = { _tm_m3 = 1 } }
+	if = { limit = { has_doctrine = pre_assault_bombardment } set_temp_variable = { _tm_m4 = 1 } }
+	if = { limit = { WA_AI_TEMPLATES_has_pack_artillery_width_cut = yes } set_temp_variable = { _tm_m5 = 1 } }
+	if = { limit = { has_country_flag = WA_AI_TEMPLATES_motorized_hospital_earned } set_temp_variable = { _tm_m6 = 1 } }
+	set_temp_variable = { _tm_mx = 0 }
+	if = {
+		limit = {
+			is_ai = yes
+			check_variable = { _tm_m1 = 1 }
+			WA_AI_CONFIG_DIVISIONS_use_default_templates = yes
+			WA_AI_TEMPLATES_has_tank_focus_completed = yes
+		}
+		set_temp_variable = { _tm_mx = 2002 }
+		if = { limit = { check_variable = { _tm_m2 = 1 } } set_temp_variable = { _tm_mx = 2000 } }
+		if = { limit = { check_variable = { _tm_m3 = 1 } } add_to_temp_variable = { _tm_mx = 1 } }
+		if = { limit = { check_variable = { _tm_m4 = 0 } } add_to_temp_variable = { _tm_mx = 4 } }
+		if = { limit = { check_variable = { _tm_m3 = 0 } check_variable = { _tm_m6 = 1 } } add_to_temp_variable = { _tm_mx = 100 } }
+	}
+	set_temp_variable = { _tm_mok = 0 }
+	if = { limit = { check_variable = { _tm_mv = _tm_mx } } set_temp_variable = { _tm_mok = 1 } }
+	log = "  mtn   : value=[?_tm_mv|.0] expected=[?_tm_mx|.0] match=[?_tm_mok|.0]  used=[?_tm_m1|.0] marsh_or_mtn=[?_tm_m2|.0] can_motorize=[?_tm_m3|.0] pab_raw=[?_tm_m4|.0] pab_trigger=[?_tm_m5|.0] mot_hospital=[?_tm_m6|.0]"
+	log = "            (match=1 on every country. pab_raw must equal pab_trigger. pab=1 -> 2000-2003/2100/2102 = 7/2/1 or 10/3/2; pab=0 -> 2004-2007/2104/2106 = 6/2/1 or 11/2/1. Read right after event wa_test_tmpl.2: the monthly pass may lag a doctrine taken this month)"
+	log = "            (CONTROL known-false: a country with used=0, before its tank focus, or outside default templates must read value=0 expected=0 match=1; value>0 there is a stale flag)"
 }
 
 # The ten roles, split into three effects so no single log line runs past what the console shows.

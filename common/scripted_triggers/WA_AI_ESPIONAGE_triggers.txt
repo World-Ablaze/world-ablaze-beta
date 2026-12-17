@@ -1,16 +1,26 @@
 ############################################################################################################
 #	World Ablaze AI - espionage decision triggers (layer 3: one per ai_strategy gate)
-#	Readers: common/ai_strategy/WA_AI_espionage_strategies.txt
+#	Readers: common/ai_strategy/WA_AI_espionage_strategies.txt,
+#	         common/intelligence_agency_upgrades/intelligence_agency_upgrades.txt (agency ai_will_do),
+#	         common/scripted_effects/WA_AI_espionage_effects.txt (army-first window),
+#	         common/scripted_effects/WA_TEST_intel_targets.txt (console harness)
+#	Every rule here is generic: no tag, no doctrine/profile flag. Land danger comes from the stored
+#	WA_AI_intel_target_1_land_class (WA_AI_rank_intel_candidate), maritime stakes from dockyards,
+#	convoys and the target's own shipbuilding. Triggers are declared before their readers.
 ############################################################################################################
 
-# [espionage-priorities] the network strength operation_capture_cipher and the three armed-forces
-# infiltrations need to start (common/operations/00_operations.txt network_strength; the civilian
-# infiltration needs less); the primary intel network is built up to it, then held. Registered
-# mirror of the operation file (tools/constants_registry.json).
+# [espionage-priorities] Network strength for capture_cipher and armed-forces infiltrations
+# (registered mirror of common/operations/00_operations.txt).
 @INTEL_CAPTURE_CIPHER_NETWORK = 50
+# [espionage-priorities] convoy_threat (0..1) above which naval deprioritisation lifts
+# (registered mirror in WA_TEST_intel_targets.txt).
+@INTEL_CONVOY_THREAT_CRISIS = 0.5
 
-# [espionage-priorities] COUNTRY scope. The primary intel target's network is strong enough for
-# capture_cipher: the build strategy (2 operatives) stops and the keep strategy (1) takes over.
+############################################################################################################
+# OBSERVATION
+############################################################################################################
+
+# [espionage-priorities] COUNTRY scope. Primary target network is strong enough for operations.
 WA_AI_ESPIONAGE_is_primary_network_built = {
 	has_variable = WA_AI_intel_target_1
 	NOT = {
@@ -20,6 +30,41 @@ WA_AI_ESPIONAGE_is_primary_network_built = {
 		}
 	}
 }
+
+# [espionage-priorities] COUNTRY scope (spy or target). Maritime profile by yard count or share;
+# a coast alone never qualifies. Temp _esp_* only.
+WA_AI_ESPIONAGE_is_naval_profile = {
+	set_temp_variable = { _esp_yards = num_of_naval_factories }
+	OR = {
+		NOT = { check_variable = { _esp_yards < constant:wa_ai_espionage.profile.oceanic_dockyards } }
+		AND = {
+			NOT = { check_variable = { _esp_yards < constant:wa_ai_espionage.profile.min_dockyards } }
+			multiply_temp_variable = { _esp_yards = constant:wa_ai_espionage.profile.naval_share_inverse }
+			set_temp_variable = { _esp_factories = num_of_factories }
+			NOT = { check_variable = { _esp_yards < _esp_factories } }
+		}
+	}
+}
+
+# [espionage-priorities] COUNTRY scope (the spying AI). A current naval crisis: convoys starved
+# (WA_AI_LEND_LEASE_is_starving_convoys, AI at war) or under heavy threat (convoy_threat).
+WA_AI_ESPIONAGE_has_naval_emergency = {
+	OR = {
+		WA_AI_LEND_LEASE_is_starving_convoys = yes
+		convoy_threat > @INTEL_CONVOY_THREAT_CRISIS
+	}
+}
+
+# [espionage-priorities] COUNTRY scope (the spying AI). The crypto foundation is complete: the
+# department and both levels of the Government Cypher School (has_done_agency_upgrade = highest level).
+WA_AI_ESPIONAGE_has_crypto_foundation = {
+	has_done_agency_upgrade = upgrade_form_department
+	has_done_agency_upgrade = upgrade_crypto_strength
+}
+
+############################################################################################################
+# DECISION
+############################################################################################################
 
 # [intel-adversary-targeting] COUNTRY scope. Gates of the primary intel network pair: 2 operatives
 # while it is not built, 1 once it is; both yield to a running rescue.
@@ -34,28 +79,6 @@ WA_AI_ESPIONAGE_should_keep_primary_network = {
 	WA_AI_ESPIONAGE_is_primary_network_built = yes
 }
 
-# [espionage-priorities] COUNTRY scope (ROOT = the spying AI). Start: the operation's own requirements
-# (department, mechanical_computing, network, target not fully decrypted) and no rescue running.
-# Keep: an operation already running on the target stays armed through network decay or a rescue,
-# so the 75-day, 3-operative operation is never dropped half-way.
-# How to tell it is wrong: armed while the agency screen shows capture_cipher unavailable.
-WA_AI_ESPIONAGE_can_capture_cipher_on_primary = {
-	has_variable = WA_AI_intel_target_1
-	OR = {
-		AND = {
-			NOT = { has_variable = WA_AI_rescue_operative_target }
-			has_done_agency_upgrade = upgrade_form_department
-			has_tech = mechanical_computing
-			WA_AI_ESPIONAGE_is_primary_network_built = yes
-			NOT = { is_fully_decrypted = var:WA_AI_intel_target_1 }
-		}
-		is_running_operation = {
-			target = var:WA_AI_intel_target_1
-			operation = operation_capture_cipher
-		}
-	}
-}
-
 # [espionage-priorities] COUNTRY scope. A new operation on the primary intel target can start: no
 # rescue running, network built, and national coverage (the infiltrations' own visible term).
 WA_AI_ESPIONAGE_can_start_primary_operation = {
@@ -68,11 +91,107 @@ WA_AI_ESPIONAGE_can_start_primary_operation = {
 	}
 }
 
-# [espionage-priorities] COUNTRY scope. The four infiltrations of the primary intel target, started
-# while its token is missing (the token is the operation's reward), a running one kept armed. A
-# steal-tech operation consumes the token (remove_operation_token, 00_operations.txt), and the AI
-# then re-infiltrates on purpose (owner ruling). Owner order of the strategies: army > navy >
-# airforce > civilian, all under rescue and above capture_cipher.
+# [espionage-priorities] COUNTRY scope. Army infiltration on target_1 is startable now.
+WA_AI_ESPIONAGE_can_start_primary_army_infiltration = {
+	has_variable = WA_AI_intel_target_1
+	set_temp_variable = { _esp_ops = num_of_operatives }
+	NOT = { check_variable = { _esp_ops < constant:wa_ai_espionage.operations.infiltration_operatives } }
+	WA_AI_ESPIONAGE_can_start_primary_operation = yes
+	NOT = { has_operation_token = { tag = var:WA_AI_intel_target_1 token = token_army } }
+	NOT = { is_running_operation = { target = var:WA_AI_intel_target_1 operation = operation_infiltrate_armed_forces_army } }
+}
+
+# [espionage-priorities] COUNTRY scope. Hold other starts on target_1 while army infiltration
+# is startable and its bounded window is open; running operations stay armed.
+WA_AI_ESPIONAGE_should_defer_for_army = {
+	has_country_flag = WA_AI_army_first_window
+	WA_AI_ESPIONAGE_can_start_primary_army_infiltration = yes
+}
+
+# [espionage-priorities] COUNTRY scope. Move naval intel behind airforce and capture_cipher for a
+# continental spy facing an established land threat without a naval emergency or naval target.
+WA_AI_ESPIONAGE_should_deprioritise_naval_intel = {
+	has_variable = WA_AI_intel_target_1
+	has_variable = WA_AI_intel_target_1_land_class
+	NOT = { check_variable = { WA_AI_intel_target_1_land_class < constant:wa_ai_espionage.profile.land_threat_min_class } }
+	NOT = { WA_AI_ESPIONAGE_is_naval_profile = yes }
+	NOT = { WA_AI_ESPIONAGE_has_naval_emergency = yes }
+	var:WA_AI_intel_target_1 = {
+		NOT = { WA_AI_ESPIONAGE_is_naval_profile = yes }
+	}
+}
+
+# [espionage-priorities] COUNTRY scope. Buy the training-center slot while slots are below full slate.
+WA_AI_ESPIONAGE_should_add_operative_slot = {
+	has_variable = WA_AI_intel_target_1
+	set_temp_variable = { _esp_slots = num_operative_slots }
+	check_variable = { _esp_slots < constant:wa_ai_espionage.operations.full_slate_operatives }
+}
+
+# [espionage-priorities] COUNTRY scope. Push Machine-Assisted Encryption after the crypto foundation
+# when spare civs OR a healthy floored total-civ economy can carry its 30-factory draw.
+WA_AI_ESPIONAGE_should_push_machine_encryption = {
+	WA_AI_ESPIONAGE_has_crypto_foundation = yes
+	set_temp_variable = { _esp_free_civs = num_of_civilian_factories_available_for_projects }
+	OR = {
+		check_variable = { _esp_free_civs > constant:wa_ai_espionage.agency.machine_encryption_free_civs }
+		AND = {
+			WA_AI_PC_economy_alive = yes
+			num_of_civilian_factories > constant:wa_ai_espionage.agency.machine_encryption_total_civs
+		}
+	}
+}
+
+# [espionage-priorities] COUNTRY scope. Layer-3 agency gates keeping optional upgrades behind crypto.
+WA_AI_ESPIONAGE_should_defer_diplo_training = {
+	NOT = { WA_AI_ESPIONAGE_has_crypto_foundation = yes }
+}
+
+WA_AI_ESPIONAGE_should_defer_naval_department = {
+	WA_AI_ESPIONAGE_should_deprioritise_naval_intel = yes
+	NOT = { WA_AI_ESPIONAGE_has_crypto_foundation = yes }
+}
+
+# [espionage-priorities] COUNTRY scope. Secondary network yields to rescue, or to army-first deferral
+# when operatives are below full slate so army infiltration gets its second agent.
+WA_AI_ESPIONAGE_should_build_secondary_network = {
+	has_variable = WA_AI_intel_target_2
+	NOT = { has_variable = WA_AI_rescue_operative_target }
+	NOT = {
+		AND = {
+			WA_AI_ESPIONAGE_should_defer_for_army = yes
+			set_temp_variable = { _esp_ops = num_of_operatives }
+			check_variable = { _esp_ops < constant:wa_ai_espionage.operations.full_slate_operatives }
+		}
+	}
+}
+
+# [espionage-priorities] COUNTRY scope (ROOT = the spying AI). Start: the operation's own requirements
+# (department, mechanical_computing, network, target not fully decrypted), no rescue running, and no
+# army-first deferral. Keep: an operation already running on the target stays armed through network
+# decay, a rescue or a deferral, so the 75-day, 3-operative operation is never dropped half-way.
+# How to tell it is wrong: armed while the agency screen shows capture_cipher unavailable.
+WA_AI_ESPIONAGE_can_capture_cipher_on_primary = {
+	has_variable = WA_AI_intel_target_1
+	OR = {
+		AND = {
+			NOT = { has_variable = WA_AI_rescue_operative_target }
+			NOT = { WA_AI_ESPIONAGE_should_defer_for_army = yes }
+			has_done_agency_upgrade = upgrade_form_department
+			has_tech = mechanical_computing
+			WA_AI_ESPIONAGE_is_primary_network_built = yes
+			NOT = { is_fully_decrypted = var:WA_AI_intel_target_1 }
+		}
+		is_running_operation = {
+			target = var:WA_AI_intel_target_1
+			operation = operation_capture_cipher
+		}
+	}
+}
+
+# [espionage-priorities] COUNTRY scope. Four primary infiltrations: start when token missing, keep
+# while running. Order: army > navy (or late navy under capture_cipher) > airforce > civilian;
+# non-army starts wait while WA_AI_ESPIONAGE_should_defer_for_army holds.
 WA_AI_ESPIONAGE_can_infiltrate_primary_army = {
 	has_variable = WA_AI_intel_target_1
 	OR = {
@@ -84,11 +203,13 @@ WA_AI_ESPIONAGE_can_infiltrate_primary_army = {
 	}
 }
 
-WA_AI_ESPIONAGE_can_infiltrate_primary_navy = {
+# Shared body of the two navy gates (start or keep); the priority split is in the two gates below.
+WA_AI_ESPIONAGE_can_run_primary_navy_infiltration = {
 	has_variable = WA_AI_intel_target_1
 	OR = {
 		AND = {
 			WA_AI_ESPIONAGE_can_start_primary_operation = yes
+			NOT = { WA_AI_ESPIONAGE_should_defer_for_army = yes }
 			NOT = { has_operation_token = { tag = var:WA_AI_intel_target_1 token = token_navy } }
 			var:WA_AI_intel_target_1 = { any_owned_state = { is_coastal = yes } }
 		}
@@ -96,11 +217,25 @@ WA_AI_ESPIONAGE_can_infiltrate_primary_navy = {
 	}
 }
 
+# Normal navy slot (68000): naval stakes, a naval target, a naval crisis, or no established land threat.
+WA_AI_ESPIONAGE_can_infiltrate_primary_navy = {
+	WA_AI_ESPIONAGE_can_run_primary_navy_infiltration = yes
+	NOT = { WA_AI_ESPIONAGE_should_deprioritise_naval_intel = yes }
+}
+
+# Late navy slot (under capture_cipher): continental spy, established land threat, no naval crisis.
+# A running navy infiltration stays armed through one gate or the other when the verdict flips.
+WA_AI_ESPIONAGE_can_infiltrate_primary_navy_late = {
+	WA_AI_ESPIONAGE_can_run_primary_navy_infiltration = yes
+	WA_AI_ESPIONAGE_should_deprioritise_naval_intel = yes
+}
+
 WA_AI_ESPIONAGE_can_infiltrate_primary_airforce = {
 	has_variable = WA_AI_intel_target_1
 	OR = {
 		AND = {
 			WA_AI_ESPIONAGE_can_start_primary_operation = yes
+			NOT = { WA_AI_ESPIONAGE_should_defer_for_army = yes }
 			NOT = { has_operation_token = { tag = var:WA_AI_intel_target_1 token = token_airforce } }
 		}
 		is_running_operation = { target = var:WA_AI_intel_target_1 operation = operation_infiltrate_armed_forces_airforce }
@@ -112,6 +247,7 @@ WA_AI_ESPIONAGE_can_infiltrate_primary_civilian = {
 	OR = {
 		AND = {
 			WA_AI_ESPIONAGE_can_start_primary_operation = yes
+			NOT = { WA_AI_ESPIONAGE_should_defer_for_army = yes }
 			NOT = { has_operation_token = { tag = var:WA_AI_intel_target_1 token = token_civilian } }
 		}
 		is_running_operation = { target = var:WA_AI_intel_target_1 operation = operation_infiltrate_civilian }
