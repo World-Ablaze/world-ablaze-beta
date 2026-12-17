@@ -1341,3 +1341,119 @@ JAP_yen_bloc_cooldown_effect = {
 	subtract_from_variable = { JAP_yen_bloc_cooldown = yen_bloc_factories }
 	clamp_variable = { var = JAP_yen_bloc_cooldown min = 30 max = 180 }
 }
+
+# Step Japan's propaganda law up by one tier if the next tier is currently available;
+# otherwise (already at max or next tier locked by economy/focus conditions), grant its 100 PP cost.
+JAP_upgrade_propaganda_or_pp_effect = {
+	if = {
+		limit = {
+			NOT = {
+				has_idea = light_propaganda_effort
+				has_idea = large_propaganda_effort
+				has_idea = intensive_propaganda_effort
+				has_idea = shintoism
+				has_idea = fear_propaganda
+				has_idea = indoctrination
+			}
+			JAP_can_take_light_propaganda_trigger = yes
+		}
+		add_ideas = light_propaganda_effort
+	}
+	else_if = {
+		limit = {
+			has_idea = light_propaganda_effort
+			JAP_can_take_large_propaganda_trigger = yes
+		}
+		add_ideas = large_propaganda_effort
+	}
+	else_if = {
+		limit = {
+			has_idea = large_propaganda_effort
+			JAP_can_take_intensive_propaganda_trigger = yes
+		}
+		add_ideas = intensive_propaganda_effort
+	}
+	else_if = {
+		limit = {
+			has_idea = intensive_propaganda_effort
+			JAP_can_take_shintoism_propaganda_trigger = yes
+		}
+		add_ideas = shintoism
+	}
+	else = {
+		add_political_power = 100
+	}
+}
+
+# Monthly helper so AI Japan actually spends 100 PP to climb the propaganda law ladder
+# instead of draining all PP into smaller decisions while war support collapses.
+JAP_ai_upgrade_propaganda_effect = {
+	if = {
+		limit = {
+			is_ai = yes
+			has_political_power > 99
+		}
+		if = {
+			limit = {
+				NOT = { has_idea = shintoism }
+				JAP_can_take_shintoism_propaganda_trigger = yes
+			}
+			add_political_power = -100
+			add_ideas = shintoism
+		}
+		else_if = {
+			limit = {
+				NOT = {
+					has_idea = intensive_propaganda_effort
+					has_idea = shintoism
+					has_idea = fear_propaganda
+					has_idea = indoctrination
+				}
+				JAP_can_take_intensive_propaganda_trigger = yes
+				OR = {
+					has_war = yes
+					has_war_support < 0.85
+				}
+			}
+			add_political_power = -100
+			add_ideas = intensive_propaganda_effort
+		}
+		else_if = {
+			limit = {
+				NOT = {
+					has_idea = large_propaganda_effort
+					has_idea = intensive_propaganda_effort
+					has_idea = shintoism
+					has_idea = fear_propaganda
+					has_idea = indoctrination
+				}
+				JAP_can_take_large_propaganda_trigger = yes
+				OR = {
+					has_war = yes
+					has_war_support < 0.75
+				}
+			}
+			add_political_power = -100
+			add_ideas = large_propaganda_effort
+		}
+		else_if = {
+			limit = {
+				NOT = {
+					has_idea = light_propaganda_effort
+					has_idea = large_propaganda_effort
+					has_idea = intensive_propaganda_effort
+					has_idea = shintoism
+					has_idea = fear_propaganda
+					has_idea = indoctrination
+				}
+				JAP_can_take_light_propaganda_trigger = yes
+				OR = {
+					has_war = yes
+					has_war_support < 0.75
+				}
+			}
+			add_political_power = -100
+			add_ideas = light_propaganda_effort
+		}
+	}
+}
