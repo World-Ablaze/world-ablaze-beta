@@ -5,7 +5,7 @@ description: Architecture and design philosophy of the World Ablaze `WA_AI_*` sy
 
 # WA AI systems
 
-`AGENTS.md` holds the full system→files table. This skill is the architecture you need in your head while working: how AI code is scheduled, how it is layered, and where a new rule belongs.
+`documentation/AGENT_REFERENCE.md` holds the full system→files table. This skill is the architecture you need in your head while working: how AI code is scheduled, how it is layered, and where a new rule belongs.
 
 Three design principles govern all AI work here (full statement in `AGENTS.md` § AI Design Philosophy):
 

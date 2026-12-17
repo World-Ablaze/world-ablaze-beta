@@ -17,7 +17,9 @@ Does NOT handle self-propelled variants (SPG, SPAA, TD) - those stay in armor.
 
 import argparse
 import sys
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Optional
 
 from ai_replacer_base import (
     BaseFileProcessor,
@@ -31,6 +33,25 @@ from ai_replacer_base.text_utils import (
     extract_base_factor,
     extract_research_triggers,
 )
+
+# [sov-preparation-1941] Layer-3 decision triggers the profile hooks hang on (WA_AI_RESEARCH_support.txt).
+PROFILE_LIFT_TRIGGER = "WA_AI_RESEARCH_should_prioritize_land_support"
+FINAL_STAGE_OPEN_TRIGGER = "WA_AI_RESEARCH_should_open_land_support_final_stage"
+
+
+@dataclass(frozen=True)
+class ProfileLift:
+    """One tech's entry in LAND_SUPPORT_PROFILE_LIFT.
+
+    multiplier:   factor applied while PROFILE_LIFT_TRIGGER holds (base factor x multiplier).
+    lift_date:    waive the date door while open_trigger holds (the 1941 column opening early).
+    open_trigger: Layer-3 decision trigger waiving the date door (None -> PROFILE_LIFT_TRIGGER).
+                  Keeps Layer-4 support.txt free of direct Layer-1 WA_AI_CONFIG_* reads.
+    """
+
+    multiplier: int
+    lift_date: bool = False
+    open_trigger: Optional[str] = None
 
 
 class SupportFileProcessor(BaseFileProcessor):
@@ -53,6 +74,32 @@ class SupportFileProcessor(BaseFileProcessor):
         "signal_company_tech": 6,
         "logistics_tech": 5,
         "hospital_tech": 5,
+    }
+
+    # [sov-preparation-1941] Profile lift for the 9-entry 1941 support column and its 1939
+    # prerequisites. Multipliers land base x multiplier on the profile floors (signal and HQ
+    # 10, the rest 6) without touching the ordinary weights: outside the profile the boost
+    # modifier is false. Date waivers name Layer-3 WA_AI_RESEARCH_should_* triggers only; the
+    # 1939 prerequisites are already past their date door and take the weight lift only.
+    LAND_SUPPORT_PROFILE_LIFT: dict[str, ProfileLift] = {
+        # 1941 column - signal III (also HQ I's prerequisite) opens mid-1940, the rest October
+        "tech_signal_company3": ProfileLift(2, lift_date=True),                                            # 6 -> 12
+        "tech_headquarters1": ProfileLift(2, lift_date=True, open_trigger=FINAL_STAGE_OPEN_TRIGGER),       # 8 -> 16
+        "tech_logistics_company3": ProfileLift(2, lift_date=True, open_trigger=FINAL_STAGE_OPEN_TRIGGER),  # 5 -> 10
+        "tech_field_hospital3": ProfileLift(2, lift_date=True, open_trigger=FINAL_STAGE_OPEN_TRIGGER),     # 5 -> 10
+        "tech_engineers3": ProfileLift(6, lift_date=True, open_trigger=FINAL_STAGE_OPEN_TRIGGER),          # 1 -> 6
+        "tech_recon3": ProfileLift(6, lift_date=True, open_trigger=FINAL_STAGE_OPEN_TRIGGER),
+        "tech_military_police3": ProfileLift(6, lift_date=True, open_trigger=FINAL_STAGE_OPEN_TRIGGER),
+        "tech_maintenance_company3": ProfileLift(6, lift_date=True, open_trigger=FINAL_STAGE_OPEN_TRIGGER),
+        "camo1": ProfileLift(6, lift_date=True, open_trigger=FINAL_STAGE_OPEN_TRIGGER),
+        # 1939 prerequisites - weight lift only
+        "tech_signal_company2": ProfileLift(2),                                        # 6 -> 12
+        "tech_logistics_company2": ProfileLift(2),                                     # 5 -> 10
+        "tech_field_hospital2": ProfileLift(2),                                        # 5 -> 10
+        "tech_engineers2": ProfileLift(6),                                             # 1 -> 6
+        "tech_recon2": ProfileLift(6),
+        "tech_military_police2": ProfileLift(6),
+        "tech_maintenance_company2": ProfileLift(6),
     }
 
     def get_priority_factor(self, tech_name: str, categories: list[str]) -> float:
@@ -156,13 +203,17 @@ class SupportFileProcessor(BaseFileProcessor):
                 # Only use file-based inference for support files
                 trigger = self._infer_from_file(filepath, tech_name)
             want_triggers = set([trigger] if isinstance(trigger, str) else (trigger or []))
+            lift = self.LAND_SUPPORT_PROFILE_LIFT.get(tech_name)
 
             # A block can be the right SHAPE and still be stale: a base factor or a gate
             # trigger that no longer matches what the generator resolves is a reason to rewrite
             stale = (self.needs_update(block_content, tech_name, tech_block)
                      or extract_base_factor(block_content) != want_factor
                      or (want_triggers
-                         and extract_research_triggers(block_content) != want_triggers))
+                         and extract_research_triggers(block_content) != want_triggers)
+                     # Always compare managed blocks with the generated form, including
+                     # multiplier edits, stage changes and removal of a former entry.
+                     or lift is not None or PROFILE_LIFT_TRIGGER in block_content)
             if not stale:
                 stats.skipped += 1
                 continue
@@ -180,9 +231,13 @@ class SupportFileProcessor(BaseFileProcessor):
 
             # Generate new block
             triggers = [trigger] if isinstance(trigger, str) else trigger
-            new_block = generate_ai_will_do_block(triggers, start_year, indent="\t\t",
-                                                  factor=want_factor, tech_name=tech_name,
-                                                  categories=categories)
+            new_block = generate_ai_will_do_block(
+                triggers, start_year, indent="\t\t",
+                factor=want_factor, tech_name=tech_name,
+                categories=categories,
+                profile_boost=(PROFILE_LIFT_TRIGGER, lift.multiplier) if lift else None,
+                profile_open=(lift.open_trigger or PROFILE_LIFT_TRIGGER, None)
+                if lift and lift.lift_date else None)
 
             # Only replace if the block actually changed
             if new_block == content[block_start:block_end]:

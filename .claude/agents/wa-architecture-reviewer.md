@@ -15,7 +15,8 @@ short verdict — never a summary of the rulebooks. The lessons-log is **not** y
 
 ## What to read (in this order, only as far as the change requires)
 
-1. `AGENTS.md` — "AI Design Philosophy" (principles 1–3, impact-analysis checklist (a)–(g)) and
+1. `AGENTS.md` — "AI Design Philosophy" (principles 1–4, impact-analysis checklist (a)–(g)) and
+   `documentation/AGENT_REFERENCE.md` —
    "Editing Rules For Agents" (1–16). Always.
 2. `.claude/skills/wa-constants-registry/SKILL.md` and `tools/constants_registry.json`, then run
    `python tools/check_constants.py`. Always — it is cheap and the change may have moved a value
@@ -111,7 +112,7 @@ Do not read savegames, and do not open more code than the change itself referenc
   (absent ≠ zero) and `WA_TLM_version` is bumped; (5) stored on the country, not globals (clock
   excepted); (6) every write site carries a `# tlm:` comment naming the metric and its consumer,
   and the metric has a §5 registry row — a write with no row is an orphan.
-- §7: per-fix probes are `WA_TLM_r<NN>_*` and the checklist item's `Probe:` line is added in the
+- §7: each new probe names its subject and retirement criterion. Add its WORK verification in the
   same session; the author states which second signal validates the first campaign's readings.
 
 ## Output format — return exactly this, nothing else

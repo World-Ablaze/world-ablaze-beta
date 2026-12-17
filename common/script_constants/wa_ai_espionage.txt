@@ -1,0 +1,44 @@
+####################################################################################################
+#	World Ablaze AI - ESPIONAGE thresholds (maritime profile, operative slate, agency encryption).
+#	Read with `constant:wa_ai_espionage.<group>.<key>` from WA_AI_ESPIONAGE_triggers.txt,
+#	WA_AI_espionage_effects.txt and WA_TEST_intel_targets.txt. Full restart (not `reload`) when
+#	tuning. Network-strength and convoy-threat trigger literals stay `@` and are mirrored in
+#	tools/constants_registry.json (unvalidated contexts for `constant:`).
+####################################################################################################
+
+wa_ai_espionage = {
+	schema = {
+		any_key = yes
+		data = {
+			{
+				any_key = yes
+				data = fixed_point
+			}
+		}
+	}
+
+	# [espionage-priorities] Maritime profile (dockyard share paired with CONFIG oceanic powers) and
+	# land-threat floor. No flat dockyard-count cliff so continental conquests do not flip profile.
+	# Gone if a naval major reads profile=0 in the harness "naval:" line.
+	profile = {
+		naval_share_inverse = 12.5	# was @INTEL_NAVAL_SHARE_INVERSE; 1/12.5 = 8% dockyard share
+		min_dockyards = 1			# was @INTEL_NAVAL_MIN_DOCKYARDS; bars 0-yard/0-factory share hit
+		land_threat_min_class = 2	# floor of established land threat (contact, wargoal, or border bloc)
+	}
+
+	# [espionage-priorities] Operative counts for army-first deferral and extra-slot priority.
+	# Protects army infiltration from losing its second agent to the secondary network.
+	# Assumes infiltration takes 2 operatives (registered mirror of 00_operations.txt).
+	operations = {
+		infiltration_operatives = 2	# was @INTEL_INFILTRATION_OPERATIVES; mirror of 00_operations.txt
+		full_slate_operatives = 5	# was @INTEL_OPERATIVES_FULL_SLATE; 1 CI + 1 primary + 1 secondary + 2 op
+	}
+
+	# [espionage-priorities] Civilian-economy floors for Machine-Assisted Encryption (30 civs/level).
+	# Protects small or collapsing economies while avoiding the saturated-queue collapse of bare
+	# available-for-projects checks (WA_AI_PC_economy_alive + total_civs fallback).
+	agency = {
+		machine_encryption_free_civs = 60	# was @INTEL_MACHINE_ENCRYPTION_FREE_CIVS; 2x project draw
+		machine_encryption_total_civs = 90	# floored total-civ fallback when economy is alive (3x draw)
+	}
+}

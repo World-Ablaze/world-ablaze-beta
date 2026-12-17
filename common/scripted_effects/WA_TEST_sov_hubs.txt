@@ -42,6 +42,17 @@ WA_TEST_sov_hubs = {
 		set_temp_variable = { _sht_hub_217 = 1 }
 	}
 	log = "  Stalingrad city_gate=[?_sht_city_gate|.0] hub_217_eligible=[?_sht_hub_217|.0]"
+	set_temp_variable = { _sht_leningrad = 0 }
+	set_temp_variable = { _sht_hub_195 = 0 }
+	if = {
+		limit = { ROOT = { WA_AI_MILITARY_should_sov_defense_of_leningrad = yes } }
+		set_temp_variable = { _sht_leningrad = 1 }
+	}
+	if = {
+		limit = { 195 = { WA_AI_MILITARY_should_replace_sov_reserve = yes } }
+		set_temp_variable = { _sht_hub_195 = 1 }
+	}
+	log = "  Leningrad city_reserve=[?_sht_leningrad|.0] hub_195_eligible=[?_sht_hub_195|.0]"
 	set_temp_variable = { _sh_test_threshold = constant:wa_ai_theatre.sov_hubs.surrender }
 	log = "  SOV-AI=[?_sh_test_ai|.0] before1942=[?_sh_test_date|.0] major=[?_sh_test_major|.0] surrender=[?surrender_progress|.5] threshold=[?_sh_test_threshold|.5] above_threshold=[?_sh_test_progress|.0] gate=[?_sh_test_gate|.0] army=[?num_divisions|.0]"
 
@@ -111,9 +122,23 @@ WA_TEST_sov_hubs = {
 						check_variable = { _sh_test_gate = 1 }
 						check_variable = { _sht_funded < _sht_nodes }
 						check_variable = { _sht_funded < constant:wa_ai_theatre.sov_hubs.max_hubs_per_state }
+						NOT = {
+							AND = {
+								state = 195
+								check_variable = { _sht_leningrad = 1 }
+							}
+						}
 					}
 					# False positive possible when the front moved since the weekly tick.
 					log = "  CHECK eligible hub left unfunded in [This.GetName]"
+				}
+				if = {
+					limit = {
+						state = 195
+						check_variable = { _sht_leningrad = 1 }
+						check_variable = { _sht_funded > 0 }
+					}
+					log = "  CHECK Leningrad state 195 funded while its independent reserve is active"
 				}
 				set_temp_variable = { _sht_rate = _sht_funded }
 				multiply_temp_variable = { _sht_rate = _sht_share }

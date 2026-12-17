@@ -4,7 +4,28 @@ Subject `research-rush` (WORK.md). Owner intent, 2026-09-08: the AI may start a 
 **one year** before its `start_year` while a research bonus (`add_tech_bonus`) is available for
 it, and **two years** before when that bonus carries `ahead_reduction >= 2`. Without a bonus the
 generated date gate stays as it was (start_year, or start_year − 1 with the
-`WA_AI_unused_research_slots` flag).
+`WA_AI_unused_research_slots` flag). The targeted exception below can also waive the date gate.
+
+## Land preparation (`sov-preparation-1941`)
+
+**MEASURED** In `WA_AI_COUNTRY_preparation_triggers.txt`, the preparation check requires
+an AI using the configured build, the preparation window and a threatening major or
+its bloc on the border. `WA_AI_RESEARCH_support.txt` also requires the acceleration
+stage and at least one of the nine support technologies still missing.
+
+**MEASURED** The support generator's `LAND_SUPPORT_PROFILE_LIFT` adds weight to seven
+prerequisites and nine 1941 targets. Signals III can start in July 1940. The remaining
+eight can start in October, subject to normal prerequisites. Existing bonus and unused-slot
+exemptions continue to apply. Keep the nine entries aligned with
+`WA_AI_RESEARCH_has_land_support_backlog` and the independent `event wa_landprep.1 SOV`
+report. The naval gate reduces weight on Sovetsky Soyuz and Kronshtadt by 50 points
+of research_weight_factor only while the support gate holds, with exceptions for a
+convoy crisis or an oceanic enemy. Completion of all nine releases both adjustments.
+
+**ASSUMED** The weights can deliver the full column before the attack. Compare
+acquired and researching counts independently from the console gate values.
+Run `python -m unittest discover -s tools/tests -p test_research_profile_lift.py`
+and the support replacer in dry-run mode after edits.
 
 ## Why a script-side ledger
 

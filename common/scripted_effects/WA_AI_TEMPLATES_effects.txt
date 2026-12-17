@@ -672,8 +672,8 @@ WA_AI_TEMPLATES_update_motorized_hospital_latch = {
 }
 
 # [mot-field-hospital] +100 turns a 100%-horse target into the same line with a motorised field
-# hospital. Call it ONLY on a value that HAS a mirror block - 1003/1004 (infantry), 2000/2002
-# (mountaineers), 10000/10002 (marines). On any other value it lands on a target that does not
+# hospital. Call it ONLY on a value that HAS a mirror block - 1003/1004 (infantry), 2000/2002/
+# 2004/2006 (mountaineers), 10000/10002 (marines). On any other value it lands on a target that does not
 # exist and the role is left with no enabled template at all.
 WA_AI_TEMPLATES_apply_motorized_hospital_mirror = {
 	if = {
@@ -1056,16 +1056,224 @@ WA_AI_TEMPLATES_calculate_mechanized_template = {
 	WA_AI_TEMPLATES_update_target_template = yes
 }
 
+# [mountaineer-line-support] COUNTRY scope. One-shot AI-only cadre template (0 divisions, 6 MNT 20w
+# or 10 MNT + equipment-gated 2 PACK / 1 AT 30w, plus equipment-gated regimental companies) so the
+# cadre outscores completed 9-support infantry (19 > 17) with 0 excess on both PAB and _NOPAB.
+# Gone when a 1-slot editor fix lets clones of 5-column infantry converge cleanly.
+WA_AI_TEMPLATES_seed_mountaineer_template = {
+	if = {
+		limit = { WA_AI_TEMPLATES_should_seed_mountaineer_template = yes }
+		set_country_flag = WA_AI_TEMPLATES_mountaineer_seeded
+		if = {
+			limit = { WA_AI_TEMPLATES_should_seed_mountaineer_20w = yes }
+			if = {
+				limit = {
+					WA_AI_TEMPLATES_has_regimental_pack_artillery_equipment = yes
+					WA_AI_TEMPLATES_has_regimental_anti_tank_equipment = yes
+				}
+				division_template = {
+					name = "Mountaineer Cadre"
+					is_locked = no
+					priority = 1
+					regiments = {
+						mountaineer_horse_battalion_line = { x = 0 y = 0 }
+						mountaineer_horse_battalion_line = { x = 0 y = 1 }
+						mountaineer_horse_battalion_line = { x = 0 y = 2 }
+						mountaineer_horse_battalion_line = { x = 1 y = 0 }
+						mountaineer_horse_battalion_line = { x = 1 y = 1 }
+						mountaineer_horse_battalion_line = { x = 1 y = 2 }
+					}
+					regimental_support = {
+						pack_artillery_horse_company_regimental = { x = 0 y = 0 }
+						anti_tank_horse_company_regimental = { x = 0 y = 1 }
+						pack_artillery_horse_company_regimental = { x = 1 y = 0 }
+						anti_tank_horse_company_regimental = { x = 1 y = 1 }
+					}
+				}
+			}
+			else_if = {
+				limit = { WA_AI_TEMPLATES_has_regimental_pack_artillery_equipment = yes }
+				division_template = {
+					name = "Mountaineer Cadre"
+					is_locked = no
+					priority = 1
+					regiments = {
+						mountaineer_horse_battalion_line = { x = 0 y = 0 }
+						mountaineer_horse_battalion_line = { x = 0 y = 1 }
+						mountaineer_horse_battalion_line = { x = 0 y = 2 }
+						mountaineer_horse_battalion_line = { x = 1 y = 0 }
+						mountaineer_horse_battalion_line = { x = 1 y = 1 }
+						mountaineer_horse_battalion_line = { x = 1 y = 2 }
+					}
+					regimental_support = {
+						pack_artillery_horse_company_regimental = { x = 0 y = 0 }
+						pack_artillery_horse_company_regimental = { x = 1 y = 0 }
+					}
+				}
+			}
+			else_if = {
+				limit = { WA_AI_TEMPLATES_has_regimental_anti_tank_equipment = yes }
+				division_template = {
+					name = "Mountaineer Cadre"
+					is_locked = no
+					priority = 1
+					regiments = {
+						mountaineer_horse_battalion_line = { x = 0 y = 0 }
+						mountaineer_horse_battalion_line = { x = 0 y = 1 }
+						mountaineer_horse_battalion_line = { x = 0 y = 2 }
+						mountaineer_horse_battalion_line = { x = 1 y = 0 }
+						mountaineer_horse_battalion_line = { x = 1 y = 1 }
+						mountaineer_horse_battalion_line = { x = 1 y = 2 }
+					}
+					regimental_support = {
+						anti_tank_horse_company_regimental = { x = 0 y = 0 }
+						anti_tank_horse_company_regimental = { x = 1 y = 0 }
+					}
+				}
+			}
+			else = {
+				division_template = {
+					name = "Mountaineer Cadre"
+					is_locked = no
+					priority = 1
+					regiments = {
+						mountaineer_horse_battalion_line = { x = 0 y = 0 }
+						mountaineer_horse_battalion_line = { x = 0 y = 1 }
+						mountaineer_horse_battalion_line = { x = 0 y = 2 }
+						mountaineer_horse_battalion_line = { x = 1 y = 0 }
+						mountaineer_horse_battalion_line = { x = 1 y = 1 }
+						mountaineer_horse_battalion_line = { x = 1 y = 2 }
+					}
+				}
+			}
+		}
+		else = {
+			if = {
+				limit = {
+					WA_AI_TEMPLATES_has_regimental_pack_artillery_equipment = yes
+					WA_AI_TEMPLATES_has_regimental_anti_tank_equipment = yes
+				}
+				division_template = {
+					name = "Mountaineer Cadre"
+					is_locked = no
+					priority = 1
+					regiments = {
+						mountaineer_horse_battalion_line = { x = 0 y = 0 }
+						mountaineer_horse_battalion_line = { x = 0 y = 1 }
+						mountaineer_horse_battalion_line = { x = 0 y = 2 }
+						mountaineer_horse_battalion_line = { x = 0 y = 3 }
+						mountaineer_horse_battalion_line = { x = 1 y = 0 }
+						mountaineer_horse_battalion_line = { x = 1 y = 1 }
+						mountaineer_horse_battalion_line = { x = 1 y = 2 }
+						mountaineer_horse_battalion_line = { x = 2 y = 0 }
+						mountaineer_horse_battalion_line = { x = 2 y = 1 }
+						mountaineer_horse_battalion_line = { x = 2 y = 2 }
+						pack_artillery_horse_battalion_line = { x = 3 y = 0 }
+						pack_artillery_horse_battalion_line = { x = 3 y = 1 }
+						anti_tank_horse_battalion_line = { x = 4 y = 0 }
+					}
+					regimental_support = {
+						pack_artillery_horse_company_regimental = { x = 0 y = 0 }
+						anti_tank_horse_company_regimental = { x = 0 y = 1 }
+						pack_artillery_horse_company_regimental = { x = 1 y = 0 }
+						anti_tank_horse_company_regimental = { x = 1 y = 1 }
+						pack_artillery_horse_company_regimental = { x = 2 y = 0 }
+						anti_tank_horse_company_regimental = { x = 2 y = 1 }
+					}
+				}
+			}
+			else_if = {
+				limit = { WA_AI_TEMPLATES_has_regimental_pack_artillery_equipment = yes }
+				division_template = {
+					name = "Mountaineer Cadre"
+					is_locked = no
+					priority = 1
+					regiments = {
+						mountaineer_horse_battalion_line = { x = 0 y = 0 }
+						mountaineer_horse_battalion_line = { x = 0 y = 1 }
+						mountaineer_horse_battalion_line = { x = 0 y = 2 }
+						mountaineer_horse_battalion_line = { x = 0 y = 3 }
+						mountaineer_horse_battalion_line = { x = 1 y = 0 }
+						mountaineer_horse_battalion_line = { x = 1 y = 1 }
+						mountaineer_horse_battalion_line = { x = 1 y = 2 }
+						mountaineer_horse_battalion_line = { x = 2 y = 0 }
+						mountaineer_horse_battalion_line = { x = 2 y = 1 }
+						mountaineer_horse_battalion_line = { x = 2 y = 2 }
+						pack_artillery_horse_battalion_line = { x = 3 y = 0 }
+						pack_artillery_horse_battalion_line = { x = 3 y = 1 }
+					}
+					regimental_support = {
+						pack_artillery_horse_company_regimental = { x = 0 y = 0 }
+						pack_artillery_horse_company_regimental = { x = 1 y = 0 }
+						pack_artillery_horse_company_regimental = { x = 2 y = 0 }
+					}
+				}
+			}
+			else_if = {
+				limit = { WA_AI_TEMPLATES_has_regimental_anti_tank_equipment = yes }
+				division_template = {
+					name = "Mountaineer Cadre"
+					is_locked = no
+					priority = 1
+					regiments = {
+						mountaineer_horse_battalion_line = { x = 0 y = 0 }
+						mountaineer_horse_battalion_line = { x = 0 y = 1 }
+						mountaineer_horse_battalion_line = { x = 0 y = 2 }
+						mountaineer_horse_battalion_line = { x = 0 y = 3 }
+						mountaineer_horse_battalion_line = { x = 1 y = 0 }
+						mountaineer_horse_battalion_line = { x = 1 y = 1 }
+						mountaineer_horse_battalion_line = { x = 1 y = 2 }
+						mountaineer_horse_battalion_line = { x = 2 y = 0 }
+						mountaineer_horse_battalion_line = { x = 2 y = 1 }
+						mountaineer_horse_battalion_line = { x = 2 y = 2 }
+						anti_tank_horse_battalion_line = { x = 3 y = 0 }
+					}
+					regimental_support = {
+						anti_tank_horse_company_regimental = { x = 0 y = 0 }
+						anti_tank_horse_company_regimental = { x = 1 y = 0 }
+						anti_tank_horse_company_regimental = { x = 2 y = 0 }
+					}
+				}
+			}
+			else = {
+				division_template = {
+					name = "Mountaineer Cadre"
+					is_locked = no
+					priority = 1
+					regiments = {
+						mountaineer_horse_battalion_line = { x = 0 y = 0 }
+						mountaineer_horse_battalion_line = { x = 0 y = 1 }
+						mountaineer_horse_battalion_line = { x = 0 y = 2 }
+						mountaineer_horse_battalion_line = { x = 0 y = 3 }
+						mountaineer_horse_battalion_line = { x = 1 y = 0 }
+						mountaineer_horse_battalion_line = { x = 1 y = 1 }
+						mountaineer_horse_battalion_line = { x = 1 y = 2 }
+						mountaineer_horse_battalion_line = { x = 2 y = 0 }
+						mountaineer_horse_battalion_line = { x = 2 y = 1 }
+						mountaineer_horse_battalion_line = { x = 2 y = 2 }
+					}
+				}
+			}
+		}
+	}
+}
+
 WA_AI_TEMPLATES_calculate_mountaineer_template = {
 	set_temp_variable = { _template_type_code = 11 }
 	set_temp_variable = { _template_value = 0 }
 	set_temp_variable = { _template_claimed = 0 }
+	# [mountaineer-line-support] Each of the four shapes splits on the pack-artillery width: with
+	# pre_assault_bombardment the 7/2/1 - 10/3/2 line (2000-2003), without it the 6/2/1 - 11/2/1
+	# line (2004-2007, +4), so the target is 20/30 wide either way. Doctrine branch FIRST in each
+	# pair: the no-doctrine branch is the same condition set minus that term. Horse leaves take
+	# the +100 hospital mirror (2100/2102, 2104/2106).
 	if = {
 		limit = {
 			check_variable = { _template_claimed = 0 }
 			WA_AI_TEMPLATES_use_mountaineers = yes
 			WA_AI_CONFIG_DIVISIONS_is_expected_marshes_or_mountains = yes
 			WA_AI_CONFIG_DIVISIONS_can_motorize_support = yes
+			WA_AI_TEMPLATES_has_pack_artillery_width_cut = yes
 		}
 		set_temp_variable = { _template_value = 2001 }
 		set_temp_variable = { _template_claimed = 1 }
@@ -1075,6 +1283,17 @@ WA_AI_TEMPLATES_calculate_mountaineer_template = {
 			check_variable = { _template_claimed = 0 }
 			WA_AI_TEMPLATES_use_mountaineers = yes
 			WA_AI_CONFIG_DIVISIONS_is_expected_marshes_or_mountains = yes
+			WA_AI_CONFIG_DIVISIONS_can_motorize_support = yes
+		}
+		set_temp_variable = { _template_value = 2005 }
+		set_temp_variable = { _template_claimed = 1 }
+	}
+	if = {
+		limit = {
+			check_variable = { _template_claimed = 0 }
+			WA_AI_TEMPLATES_use_mountaineers = yes
+			WA_AI_CONFIG_DIVISIONS_is_expected_marshes_or_mountains = yes
+			WA_AI_TEMPLATES_has_pack_artillery_width_cut = yes
 		}
 		set_temp_variable = { _template_value = 2000 }
 		WA_AI_TEMPLATES_apply_motorized_hospital_mirror = yes
@@ -1084,7 +1303,18 @@ WA_AI_TEMPLATES_calculate_mountaineer_template = {
 		limit = {
 			check_variable = { _template_claimed = 0 }
 			WA_AI_TEMPLATES_use_mountaineers = yes
+			WA_AI_CONFIG_DIVISIONS_is_expected_marshes_or_mountains = yes
+		}
+		set_temp_variable = { _template_value = 2004 }
+		WA_AI_TEMPLATES_apply_motorized_hospital_mirror = yes
+		set_temp_variable = { _template_claimed = 1 }
+	}
+	if = {
+		limit = {
+			check_variable = { _template_claimed = 0 }
+			WA_AI_TEMPLATES_use_mountaineers = yes
 			WA_AI_CONFIG_DIVISIONS_can_motorize_support = yes
+			WA_AI_TEMPLATES_has_pack_artillery_width_cut = yes
 		}
 		set_temp_variable = { _template_value = 2003 }
 		set_temp_variable = { _template_claimed = 1 }
@@ -1093,12 +1323,32 @@ WA_AI_TEMPLATES_calculate_mountaineer_template = {
 		limit = {
 			check_variable = { _template_claimed = 0 }
 			WA_AI_TEMPLATES_use_mountaineers = yes
+			WA_AI_CONFIG_DIVISIONS_can_motorize_support = yes
+		}
+		set_temp_variable = { _template_value = 2007 }
+		set_temp_variable = { _template_claimed = 1 }
+	}
+	if = {
+		limit = {
+			check_variable = { _template_claimed = 0 }
+			WA_AI_TEMPLATES_use_mountaineers = yes
+			WA_AI_TEMPLATES_has_pack_artillery_width_cut = yes
 		}
 		set_temp_variable = { _template_value = 2002 }
 		WA_AI_TEMPLATES_apply_motorized_hospital_mirror = yes
 		set_temp_variable = { _template_claimed = 1 }
 	}
+	if = {
+		limit = {
+			check_variable = { _template_claimed = 0 }
+			WA_AI_TEMPLATES_use_mountaineers = yes
+		}
+		set_temp_variable = { _template_value = 2006 }
+		WA_AI_TEMPLATES_apply_motorized_hospital_mirror = yes
+		set_temp_variable = { _template_claimed = 1 }
+	}
 	WA_AI_TEMPLATES_update_target_template = yes
+	WA_AI_TEMPLATES_seed_mountaineer_template = yes
 }
 
 WA_AI_TEMPLATES_calculate_marines_template = {

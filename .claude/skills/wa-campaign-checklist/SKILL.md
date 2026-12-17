@@ -30,6 +30,13 @@ saves you already opened can answer cheaply; mark the rest `NOT CHECKED` rather 
 guessing. Run `python tools/check_worklist.py` first (BOM, harness contract, WIP, stale
 untested subjects).
 
+## Identify outstanding evidence
+
+Run `python tools/wa.py work --queue campaign` and inspect the original Verification lines.
+The preview includes parked candidates and prior results. Keep the required OPEN checks.
+Match each result to the tested revision. Record relevant observations on paused subjects
+without resuming or closing them. A campaign pass cannot clear an outstanding owner console run.
+
 ## How to run the checks
 
 1. **Follow `wa-savegame-analysis` discipline.** All probes go through its `savegame.py`

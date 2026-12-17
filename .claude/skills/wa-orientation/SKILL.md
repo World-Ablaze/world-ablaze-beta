@@ -7,7 +7,7 @@ description: Entry point for working in the World Ablaze HOI4 mod repository. Ex
 
 ## What this repository is
 
-The repo root **is** the HOI4 mod root. `descriptor.mod` declares `version="1.18.0"` / `supported_version="1.18.0"` and roughly 70 `replace_path` entries.
+The repo root **is** the HOI4 mod root. `descriptor.mod` declares `version="1.18.0"` / `supported_version="1.18.0"` and the local `replace_path` entries.
 
 That `replace_path` list is the single most important fact about this repo. For every replaced folder, HOI4 loads **only** this mod's files — vanilla content in that folder is not loaded at all. Replaced paths include `common/ai_strategy`, `common/decisions`, `common/ideas`, `common/scripted_effects`, `common/scripted_triggers`, `common/on_actions`, `events`, and `tests`.
 
@@ -33,19 +33,21 @@ Check `descriptor.mod` when unsure whether a folder is replaced — it is a flat
 | Scoring an analysed test campaign against the living verification checklist; adding a probe when a fix ships | skill `wa-campaign-checklist` |
 | How the **engine** behaves rather than how WA scripts it: an effect/trigger/modifier's scope, what an `ai_strategy type =` does, an `NDefines` default, whether a base-game file is live in WA | skill `wa-engine-reference` |
 | **Why** something misbehaved (not what): the AI did not build / attack / defend, a campaign reading looks wrong, a playthrough bug report | skill `wa-diagnosis` |
-| Full system-ownership table, editing rules, validation matrix | `AGENTS.md` (repo root) |
+| Full system-ownership table, editing rules, validation matrix | `documentation/AGENT_REFERENCE.md` |
 
-`AGENTS.md` is the authoritative index of systems and their owning files. These skills do not replace it — they carry the working knowledge an agent needs *while* editing, and point back to `AGENTS.md` and `documentation/` for the full spec.
+`documentation/AGENT_REFERENCE.md` is the authoritative index of systems and their owning files. These skills do not replace it — they carry the working knowledge an agent needs *while* editing, and point back to `AGENTS.md` and `documentation/` for the full spec.
+
+Use `python tools/wa.py work` for the current queue and `python tools/wa.py engine` for version checks. For a compiled mechanism, follow `wa-engine-decompile`.
 
 ## Directory map
 
 | Path | What lives there |
 | --- | --- |
 | `common/` | All scripted content. 70+ subfolders; the ones you will touch most are `scripted_effects/` (~95 files), `scripted_triggers/` (~70), `ai_strategy/` (~240), `decisions/` (~95), `national_focus/` (~50), `ideas/`, `on_actions/`, `technologies/`. Counts are approximate on purpose — they drift. |
-| `events/` | 154 files. `WA_AI_*.txt` are AI systems, `wa_<tag>_events.txt` are WA country events, vanilla-named files are overrides. |
+| `events/` | `WA_AI_*.txt` are AI systems, `wa_<tag>_events.txt` are WA country events, vanilla-named files are overrides. |
 | `history/` | Start state. `history/states/<ID>-<Name>.txt` is where you look up state IDs. |
 | `localisation/` | Mostly `localisation/replace/*_l_english.yml`. `_GENERATED_` in a filename means tool-owned. |
-| `documentation/` | 9 design docs. The deep reference behind these skills — see the table below. |
+| `documentation/` | The deep reference behind these skills — see the table below. |
 | `tests/` | Built-in HOI4 test bundles (parity + per-country geographic). |
 | `tools/` | Python generators and `ai_will_do` replacers. |
 | `map/`, `gfx/`, `interface/`, `portraits/`, `music/` | Assets and map data. |
@@ -86,7 +88,7 @@ Useful starting points:
 
 ## Before you edit — the non-negotiables
 
-These are the rules that produce silent, hard-to-diagnose breakage when violated. Full editing rules are in `AGENTS.md`; these are the ones worth carrying in your head.
+These are the rules that produce silent, hard-to-diagnose breakage when violated. Full editing rules are in `documentation/AGENT_REFERENCE.md`; these are the ones worth carrying in your head.
 
 1. **Smallest correct change.** This is a large replacement mod. A broad rewrite in a replaced folder can remove unrelated vanilla content.
 2. **Preserve tabs.** Existing PDXScript is tab-indented. Do not reformat blocks you are not changing, and never reformat generated or parser-managed `ai_will_do` sections.

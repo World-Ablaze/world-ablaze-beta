@@ -27,9 +27,10 @@ WHAT IT CANNOT DO
   `tag`-ed as the intended country, and cannot tell a stale run from a fresh one except by
   the in-game timestamp it prints. Check the date on the run before trusting it.
 
-Stdlib only. Exit 0 on a clean read, 1 if the marker was never found (or the logs are
-unreadable), 2 if --interpret ran and any shown run's context header says STOP. Without
---interpret the header is not parsed and a STOP run still exits 0.
+Stdlib only. Exit 0 means read, never criterion passed. Exit 1 means missing input.
+Exit 2 means invalid controls or unverified expectations. Use --require-context for
+measurements, with --expect-country (display name) and --expect-date (game timestamp).
+These compare the log text only. Verify build, machine and cold start separately.
 """
 from __future__ import annotations
 
@@ -91,9 +92,8 @@ def read_lines(p: Path) -> list[str]:
 def extract_runs(lines: list[str], marker: str) -> list[list[tuple[str, str, str]]]:
     """A run = the marker line plus every following line until the harness's end rule.
 
-    End rule, in order of preference: the closing `====` banner, the next marker, or a
-    line that carries no harness indentation. Harnesses in this repo bracket their output
-    with `====` banners (wa-testing contract), so the first rule is what normally fires.
+    End at the first closing line, banner or next start. Keep a partial final
+    run visible so readers never fall back silently to a previous complete run.
     """
     parsed = [strip_prefixes(l) for l in lines]
 
@@ -101,11 +101,9 @@ def extract_runs(lines: list[str], marker: str) -> list[list[tuple[str, str, str
         t = parsed[i][2].strip()
         return bool(t) and set(t) == {"="}
 
-    hits = [i for i, (_, _, t) in enumerate(parsed) if marker in t]
-    # A harness legitimately repeats its own marker in a closing line ("---- end PDX TEST"),
-    # so a marker hit is a run START only when the line above it is the opening banner.
-    # Harnesses without banners fall back to "every hit is a start".
-    starts = [i for i in hits if i > 0 and is_banner(i - 1)] or hits
+    starts = [i for i, (_, _, t) in enumerate(parsed)
+              if marker in t and not re.match(r"\s*-+\s*end\b", t, re.I)]
+    start_set = set(starts)
     runs = []
     consumed = -1
     for s in starts:
@@ -118,10 +116,10 @@ def extract_runs(lines: list[str], marker: str) -> list[list[tuple[str, str, str
         end = len(parsed)
         for j in range(s + 1, len(parsed)):
             t = parsed[j][2].strip()
-            if t and set(t) == {"="}:
+            if t == "end" or re.match(r"^-+\s*end\b", t, re.I) or is_banner(j):
                 end = j + 1
                 break
-            if j in starts:
+            if j in start_set:
                 end = j
                 break
         runs.append(parsed[begin:end])
@@ -160,6 +158,8 @@ def _nums(text: str) -> dict[str, int]:
 
 
 def interpret_pdx_semantics(lines: list[str]) -> list[tuple[str, str, str]]:
+    if not any(t.strip().startswith("---- end PDX TEST.") for t in lines):
+        return [("PDX TEST", "STOP", "missing end of report")]
     v: list[tuple[str, str, str]] = []
     scope = q1 = q2 = q3c = q3d = None
     for t in lines:
@@ -271,6 +271,10 @@ def interpret_naval(lines: list[str]) -> list[tuple[str, str, str]]:
         v.append(("TOUT LE RESTE", "NON MESURE", "en-tete de contexte invalide"))
         return v
     l3 = layers.get("L3", {})
+    if (not any(t.strip() == "---- end EXPLAIN NAVAL." for t in lines)
+            or not all(any(f"L3 decisions {letter}" in t and len(_nums(t)) == 4 for t in lines)
+                       for letter in "abc") or len(l3) != 12):
+        return [("EXPLAIN NAVAL", "STOP", "incomplete naval decisions or missing end of report")]
     armed = sorted(k for k, x in l3.items() if x == 1)
     v.append(("L3 armees", str(len(armed)) if armed else "AUCUNE",
               ", ".join(armed) if armed else "aucun gate naval arme pour ce pays a cet instant"))
@@ -299,6 +303,9 @@ def interpret_landing(lines: list[str]) -> list[tuple[str, str, str]]:
         v.append(("EVERYTHING ELSE", "NOT MEASURED", "invalid context header"))
         return v
     cap = next((_nums(t) for t in lines if "capability :" in t), {})
+    if (not any(t.strip() == "end" for t in lines)
+            or not {"can_provide_naval", "can_provide_air"} <= cap.keys()):
+        return [("EXPLAIN LANDING", "STOP", "missing capabilities or end of report")]
     v.append(("CAPABILITY", "naval=%s air=%s" % (cap.get("can_provide_naval"), cap.get("can_provide_air")),
               "0 = the country cannot provide this domain (no surface ship / no fighter+bomber, not at war)"))
     for t in lines:
@@ -314,9 +321,13 @@ def interpret_landing(lines: list[str]) -> list[tuple[str, str, str]]:
         m = re.search(r"decision (naval|air) region=(\d+) armed=(\d)", t)
         if m:
             decided[(m[1], int(m[2]))] = m[3] == "1"
+    requests = {(m[1], int(m[2])) for t in lines
+                if (m := re.search(r"request (naval|air) region=(\d+)", t))}
+    if requests != decided.keys():
+        return [("EXPLAIN LANDING", "STOP", "inconsistent requests and decisions")]
     for (dom, reg), armed in sorted(decided.items()):
         lifts = [t.split("against=")[1].strip() for t in lines
-                 if f"lift {dom} region={reg} armed=1" in t]
+                 if f"lift {dom} region={reg} armed=1" in t and "against=" in t]
         if armed:
             detail = ("lifted: " + ", ".join(lifts)) if lifts else ""
         else:
@@ -335,6 +346,29 @@ INTERPRETERS = {"pdx_semantics": interpret_pdx_semantics, "naval": interpret_nav
                 "landing": interpret_landing}
 
 
+def check_context(run, country=None, date=None) -> str | None:
+    """Validate the five independent readings. STOP in the instructions is normal."""
+    lines = [text for _, _, text in run]
+    who = [i for i, t in enumerate(lines) if re.match(r"\s*who\s*:", t)]
+    scopes = [i for i, t in enumerate(lines) if re.match(r"\s*scope\s*:", t)]
+    if len(who) != 1 or len(scopes) != 1 or who[0] + 1 != scopes[0]:
+        return "missing, multiple or out-of-order who/scope headers"
+    identity = re.search(r"THIS\s*=\s*(.+?)\s+ROOT\s*=\s*(.+?)\s+FROM\s*=", lines[who[0]])
+    if not identity or not identity[1].strip() or identity[1].strip() != identity[2].strip():
+        return "missing or inconsistent THIS and ROOT"
+    if country and identity[2].strip() != country:
+        return f"expected ROOT {country}, found {identity[2].strip()}"
+    if len({stamp for _, stamp, _ in run if stamp}) > 1:
+        return "conflicting game timestamps"
+    if date and run[scopes[0]][1] != date:
+        return f"expected game timestamp {date}"
+    expected = [("always", "1"), ("I-am-ROOT", "1"), ("I-am-THIS", "1"),
+                ("ROOT-scope-usable", "1"), ("control-false", "0")]
+    if re.findall(r"([\w-]+)\s*=\s*(\S+)", lines[scopes[0]]) != expected:
+        return "expected scope readings 1 1 1 1 0"
+    return None
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -345,9 +379,17 @@ def main() -> int:
                     help="also show error.log lines from the run's wall-clock window")
     ap.add_argument("--interpret", choices=sorted(INTERPRETERS),
                     help="apply a harness-specific verdict table")
+    ap.add_argument("--require-context", action="store_true", help="reject missing or invalid v1 headers")
+    ap.add_argument("--expect-country", help="exact ROOT display name, implies --require-context")
+    ap.add_argument("--expect-date", help="exact game timestamp, implies --require-context")
     ap.add_argument("--list", action="store_true",
                     help="list harness markers found in game.log and exit")
     args = ap.parse_args()
+    strict = args.require_context or args.expect_country or args.expect_date or args.interpret
+    if strict and (args.list or not args.marker):
+        ap.error("context validation requires --marker")
+    if args.runs < 1:
+        ap.error("--runs must be positive")
 
     logdir = find_logs(args.logs)
     gamelog = logdir / "game.log"
@@ -394,7 +436,14 @@ def main() -> int:
         for _, _, t in run:
             print(t)
 
-        if args.interpret:
+        problem = check_context(run, args.expect_country, args.expect_date)
+        if problem:
+            print(f"CONTEXT UNVERIFIED: {problem}")
+            if strict or any("control-false" in t for _, _, t in run):
+                status = 2
+        else:
+            print("CONTEXT OK (header only, no automatic subject verdict)")
+        if args.interpret and not problem:
             print("\n" + "-" * 96)
             print("INTERPRETATION")
             print("-" * 96)
@@ -402,7 +451,7 @@ def main() -> int:
                 print(f"  {label:24s} {verdict}")
                 for chunk in re.findall(r".{1,88}(?:\s|$)", detail):
                     print(f"  {'':24s}   {chunk.strip()}")
-                if verdict in ("STOP", "NON MESURE"):
+                if verdict in ("STOP", "NON MESURE", "ABSENT", "ILLISIBLE", "NOT MEASURED"):
                     status = 2
 
         if args.errors and walls:
