@@ -4,9 +4,9 @@
 #	         common/intelligence_agency_upgrades/intelligence_agency_upgrades.txt (agency ai_will_do),
 #	         common/scripted_effects/WA_AI_espionage_effects.txt (army-first window),
 #	         common/scripted_effects/WA_TEST_intel_targets.txt (console harness)
-#	Every rule here is generic: no tag, no doctrine/profile flag. Land danger comes from the stored
-#	WA_AI_intel_target_1_land_class (WA_AI_rank_intel_candidate), maritime stakes from dockyards,
-#	convoys and the target's own shipbuilding. Triggers are declared before their readers.
+#	Uses generic rules + the existing WA_AI_CONFIG_is_oceanic_naval_power archetype (no tag here).
+#	Land danger comes from WA_AI_intel_target_1_land_class (WA_AI_rank_intel_candidate), maritime
+#	stakes from dockyard share, oceanic archetype, convoys and target shipbuilding. Triggers precede readers.
 ############################################################################################################
 
 # [espionage-priorities] Network strength for capture_cipher and armed-forces infiltrations
@@ -31,13 +31,13 @@ WA_AI_ESPIONAGE_is_primary_network_built = {
 	}
 }
 
-# [espionage-priorities] COUNTRY scope (spy or target). Maritime profile by yard count or share;
-# a coast alone never qualifies. Temp _esp_* only.
+# [espionage-priorities] COUNTRY scope (spy or target). Maritime profile: CONFIG oceanic archetype
+# or dockyard share >= 1/naval_share_inverse (a coast alone never qualifies). Temp _esp_* only.
 WA_AI_ESPIONAGE_is_naval_profile = {
-	set_temp_variable = { _esp_yards = num_of_naval_factories }
 	OR = {
-		NOT = { check_variable = { _esp_yards < constant:wa_ai_espionage.profile.oceanic_dockyards } }
+		WA_AI_CONFIG_is_oceanic_naval_power = yes
 		AND = {
+			set_temp_variable = { _esp_yards = num_of_naval_factories }
 			NOT = { check_variable = { _esp_yards < constant:wa_ai_espionage.profile.min_dockyards } }
 			multiply_temp_variable = { _esp_yards = constant:wa_ai_espionage.profile.naval_share_inverse }
 			set_temp_variable = { _esp_factories = num_of_factories }
@@ -66,8 +66,9 @@ WA_AI_ESPIONAGE_has_crypto_foundation = {
 # DECISION
 ############################################################################################################
 
-# [intel-adversary-targeting] COUNTRY scope. Gates of the primary intel network pair: 2 operatives
-# while it is not built, 1 once it is; both yield to a running rescue.
+# [intel-adversary-targeting] COUNTRY scope. Gates of the primary intel network pair: 3 operatives
+# while it is not built (clears WA's maxed agency defense without touching defines), 1 once it is;
+# both yield to a running rescue.
 WA_AI_ESPIONAGE_should_build_primary_network = {
 	has_variable = WA_AI_intel_target_1
 	NOT = { has_variable = WA_AI_rescue_operative_target }
