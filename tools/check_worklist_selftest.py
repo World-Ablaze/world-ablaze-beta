@@ -32,6 +32,18 @@ CLEAN_WORK = """# WORK - subjects
 ### beta-subject — SHIPPED-UNTESTED (2026-08-22)
 - Closed when: harness output pasted.
 
+### third — OPEN (2026-08-22)
+- Closed when: the first check passes.
+
+### fourth — OPEN (2026-08-22)
+- Closed when: the second check passes.
+
+### fifth — OPEN (2026-08-22)
+- Closed when: the third check passes.
+
+### waiting — TESTED (2026-08-22)
+- Closed when: the campaign probe passes.
+
 ## PARKED
 
 | Subject | State when parked | Symptom (MEASURED) | Closed when |
@@ -49,7 +61,9 @@ CLEAN_HARNESS = """# harness-contract: v1
 # control-false: JAP owns Moscow -> must print 0
 # STOP: if the control prints 1, stop - every later reading is poisoned
 WA_TEST_dummy_run = {
-\tlog = "ok"
+\tlog = "who : THIS = [This.GetName] ROOT = [Root.GetName]"
+\tlog = "scope : always=[?a] I-am-ROOT=[?b] I-am-THIS=[?c] ROOT-scope-usable=[?d] control-false=[?e]"
+\tlog = "STOP unless 1 1 1 1 0"
 }
 """
 
@@ -74,8 +88,7 @@ def run_on(root: Path) -> list[dict]:
 # One mutation per rule: (code, mutate(root)).
 def mut_wip(root: Path) -> None:
     text = (root / "WORK.md").read_text(encoding="utf-8")
-    extra = "".join(
-        f"\n### filler-{i} — OPEN (2026-08-22)\n- Closed when: never.\n" for i in range(4))
+    extra = "\n### one-too-many — OPEN (2026-08-22)\n- Closed when: never.\n"
     (root / "WORK.md").write_text(
         text.replace("## PARKED", extra + "\n## PARKED"), encoding="utf-8")
 
@@ -95,6 +108,7 @@ def mut_noexit(root: Path) -> None:
 
 def mut_harness(root: Path) -> None:
     (root / "common/scripted_effects/WA_TEST_new_harness.txt").write_text(
+        "# harness-contract: v1 I-am-ROOT control-false STOP\n"
         "WA_TEST_no_header = {\n\tlog = \"x\"\n}\n", encoding="utf-8")
 
 
@@ -103,7 +117,12 @@ def mut_bom(root: Path) -> None:
     p.write_bytes(b"\xef\xbb\xbfWA_AI_t = { always = yes }\n")
 
 
+def mut_format(root: Path) -> None:
+    (root / "WORK.md").write_text(CLEAN_WORK.replace("alpha-subject", "beta-subject"), encoding="utf-8")
+
+
 MUTATIONS = [
+    ("WORK-FORMAT", mut_format),
     ("WIP-LIMIT", mut_wip),
     ("UNTESTED-STALE", mut_stale),
     ("NO-EXIT", mut_noexit),

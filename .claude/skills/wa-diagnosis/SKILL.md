@@ -1,56 +1,28 @@
 ---
 name: wa-diagnosis
-description: The protocol for going from an observed symptom to the script line that causes it, when something in World Ablaze misbehaved - the AI did not build, did not attack, did not defend, built the wrong thing, or a campaign reading looks wrong. Defines the six-box output contract every diagnosis is delivered in (symptom, measurement, mod state, mod decision, script line, engine boundary), the ladder to work down without skipping a rung, and the five techniques that have each already caught a wrong conclusion in this repo - competing hypotheses with one killing measurement each, the positive control, the closure test, naming the rival explanation, and the owner-run live AI-strategy window (`imgui show ai-strategy`) that names which ai_strategy blocks are armed when no savegame can. Use it whenever a task asks WHY something happened rather than WHAT happened, including every campaign-analysis finding and every bug report from a playthrough. An analysis that names the symptom and stops is the failure this skill exists to prevent.
+description: Diagnose a World Ablaze symptom. Distinguish a mod decision, a compiled mechanism, an interaction and an unresolved incident. Use for questions about why a campaign or AI action happened.
 ---
 
-# Diagnosis - from symptom to script line
+# Diagnosis by question
 
-"The Allies did not build enough railways in North Africa" is not a finding. It restates what was
-already visible and says nothing anyone can act on. A diagnosis ends at a line someone can edit, or
-at a documented boundary of the engine — nowhere in between.
+Give the verdict first. Keep the evidence below in a short table or a linked report.
+Use **MEASURED**, **DERIVED** and **ASSUMED** for each claim. Check competing explanations.
 
-## The output contract - six boxes
-
-Every diagnosis is delivered as these six, in this order. A box you cannot fill is written
-`— unknown` with one line saying what would fill it. It is never dropped silently.
-
-| # | Box | Answers | Rule |
-| --- | --- | --- | --- |
-| 1 | **Symptom** | what looked wrong | one sentence, containing no cause |
-| 2 | **Measurement** | the number, in which save, at which date | **MEASURED**, with the exact command |
-| 3 | **Mod state** | which WA variable / flag / array held what value | the state the code actually reads |
-| 4 | **Mod decision** | which trigger armed, which did not, and on which term it failed | name the trigger, not the system |
-| 5 | **Script line** | `file:line` | the thing a person would edit |
-| 6 | **Engine boundary** | what the engine decided that no save shows | **ASSUMED**, explicitly |
-
-**Box 5 empty ⇒ the report's first line is `INCOMPLETE DIAGNOSIS`.** Not "largely done", not a
-caveat in the last paragraph. The reader must see the gap before reading anything else — an
-incomplete diagnosis presented as a complete one is how a guess becomes an established fact.
-
-Box 6 empty is fine and common. Box 6 filled while box 4 is empty is not a diagnosis; it is
-speculation with a measurement attached.
-
-## The ladder - work down, never skip a rung
-
-    symptom -> measurement -> mod state -> mod decision -> script line -> engine boundary
-
-Each rung answers *why* for the rung above it. The characteristic failures are all skips:
-
-| Skip | What you actually produced |
+| Question | Required evidence |
 | --- | --- |
-| symptom → script line | a guess dressed as a finding |
-| measurement, then stop | you know it did not happen, not why |
-| mod state, then stop | you know the code saw a value, not what it did with it |
-| decision, then stop | a suspect, not a fix |
-| straight to "the engine decided" | an unfalsifiable claim |
+| What happened? | Symptom, measurement, command, date, campaign, machine, game version, mod revision and relevant DLC. |
+| What did WA ask for? | Saved inputs, decision and failing term or positive control, trigger schedule and source line. A mod cause requires an editable line. |
+| Which mechanism could explain it? | Consult the installed documentation, then choose the observation or matched binary lookup that separates the alternatives. Record the caller and condition. |
+| Did that path explain this incident? | Match the state and show the discriminating experiment. State what could refute the conclusion. |
 
-Rung 3 vs rung 4 is the one people collapse. "The variable was 0" (state) and "the trigger's third
-term was false" (decision) are different facts, and only the second points at a line.
+For a mechanism-only question, describe its scope and avoid claiming that a campaign took that path.
+For an incident give **mod**, **engine**, **interaction** or **INCOMPLETE DIAGNOSIS**. If evidence
+is missing, name the gap and next discriminating measurement. An engine cause needs the four
+checks in `wa-engine-decompile`, even when no mod edit is appropriate. Interaction requires both
+chains. For a variable effect use two unchanged baselines on the same build and at least two
+dates per variant. If the spread covers the difference, label the causal interpretation **ASSUMED**.
 
-## Five techniques, each of which already caught a wrong conclusion here
-
-Not general advice. Each of these turned a published claim in this repo out to be wrong.
-
+## Techniques
 ### Competing hypotheses, one killing measurement each
 
 Write 3–5 candidate causes **before** measuring. For each, name the single measurement that kills
@@ -133,10 +105,10 @@ imgui show ai-strategy
 
 It opens an **Ai Strategy** window with two panels:
 
-| Panel | What it gives | Which rung it settles |
+| Panel | What it gives | What it establishes |
 | --- | --- | --- |
-| **Active strategies** | the flat list of every `ai_strategy` block currently ENABLED for that country, **by its script name** (`WA_AI_MILITARY_ENG_east_africa_delegated_FRONT`, `WA_AI_MILITARY_INV_reserved_scripted_target`, …) | rung 4 — armed or not, directly |
-| per-type trees (`front_unit_request: 28`, `invade`, `garrison`, `area_priority`, …) | one row per active ENTRY: `Token` / `Target` / **`Weighted Value`** | rung 4→6 — the numbers the engine actually holds |
+| **Active strategies** | the flat list of every `ai_strategy` block currently ENABLED for that country, **by its script name** (`WA_AI_MILITARY_ENG_east_africa_delegated_FRONT`, `WA_AI_MILITARY_INV_reserved_scripted_target`, …) | Whether the script is armed |
+| per-type trees (`front_unit_request: 28`, `invade`, `garrison`, `area_priority`, …) | one row per active ENTRY: `Token` / `Target` / **`Weighted Value`** | The values held by the engine |
 
 Four rules for using it, each of which is how it gets misread:
 
@@ -198,7 +170,7 @@ armed right now"* or *"what value does the engine actually hold"*.
 ### The live AIFC window - is the engine actually launching a concentrated push
 
 Sibling window, same owner-run rules, a different question. `ai-strategy` answers *"is the block
-armed"* (rung 4); this one answers *"did the engine turn the armed AIFC strategies into a live
+armed"* and this one answers *"did the engine turn the armed AIFC strategies into a live
 push, on which front, with how many units"* — the arbitration itself, which is engine-runtime and
 never in a save.
 
@@ -234,50 +206,23 @@ ENG, with a live WA sector on Suez, had **zero** active push — the gap this wi
 Same limits as technique 5: owner-run, one country, one instant, a screenshot. The save-side half
 (`active push` in `aifc.py`) is what carries it into a cross-save trend.
 
-## The engine boundary - where diagnosis legitimately stops
+## Evidence and handoff
 
-HOI4's internal AI weighting, its front assignment and its unit-request arbitration are not
-observable from a savegame. When the ladder reaches them:
-
-0. **Ask whether the live AI-strategy window answers it** (technique 5 above). Which blocks are
-   armed and what weighted values the engine holds are *inside* the boundary from a save and
-   *outside* it in a running game. What stays behind the boundary is what the engine then DOES with
-   those values — the arbitration itself.
-1. **Check `wa-engine-reference` first.** The engine documents far more than this repo assumed —
-   `common/ai_strategy/documentation.info` alone carries 103 type tokens with parameters and
-   semantics. A boundary that turns out to be documented is not a boundary, it is unread code.
-2. If it is genuinely unobservable, say so in box 6, labelled **ASSUMED**.
-3. **Do not invent a mechanism to fill the gap.** "The engine probably ranks X above Y" with no
-   file behind it is exactly what this box exists to stop.
-
-A diagnosis that ends at a real engine boundary with boxes 1–5 filled is **COMPLETE**. The boundary
-is a result, not a failure — but it must be named, so the next session does not re-derive it.
-
-## Where the work goes
-
-The six boxes are short by construction: one to three lines each. They go in chat.
-
-The evidence behind them — extraction tables, save-by-save series, the hypothesis grid — goes to a
-file or the scratchpad, with the link in chat (`AGENTS.md`, section "Talking to the user"). If the
-diagnosis produced a durable rule, it goes to `wa-lessons-learned`; if it produced a fix, the fix
-ships with a probe in `wa-campaign-checklist`.
-
-## Subagents
-
-An extraction subagent asked *why* rather than *what* returns the six boxes too, with its own
-MEASURED / DERIVED / ASSUMED labels. The main agent relays them without upgrading a label — a
-subagent's DERIVED stays DERIVED. Reassembling six labelled boxes is also the cheapest way to notice
-that two subagents disagreed about rung 3.
+For engine internals run `python tools/wa.py engine` and follow `wa-engine-reference` and
+`wa-engine-decompile`. A stale address cannot prove a current decision. A field interpretation
+is **DERIVED** until named. A static branch cannot establish observed frequency. Keep decompiled
+code local. A subagent reports the same evidence and labels. Do not upgrade a claim in transit.
+Link the detailed evidence, record durable lessons and attach verification to the owning subject.
 
 ## Routing
 
 | You need | Go to |
 | --- | --- |
-| To measure rungs 2–3 out of a savegame | skill `wa-savegame-analysis` |
+| To read the state in a savegame | skill `wa-savegame-analysis` |
 | To watch an AI country live | ask the owner for `observe` - never `tag`; see the `observe`/`tag` section |
-| To learn which `ai_strategy` blocks are armed / what values the engine holds | ask the owner for `imgui show ai-strategy` (technique 5) |
+| To learn which `ai_strategy` blocks are armed / what values the engine holds | ask the owner for `imgui show ai-strategy` |
 | To learn whether the engine is actually launching an AIFC push, on which front, with what mass | ask the owner for `imgui show ai_force_concentration`; the save-side half is `aifc.py`'s `active push` line |
-| To know which WA system owns rung 4–5 | skill `wa-ai-systems`, then `AGENTS.md` |
-| To settle rung 6 against the engine | skill `wa-engine-reference` |
+| To know which WA system owns the decision | skill `wa-ai-systems`, then `documentation/AGENT_REFERENCE.md` |
+| To investigate a compiled mechanism | skills `wa-engine-reference` and `wa-engine-decompile` |
 | To check the cause is not one already known | subagent `wa-lessons-reviewer` |
 | To record the result | skill `wa-campaign-checklist` (probe) or `wa-lessons-learned` (rule) |
