@@ -1328,18 +1328,67 @@ JAP_southern_operation_start_effect = {
 }
 
 # A run of the mission Extend the Yen Bloc (JAP_extend_the_yen_bloc, common/decisions/JAP.txt) lasts JAP_yen_bloc_cooldown days:
-# 180, a day less for every factory that stands in Japan's subjects (num_of_controlled_factories - the factories themselves, not
-# core states: the governments set up in China are large but have few cores), never under 30. Called daily
-# (common/on_actions/JAP_rework_on_actions.txt) and by the Yen Bloc focus. Numbers provisional (1 December 2026).
+# 220 base, clamped to 90..220, shortened by subject tier instead of factory count to avoid late-game factory inflation:
+#   -30: India (IPR/RAJ), Australia (IPA/AST), New Zealand (IPN/NZL)
+#   -20: Malaya (IPM/MAL/MLY), Reorganized China (RNC, preserves PGC+REF total upon merger)
+#   -15: unified Indonesia (IPI/INS/IND)
+#    -5: each of the three East Indies administrations (JVA/SMT/NCG, totaling -15 so unification never weakens the bloc)
+#   -10: all other subjects (Manchukuo, Mengjiang, PGC, REF, Burma, Philippines, Indochina, etc.)
+# Called daily (on_daily_JAP) and by the Yen Bloc focus.
 JAP_yen_bloc_cooldown_effect = {
-	set_temp_variable = { yen_bloc_factories = 0 }
+	set_temp_variable = { yen_bloc_reduction = 0 }
 	every_subject_country = {
-		add_to_temp_variable = { yen_bloc_factories = num_of_controlled_factories }
+		if = {
+			limit = {
+				OR = {
+					original_tag = IPR
+					original_tag = RAJ
+					original_tag = IPA
+					original_tag = AST
+					original_tag = IPN
+					original_tag = NZL
+				}
+			}
+			add_to_temp_variable = { yen_bloc_reduction = 30 }
+		}
+		else_if = {
+			limit = {
+				OR = {
+					original_tag = IPM
+					original_tag = MAL
+					original_tag = MLY
+					original_tag = RNC
+				}
+			}
+			add_to_temp_variable = { yen_bloc_reduction = 20 }
+		}
+		else_if = {
+			limit = {
+				OR = {
+					original_tag = IPI
+					original_tag = INS
+					original_tag = IND
+				}
+			}
+			add_to_temp_variable = { yen_bloc_reduction = 15 }
+		}
+		else_if = {
+			limit = {
+				OR = {
+					original_tag = JVA
+					original_tag = SMT
+					original_tag = NCG
+				}
+			}
+			add_to_temp_variable = { yen_bloc_reduction = 5 }
+		}
+		else = {
+			add_to_temp_variable = { yen_bloc_reduction = 10 }
+		}
 	}
-	set_variable = { JAP_yen_bloc_subject_factories = yen_bloc_factories }
-	set_variable = { JAP_yen_bloc_cooldown = 180 }
-	subtract_from_variable = { JAP_yen_bloc_cooldown = yen_bloc_factories }
-	clamp_variable = { var = JAP_yen_bloc_cooldown min = 30 max = 180 }
+	set_variable = { JAP_yen_bloc_cooldown = 220 }
+	subtract_from_variable = { JAP_yen_bloc_cooldown = yen_bloc_reduction }
+	clamp_variable = { var = JAP_yen_bloc_cooldown min = 90 max = 220 }
 }
 
 # Step Japan's propaganda law up by one tier if the next tier is currently available;
