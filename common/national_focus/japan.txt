@@ -4548,7 +4548,7 @@ focus_tree = {
 		# available = { }   # TODO 実装側で
 
 		completion_reward = {
-			# USA_the_90_division_plan と同型: プレイヤーにのみ軍拡ノルマのミッションを起動する。
+			# プレイヤー・AI共通で軍拡ノルマのミッションを起動する。
 			# 対中開戦(japanese_china_showdown)前なら平時段階(27個師団体制)、開戦後なら
 			# 戦時段階(50個師団体制)。本体は common/decisions/JAP_factions.txt。
 			# 分岐を素で表示すると開戦前から戦時段階の存在がネタバレするため、表示は
@@ -4557,15 +4557,11 @@ focus_tree = {
 			hidden_effect = {
 				if = {
 					limit = {
-						is_ai = no
 						NOT = { has_global_flag = japanese_china_showdown }
 					}
 					activate_mission = JAP_fifty_division_plan_mission
 				}
-				else_if = {
-					limit = {
-						is_ai = no
-					}
+				else = {
 					activate_mission = JAP_fifty_division_plan_wartime_mission
 				}
 			}
@@ -4909,13 +4905,16 @@ focus_tree = {
 	focus = {
 		id = JAP_nakano_school
 		icon = GFX_goal_JAP_nakano_school
-		x = 39
-		y = 13
+		x = 35
+		y = 22
 		cost = 3
 
-		prerequisite = { focus = JAP_staff_officers_to_field_commands focus = JAP_army_ordnance_administration_headquarters }
+		prerequisite = { focus = JAP_seize_the_southern_resource_area }
 
-		# available = { }   # TODO 実装側で
+		available = {
+			# Asked for here, not as a prerequisite line, so that the tree line does not run across other branches.
+			has_completed_focus = JAP_staff_officers_to_field_commands
+		}
 
 		completion_reward = {
 			# The operative training centre used to come from the Shinoda Research Section.
@@ -4934,11 +4933,12 @@ focus_tree = {
 	focus = {
 		id = JAP_army_armoured_headquarters
 		icon = GFX_goal_generic_build_tanks   # 汎用から割り当て
-		x = 40
-		y = 11
+		x = 39
+		y = 12
 		cost = 3
 
-		prerequisite = { focus = JAP_triangular_divisions }
+		prerequisite = { focus = JAP_scientific_warfare }
+		prerequisite = { focus = JAP_staff_officers_to_field_commands }
 
 		# Both lessons are required; the date is a fallback for games where France never falls.
 		# The flags are wrapped only to reword their display text for this focus.
@@ -5121,8 +5121,8 @@ focus_tree = {
 	}
 
 	focus = {
-		id = JAP_supremacy_of_will
-		icon = GFX_goal_JAP_supremacy_of_will
+		id = JAP_scientific_warfare
+		icon = GFX_goal_generic_research_expansion
 		x = 38
 		y = 11
 		cost = 3
@@ -5132,20 +5132,62 @@ focus_tree = {
 		# available = { }   # TODO 実装側で
 
 		completion_reward = {
-			add_ideas = JAP_superior_will
+			if = {
+				limit = { has_idea = JAP_scientific_warfare_idea }
+				swap_ideas = {
+					remove_idea = JAP_scientific_warfare_idea
+					add_idea = JAP_superior_will
+				}
+			}
+			else = {
+				add_ideas = JAP_superior_will
+			}
 		}
 	}
 
 	focus = {
 		id = JAP_army_ordnance_administration_headquarters
 		icon = GFX_goal_JAP_army_ordnance_administration_headquarters
-		x = 40
-		y = 12
+		x = 35
+		y = 21
 		cost = 3
 
-		prerequisite = { focus = JAP_army_armoured_headquarters }
+		prerequisite = { focus = JAP_army_navy_central_agreement }
 
-		# available = { }   # TODO 実装側で
+		bypass = {
+			has_completed_focus = JAP_supremacy_of_will
+		}
+
+		completion_reward = {
+			add_ideas = JAP_scientific_warfare_idea
+		}
+	}
+
+	focus = {
+		id = JAP_supremacy_of_will
+		icon = GFX_goal_JAP_supremacy_of_will
+		x = 34
+		y = 25
+		cost = 3
+
+		prerequisite = { focus = JAP_gun_tanks_and_self_propelled_artillery focus = JAP_integrate_takasago_volunteers }
+
+		available = {
+			any_enemy_country = {
+				custom_trigger_tooltip = {
+					tooltip = JAP_supremacy_of_will_mil_tt
+					num_of_military_factories > 999
+				}
+				custom_trigger_tooltip = {
+					tooltip = JAP_supremacy_of_will_nav_tt
+					num_of_naval_factories > 99
+				}
+				custom_trigger_tooltip = {
+					tooltip = JAP_supremacy_of_will_armor_tt
+					JAP_has_500_armor_battalions_trigger = yes
+				}
+			}
+		}
 
 		# Research bonus for infantry weapons and artillery: 50%, four uses, six after the technology exchange with Germany.
 		completion_reward = {
@@ -5494,11 +5536,11 @@ focus_tree = {
 	focus = {
 		id = JAP_staff_officers_to_field_commands
 		icon = GFX_goal_generic_general
-		x = 38
-		y = 12
+		x = 40
+		y = 11
 		cost = 1
 
-		prerequisite = { focus = JAP_supremacy_of_will }
+		prerequisite = { focus = JAP_triangular_divisions }
 
 		# available = { }   # TODO 実装側で
 
@@ -6258,12 +6300,7 @@ focus_tree = {
 		y = 22
 		cost = 3
 
-		prerequisite = { focus = JAP_seize_the_southern_resource_area }
-
-		available = {
-			# Asked for here, not as a prerequisite line, so that the tree line does not run across other branches.
-			has_completed_focus = JAP_staff_officers_to_field_commands
-		}
+		prerequisite = { focus = JAP_nakano_school }
 
 		completion_reward = {
 			add_manpower = 12000
@@ -6348,7 +6385,7 @@ focus_tree = {
 		id = JAP_heavy_bomber_expansion
 		icon = GFX_goal_JAP_heavy_bomber_expansion
 		x = 31
-		y = 22
+		y = 23
 		cost = 3
 
 		prerequisite = { focus = JAP_air_divisions }
