@@ -4779,11 +4779,74 @@ focus_tree = {
 			}
 		}
 
-		# Despite the protracted posture, the field army is ordered to take Hunan (JAP_conquer_hunan in
-		# common/decisions/JAP.txt).
+		# Despite the protracted posture, the field army is ordered to take one more key position ahead of
+		# the current front (common/decisions/JAP.txt):
+		#   1. Wuhan (620) not yet held -> Nanning (594)
+		#   2. Wuhan held, North Hunan (602) still enemy -> North Hunan (602)
+		#   3. North Hunan held, Changde (750) still enemy -> Changde (750)
+		#   4. Changde held, Chongqing (605) still enemy -> Chongqing (605)
 		completion_reward = {
-			set_country_flag = JAP_conquer_hunan_ordered
-			activate_mission = JAP_conquer_hunan
+			if = {
+				limit = { has_war_with = CHI }
+				if = {
+					limit = {
+						NOT = {
+							620 = {
+								CONTROLLER = {
+									OR = {
+										tag = JAP
+										is_subject_of = JAP
+									}
+								}
+							}
+						}
+					}
+					if = {
+						limit = {
+							594 = {
+								CONTROLLER = {
+									has_war_with = ROOT
+								}
+							}
+						}
+						set_country_flag = JAP_conquer_nanning_ordered
+						activate_mission = JAP_conquer_nanning
+					}
+				}
+				else_if = {
+					limit = {
+						602 = {
+							CONTROLLER = {
+								has_war_with = ROOT
+							}
+						}
+					}
+					set_country_flag = JAP_conquer_hunan_ordered
+					activate_mission = JAP_conquer_hunan
+				}
+				else_if = {
+					limit = {
+						750 = {
+							CONTROLLER = {
+								has_war_with = ROOT
+							}
+						}
+					}
+					set_country_flag = JAP_conquer_changde_ordered
+					activate_mission = JAP_conquer_changde
+				}
+				else_if = {
+					limit = {
+						605 = {
+							CONTROLLER = {
+								has_war_with = ROOT
+							}
+						}
+					}
+					set_country_flag = JAP_conquer_chongqing_ordered
+					activate_mission = JAP_conquer_chongqing
+				}
+			}
 		}
 	}
 
