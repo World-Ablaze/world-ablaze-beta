@@ -1,11 +1,27 @@
 ############################################################################################################
-# WA TEST - intel network targets ([intel-adversary-targeting]) console harness. harness-contract: v1 (wa-testing SKILL).
-# Recipe: events/wa_test_intel_targets.txt header. Output: logs/game.log under "INTEL TARGETS".
-# Country scope (ROOT = the reported country; fire the event PER COUNTRY, never loop every_country).
+# WA TEST - intel network targets ([intel-adversary-targeting], [espionage-priorities]) console harness.
+# harness-contract: v1 (wa-testing SKILL).
+# Recipe: events/wa_test_intel_targets.txt (event wa_it.1 <TAG> / event wa_it.2). Output: logs/game.log
+# under "INTEL TARGETS". Country scope (ROOT = the reported country; fire the event PER COUNTRY, never
+# loop every_country).
+#
+# EXPECTED (2026-12-17 rules; the event-file header predates them - read these lines instead):
+#   cand lines   : class 4 major at war on the home-area border, 3 major threat on the border, 2 enemy
+#                  on the border / wargoal being prepared (not at war) / major whose bloc borders,
+#                  1 the rest; lock=1 (class 5) = current target_1 with an infiltration or capture_cipher running.
+#                  At war, a non-enemy threat with class 1 prints skipped=1.
+#   SOV during a war on FIN with GER on the border (no pact faction): target_1 = GER (class 3 > FIN 2).
+#   GER at war 1939.10: FRA (class 4) first, SOV (class 3 once it borders) second - ENG (class 1) out.
+#   ENG / USA / JAP (no land border at home): every candidate class 1 -> the pre-change power order.
+#   "PASS? : match_1=1 match_2=1 land_1=1", "naval: ... PASS?=1", "army : ... PASS?=1 1 1",
+#   "rescue: ... PASS?=1"; agency lines are a read-out (no verdict) - department and Cypher School
+#   should be done before the optional upgrades once an agency exists.
+# Side effects: one shipped pass of WA_AI_set_intel_network_targets (targets, land classes,
+# army-first flags) and of WA_AI_set_rescue_operative_target - the values the next pulse would write.
 ############################################################################################################
 
 # Report: stored targets, independent walk of the candidate set and ranking, then one shipped pass
-# and the match verdict. Own temps only (_it_*), never the shipped effect's _intel_* temps.
+# and the match verdicts. Own temps only (_it_*), never the shipped effect's _intel_* / _esp_* temps.
 WA_TEST_IT_report = {
 	log = "=== INTEL TARGETS [This.GetName] [GetDateText] ==="
 	### CONTEXT HEADER - printed FIRST, on every run. harness-contract: v1 (wa-testing SKILL).
@@ -28,7 +44,9 @@ WA_TEST_IT_report = {
 	if = { limit = { has_war = yes } set_temp_variable = { _it_war = 1 } }
 	set_temp_variable = { _it_ai = 0 }
 	if = { limit = { is_ai = yes } set_temp_variable = { _it_ai = 1 } }
-	log = "  state : is_ai=[?_it_ai|.0] at_war=[?_it_war|.0] operatives=[?operatives|.0] (stored targets are only refreshed while is_ai=1)"
+	set_temp_variable = { _it_ops = num_of_operatives }
+	set_temp_variable = { _it_slots = num_operative_slots }
+	log = "  state : is_ai=[?_it_ai|.0] at_war=[?_it_war|.0] operatives=[?operatives|.0] num_of_operatives=[?_it_ops|.0] slots=[?_it_slots|.0] (stored targets are only refreshed while is_ai=1)"
 	if = { limit = { has_variable = WA_AI_intel_target_1 }
 		var:WA_AI_intel_target_1 = { log = "  stored: target_1 = [This.GetName]" }
 	}
@@ -38,9 +56,13 @@ WA_TEST_IT_report = {
 	}
 	else = { log = "  stored: target_2 = none" }
 
-	### Independent walk: candidate set and score, duplicated from the shipped limit
+	### Independent walk: candidate set, land class and score, duplicated from the shipped rule (not shared)
 	set_temp_variable = { _it_best_1 = -1 }
 	set_temp_variable = { _it_best_2 = -1 }
+	set_temp_variable = { _it_cls_1 = 0 }
+	set_temp_variable = { _it_cls_2 = 0 }
+	set_temp_variable = { _it_lnd_1 = 0 }
+	set_temp_variable = { _it_lnd_2 = 0 }
 	set_temp_variable = { _it_tag_1 = 0 }
 	set_temp_variable = { _it_tag_2 = 0 }
 	set_temp_variable = { _it_n = 0 }
@@ -49,39 +71,23 @@ WA_TEST_IT_report = {
 	set_temp_variable = { _it_prev_2 = 0 }
 	if = { limit = { has_variable = WA_AI_intel_target_1 } set_temp_variable = { _it_prev_1 = WA_AI_intel_target_1 } }
 	if = { limit = { has_variable = WA_AI_intel_target_2 } set_temp_variable = { _it_prev_2 = WA_AI_intel_target_2 } }
+	set_temp_variable = { _it_need_land = 0 }
 	if = { limit = { has_war = yes }
 		every_enemy_country = {
 			limit = {
 				exists = yes
 				has_capitulated = no
 			}
-			set_temp_variable = { _it_div = num_divisions }
-			multiply_temp_variable = { _it_div = 5 }
-			set_temp_variable = { _it_s = num_of_factories }
-			add_to_temp_variable = { _it_s = _it_div }
-			add_to_temp_variable = { _it_n = 1 }
-			set_temp_variable = { _it_inc = 0 }
-			if = {
-				limit = {
-					OR = {
-						check_variable = { _it_prev_1 = THIS.id }
-						check_variable = { _it_prev_2 = THIS.id }
-					}
-				}
-				multiply_temp_variable = { _it_s = 1.2 }
-				set_temp_variable = { _it_inc = 1 }
+			WA_TEST_IT_walk_candidate = yes
+		}
+		set_temp_variable = { _it_need_land = 1 }
+		every_other_country = {
+			limit = {
+				is_major = yes
+				NOT = { has_war_with = ROOT }
+				WA_AI_THIS_is_threat_to_PREV = yes
 			}
-			log = "  cand  : [This.GetName] factories=[?num_of_factories|.0] divisions=[?num_divisions|.0] incumbent=[?_it_inc|.0] score=[?_it_s|.1]"
-			if = { limit = { check_variable = { _it_s > _it_best_1 } }
-				set_temp_variable = { _it_best_2 = _it_best_1 }
-				set_temp_variable = { _it_tag_2 = _it_tag_1 }
-				set_temp_variable = { _it_best_1 = _it_s }
-				set_temp_variable = { _it_tag_1 = THIS.id }
-			}
-			else_if = { limit = { check_variable = { _it_s > _it_best_2 } }
-				set_temp_variable = { _it_best_2 = _it_s }
-				set_temp_variable = { _it_tag_2 = THIS.id }
-			}
+			WA_TEST_IT_walk_candidate = yes
 		}
 	}
 	else = {
@@ -90,57 +96,163 @@ WA_TEST_IT_report = {
 				is_major = yes
 				WA_AI_THIS_is_threat_to_PREV = yes
 			}
-			set_temp_variable = { _it_div = num_divisions }
-			multiply_temp_variable = { _it_div = 5 }
-			set_temp_variable = { _it_s = num_of_factories }
-			add_to_temp_variable = { _it_s = _it_div }
-			add_to_temp_variable = { _it_n = 1 }
-			set_temp_variable = { _it_inc = 0 }
-			if = {
-				limit = {
-					OR = {
-						check_variable = { _it_prev_1 = THIS.id }
-						check_variable = { _it_prev_2 = THIS.id }
-					}
-				}
-				multiply_temp_variable = { _it_s = 1.2 }
-				set_temp_variable = { _it_inc = 1 }
-			}
-			log = "  cand  : [This.GetName] factories=[?num_of_factories|.0] divisions=[?num_divisions|.0] incumbent=[?_it_inc|.0] score=[?_it_s|.1]"
-			if = { limit = { check_variable = { _it_s > _it_best_1 } }
-				set_temp_variable = { _it_best_2 = _it_best_1 }
-				set_temp_variable = { _it_tag_2 = _it_tag_1 }
-				set_temp_variable = { _it_best_1 = _it_s }
-				set_temp_variable = { _it_tag_1 = THIS.id }
-			}
-			else_if = { limit = { check_variable = { _it_s > _it_best_2 } }
-				set_temp_variable = { _it_best_2 = _it_s }
-				set_temp_variable = { _it_tag_2 = THIS.id }
-			}
+			WA_TEST_IT_walk_candidate = yes
 		}
 	}
 	# the shipped effect picks nothing without an operative: expect no target then
 	if = { limit = { NOT = { check_variable = { operatives > 0 } } }
 		set_temp_variable = { _it_tag_1 = 0 }
 		set_temp_variable = { _it_tag_2 = 0 }
+		set_temp_variable = { _it_lnd_1 = 0 }
 	}
-	log = "  walk  : candidates=[?_it_n|.0] best_score_1=[?_it_best_1|.1] best_score_2=[?_it_best_2|.1] (expected targets are none when operatives=0)"
+	log = "  walk  : candidates=[?_it_n|.0] best_1 class=[?_it_cls_1|.0] land=[?_it_lnd_1|.0] score=[?_it_best_1|.1]  best_2 class=[?_it_cls_2|.0] land=[?_it_lnd_2|.0] score=[?_it_best_2|.1] (expected targets are none when operatives=0)"
 
-	### One shipped pass (writes only WA_AI_intel_target_1/2 on this country), then compare
+	### Army-first flags BEFORE the shipped pass (the pass updates them)
+	set_temp_variable = { _it_open_0 = 0 }
+	set_temp_variable = { _it_win_0 = 0 }
+	set_temp_variable = { _it_cool_0 = 0 }
+	if = { limit = { has_country_flag = WA_AI_army_first_open } set_temp_variable = { _it_open_0 = 1 } }
+	if = { limit = { has_country_flag = WA_AI_army_first_window } set_temp_variable = { _it_win_0 = 1 } }
+	if = { limit = { has_country_flag = WA_AI_army_first_cooldown } set_temp_variable = { _it_cool_0 = 1 } }
+
+	### One shipped pass (writes WA_AI_intel_target_1/2, their land classes and the army-first flags), then compare
 	WA_AI_set_intel_network_targets = yes
 	set_temp_variable = { _it_m1 = 0 }
 	set_temp_variable = { _it_m2 = 0 }
+	set_temp_variable = { _it_ml = 0 }
 	if = { limit = { has_variable = WA_AI_intel_target_1 check_variable = { WA_AI_intel_target_1 = _it_tag_1 } } set_temp_variable = { _it_m1 = 1 } }
 	if = { limit = { NOT = { has_variable = WA_AI_intel_target_1 } check_variable = { _it_tag_1 = 0 } } set_temp_variable = { _it_m1 = 1 } }
 	if = { limit = { has_variable = WA_AI_intel_target_2 check_variable = { WA_AI_intel_target_2 = _it_tag_2 } } set_temp_variable = { _it_m2 = 1 } }
 	if = { limit = { NOT = { has_variable = WA_AI_intel_target_2 } check_variable = { _it_tag_2 = 0 } } set_temp_variable = { _it_m2 = 1 } }
+	if = { limit = { has_variable = WA_AI_intel_target_1_land_class check_variable = { WA_AI_intel_target_1_land_class = _it_lnd_1 } } set_temp_variable = { _it_ml = 1 } }
+	if = { limit = { NOT = { has_variable = WA_AI_intel_target_1_land_class } check_variable = { _it_lnd_1 = 0 } } set_temp_variable = { _it_ml = 1 } }
+	set_temp_variable = { _it_sl1 = 0 }
+	set_temp_variable = { _it_sl2 = 0 }
+	if = { limit = { has_variable = WA_AI_intel_target_1_land_class } set_temp_variable = { _it_sl1 = WA_AI_intel_target_1_land_class } }
+	if = { limit = { has_variable = WA_AI_intel_target_2_land_class } set_temp_variable = { _it_sl2 = WA_AI_intel_target_2_land_class } }
 	if = { limit = { has_variable = WA_AI_intel_target_1 }
-		var:WA_AI_intel_target_1 = { log = "  ship  : target_1 = [This.GetName]" }
+		var:WA_AI_intel_target_1 = { log = "  ship  : target_1 = [This.GetName] land_class=[?_it_sl1|.0]" }
 	}
 	if = { limit = { has_variable = WA_AI_intel_target_2 }
-		var:WA_AI_intel_target_2 = { log = "  ship  : target_2 = [This.GetName]" }
+		var:WA_AI_intel_target_2 = { log = "  ship  : target_2 = [This.GetName] land_class=[?_it_sl2|.0]" }
 	}
-	log = "  PASS? : match_1=[?_it_m1|.0] match_2=[?_it_m2|.0] (1 1 = shipped targets equal the walk's two best scores)"
+	log = "  PASS? : match_1=[?_it_m1|.0] match_2=[?_it_m2|.0] land_1=[?_it_ml|.0] (1 1 1 = shipped targets and land class equal the walk's (class, score) order)"
+
+	### [espionage-priorities] Naval stakes: own profile, emergency, target profile -> deprioritise verdict
+	set_temp_variable = { _it_yards = num_of_naval_factories }
+	set_temp_variable = { _it_facs = num_of_factories }
+	set_temp_variable = { _it_prof = 0 }
+	set_temp_variable = { _it_y125 = _it_yards }
+	multiply_temp_variable = { _it_y125 = constant:wa_ai_espionage.profile.naval_share_inverse }
+	if = { limit = { NOT = { check_variable = { _it_yards < constant:wa_ai_espionage.profile.oceanic_dockyards } } } set_temp_variable = { _it_prof = 1 } }
+	if = { limit = { NOT = { check_variable = { _it_yards < constant:wa_ai_espionage.profile.min_dockyards } } NOT = { check_variable = { _it_y125 < _it_facs } } } set_temp_variable = { _it_prof = 1 } }
+	set_temp_variable = { _it_starv = 0 }
+	set_temp_variable = { _it_cthr = 0 }
+	if = { limit = { WA_AI_LEND_LEASE_is_starving_convoys = yes } set_temp_variable = { _it_starv = 1 } }
+	if = { limit = { convoy_threat > 0.5 } set_temp_variable = { _it_cthr = 1 } }
+	set_temp_variable = { _it_tprof = 0 }
+	set_temp_variable = { _it_tyards = 0 }
+	if = { limit = { has_variable = WA_AI_intel_target_1 }
+		var:WA_AI_intel_target_1 = {
+			set_temp_variable = { _it_tyards = num_of_naval_factories }
+			set_temp_variable = { _it_tfacs = num_of_factories }
+			set_temp_variable = { _it_ty125 = _it_tyards }
+			multiply_temp_variable = { _it_ty125 = constant:wa_ai_espionage.profile.naval_share_inverse }
+			if = { limit = { NOT = { check_variable = { _it_tyards < constant:wa_ai_espionage.profile.oceanic_dockyards } } } set_temp_variable = { _it_tprof = 1 } }
+			if = { limit = { NOT = { check_variable = { _it_tyards < constant:wa_ai_espionage.profile.min_dockyards } } NOT = { check_variable = { _it_ty125 < _it_tfacs } } } set_temp_variable = { _it_tprof = 1 } }
+		}
+	}
+	set_temp_variable = { _it_dep_exp = 0 }
+	if = {
+		limit = {
+			NOT = { check_variable = { _it_lnd_1 < constant:wa_ai_espionage.profile.land_threat_min_class } }
+			check_variable = { _it_prof = 0 }
+			check_variable = { _it_starv = 0 }
+			check_variable = { _it_cthr = 0 }
+			check_variable = { _it_tprof = 0 }
+		}
+		set_temp_variable = { _it_dep_exp = 1 }
+	}
+	set_temp_variable = { _it_dep_shp = 0 }
+	if = { limit = { WA_AI_ESPIONAGE_should_deprioritise_naval_intel = yes } set_temp_variable = { _it_dep_shp = 1 } }
+	set_temp_variable = { _it_dep_ok = 0 }
+	if = { limit = { check_variable = { _it_dep_exp = _it_dep_shp } } set_temp_variable = { _it_dep_ok = 1 } }
+	log = "  naval : own yards=[?_it_yards|.0] factories=[?_it_facs|.0] profile=[?_it_prof|.0] starving=[?_it_starv|.0] convoy_threat>0.5=[?_it_cthr|.0] target yards=[?_it_tyards|.0] target_profile=[?_it_tprof|.0] land_1=[?_it_lnd_1|.0] -> deprioritise expected=[?_it_dep_exp|.0] shipped=[?_it_dep_shp|.0] PASS?=[?_it_dep_ok|.0] (1 = navy at 44000 under capture_cipher, naval department 0.1/0)"
+
+	### [espionage-priorities] Army first: startable terms, window flags before/after, defer and secondary verdicts
+	set_temp_variable = { _it_a_cov = 0 }
+	set_temp_variable = { _it_a_net = 0 }
+	set_temp_variable = { _it_a_tok = 0 }
+	set_temp_variable = { _it_a_run = 0 }
+	set_temp_variable = { _it_a_resc = 0 }
+	if = { limit = { has_variable = WA_AI_rescue_operative_target } set_temp_variable = { _it_a_resc = 1 } }
+	if = { limit = { has_variable = WA_AI_intel_target_1 }
+		if = { limit = { network_national_coverage = { target = var:WA_AI_intel_target_1 value > 0 } } set_temp_variable = { _it_a_cov = 1 } }
+		if = { limit = { NOT = { network_strength = { target = var:WA_AI_intel_target_1 value < 50 } } } set_temp_variable = { _it_a_net = 1 } }
+		if = { limit = { has_operation_token = { tag = var:WA_AI_intel_target_1 token = token_army } } set_temp_variable = { _it_a_tok = 1 } }
+		if = { limit = { is_running_operation = { target = var:WA_AI_intel_target_1 operation = operation_infiltrate_armed_forces_army } } set_temp_variable = { _it_a_run = 1 } }
+	}
+	set_temp_variable = { _it_a_pend = 0 }
+	if = {
+		limit = {
+			has_variable = WA_AI_intel_target_1
+			NOT = { check_variable = { _it_ops < constant:wa_ai_espionage.operations.infiltration_operatives } }
+			check_variable = { _it_a_resc = 0 }
+			check_variable = { _it_a_net = 1 }
+			check_variable = { _it_a_cov = 1 }
+			check_variable = { _it_a_tok = 0 }
+			check_variable = { _it_a_run = 0 }
+		}
+		set_temp_variable = { _it_a_pend = 1 }
+	}
+	# expected flags after the pass (duplicated window state machine)
+	set_temp_variable = { _it_open_x = _it_open_0 }
+	set_temp_variable = { _it_win_x = _it_win_0 }
+	set_temp_variable = { _it_cool_x = _it_cool_0 }
+	if = { limit = { check_variable = { _it_a_pend = 1 } }
+		if = { limit = { check_variable = { _it_open_0 = 0 } check_variable = { _it_cool_0 = 0 } }
+			set_temp_variable = { _it_open_x = 1 }
+			set_temp_variable = { _it_win_x = 1 }
+		}
+		else_if = { limit = { check_variable = { _it_open_0 = 1 } check_variable = { _it_win_0 = 0 } }
+			set_temp_variable = { _it_open_x = 0 }
+			set_temp_variable = { _it_cool_x = 1 }
+		}
+	}
+	else = {
+		set_temp_variable = { _it_open_x = 0 }
+		set_temp_variable = { _it_win_x = 0 }
+	}
+	set_temp_variable = { _it_open_1 = 0 }
+	set_temp_variable = { _it_win_1 = 0 }
+	set_temp_variable = { _it_cool_1 = 0 }
+	if = { limit = { has_country_flag = WA_AI_army_first_open } set_temp_variable = { _it_open_1 = 1 } }
+	if = { limit = { has_country_flag = WA_AI_army_first_window } set_temp_variable = { _it_win_1 = 1 } }
+	if = { limit = { has_country_flag = WA_AI_army_first_cooldown } set_temp_variable = { _it_cool_1 = 1 } }
+	set_temp_variable = { _it_fl_ok = 0 }
+	if = { limit = { check_variable = { _it_open_1 = _it_open_x } check_variable = { _it_win_1 = _it_win_x } check_variable = { _it_cool_1 = _it_cool_x } } set_temp_variable = { _it_fl_ok = 1 } }
+	set_temp_variable = { _it_def_exp = 0 }
+	if = { limit = { check_variable = { _it_a_pend = 1 } check_variable = { _it_win_x = 1 } } set_temp_variable = { _it_def_exp = 1 } }
+	set_temp_variable = { _it_def_shp = 0 }
+	if = { limit = { WA_AI_ESPIONAGE_should_defer_for_army = yes } set_temp_variable = { _it_def_shp = 1 } }
+	set_temp_variable = { _it_def_ok = 0 }
+	if = { limit = { check_variable = { _it_def_exp = _it_def_shp } } set_temp_variable = { _it_def_ok = 1 } }
+	set_temp_variable = { _it_sec_exp = 0 }
+	if = {
+		limit = {
+			has_variable = WA_AI_intel_target_2
+			check_variable = { _it_a_resc = 0 }
+			NOT = { AND = { check_variable = { _it_def_exp = 1 } check_variable = { _it_ops < constant:wa_ai_espionage.operations.full_slate_operatives } } }
+		}
+		set_temp_variable = { _it_sec_exp = 1 }
+	}
+	set_temp_variable = { _it_sec_shp = 0 }
+	if = { limit = { WA_AI_ESPIONAGE_should_build_secondary_network = yes } set_temp_variable = { _it_sec_shp = 1 } }
+	set_temp_variable = { _it_sec_ok = 0 }
+	if = { limit = { check_variable = { _it_sec_exp = _it_sec_shp } } set_temp_variable = { _it_sec_ok = 1 } }
+	log = "  army  : operatives>1=[?_it_ops|.0] rescue=[?_it_a_resc|.0] network>=50=[?_it_a_net|.0] coverage>0=[?_it_a_cov|.0] token=[?_it_a_tok|.0] running=[?_it_a_run|.0] -> startable=[?_it_a_pend|.0]"
+	log = "  army  : flags before open/window/cooldown=[?_it_open_0|.0]/[?_it_win_0|.0]/[?_it_cool_0|.0] after=[?_it_open_1|.0]/[?_it_win_1|.0]/[?_it_cool_1|.0] expected=[?_it_open_x|.0]/[?_it_win_x|.0]/[?_it_cool_x|.0]  defer exp/ship=[?_it_def_exp|.0]/[?_it_def_shp|.0]  secondary exp/ship=[?_it_sec_exp|.0]/[?_it_sec_shp|.0]"
+	log = "  army  : PASS?=[?_it_fl_ok|.0] [?_it_def_ok|.0] [?_it_sec_ok|.0] (flags, defer, secondary network; defer=1 holds navy/airforce/civilian/capture_cipher STARTS, secondary=0 lends its agent when operatives < 5)"
 
 	### [espionage-priorities] Rescue target: independent walk of captured operatives, then one shipped pass
 	set_temp_variable = { _it_cap_n = 0 }
@@ -201,7 +313,7 @@ WA_TEST_IT_report = {
 			set_temp_variable = { _it_r_inf = 1 }
 		}
 	}
-	log = "  infil : coverage>0=[?_it_cov|.0] tokens army=[?_it_t_army|.0] navy=[?_it_t_navy|.0] airforce=[?_it_t_air|.0] civilian=[?_it_t_civ|.0] one_running=[?_it_r_inf|.0] (a new one starts only with coverage 1, network>=50 below, no rescue, its token 0; order army>navy>airforce>civilian)"
+	log = "  infil : coverage>0=[?_it_cov|.0] tokens army=[?_it_t_army|.0] navy=[?_it_t_navy|.0] airforce=[?_it_t_air|.0] civilian=[?_it_t_civ|.0] one_running=[?_it_r_inf|.0] (a new one starts only with coverage 1, network>=50 below, no rescue, its token 0; army first)"
 
 	### [espionage-priorities] capture_cipher gate, term by term (duplicated from the strategy's enable)
 	set_temp_variable = { _it_c_dep = 0 }
@@ -224,9 +336,161 @@ WA_TEST_IT_report = {
 			check_variable = { _it_c_net = 1 }
 			check_variable = { _it_c_open = 1 }
 			check_variable = { _it_rs = 0 }
+			check_variable = { _it_def_exp = 0 }
 		}
 		set_temp_variable = { _it_c_all = 1 }
 	}
 	if = { limit = { check_variable = { _it_c_run = 1 } } set_temp_variable = { _it_c_all = 1 } }
-	log = "  cipher: department=[?_it_c_dep|.0] mechanical_computing=[?_it_c_tech|.0] network>=50=[?_it_c_net|.0] not_fully_decrypted=[?_it_c_open|.0] rescue_active=[?_it_rs|.0] running=[?_it_c_run|.0] (armed = start 1 1 1 1 with rescue_active 0, or running 1) armed=[?_it_c_all|.0]"
+	log = "  cipher: department=[?_it_c_dep|.0] mechanical_computing=[?_it_c_tech|.0] network>=50=[?_it_c_net|.0] not_fully_decrypted=[?_it_c_open|.0] rescue_active=[?_it_rs|.0] army_defer=[?_it_def_exp|.0] running=[?_it_c_run|.0] (armed = start 1 1 1 1 with rescue 0 and defer 0, or running 1) armed=[?_it_c_all|.0]"
+
+	### [espionage-priorities] armed strategy gates as shipped, in value order (1 = enabled)
+	set_temp_variable = { _it_g_army = 0 }
+	set_temp_variable = { _it_g_navy = 0 }
+	set_temp_variable = { _it_g_air = 0 }
+	set_temp_variable = { _it_g_civ = 0 }
+	set_temp_variable = { _it_g_cip = 0 }
+	set_temp_variable = { _it_g_navl = 0 }
+	if = { limit = { WA_AI_ESPIONAGE_can_infiltrate_primary_army = yes } set_temp_variable = { _it_g_army = 1 } }
+	if = { limit = { WA_AI_ESPIONAGE_can_infiltrate_primary_navy = yes } set_temp_variable = { _it_g_navy = 1 } }
+	if = { limit = { WA_AI_ESPIONAGE_can_infiltrate_primary_airforce = yes } set_temp_variable = { _it_g_air = 1 } }
+	if = { limit = { WA_AI_ESPIONAGE_can_infiltrate_primary_civilian = yes } set_temp_variable = { _it_g_civ = 1 } }
+	if = { limit = { WA_AI_ESPIONAGE_can_capture_cipher_on_primary = yes } set_temp_variable = { _it_g_cip = 1 } }
+	if = { limit = { WA_AI_ESPIONAGE_can_infiltrate_primary_navy_late = yes } set_temp_variable = { _it_g_navl = 1 } }
+	set_temp_variable = { _it_g_both = 0 }
+	if = { limit = { check_variable = { _it_g_navy = 1 } check_variable = { _it_g_navl = 1 } } set_temp_variable = { _it_g_both = 1 } }
+	log = "  gates : army70000=[?_it_g_army|.0] navy68000=[?_it_g_navy|.0] airforce66000=[?_it_g_air|.0] civilian64000=[?_it_g_civ|.0] cipher45000=[?_it_g_cip|.0] navy_late44000=[?_it_g_navl|.0] navy_both=[?_it_g_both|.0] (navy_both must be 0; with defer=1 only army or a running operation can read 1)"
+
+	### [espionage-priorities] agency read-out: defensive cipher and decryption measured separately
+	set_temp_variable = { _it_u_dep = 0 }
+	set_temp_variable = { _it_u_cs1 = 0 }
+	set_temp_variable = { _it_u_cs2 = 0 }
+	set_temp_variable = { _it_u_db1 = 0 }
+	set_temp_variable = { _it_u_db2 = 0 }
+	set_temp_variable = { _it_u_tc = 0 }
+	set_temp_variable = { _it_u_army = 0 }
+	set_temp_variable = { _it_u_navy = 0 }
+	set_temp_variable = { _it_u_diplo = 0 }
+	set_temp_variable = { _it_agency = 0 }
+	if = { limit = { has_intelligence_agency = yes } set_temp_variable = { _it_agency = 1 } }
+	if = { limit = { has_done_agency_upgrade = upgrade_form_department } set_temp_variable = { _it_u_dep = 1 } }
+	if = { limit = { has_done_agency_upgrade = upgrade_crypto_strength } set_temp_variable = { _it_u_cs1 = 1 } }
+	if = { limit = { has_done_agency_upgrade = upgrade_crypto_strength_2 } set_temp_variable = { _it_u_cs2 = 1 } }
+	if = { limit = { has_done_agency_upgrade = upgrade_decryption_boost } set_temp_variable = { _it_u_db1 = 1 } }
+	if = { limit = { has_done_agency_upgrade = upgrade_decryption_boost_2 } set_temp_variable = { _it_u_db2 = 1 } }
+	if = { limit = { has_done_agency_upgrade = upgrade_training_centers } set_temp_variable = { _it_u_tc = 1 } }
+	if = { limit = { has_done_agency_upgrade = upgrade_army_department } set_temp_variable = { _it_u_army = 1 } }
+	if = { limit = { has_done_agency_upgrade = upgrade_naval_department } set_temp_variable = { _it_u_navy = 1 } }
+	if = { limit = { has_done_agency_upgrade = upgrade_diplo_training } set_temp_variable = { _it_u_diplo = 1 } }
+	set_temp_variable = { _it_upg = agency_upgrade_number }
+	log = "  agency: has_agency=[?_it_agency|.0] upgrades=[?_it_upg|.0] | cipher (defensive): department=[?_it_u_dep|.0] cypher_school=[?_it_u_cs1|.0] machine_encryption=[?_it_u_cs2|.0] | decryption (offensive): radio_interception=[?_it_u_db1|.0] decryption_2=[?_it_u_db2|.0] | training_centers=[?_it_u_tc|.0] army=[?_it_u_army|.0] naval=[?_it_u_navy|.0] diplo=[?_it_u_diplo|.0] (1 = highest level done)"
+	set_temp_variable = { _it_v_found = 0 }
+	set_temp_variable = { _it_v_slot = 0 }
+	set_temp_variable = { _it_v_mach = 0 }
+	if = { limit = { WA_AI_ESPIONAGE_has_crypto_foundation = yes } set_temp_variable = { _it_v_found = 1 } }
+	if = { limit = { WA_AI_ESPIONAGE_should_add_operative_slot = yes } set_temp_variable = { _it_v_slot = 1 } }
+	if = { limit = { WA_AI_ESPIONAGE_should_push_machine_encryption = yes } set_temp_variable = { _it_v_mach = 1 } }
+	set_temp_variable = { _it_freeciv = num_of_civilian_factories_available_for_projects }
+	set_temp_variable = { _it_totciv = num_of_civilian_factories }
+	set_temp_variable = { _it_ealive = 0 }
+	if = { limit = { WA_AI_PC_economy_alive = yes } set_temp_variable = { _it_ealive = 1 } }
+	set_temp_variable = { _it_w_tc = 0.1 }
+	if = { limit = { check_variable = { _it_v_slot = 1 } } set_temp_variable = { _it_w_tc = 5000 } }
+	set_temp_variable = { _it_w_cs2 = 0.25 }
+	if = { limit = { check_variable = { _it_v_mach = 1 } } set_temp_variable = { _it_w_cs2 = 2500 } }
+	set_temp_variable = { _it_w_nav = 1 }
+	if = { limit = { check_variable = { _it_dep_shp = 1 } } set_temp_variable = { _it_w_nav = 0.1 } }
+	if = { limit = { WA_AI_ESPIONAGE_should_defer_naval_department = yes } set_temp_variable = { _it_w_nav = 0 } }
+	set_temp_variable = { _it_w_dip = 0.1 }
+	if = { limit = { WA_AI_ESPIONAGE_should_defer_diplo_training = yes } set_temp_variable = { _it_w_dip = 0 } }
+	log = "  agency: foundation=[?_it_v_found|.0] slot_short=[?_it_v_slot|.0] (slots=[?_it_slots|.0] < 5) free_civs=[?_it_freeciv|.0] total_civs=[?_it_totciv|.0] econ_alive=[?_it_ealive|.0] push_machine=[?_it_v_mach|.0] -> weights: department 20000, cypher_school 10000, training_centers=[?_it_w_tc|.1] machine_encryption=[?_it_w_cs2|.2] army 100, naval=[?_it_w_nav|.1] diplo=[?_it_w_dip|.1] (defense 50000 unchanged)"
+}
+
+# Walk helper: THIS = one candidate, ROOT = the reported country. Duplicates the shipped land class
+# and (class, score) ranking into the _it_* slots and prints one "cand" line. Not shared with the
+# shipped WA_AI_rank_intel_candidate on purpose (harness contract: independent check).
+WA_TEST_IT_walk_candidate = {
+	set_temp_variable = { _it_cand = THIS.id }
+	set_temp_variable = { _it_atwar = 0 }
+	if = { limit = { has_war_with = ROOT } set_temp_variable = { _it_atwar = 1 } }
+	set_temp_variable = { _it_maj = 0 }
+	if = { limit = { is_major = yes } set_temp_variable = { _it_maj = 1 } }
+	set_temp_variable = { _it_ct = 0 }
+	if = { limit = { is_neighbor_of = ROOT ROOT = { any_home_area_neighbor_country = { tag = var:_it_cand } } } set_temp_variable = { _it_ct = 1 } }
+	set_temp_variable = { _it_wg = 0 }
+	if = { limit = { check_variable = { _it_atwar = 0 } OR = { is_justifying_wargoal_against = ROOT has_wargoal_against = ROOT } } set_temp_variable = { _it_wg = 1 } }
+	set_temp_variable = { _it_bloc = 0 }
+	if = {
+		limit = {
+			check_variable = { _it_maj = 1 }
+			ROOT = { any_home_area_neighbor_country = { OR = { is_in_faction_with = var:_it_cand is_subject_of = var:_it_cand } } }
+		}
+		set_temp_variable = { _it_bloc = 1 }
+	}
+	set_temp_variable = { _it_l = 1 }
+	if = { limit = { check_variable = { _it_ct = 1 } check_variable = { _it_maj = 1 } check_variable = { _it_atwar = 1 } } set_temp_variable = { _it_l = 4 } }
+	else_if = { limit = { check_variable = { _it_ct = 1 } check_variable = { _it_maj = 1 } } set_temp_variable = { _it_l = 3 } }
+	else_if = { limit = { check_variable = { _it_ct = 1 } check_variable = { _it_atwar = 1 } } set_temp_variable = { _it_l = 2 } }
+	else_if = { limit = { check_variable = { _it_wg = 1 } } set_temp_variable = { _it_l = 2 } }
+	else_if = { limit = { check_variable = { _it_bloc = 1 } } set_temp_variable = { _it_l = 2 } }
+	set_temp_variable = { _it_c = _it_l }
+	set_temp_variable = { _it_lock = 0 }
+	if = {
+		limit = {
+			check_variable = { _it_prev_1 = THIS.id }
+			ROOT = {
+				OR = {
+					is_running_operation = { target = var:_it_cand operation = operation_infiltrate_armed_forces_army }
+					is_running_operation = { target = var:_it_cand operation = operation_infiltrate_armed_forces_navy }
+					is_running_operation = { target = var:_it_cand operation = operation_infiltrate_armed_forces_airforce }
+					is_running_operation = { target = var:_it_cand operation = operation_infiltrate_civilian }
+					is_running_operation = { target = var:_it_cand operation = operation_capture_cipher }
+				}
+			}
+		}
+		set_temp_variable = { _it_lock = 1 }
+		set_temp_variable = { _it_c = 5 }
+	}
+	set_temp_variable = { _it_skip = 0 }
+	if = { limit = { check_variable = { _it_need_land = 1 } check_variable = { _it_c < constant:wa_ai_espionage.profile.land_threat_min_class } } set_temp_variable = { _it_skip = 1 } }
+	set_temp_variable = { _it_div = num_divisions }
+	multiply_temp_variable = { _it_div = 5 }
+	set_temp_variable = { _it_s = num_of_factories }
+	add_to_temp_variable = { _it_s = _it_div }
+	set_temp_variable = { _it_inc = 0 }
+	if = {
+		limit = {
+			OR = {
+				check_variable = { _it_prev_1 = THIS.id }
+				check_variable = { _it_prev_2 = THIS.id }
+			}
+		}
+		multiply_temp_variable = { _it_s = 1.2 }
+		set_temp_variable = { _it_inc = 1 }
+	}
+	log = "  cand  : [This.GetName] at_war=[?_it_atwar|.0] major=[?_it_maj|.0] contact=[?_it_ct|.0] wargoal=[?_it_wg|.0] bloc=[?_it_bloc|.0] land=[?_it_l|.0] lock=[?_it_lock|.0] class=[?_it_c|.0] incumbent=[?_it_inc|.0] score=[?_it_s|.1] skipped=[?_it_skip|.0]"
+	if = { limit = { check_variable = { _it_skip = 0 } }
+		add_to_temp_variable = { _it_n = 1 }
+		set_temp_variable = { _it_b1 = 0 }
+		if = { limit = { check_variable = { _it_c > _it_cls_1 } } set_temp_variable = { _it_b1 = 1 } }
+		else_if = { limit = { check_variable = { _it_c = _it_cls_1 } check_variable = { _it_s > _it_best_1 } } set_temp_variable = { _it_b1 = 1 } }
+		set_temp_variable = { _it_b2 = 0 }
+		if = { limit = { check_variable = { _it_c > _it_cls_2 } } set_temp_variable = { _it_b2 = 1 } }
+		else_if = { limit = { check_variable = { _it_c = _it_cls_2 } check_variable = { _it_s > _it_best_2 } } set_temp_variable = { _it_b2 = 1 } }
+		if = { limit = { check_variable = { _it_b1 = 1 } }
+			set_temp_variable = { _it_best_2 = _it_best_1 }
+			set_temp_variable = { _it_cls_2 = _it_cls_1 }
+			set_temp_variable = { _it_lnd_2 = _it_lnd_1 }
+			set_temp_variable = { _it_tag_2 = _it_tag_1 }
+			set_temp_variable = { _it_best_1 = _it_s }
+			set_temp_variable = { _it_cls_1 = _it_c }
+			set_temp_variable = { _it_lnd_1 = _it_l }
+			set_temp_variable = { _it_tag_1 = THIS.id }
+		}
+		else_if = { limit = { check_variable = { _it_b2 = 1 } }
+			set_temp_variable = { _it_best_2 = _it_s }
+			set_temp_variable = { _it_cls_2 = _it_c }
+			set_temp_variable = { _it_lnd_2 = _it_l }
+			set_temp_variable = { _it_tag_2 = THIS.id }
+		}
+	}
 }

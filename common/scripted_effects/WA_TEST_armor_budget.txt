@@ -19,6 +19,8 @@
 #	the first days of a new year can read offset-equals-budget=0. Re-fire after a month passes
 #	before treating it as a failure.
 #
+#	[sov-preparation-1941] The landprep row reports the expected cap before the split.
+#
 #	READ THE VERDICT LINE AT THE BOTTOM. All four values must read 1.
 ############################################################################################################
 
@@ -503,6 +505,30 @@ WA_TEST_ABG_report = {
 	if = { limit = { date > 1939.12.31 } set_temp_variable = { _abt_budget = constant:wa_ai_production.army_composition.armor_budget_1940 } }
 	if = { limit = { date > 1940.12.31 } set_temp_variable = { _abt_budget = constant:wa_ai_production.army_composition.armor_budget_1941 } }
 	if = { limit = { date > 1941.12.31 } set_temp_variable = { _abt_budget = constant:wa_ai_production.army_composition.armor_budget_total } }
+	# [sov-preparation-1941] Compute eligibility independently of the production decision.
+	set_temp_variable = { _abt_lpprofile = 0 }
+	if = { limit = { WA_AI_CONFIG_uses_soviet_custom_build = yes } set_temp_variable = { _abt_lpprofile = 1 } }
+	set_temp_variable = { _abt_lpwindow = 0 }
+	if = { limit = { WA_AI_CONFIG_land_preparation_window = yes } set_temp_variable = { _abt_lpwindow = 1 } }
+	set_temp_variable = { _abt_lpfinal = 0 }
+	if = { limit = { WA_AI_CONFIG_land_preparation_final_stage = yes } set_temp_variable = { _abt_lpfinal = 1 } }
+	set_temp_variable = { _abt_lpthreat = 0 }
+	if = { limit = { WA_AI_COUNTRY_has_major_land_threat = yes } set_temp_variable = { _abt_lpthreat = 1 } }
+	set_temp_variable = { _abt_lpcap = 0 }
+	if = {
+		limit = {
+			check_variable = { _abt_ai > 0 }
+			check_variable = { _abt_lpprofile > 0 }
+			check_variable = { _abt_lpwindow > 0 }
+			check_variable = { _abt_lpfinal > 0 }
+			check_variable = { _abt_lpthreat > 0 }
+			check_variable = { _abt_n > 0 }
+			check_variable = { _abt_budget > constant:wa_ai_production.army_composition.land_preparation_armor_budget_cap }
+		}
+		set_temp_variable = { _abt_lpcap = 1 }
+		set_temp_variable = { _abt_budget = constant:wa_ai_production.army_composition.land_preparation_armor_budget_cap }
+	}
+	log = "  landprep: profile=[?_abt_lpprofile|.0] window=[?_abt_lpwindow|.0] final-stage=[?_abt_lpfinal|.0] major-land-threat=[?_abt_lpthreat|.0] expected-cap=[?_abt_lpcap|.0]"
 	set_temp_variable = { _abt_wstd = constant:wa_ai_production.army_composition.armor_weight_standard }
 	set_temp_variable = { _abt_whvy = constant:wa_ai_production.army_composition.armor_weight_heavy }
 	set_temp_variable = { _abt_total = 0 }

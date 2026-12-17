@@ -2141,6 +2141,15 @@ reserves of Mozyr (20), Luga (36), Zaporozhe (41) and Krasnodar (43): outside
 the front + 2 ring they kept about half their ratio (80 of 378 divisions in a
 1941.8.1 save) while the hub orders received their minimum.
 
+**MEASURED** In `WA_AI_MILITARY_COUNTRY_SOV_THEATRE.txt`, Leningrad keeps order 6
+at 5% with `subtract_fronts_from_need = no` (dedicated city reserve so the Finnish front cannot zero it out). The city gate requires control of province 3151
+and keeps its existing war and calendar conditions independently of the Soviet
+custom build. While that gate is true, `WA_AI_MILITARY_should_keep_city_reserve`
+excludes state 195 from both weekly funding and live hub orders. The weekly walk
+still visits neighbours through 195. Check `event wa_sov_hubs.1 SOV` after the
+weekly refresh and compare the two Leningrad gates with orders 6 and 10195.
+**ASSUMED** Actual troop placement requires a separate check at the city.
+
 **MEASURED** — The Country THEATRE file yields other city and Stalin Line
 orders only where the state has a current plan and the window is open. Remaining
 states of orders 18 and 24 retain their original pool and ratio. The northern
