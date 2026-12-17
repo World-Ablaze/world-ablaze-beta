@@ -1,0 +1,496 @@
+# ============================================================================
+# Tank Equipment Production Strategies
+# ============================================================================
+# These strategies are used to control the production of tank equipment.
+# All strategies use triggers from WA_AI_PRODUCTION_tanks.txt
+# No country tags should appear in this file.
+#
+# Main strategy types used:
+# - equipment_production_min_factories_archetype: minimum factories for archetype
+# - equipment_variant_production_factor: production factor for specific variant
+#
+# [armor-prod-category] PARITY RULE: every specialised variant of a class (TD, assault gun, SPAA,
+# SPG, infantry support) carries the SAME factor as its chassis, and a class focus applies to the
+# whole class: light 45, medium 50, heavy 50, modern 50, focus +50 / +75 / +75 (modern rides the
+# medium focus, it holds the same role). The bases sit
+# close on purpose: the doctrine focus decides the class, and a focused class tops out at 1.25 in
+# `imgui show ai-strategy`, whose Weighted Value reads the sum of the blocks / 100 (medium
+# 50+75 = 1.25). Literals on
+# purpose - `@` in an ai_strategy payload is unverified (no vanilla or Expert AI file uses it) and
+# `constant:` is not resolved there (wa-constants-registry). The engine's need is already
+# proportional to the template (150 medium chassis against 12 SPAA per division); a smaller factor
+# on a variant distorts that ratio a second time. Assumes the factor scales the engine's perceived
+# need (documentation.info); ASSUMED a variant no template needs multiplies zero and costs nothing.
+#
+# [modern-switch-amorce] NAMED EXCEPTION to the class column above, and the rule of record for it:
+# the MAIN GUN weight follows the chassis the PARK FIELDS, not the class name. medium main sits at
+# 50 until the modern window opens, goes NEGATIVE while the country primes its modern line, and
+# sits at the legacy 45 once the switch is taken; modern main is 50 from the latch - the medium
+# class weight following its own role. Legacy 45 sits below it (the medium focus +75 is off
+# after the switch, WA_AI_PRODUCTION_should_focus_medium_main_gun). That gap is a need
+# multiplier, NOT an allocation order: the factory move to a new chassis is paced by the pool
+# (lessons-log, modern switch tier ladder), so no margin here shortens the switch.
+# ============================================================================
+
+# ============================================================================
+# LIGHT ARMOR
+# ============================================================================
+
+WA_AI_PRODUCTION_build_light_armor = {
+	enable = { WA_AI_PRODUCTION_build_light_armor = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = equipment_variant_production_factor id = light_tank_chassis value = 45 }
+}
+
+WA_AI_PRODUCTION_build_light_armor_td = {
+	enable = { WA_AI_PRODUCTION_build_light_armor_td = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = equipment_variant_production_factor id = light_tank_destroyer_chassis value = 45 }
+}
+
+WA_AI_PRODUCTION_build_light_armor_assault = {
+	enable = { WA_AI_PRODUCTION_build_light_armor_assault = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = equipment_variant_production_factor id = light_assault_tank_chassis value = 45 }
+}
+
+WA_AI_PRODUCTION_build_light_armor_inf_support = {
+	enable = { WA_AI_PRODUCTION_build_light_armor_inf_support = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = equipment_variant_production_factor id = light_infantry_support_tank_chassis value = 45 }
+}
+
+# [armor-role-budget] Light-support chassis: the same +45 push the other light lines get, and a
+# hard -100 stop once the fielded cap is reached or the 1942 role end has passed. The two blocks are
+# complementary, never both enabled (the off trigger is the negation of the on trigger).
+WA_AI_PRODUCTION_build_light_support_armor = {
+	enable = { WA_AI_PRODUCTION_build_light_support_armor = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = equipment_variant_production_factor id = light_tank_support_chassis value = 45 }
+}
+
+WA_AI_PRODUCTION_light_support_armor_line_off = {
+	enable = { WA_AI_PRODUCTION_light_support_armor_line_off = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = equipment_variant_production_factor id = light_tank_support_chassis value = -100 }
+}
+
+WA_AI_PRODUCTION_build_light_armor_spg = {
+	enable = { WA_AI_PRODUCTION_build_light_armor_spg = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = equipment_variant_production_factor id = light_tank_artillery_chassis value = 45 }
+}
+
+WA_AI_PRODUCTION_build_light_armor_spaa = {
+	enable = { WA_AI_PRODUCTION_build_light_armor_spaa = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = equipment_variant_production_factor id = light_spaa_tank_chassis value = 45 }
+}
+
+# ============================================================================
+# MEDIUM ARMOR
+# ============================================================================
+
+WA_AI_PRODUCTION_build_medium_armor = {
+	enable = { WA_AI_PRODUCTION_build_medium_armor = yes }
+	abort_when_not_enabled = yes
+
+	# [armor-prod-category] +50% on the engine's perceived needed factories, stacking on the armor
+	# category factor below (ASSUMED additive - no engine doc states the combination rule). Under a
+	# saturated factory pool the lines already run under their requested factories; ASSUMED the
+	# engine then serves lines in list order and a larger request lifts a line's rank. Refuted if
+	# a post-change save shows the variant lines still under their requested factories while the
+	# chassis is served - then the bound is allocation and this lever is spent.
+	ai_strategy = { type = equipment_variant_production_factor id = medium_tank_chassis value = 50 }
+}
+
+# [modern-switch-amorce] The same chassis AFTER the role has stepped up to modern: still wanted
+# by the light-support family and by the 1936 OOB divisions, no longer the main battle tank, so
+# it drops to the legacy weight light armour carries, below modern main's 50. Without this it
+# would tie modern and outbid the chassis the role is migrating to.
+WA_AI_PRODUCTION_DEFAULT_medium_main_legacy = {
+	enable = { WA_AI_PRODUCTION_should_build_medium_main_as_legacy = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = equipment_variant_production_factor id = medium_tank_chassis value = 45 }
+}
+
+# [modern-switch-amorce] The PRIMING state, between the two above. MEASURED in game 1943.5 (GER,
+# saves test_bascule / bascule2): the 30-factory priming floor on modern_tank_chassis was
+# REQUESTED and ZERO factories were assigned, because medium still carried +150 here. A need-blind
+# min_factories floor does not preempt a saturated pool - the competitor has to come down. Owner
+# ruling 2026-09-20: reduce medium so the line can move to modern. Negative, not merely smaller:
+# the park is already equipped at this point and only owes replacements, which ride the
+# demand-driven maintenance floor that no factor can touch.
+# Literal mirrors wa_ai_production.armor.modern_prime_medium_factor (check_constants).
+WA_AI_PRODUCTION_DEFAULT_modern_priming_medium_damp = {
+	enable = { WA_AI_PRODUCTION_should_damp_medium_main_for_priming = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = equipment_variant_production_factor id = medium_tank_chassis value = -50 }
+}
+
+WA_AI_PRODUCTION_build_medium_armor_td = {
+	enable = { WA_AI_PRODUCTION_build_medium_armor_td = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = equipment_variant_production_factor id = medium_tank_destroyer_chassis value = 50 }
+}
+
+WA_AI_PRODUCTION_build_medium_armor_assault = {
+	enable = { WA_AI_PRODUCTION_build_medium_armor_assault = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = equipment_variant_production_factor id = medium_assault_tank_chassis value = 50 }
+}
+
+WA_AI_PRODUCTION_build_medium_armor_inf_support = {
+	enable = { WA_AI_PRODUCTION_build_medium_armor_inf_support = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = equipment_variant_production_factor id = medium_infantry_support_tank_chassis value = 50 }
+}
+
+WA_AI_PRODUCTION_build_medium_armor_spg = {
+	enable = { WA_AI_PRODUCTION_build_medium_armor_spg = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = equipment_variant_production_factor id = medium_tank_artillery_chassis value = 50 }
+}
+
+WA_AI_PRODUCTION_build_medium_armor_spaa = {
+	enable = { WA_AI_PRODUCTION_build_medium_armor_spaa = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = equipment_variant_production_factor id = medium_spaa_tank_chassis value = 50 }
+}
+
+# ============================================================================
+# HEAVY ARMOR
+# ============================================================================
+
+WA_AI_PRODUCTION_build_heavy_armor = {
+	enable = { WA_AI_PRODUCTION_build_heavy_armor = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = equipment_variant_production_factor id = heavy_tank_chassis value = 50 }
+}
+
+# [heavy-in-support] Replaces the 50 above for a country whose heavy chassis feeds ONE 12-chassis
+# support company per medium division instead of whole heavy divisions - about a fifth of a heavy
+# battalion's 25-per-battalion draw, hence the lower push. Literal, not a constant: `ai_strategy
+# value =` does not resolve `constant:` (validated-contexts table, wa-constants-registry).
+WA_AI_PRODUCTION_build_heavy_armor_support = {
+	enable = { WA_AI_PRODUCTION_should_build_heavy_armor_support = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = equipment_variant_production_factor id = heavy_tank_chassis value = 20 }
+}
+
+WA_AI_PRODUCTION_build_heavy_armor_td = {
+	enable = { WA_AI_PRODUCTION_build_heavy_armor_td = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = equipment_variant_production_factor id = heavy_tank_destroyer_chassis value = 50 }
+}
+
+WA_AI_PRODUCTION_build_heavy_armor_assault = {
+	enable = { WA_AI_PRODUCTION_build_heavy_armor_assault = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = equipment_variant_production_factor id = heavy_assault_tank_chassis value = 50 }
+}
+
+WA_AI_PRODUCTION_build_heavy_armor_inf_support = {
+	enable = { WA_AI_PRODUCTION_build_heavy_armor_inf_support = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = equipment_variant_production_factor id = heavy_infantry_support_tank_chassis value = 50 }
+}
+
+WA_AI_PRODUCTION_build_heavy_armor_spg = {
+	enable = { WA_AI_PRODUCTION_build_heavy_armor_spg = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = equipment_variant_production_factor id = heavy_tank_artillery_chassis value = 50 }
+}
+
+# ============================================================================
+# MODERN ARMOR
+# ============================================================================
+
+WA_AI_PRODUCTION_build_modern_armor = {
+	enable = { WA_AI_PRODUCTION_build_modern_armor = yes }
+	abort_when_not_enabled = yes
+
+	# [modern-switch-amorce] The MEDIUM class weight: this gate is the latch, so by the time it arms
+	# the modern chassis IS the medium role's main battle tank. Must stay above the legacy 45.
+	ai_strategy = { type = equipment_variant_production_factor id = modern_tank_chassis value = 50 }
+}
+
+WA_AI_PRODUCTION_build_modern_armor_td = {
+	enable = { WA_AI_PRODUCTION_build_modern_armor_td = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = equipment_variant_production_factor id = modern_tank_destroyer_chassis value = 50 }
+}
+
+WA_AI_PRODUCTION_build_modern_armor_assault = {
+	enable = { WA_AI_PRODUCTION_build_modern_armor_assault = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = equipment_variant_production_factor id = modern_assault_tank_chassis value = 50 }
+}
+
+# Left commented on purpose: WA_AI_TEMPLATES_has_modern_inf_support_unlocked is an empty OR (no
+# modern infantry-support tech exists), so arming this would push an archetype nobody can build.
+#WA_AI_PRODUCTION_build_modern_armor_inf_support = {
+#	enable = { WA_AI_PRODUCTION_build_modern_armor_inf_support = yes }
+#	abort_when_not_enabled = yes
+#
+#	ai_strategy = { type = equipment_variant_production_factor id = modern_infantry_support_tank_chassis value = 50 }
+#}
+
+WA_AI_PRODUCTION_build_modern_armor_spg = {
+	enable = { WA_AI_PRODUCTION_build_modern_armor_spg = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = equipment_variant_production_factor id = modern_tank_artillery_chassis value = 50 }
+}
+
+WA_AI_PRODUCTION_build_modern_armor_spaa = {
+	enable = { WA_AI_PRODUCTION_build_modern_armor_spaa = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = equipment_variant_production_factor id = modern_spaa_tank_chassis value = 50 }
+}
+
+# ============================================================================
+# MECHANIZED EQUIPMENT
+# ============================================================================
+
+WA_AI_PRODUCTION_build_mechanized = {
+	enable = { WA_AI_PRODUCTION_build_mechanized = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = equipment_variant_production_factor id = mechanized_equipment value = 60 }
+}
+
+WA_AI_PRODUCTION_build_mechanized_td = {
+	enable = { WA_AI_PRODUCTION_build_mechanized_td = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = equipment_variant_production_factor id = mechanized_td_equipment value = 45 }
+}
+
+WA_AI_PRODUCTION_build_mechanized_aa = {
+	enable = { WA_AI_PRODUCTION_build_mechanized_aa = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = equipment_variant_production_factor id = mechanized_aa_equipment value = 30 }
+}
+
+# ============================================================================
+# ARMOR FOCUS STRATEGIES
+# ============================================================================
+# These strategies boost production of the preferred armor CLASS based on doctrine - the chassis
+# and every variant of the class together (parity rule, file header), so a focus never re-opens
+# the chassis-over-variant gap it used to create (+75 on the medium chassis alone).
+
+WA_AI_PRODUCTION_focus_on_light_armor = {
+	enable = { WA_AI_PRODUCTION_focus_on_light_armor = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = equipment_variant_production_factor id = light_tank_chassis value = 50 }
+	ai_strategy = { type = equipment_variant_production_factor id = light_tank_destroyer_chassis value = 50 }
+	ai_strategy = { type = equipment_variant_production_factor id = light_assault_tank_chassis value = 50 }
+	ai_strategy = { type = equipment_variant_production_factor id = light_infantry_support_tank_chassis value = 50 }
+	ai_strategy = { type = equipment_variant_production_factor id = light_tank_artillery_chassis value = 50 }
+	ai_strategy = { type = equipment_variant_production_factor id = light_spaa_tank_chassis value = 50 }
+	#ai_strategy = { type = equipment_variant_production_factor id = medium_tank_chassis value = -35 } #Light armor templates involve mediums aswell!
+	ai_strategy = { type = equipment_variant_production_factor id = heavy_tank_chassis value = -75 }
+}
+
+WA_AI_PRODUCTION_focus_on_medium_armor = {
+	enable = { WA_AI_PRODUCTION_focus_on_medium_armor = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = equipment_variant_production_factor id = light_tank_chassis value = -35 }
+	ai_strategy = { type = equipment_variant_production_factor id = medium_tank_destroyer_chassis value = 75 }
+	ai_strategy = { type = equipment_variant_production_factor id = medium_assault_tank_chassis value = 75 }
+	ai_strategy = { type = equipment_variant_production_factor id = medium_infantry_support_tank_chassis value = 75 }
+	ai_strategy = { type = equipment_variant_production_factor id = medium_tank_artillery_chassis value = 75 }
+	ai_strategy = { type = equipment_variant_production_factor id = medium_spaa_tank_chassis value = 75 }
+	# Modern variants are complements of the same medium-role division, so the class focus covers them.
+	ai_strategy = { type = equipment_variant_production_factor id = modern_tank_destroyer_chassis value = 75 }
+	ai_strategy = { type = equipment_variant_production_factor id = modern_assault_tank_chassis value = 75 }
+	ai_strategy = { type = equipment_variant_production_factor id = modern_tank_artillery_chassis value = 75 }
+	ai_strategy = { type = equipment_variant_production_factor id = modern_spaa_tank_chassis value = 75 }
+}
+
+# [modern-switch-amorce] The MAIN GUN half of the medium focus, in its own block so the priming
+# damp is not cancelled. Same +75, same gate, one extra term: not while the country is buying its
+# modern stock. This DOES re-open the chassis-over-variant gap the header above forbids - for the
+# duration of the priming window only, and on purpose, because during that window the chassis the
+# class is growing is the modern one. The fact is gone when a save inside the window shows medium
+# main-gun lines still served ahead of the modern line.
+WA_AI_PRODUCTION_focus_on_medium_armor_main_gun = {
+	enable = { WA_AI_PRODUCTION_should_focus_medium_main_gun = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = equipment_variant_production_factor id = medium_tank_chassis value = 75 }
+}
+
+# [modern-switch-amorce] The main-gun focus after the latch, on the chassis that now holds the
+# medium role. Never sums with the block above on the same id (different chassis).
+WA_AI_PRODUCTION_focus_on_modern_armor_main_gun = {
+	enable = { WA_AI_PRODUCTION_should_focus_modern_main_gun = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = equipment_variant_production_factor id = modern_tank_chassis value = 75 }
+}
+
+WA_AI_PRODUCTION_focus_on_heavy_armor = {
+	enable = { WA_AI_PRODUCTION_focus_on_heavy_armor = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = equipment_variant_production_factor id = light_tank_chassis value = -35 }
+	ai_strategy = { type = equipment_variant_production_factor id = heavy_tank_chassis value = 75 }
+	ai_strategy = { type = equipment_variant_production_factor id = heavy_tank_destroyer_chassis value = 75 }
+	ai_strategy = { type = equipment_variant_production_factor id = heavy_assault_tank_chassis value = 75 }
+	ai_strategy = { type = equipment_variant_production_factor id = heavy_infantry_support_tank_chassis value = 75 }
+	ai_strategy = { type = equipment_variant_production_factor id = heavy_tank_artillery_chassis value = 75 }
+}
+
+# ============================================================================
+# ARMOR CATEGORY DEMAND
+# ============================================================================
+# [armor-prod-category] The one lever that covers chassis AND their specialised variants
+# (assault gun, TD, SPAA, infantry support) - `armor` is an equipment CATEGORY
+# (common/script_enums.txt), so it needs no per-archetype entry. It scales the engine's own
+# perceived need, the same weapon the air strategies already use per category, and it stacks
+# on the per-variant factors above. Assumes the tank lines are DEMAND-bound: a save showing
+# tank lines running under their requested factories means the bound moved to allocation and
+# this number no longer addresses it.
+
+WA_AI_PRODUCTION_DEFAULT_armor_category_push = {
+	enable = { WA_AI_PRODUCTION_armor_category_push = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = equipment_production_factor id = armor value = 100 } #temporary : to compensate other values
+}
+
+# ============================================================================
+# FACTORY FLOORS - MECHANIZED ONLY
+# ============================================================================
+# The role_ratio system creates mech division WANTS, but nothing below guaranteed the factories
+# to fill them. Banded by industrial size; gated on the template trigger that opens the mech role.
+# [minor-gun-floor] Owner ruling 2026-09-16, still in force: a country that does not pass
+# WA_AI_TEMPLATES_use_armor_templates never arms the push above and gets NO tank arm of its own.
+# That is the designed outcome for a small country without armour doctrine - never report it as a
+# bug, and never add a BOOTSTRAP floor to "fix" it. The [maintenance-floor] chassis floors of
+# WA_AI_PRODUCTION_DEFAULT_maintenance.txt are not one: they arm only where the country's own
+# divisions ALREADY require that chassis, so they replace losses on a park that exists and cannot
+# hand a tank arm to a country that has none. The fact is gone when a country with zero armour
+# battalions reads a chassis floor in the wa_maint harness.
+
+WA_AI_PRODUCTION_DEFAULT_mech_floor_small = {
+	enable = { WA_AI_PRODUCTION_mech_min_factories_small = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = equipment_production_min_factories_archetype id = mechanized_equipment value = 3 }
+}
+
+WA_AI_PRODUCTION_DEFAULT_mech_floor_medium = {
+	enable = { WA_AI_PRODUCTION_mech_min_factories_medium = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = equipment_production_min_factories_archetype id = mechanized_equipment value = 8 }
+}
+
+WA_AI_PRODUCTION_DEFAULT_mech_floor_large = {
+	enable = { WA_AI_PRODUCTION_mech_min_factories_large = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = equipment_production_min_factories_archetype id = mechanized_equipment value = 15 }
+}
+
+# ============================================================================
+# PRIMING LINE - MODERN CHASSIS
+# ============================================================================
+# [modern-switch-amorce] A HEAD START, no longer a precondition. The latch carried a cover ratio
+# until 2026-09-20; it was removed because a major at war has no free factories and the bar could
+# never clear (MEASURED on bascule3: 662 of 716 factories committed, ten lines requesting and
+# unserved). So the switch no longer waits on these floors - they only buy a head start when the
+# economy has slack, and the park is protected on the way out by can_upgrade_in_field instead.
+# They remain a floor and not a factor because the chassis floor of
+# WA_AI_PRODUCTION_DEFAULT_maintenance.txt reads a
+# demand that is 0 until a template mounts the battalion, and a production FACTOR multiplies
+# that same absent need - only a need-blind min_factories floor can lead. The bands retire at
+# the switch (the NOT term in their triggers), so these never sum with the maintenance floor.
+# Literals on purpose, like the mech floors above: ai_strategy does not resolve constant:. Held
+# equal to wa_ai_production.armor.modern_prime_floor_* by tools/check_constants.py.
+# The 6/15/30 are an owner ruling, NOT a computed rate: WA's production ramp (05_defines.lua -
+# unpowered mil factories at 0.0, powered at 2.5, lines starting at 1 % against a base efficiency
+# cap of 10 %) makes chassis-per-month a function of each country's modifier set, not of these
+# numbers. The relative statement is all that holds: the large band primes five times faster than
+# the small one. Retune from the harness `amorce:` row, never from arithmetic.
+
+WA_AI_PRODUCTION_DEFAULT_modern_priming_floor_small = {
+	enable = { WA_AI_PRODUCTION_should_prime_modern_chassis_small = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = equipment_production_min_factories_archetype id = modern_tank_chassis value = 6 }
+}
+
+WA_AI_PRODUCTION_DEFAULT_modern_priming_floor_medium = {
+	enable = { WA_AI_PRODUCTION_should_prime_modern_chassis_medium = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = equipment_production_min_factories_archetype id = modern_tank_chassis value = 15 }
+}
+
+WA_AI_PRODUCTION_DEFAULT_modern_priming_floor_large = {
+	enable = { WA_AI_PRODUCTION_should_prime_modern_chassis_large = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = equipment_production_min_factories_archetype id = modern_tank_chassis value = 30 }
+}
+
+# ============================================================================
+# CATCH-UP LINE - MODERN CHASSIS
+# ============================================================================
+# [modern-switch-amorce] The priming line closes at the switch; this one opens there. It is armed
+# on the park's FILL (in-armies against required) and released on a higher bar, so it is a
+# hysteresis on factories - the cheap place to put one. Enable/abort are a Schmitt pair and must
+# never be equal. These SUM with the flat maintenance floor of 5 on the same id, intended.
+# Literals mirror wa_ai_production.armor.modern_catchup_floor_* (check_constants).
+
+WA_AI_PRODUCTION_DEFAULT_modern_catchup_floor_small = {
+	enable = { WA_AI_PRODUCTION_should_catch_up_modern_chassis_small = yes }
+	abort  = { NOT = { WA_AI_PRODUCTION_should_hold_catch_up_modern_chassis_small = yes } }
+
+	ai_strategy = { type = equipment_production_min_factories_archetype id = modern_tank_chassis value = 12 }
+}
+
+WA_AI_PRODUCTION_DEFAULT_modern_catchup_floor_medium = {
+	enable = { WA_AI_PRODUCTION_should_catch_up_modern_chassis_medium = yes }
+	abort  = { NOT = { WA_AI_PRODUCTION_should_hold_catch_up_modern_chassis_medium = yes } }
+
+	ai_strategy = { type = equipment_production_min_factories_archetype id = modern_tank_chassis value = 30 }
+}
+
+WA_AI_PRODUCTION_DEFAULT_modern_catchup_floor_large = {
+	enable = { WA_AI_PRODUCTION_should_catch_up_modern_chassis_large = yes }
+	abort  = { NOT = { WA_AI_PRODUCTION_should_hold_catch_up_modern_chassis_large = yes } }
+
+	ai_strategy = { type = equipment_production_min_factories_archetype id = modern_tank_chassis value = 60 }
+}

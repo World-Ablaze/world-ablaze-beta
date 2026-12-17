@@ -1,0 +1,1329 @@
+############################################################################################################
+#	World Ablaze AI mod - misc effects  - WA CONVERSION DONE - PIERCING ANALYSIS AND STOCKPILE NOT RETAINED
+############################################################################################################
+
+###
+
+### simulate naval training for xp (game AI never training its navy workaround)
+
+WA_AI_train_navy = {
+
+	@TRAINING_AVG_FUEL_CONSUMED_PER_SHIP = 32
+	@TRAINING_AVG_XP_GAINED_PER_SHIP = 0.004
+
+	set_temp_variable = { fuel_consumed = @TRAINING_AVG_FUEL_CONSUMED_PER_SHIP }
+	multiply_temp_variable = { fuel_consumed = num_ships }
+	multiply_temp_variable = { fuel_consumed = -1 }
+	add_fuel = fuel_consumed
+
+	set_temp_variable = { xp_gained = @TRAINING_AVG_XP_GAINED_PER_SHIP }
+	multiply_temp_variable = { xp_gained = num_ships }
+	navy_experience = xp_gained
+}
+
+WA_AI_calc_air_force_sizes = {
+
+	### allied air size
+
+	set_temp_variable = { friendly_air_force_size = num_deployed_planes }
+	add_to_temp_variable = { friendly_air_force_size = num_equipment@small_fighter_airframe }
+
+	for_each_scope_loop = { array = allies
+
+		add_to_temp_variable = { friendly_air_force_size = num_deployed_planes }
+		add_to_temp_variable = { friendly_air_force_size = num_equipment@small_fighter_airframe }
+	}
+
+	### enemies air size
+
+	every_enemy_country = {
+
+		set_temp_variable = { air_force_size_@THIS = num_deployed_planes }
+		add_to_temp_variable = { air_force_size_@THIS = num_equipment@small_fighter_airframe }
+
+		if = { limit = { is_in_faction = yes NOT = { is_faction_leader = yes } }
+
+			var:faction_leader = {
+
+				add_to_temp_variable = { faction_air_force_size_@THIS = air_force_size_@PREV }
+			}
+		}
+		else_if = { limit = { is_faction_leader = yes }
+
+			add_to_temp_variable = { faction_air_force_size_@THIS = air_force_size_@THIS }
+			add_to_temp_array = { enemy_air_force_sizes = THIS.id }
+		}
+		else = { add_to_temp_array = { enemy_air_force_sizes = THIS.id } }
+	}
+}
+
+WA_AI_stop_air_production_strategy = {
+
+	if = {
+		limit = {
+			has_war = yes
+			has_capitulated = no
+		}
+
+		### abandon air production if overwhelmed by enemy air
+
+		if = {
+			limit = {
+				has_war = yes
+				NOT = { has_country_flag = WA_AI_stop_air_production }
+				surrender_progress > 0.3
+				is_major = no
+				has_deployed_air_force_size = { size < 300 type = fighter }
+			}
+
+			WA_AI_calc_air_force_sizes =  yes
+
+			### compare
+
+			for_each_scope_loop = { array = enemy_air_force_sizes
+
+				if = { limit = { is_faction_leader = yes }
+
+					if = { limit = { check_variable = { faction_air_force_size_@THIS > 800 } }
+
+						set_temp_variable = { air_force_size_ratio = friendly_air_force_size }
+						divide_temp_variable = { air_force_size_ratio = faction_air_force_size_@THIS }
+
+						if = { limit = { check_variable = { air_force_size_ratio < 0.25 } }
+
+							ROOT = {
+								set_country_flag = WA_AI_stop_air_production
+								set_country_flag = { flag = WA_AI_stop_air_production_min_duration value = 1 days = 365 }
+								set_country_flag = WA_AI_anti_air_design_focus
+								clear_variable = WA_AI_no_surrender_progression_months
+
+								if = { limit = { has_country_flag = WA_AI_logging } log = "[GetYear] [GetMonth] | AI | [Root.GetName] | AIR PRODUCTION: stopping air production" }
+							}
+						}
+					}
+				}
+				else = {
+
+					if = { limit = { check_variable = { air_force_size_@THIS > 200 } }
+
+						set_temp_variable = { air_force_size_ratio = friendly_air_force_size }
+						divide_temp_variable = { air_force_size_ratio = air_force_size_@THIS }
+
+						if = { limit = { check_variable = { air_force_size_ratio < 0.25 } }
+
+							ROOT = {
+								set_country_flag = WA_AI_stop_air_production
+								set_country_flag = { flag = WA_AI_stop_air_production_min_duration value = 1 days = 365 }
+								set_country_flag = WA_AI_anti_air_design_focus
+								clear_variable = WA_AI_no_surrender_progression_months
+
+								if = { limit = { has_country_flag = WA_AI_logging } log = "[GetYear] [GetMonth] | AI | [Root.GetName] | AIR PRODUCTION: stopping air production" }
+							}
+						}
+					}
+				}
+			}
+		}
+
+		### resume air production conditions
+
+		else_if = {
+			limit = {
+				has_country_flag = WA_AI_stop_air_production
+				NOT = { has_country_flag = WA_AI_stop_air_production_min_duration }
+			}
+
+			# track how long it has had no surrender progress (track change instead?)
+			if = { limit = { NOT = { surrender_progress > 0.05 } }
+
+				add_to_variable = { WA_AI_no_surrender_progression_months = 1 }
+			}
+			else = { clear_variable = WA_AI_no_surrender_progression_months }
+
+			# is not losing anymore or has an airforce
+			if = {
+				limit = {
+					OR = {
+						check_variable = { WA_AI_no_surrender_progression_months > 5 }
+						has_deployed_air_force_size = { size > 400 type = fighter }
+					}
+				}
+
+				clr_country_flag = WA_AI_stop_air_production
+				if = { limit = { has_country_flag = WA_AI_logging } log = "[GetYear] [GetMonth] | AI | [Root.GetName] | AIR PRODUCTION: restarting air production" }
+			}
+
+			# none of its enemies have a significant air force remaining
+			else = {
+
+				WA_AI_calc_air_force_sizes =  yes
+
+				### compare
+
+				for_each_scope_loop = { array = enemy_air_force_sizes
+
+					if = { limit = { is_faction_leader = yes }
+
+						if = { limit = { check_variable = { faction_air_force_size_@THIS > 800 } }
+
+							set_temp_variable = { break = 1 }
+						}
+					}
+					else = {
+
+						if = { limit = { check_variable = { air_force_size_@THIS > 200 } }
+
+							set_temp_variable = { break = 1 }
+						}
+					}
+				}
+
+				if = { limit = { check_variable = { break = 0 } }
+
+					clr_country_flag = WA_AI_stop_air_production
+					if = { limit = { has_country_flag = WA_AI_logging } log = "[GetYear] [GetMonth] | AI | [Root.GetName] | AIR PRODUCTION: restarting air production" }
+				}
+			}
+		}
+	}
+	else = { clr_country_flag = WA_AI_stop_air_production }
+}
+
+WA_AI_defensive_front_strategy = {
+
+	if = { limit = { has_war = yes }
+
+		### critically low on equipment
+
+		if = { limit = { check_variable = { WA_AI_fielded_eq_ratio < 0.6 } }
+
+			if = { limit = { NOT = { has_country_flag = WA_AI_defensive_front_strategy } has_country_flag = WA_AI_logging }
+
+				log = "[GetYear] [GetMonth] | AI | [Root.GetName] | stopping attacks due to low equipment"
+			}
+
+			set_country_flag = WA_AI_defensive_front_strategy
+		}
+		else_if = {
+			limit = {
+				has_country_flag = WA_AI_defensive_front_strategy
+				check_variable = { WA_AI_fielded_eq_ratio > 0.9 }
+			}
+
+			if = { limit = { has_country_flag = WA_AI_logging } log = "[GetYear] [GetMonth] | AI | [Root.GetName] | CANCEL stopping attacks due to low equipment" }
+
+			clr_country_flag = WA_AI_defensive_front_strategy
+		}
+
+		# Removed: the per-enemy WA_AI_defensive_front_strategy_at array (introduced in bd11fde6b, WIP)
+		# was write-only - no ai_strategy block or trigger ever consumed it. Per-enemy defensive posture
+		# is owned by the posture system (WA_AI_MILITARY_posture_vs_<TAG>), which has better inputs.
+		# Only the country-wide flag above is consumed (WA_AI_MILITARY_DEFAULT_FRONT_control.txt,
+		# WA_AI_MILITARY_posture_triggers.txt).
+		clear_array = WA_AI_defensive_front_strategy_at
+	}
+}
+
+WA_AI_calculate_fielded_eq_ratio = {
+
+	### only count equipment that has a major impact in combat
+
+	set_temp_variable = { fielded_eq_ratio = num_equipment_in_armies_k@infantry_equipment }
+	divide_temp_variable = { fielded_eq_ratio = num_target_equipment_in_armies_k@infantry_equipment }
+	add_to_temp_variable = { tot_fielded_eq_ratio = fielded_eq_ratio }
+	add_to_temp_variable = { equipment_count = 1 }
+
+	if = { limit = { check_variable = { num_target_equipment_in_armies_k@heavy_infantry_equipment > 1 } }
+
+		set_temp_variable = { fielded_eq_ratio = num_equipment_in_armies_k@heavy_infantry_equipment }
+		divide_temp_variable = { fielded_eq_ratio = num_target_equipment_in_armies_k@heavy_infantry_equipment }
+		add_to_temp_variable = { tot_fielded_eq_ratio = fielded_eq_ratio }
+		add_to_temp_variable = { equipment_count = 1 }
+	}
+
+	if = { limit = { check_variable = { num_target_equipment_in_armies_k@artillery_equipment > 1 } }
+
+		set_temp_variable = { fielded_eq_ratio = num_equipment_in_armies_k@artillery_equipment }
+		divide_temp_variable = { fielded_eq_ratio = num_target_equipment_in_armies_k@artillery_equipment }
+		add_to_temp_variable = { tot_fielded_eq_ratio = fielded_eq_ratio }
+		add_to_temp_variable = { equipment_count = 1 }
+	}
+
+	###
+
+	divide_temp_variable = { tot_fielded_eq_ratio = equipment_count }
+
+	set_variable = { WA_AI_fielded_eq_ratio = tot_fielded_eq_ratio }
+}
+
+### resources
+
+# major resource shortages in production lines
+WA_AI_check_resource_shortages = {
+
+	### ALUMINIUM
+
+	if = {
+		limit = {
+			# there is a deficit
+			check_variable = { resource@aluminium < 0 }
+
+			# total needed for production
+			set_temp_variable = { aluminium_needed = resource_consumed@aluminium }
+			multiply_temp_variable = { aluminium_needed = -1 }
+			add_to_temp_variable = { aluminium_needed = resource@aluminium }
+
+			# need is at least this much
+			check_variable = { aluminium_needed < -50 }
+
+			# deficit is >5% of total need
+			set_temp_variable = { aluminium_deficit = resource@aluminium }
+			divide_temp_variable = { aluminium_deficit = aluminium_needed }
+			check_variable = { aluminium_deficit > 0.05 }
+		}
+
+		add_to_variable = { WA_AI_aluminium_resource_shortage = 1 }
+	}
+	else = { subtract_from_variable = { WA_AI_aluminium_resource_shortage = 1 } }
+	clamp_variable = { var = WA_AI_aluminium_resource_shortage min = 0 max = 3 }
+	if = { limit = { has_country_flag = WA_AI_resources_logging check_variable = { WA_AI_aluminium_resource_shortage = 3 } } log = "[GetYear] [GetMonth] | AI | [Root.GetName] | RESOURCES: major ALUMINIUM shortage" }
+
+	### RUBBER
+
+	if = {
+		limit = {
+			# there is a deficit
+			check_variable = { resource@rubber < 0 }
+
+			# total needed for production
+			set_temp_variable = { rubber_needed = resource_consumed@rubber }
+			multiply_temp_variable = { rubber_needed = -1 }
+			add_to_temp_variable = { rubber_needed = resource@rubber }
+
+			# need is at least this much
+			check_variable = { rubber_needed < -50 }
+
+			# deficit is >5% of total need
+			set_temp_variable = { rubber_deficit = resource@rubber }
+			divide_temp_variable = { rubber_deficit = rubber_needed }
+			check_variable = { rubber_deficit > 0.05 }
+		}
+
+		add_to_variable = { WA_AI_rubber_resource_shortage = 1 }
+	}
+	else = { subtract_from_variable = { WA_AI_rubber_resource_shortage = 1 } }
+	clamp_variable = { var = WA_AI_rubber_resource_shortage min = 0 max = 3 }
+	if = { limit = { has_country_flag = WA_AI_resources_logging check_variable = { WA_AI_rubber_resource_shortage = 3 } } log = "[GetYear] [GetMonth] | AI | [Root.GetName] | RESOURCES: major RUBBER shortage" }
+
+	### TUNGSTEN
+
+	if = {
+		limit = {
+			# there is a deficit
+			check_variable = { resource@tungsten < 0 }
+
+			# total needed for production
+			set_temp_variable = { tungsten_needed = resource_consumed@tungsten }
+			multiply_temp_variable = { tungsten_needed = -1 }
+			add_to_temp_variable = { tungsten_needed = resource@tungsten }
+
+			# need is at least this much
+			check_variable = { tungsten_needed < -50 }
+
+			# deficit is >5% of total need
+			set_temp_variable = { tungsten_deficit = resource@tungsten }
+			divide_temp_variable = { tungsten_deficit = tungsten_needed }
+			check_variable = { tungsten_deficit > 0.05 }
+		}
+
+		add_to_variable = { WA_AI_tungsten_resource_shortage = 1 }
+	}
+	else = { subtract_from_variable = { WA_AI_tungsten_resource_shortage = 1 } }
+	clamp_variable = { var = WA_AI_tungsten_resource_shortage min = 0 max = 3 }
+	if = { limit = { has_country_flag = WA_AI_resources_logging check_variable = { WA_AI_tungsten_resource_shortage = 3 } } log = "[GetYear] [GetMonth] | AI | [Root.GetName] | RESOURCES: major TUNGSTEN shortage" }
+
+	### STEEL
+
+	if = {
+		limit = {
+			# there is a deficit
+			check_variable = { resource@steel < 0 }
+
+			# total needed for production
+			set_temp_variable = { steel_needed = resource_consumed@steel }
+			multiply_temp_variable = { steel_needed = -1 }
+			add_to_temp_variable = { steel_needed = resource@steel }
+
+			# need is at least this much
+			check_variable = { steel_needed < -50 }
+
+			# deficit is >5% of total need
+			set_temp_variable = { steel_deficit = resource@steel }
+			divide_temp_variable = { steel_deficit = steel_needed }
+			check_variable = { steel_deficit > 0.05 }
+		}
+
+		add_to_variable = { WA_AI_steel_resource_shortage = 1 }
+	}
+	else = { subtract_from_variable = { WA_AI_steel_resource_shortage = 1 } }
+	clamp_variable = { var = WA_AI_steel_resource_shortage min = 0 max = 3 }
+	if = { limit = { has_country_flag = WA_AI_resources_logging check_variable = { WA_AI_steel_resource_shortage = 3 } } log = "[GetYear] [GetMonth] | AI | [Root.GetName] | RESOURCES: major STEEL shortage" }
+
+	### CHROMIUM
+
+	if = {
+		limit = {
+			# there is a deficit
+			check_variable = { resource@chromium < 0 }
+
+			# total needed for production
+			set_temp_variable = { chromium_needed = resource_consumed@chromium }
+			multiply_temp_variable = { chromium_needed = -1 }
+			add_to_temp_variable = { chromium_needed = resource@chromium }
+
+			# need is at least this much
+			check_variable = { chromium_needed < -50 }
+
+			# deficit is >5% of total need
+			set_temp_variable = { chromium_deficit = resource@chromium }
+			divide_temp_variable = { chromium_deficit = chromium_needed }
+			check_variable = { chromium_deficit > 0.05 }
+		}
+
+		add_to_variable = { WA_AI_chromium_resource_shortage = 1 }
+	}
+	else = { subtract_from_variable = { WA_AI_chromium_resource_shortage = 1 } }
+	clamp_variable = { var = WA_AI_chromium_resource_shortage min = 0 max = 3 }
+	if = { limit = { has_country_flag = WA_AI_resources_logging check_variable = { WA_AI_chromium_resource_shortage = 3 } } log = "[GetYear] [GetMonth] | AI | [Root.GetName] | RESOURCES: major CHROMIUM shortage" }
+
+	### COAL
+
+	if = {
+		limit = {
+			# there is a deficit
+			check_variable = { resource@coal < 0 }
+
+			# total needed for production
+			set_temp_variable = { coal_needed = resource_consumed@coal }
+			multiply_temp_variable = { coal_needed = -1 }
+			add_to_temp_variable = { coal_needed = resource@coal }
+
+			# need is at least this much
+			check_variable = { coal_needed < -50 }
+
+			# deficit is >5% of total need
+			set_temp_variable = { coal_deficit = resource@coal }
+			divide_temp_variable = { coal_deficit = coal_needed }
+			check_variable = { coal_deficit > 0.05 }
+		}
+
+		add_to_variable = { WA_AI_coal_resource_shortage = 1 }
+	}
+	else = { subtract_from_variable = { WA_AI_coal_resource_shortage = 1 } }
+	clamp_variable = { var = WA_AI_coal_resource_shortage min = 0 max = 3 }
+	if = { limit = { has_country_flag = WA_AI_resources_logging check_variable = { WA_AI_coal_resource_shortage = 3 } } log = "[GetYear] [GetMonth] | AI | [Root.GetName] | RESOURCES: major coal shortage" }
+
+	### BAUXITE
+
+	if = {
+		limit = {
+			# there is a deficit
+			check_variable = { resource@bauxite < 0 }
+
+			# total needed for production
+			set_temp_variable = { bauxite_needed = resource_consumed@bauxite }
+			multiply_temp_variable = { bauxite_needed = -1 }
+			add_to_temp_variable = { bauxite_needed = resource@bauxite }
+
+			# need is at least this much
+			check_variable = { bauxite_needed < -50 }
+
+			# deficit is >5% of total need
+			set_temp_variable = { bauxite_deficit = resource@bauxite }
+			divide_temp_variable = { bauxite_deficit = bauxite_needed }
+			check_variable = { bauxite_deficit > 0.05 }
+		}
+
+		add_to_variable = { WA_AI_bauxite_resource_shortage = 1 }
+	}
+	else = { subtract_from_variable = { WA_AI_bauxite_resource_shortage = 1 } }
+	clamp_variable = { var = WA_AI_bauxite_resource_shortage min = 0 max = 3 }
+	if = { limit = { has_country_flag = WA_AI_resources_logging check_variable = { WA_AI_bauxite_resource_shortage = 3 } } log = "[GetYear] [GetMonth] | AI | [Root.GetName] | RESOURCES: major bauxite shortage" }
+
+	### IRON
+
+	if = {
+		limit = {
+			# there is a deficit
+			check_variable = { resource@iron < 0 }
+
+			# total needed for production
+			set_temp_variable = { iron_needed = resource_consumed@iron }
+			multiply_temp_variable = { iron_needed = -1 }
+			add_to_temp_variable = { iron_needed = resource@iron }
+
+			# need is at least this much
+			check_variable = { iron_needed < -50 }
+
+			# deficit is >5% of total need
+			set_temp_variable = { iron_deficit = resource@iron }
+			divide_temp_variable = { iron_deficit = iron_needed }
+			check_variable = { iron_deficit > 0.05 }
+		}
+
+		add_to_variable = { WA_AI_iron_resource_shortage = 1 }
+	}
+	else = { subtract_from_variable = { WA_AI_iron_resource_shortage = 1 } }
+	clamp_variable = { var = WA_AI_iron_resource_shortage min = 0 max = 3 }
+	if = { limit = { has_country_flag = WA_AI_resources_logging check_variable = { WA_AI_iron_resource_shortage = 3 } } log = "[GetYear] [GetMonth] | AI | [Root.GetName] | RESOURCES: major iron shortage" }
+}
+
+# resource need based on deficits or imports
+WA_AI_check_resource_needs = {
+
+	### aluminium
+
+	if = {
+		limit = {
+			OR = {
+				check_variable = { resource@aluminium < -20 }
+				check_variable = { resource_imported@aluminium > 20 } # 2 civs worth of import per need level
+			}
+		}
+
+		add_to_variable = { WA_AI_needs_aluminium = 1 }
+	}
+	else = { subtract_from_variable = { WA_AI_needs_aluminium = 1 } }
+	clamp_variable = { var = WA_AI_needs_aluminium min = 0 max = 3 }
+	if = { limit = { has_country_flag = WA_AI_resources_logging check_variable = { WA_AI_needs_aluminium = 3 } } log = "[GetYear] [GetMonth] | AI | [Root.GetName] | RESOURCES: needs ALUMINIUM" }
+
+	### rubber
+
+	if = {
+		limit = {
+			OR = {
+				check_variable = { resource@rubber < -20 }
+				check_variable = { resource_imported@rubber > 20 } # 2 civs worth of import per need level
+			}
+		}
+
+		add_to_variable = { WA_AI_needs_rubber = 1 }
+	}
+	else = { subtract_from_variable = { WA_AI_needs_rubber = 1 } }
+	clamp_variable = { var = WA_AI_needs_rubber min = 0 max = 3 }
+	if = { limit = { has_country_flag = WA_AI_resources_logging check_variable = { WA_AI_needs_rubber = 3 } } log = "[GetYear] [GetMonth] | AI | [Root.GetName] | RESOURCES: needs RUBBER" }
+
+	### steel
+
+	if = {
+		limit = {
+			OR = {
+				check_variable = { resource@steel < -32 }
+				check_variable = { resource_imported@steel > 32 } # 2 civs worth of import per need level
+			}
+		}
+
+		add_to_variable = { WA_AI_needs_steel = 1 }
+	}
+	else = { subtract_from_variable = { WA_AI_needs_steel = 1 } }
+	clamp_variable = { var = WA_AI_needs_steel min = 0 max = 3 }
+	if = { limit = { has_country_flag = WA_AI_resources_logging check_variable = { WA_AI_needs_steel = 3 } } log = "[GetYear] [GetMonth] | AI | [Root.GetName] | RESOURCES: needs STEEL" }
+
+	### tungsten
+
+	if = {
+		limit = {
+			OR = {
+				check_variable = { resource@tungsten < -32 }
+				check_variable = { resource_imported@tungsten > 32 } # 2 civs worth of import per need level
+			}
+		}
+
+		add_to_variable = { WA_AI_needs_tungsten = 1 }
+	}
+	else = { subtract_from_variable = { WA_AI_needs_tungsten = 1 } }
+	clamp_variable = { var = WA_AI_needs_tungsten min = 0 max = 3 }
+	if = { limit = { has_country_flag = WA_AI_resources_logging check_variable = { WA_AI_needs_tungsten = 3 } } log = "[GetYear] [GetMonth] | AI | [Root.GetName] | RESOURCES: needs TUNGSTEN" }
+
+	### chromium
+
+	if = {
+		limit = {
+			OR = {
+				check_variable = { resource@chromium < -32 }
+				check_variable = { resource_imported@chromium > 32 } # 2 civs worth of import per need level
+			}
+		}
+
+		add_to_variable = { WA_AI_needs_chromium = 1 }
+	}
+	else = { subtract_from_variable = { WA_AI_needs_chromium = 1 } }
+	clamp_variable = { var = WA_AI_needs_chromium min = 0 max = 3 }
+	if = { limit = { has_country_flag = WA_AI_resources_logging check_variable = { WA_AI_needs_chromium = 3 } } log = "[GetYear] [GetMonth] | AI | [Root.GetName] | RESOURCES: needs CHROMIUM" }
+
+	### coal
+
+	if = {
+		limit = {
+			OR = {
+				check_variable = { resource@coal < -200 }
+				check_variable = { resource_imported@coal > 200 } # 2 civs worth of import per need level
+			}
+		}
+
+		add_to_variable = { WA_AI_needs_coal = 1 }
+	}
+	else = { subtract_from_variable = { WA_AI_needs_coal = 1 } }
+	clamp_variable = { var = WA_AI_needs_coal min = 0 max = 3 }
+	if = { limit = { has_country_flag = WA_AI_resources_logging check_variable = { WA_AI_needs_coal = 3 } } log = "[GetYear] [GetMonth] | AI | [Root.GetName] | RESOURCES: needs coal" }
+
+	### bauxite
+
+	if = {
+		limit = {
+			OR = {
+				check_variable = { resource@bauxite < -64 }
+				check_variable = { resource_imported@bauxite > 64 } # 2 civs worth of import per need level
+			}
+		}
+
+		add_to_variable = { WA_AI_needs_bauxite = 1 }
+	}
+	else = { subtract_from_variable = { WA_AI_needs_bauxite = 1 } }
+	clamp_variable = { var = WA_AI_needs_bauxite min = 0 max = 3 }
+	if = { limit = { has_country_flag = WA_AI_resources_logging check_variable = { WA_AI_needs_bauxite = 3 } } log = "[GetYear] [GetMonth] | AI | [Root.GetName] | RESOURCES: needs bauxite" }
+
+	### iron
+
+	if = {
+		limit = {
+			OR = {
+				check_variable = { resource@iron < -50 }
+				check_variable = { resource_imported@iron > 50 } # 2 civs worth of import per need level
+			}
+		}
+
+		add_to_variable = { WA_AI_needs_iron = 1 }
+	}
+	else = { subtract_from_variable = { WA_AI_needs_iron = 1 } }
+	clamp_variable = { var = WA_AI_needs_iron min = 0 max = 3 }
+	if = { limit = { has_country_flag = WA_AI_resources_logging check_variable = { WA_AI_needs_iron = 3 } } log = "[GetYear] [GetMonth] | AI | [Root.GetName] | RESOURCES: needs iron" }
+
+	### oil
+
+	# [oil-need-is-fuel] oil has no industrial demand, so resource@oil is never negative and the
+	# balance term the other arms use can never arm this one; the shortage the AI feels is FUEL.
+	# Assumes fuel_ratio is only meaningful for a country that draws fuel - gated on war so a
+	# peacetime minor whose infantry never consumes (ratio ~0) does not ratchet to 3. Readers:
+	# WA_AI_should_prospect_resource_oil, WA_AI_allies_need_oil, WA_AI_RESEARCH_needs_synth_oil.
+
+	if = {
+		limit = {
+			OR = {
+				check_variable = { resource_imported@oil > 80 } # 4 civs worth of import per need level
+				AND = {
+					has_war = yes
+					fuel_ratio < 0.5
+				}
+			}
+		}
+
+		add_to_variable = { WA_AI_needs_oil = 1 }
+	}
+	else = { subtract_from_variable = { WA_AI_needs_oil = 1 } }
+	clamp_variable = { var = WA_AI_needs_oil min = 0 max = 3 }
+	if = { limit = { has_country_flag = WA_AI_resources_logging check_variable = { WA_AI_needs_oil = 3 } } log = "[GetYear] [GetMonth] | AI | [Root.GetName] | RESOURCES: needs OIL" }
+
+
+	### cooperative supply capability ([prospecting-coop])
+	#
+	# Answers ONE question per resource: would extra extraction by ROOT actually reach an ally?
+	# Only if ROOT's OFFERED export share is already bought out - trade is committed in whole
+	# civilian factories, so an unsold residue below one quantum has no purchase that can fill it.
+	# Read by WA_AI_allies_need_<r> (WA_AI_RESOURCE_NEEDS_triggers.txt); that trigger cannot do
+	# this arithmetic itself, and it is evaluated per target of a 28-state decision array, so the
+	# work is done once per country here instead.
+	# FAIL-CLOSED: 0 means "cannot supply", which is also what an unwritten variable reads - so a
+	# tag released mid-campaign simply keeps the pre-Fix-102 behaviour until its first pulse.
+	# ESTIMATOR, with three known biases, all measured on campaign 7c7803a8 (2706 rows):
+	#  - the offered share is min_export x (produced + subject transfer); no token exposes the
+	#    transfer, so a country receiving from subjects is UNDER-estimated (ITA bauxite -36 %);
+	#  - min_export is shifted by leader traits, national ideas and dynamic modifiers by up to
+	#    +/-0.3, and only the base law value is readable (CAN measured at 0.835 against a law 0.8);
+	#  - a country whose output is siphoned by transfer_overlord_subject before the share is taken
+	#    offers nothing at all (HUN 1946.4: produced 4563, transfer -4563, offered 0).
+	# Net cost of those biases: 9 false fires and 11 false blocks against 166 false blocks for the
+	# balance-sign gate this replaces.
+	# DISPROVEN 2026-08-19, and this effect is WRONG because of it. The assumption used to read
+	# "resource_exported@<r> returns the save's `exported` column". It does not - it returns
+	# `to_export`, the amount the country is FORCED TO OFFER. Probed in game against
+	# test_BHU_1943_04_01_04 at 1943.4: 12 readings of 12 match to_export to the unit, and
+	# Sweden reads 123 offered steel while its `exported` column is 0.
+	# CONSEQUENCE: the subtraction below computes `f x produced - f x (produced + transfer)`,
+	# i.e. `-f x transfer`, which is <= 0 for every country not feeding an overlord - always
+	# under one quantum. So WA_AI_coop_can_supply_<r> reads 1 for every country whose OFFER
+	# clears one quantum, whether or not a single unit of it is bought: the sold-out test this
+	# effect exists to perform does not happen. NOT fixed here - see the QUEUE row.
+	# The old falsifier was the wrong way round; the symptom is "reads 1 for everyone".
+	# COAL and OIL no longer use this estimator: their blocks below compute
+	# WA_AI_coop_export_shortage_<r> (faction offer vs members' deficit) - see [coal-prospect-loop].
+	# resource_produced@<r> and resource_imported@<r> were probed at the same time and DO match
+	# their columns.
+
+	set_temp_variable = { _wa_coop_f_ = 0 }
+	if = { limit = { has_idea = free_trade }      set_temp_variable = { _wa_coop_f_ = constant:wa_ai_resource.min_export.free_trade } }
+	else_if = { limit = { has_idea = export_focus }    set_temp_variable = { _wa_coop_f_ = constant:wa_ai_resource.min_export.export_focus } }
+	else_if = { limit = { has_idea = limited_exports } set_temp_variable = { _wa_coop_f_ = constant:wa_ai_resource.min_export.limited_exports } }
+	# closed_economy AND "no trade-law idea at all" land here. Both mean the country offers nothing,
+	# so it can never supply an ally whatever its balance - measured: SOV holds no trade-law idea in
+	# campaign 7c7803a8 and offers 0 of every resource at every date. The branch is explicit so that
+	# "cannot export at all" is a stated case rather than an arithmetic accident, and so a country on
+	# a modded or future law is not silently scored with someone else's fraction.
+	else = { set_temp_variable = { _wa_coop_f_ = constant:wa_ai_resource.min_export.closed_economy } }
+	set_variable = { WA_AI_coop_can_supply_aluminium = 0 }
+	if = {
+		limit = {
+			check_variable = { _wa_coop_f_ > 0 }
+			check_variable = { resource_exported@aluminium > 0 }
+		}
+		set_temp_variable = { _wa_coop_off_ = resource_produced@aluminium }
+		multiply_temp_variable = { _wa_coop_off_ = _wa_coop_f_ }
+		# the offer must be worth at least one quantum, i.e. offered * cic > 1
+		set_temp_variable = { _wa_coop_min_ = _wa_coop_off_ }
+		multiply_temp_variable = { _wa_coop_min_ = constant:wa_ai_resource.cic.aluminium }
+		if = {
+			limit = { check_variable = { _wa_coop_min_ > 1 } }
+			# sold out when the unsold residue is worth less than one quantum
+			subtract_from_temp_variable = { _wa_coop_off_ = resource_exported@aluminium }
+			multiply_temp_variable = { _wa_coop_off_ = constant:wa_ai_resource.cic.aluminium }
+			if = {
+				limit = { check_variable = { _wa_coop_off_ < 1 } }
+				set_variable = { WA_AI_coop_can_supply_aluminium = 1 }
+			}
+		}
+	}
+
+	set_variable = { WA_AI_coop_can_supply_rubber = 0 }
+	if = {
+		limit = {
+			check_variable = { _wa_coop_f_ > 0 }
+			check_variable = { resource_exported@rubber > 0 }
+		}
+		set_temp_variable = { _wa_coop_off_ = resource_produced@rubber }
+		multiply_temp_variable = { _wa_coop_off_ = _wa_coop_f_ }
+		# the offer must be worth at least one quantum, i.e. offered * cic > 1
+		set_temp_variable = { _wa_coop_min_ = _wa_coop_off_ }
+		multiply_temp_variable = { _wa_coop_min_ = constant:wa_ai_resource.cic.rubber }
+		if = {
+			limit = { check_variable = { _wa_coop_min_ > 1 } }
+			# sold out when the unsold residue is worth less than one quantum
+			subtract_from_temp_variable = { _wa_coop_off_ = resource_exported@rubber }
+			multiply_temp_variable = { _wa_coop_off_ = constant:wa_ai_resource.cic.rubber }
+			if = {
+				limit = { check_variable = { _wa_coop_off_ < 1 } }
+				set_variable = { WA_AI_coop_can_supply_rubber = 1 }
+			}
+		}
+	}
+
+	set_variable = { WA_AI_coop_can_supply_steel = 0 }
+	if = {
+		limit = {
+			check_variable = { _wa_coop_f_ > 0 }
+			check_variable = { resource_exported@steel > 0 }
+		}
+		set_temp_variable = { _wa_coop_off_ = resource_produced@steel }
+		multiply_temp_variable = { _wa_coop_off_ = _wa_coop_f_ }
+		# the offer must be worth at least one quantum, i.e. offered * cic > 1
+		set_temp_variable = { _wa_coop_min_ = _wa_coop_off_ }
+		multiply_temp_variable = { _wa_coop_min_ = constant:wa_ai_resource.cic.steel }
+		if = {
+			limit = { check_variable = { _wa_coop_min_ > 1 } }
+			# sold out when the unsold residue is worth less than one quantum
+			subtract_from_temp_variable = { _wa_coop_off_ = resource_exported@steel }
+			multiply_temp_variable = { _wa_coop_off_ = constant:wa_ai_resource.cic.steel }
+			if = {
+				limit = { check_variable = { _wa_coop_off_ < 1 } }
+				set_variable = { WA_AI_coop_can_supply_steel = 1 }
+			}
+		}
+	}
+
+	set_variable = { WA_AI_coop_can_supply_tungsten = 0 }
+	if = {
+		limit = {
+			check_variable = { _wa_coop_f_ > 0 }
+			check_variable = { resource_exported@tungsten > 0 }
+		}
+		set_temp_variable = { _wa_coop_off_ = resource_produced@tungsten }
+		multiply_temp_variable = { _wa_coop_off_ = _wa_coop_f_ }
+		# the offer must be worth at least one quantum, i.e. offered * cic > 1
+		set_temp_variable = { _wa_coop_min_ = _wa_coop_off_ }
+		multiply_temp_variable = { _wa_coop_min_ = constant:wa_ai_resource.cic.tungsten }
+		if = {
+			limit = { check_variable = { _wa_coop_min_ > 1 } }
+			# sold out when the unsold residue is worth less than one quantum
+			subtract_from_temp_variable = { _wa_coop_off_ = resource_exported@tungsten }
+			multiply_temp_variable = { _wa_coop_off_ = constant:wa_ai_resource.cic.tungsten }
+			if = {
+				limit = { check_variable = { _wa_coop_off_ < 1 } }
+				set_variable = { WA_AI_coop_can_supply_tungsten = 1 }
+			}
+		}
+	}
+
+	set_variable = { WA_AI_coop_can_supply_chromium = 0 }
+	if = {
+		limit = {
+			check_variable = { _wa_coop_f_ > 0 }
+			check_variable = { resource_exported@chromium > 0 }
+		}
+		set_temp_variable = { _wa_coop_off_ = resource_produced@chromium }
+		multiply_temp_variable = { _wa_coop_off_ = _wa_coop_f_ }
+		# the offer must be worth at least one quantum, i.e. offered * cic > 1
+		set_temp_variable = { _wa_coop_min_ = _wa_coop_off_ }
+		multiply_temp_variable = { _wa_coop_min_ = constant:wa_ai_resource.cic.chromium }
+		if = {
+			limit = { check_variable = { _wa_coop_min_ > 1 } }
+			# sold out when the unsold residue is worth less than one quantum
+			subtract_from_temp_variable = { _wa_coop_off_ = resource_exported@chromium }
+			multiply_temp_variable = { _wa_coop_off_ = constant:wa_ai_resource.cic.chromium }
+			if = {
+				limit = { check_variable = { _wa_coop_off_ < 1 } }
+				set_variable = { WA_AI_coop_can_supply_chromium = 1 }
+			}
+		}
+	}
+
+	# [coal-prospect-loop] coal asks a different question: is the FACTION short of coal to OFFER?
+	# Export shortage = the members' post-import deficit (resource@ < 0, at least one quantum)
+	# exceeds what the faction offers (resource_exported@ = to_export). The sold amount has no
+	# token, so this reads the offer as the ceiling and UNDER-detects by design (a false fire is
+	# 5 civs x 60-210 d wasted, a miss a slower ally). Read by WA_AI_allies_need_coal only.
+	# Gone when: a token exposes the sold amount, or coal gets a scripted intra-faction trade.
+	set_variable = { WA_AI_coop_export_shortage_coal = 0 }
+	if = {
+		limit = { is_in_faction = yes }
+		set_temp_variable = { _wa_coop_offer_ = resource_exported@coal }
+		set_temp_variable = { _wa_coop_deficit_ = 0 }
+		every_other_country = {
+			limit = { is_in_faction_with = ROOT }
+			add_to_temp_variable = { _wa_coop_offer_ = resource_exported@coal }
+			if = {
+				limit = { check_variable = { resource@coal < 0 } }
+				subtract_from_temp_variable = { _wa_coop_deficit_ = resource@coal }
+			}
+		}
+		# the deficit must be worth at least one quantum, i.e. deficit * cic > 1
+		set_temp_variable = { _wa_coop_min_ = _wa_coop_deficit_ }
+		multiply_temp_variable = { _wa_coop_min_ = constant:wa_ai_resource.cic.coal }
+		if = {
+			limit = {
+				check_variable = { _wa_coop_min_ > 1 }
+				check_variable = { _wa_coop_offer_ < _wa_coop_deficit_ }
+			}
+			set_variable = { WA_AI_coop_export_shortage_coal = 1 }
+		}
+	}
+
+	set_variable = { WA_AI_coop_can_supply_bauxite = 0 }
+	if = {
+		limit = {
+			check_variable = { _wa_coop_f_ > 0 }
+			check_variable = { resource_exported@bauxite > 0 }
+		}
+		set_temp_variable = { _wa_coop_off_ = resource_produced@bauxite }
+		multiply_temp_variable = { _wa_coop_off_ = _wa_coop_f_ }
+		# the offer must be worth at least one quantum, i.e. offered * cic > 1
+		set_temp_variable = { _wa_coop_min_ = _wa_coop_off_ }
+		multiply_temp_variable = { _wa_coop_min_ = constant:wa_ai_resource.cic.bauxite }
+		if = {
+			limit = { check_variable = { _wa_coop_min_ > 1 } }
+			# sold out when the unsold residue is worth less than one quantum
+			subtract_from_temp_variable = { _wa_coop_off_ = resource_exported@bauxite }
+			multiply_temp_variable = { _wa_coop_off_ = constant:wa_ai_resource.cic.bauxite }
+			if = {
+				limit = { check_variable = { _wa_coop_off_ < 1 } }
+				set_variable = { WA_AI_coop_can_supply_bauxite = 1 }
+			}
+		}
+	}
+
+	set_variable = { WA_AI_coop_can_supply_iron = 0 }
+	if = {
+		limit = {
+			check_variable = { _wa_coop_f_ > 0 }
+			check_variable = { resource_exported@iron > 0 }
+		}
+		set_temp_variable = { _wa_coop_off_ = resource_produced@iron }
+		multiply_temp_variable = { _wa_coop_off_ = _wa_coop_f_ }
+		# the offer must be worth at least one quantum, i.e. offered * cic > 1
+		set_temp_variable = { _wa_coop_min_ = _wa_coop_off_ }
+		multiply_temp_variable = { _wa_coop_min_ = constant:wa_ai_resource.cic.iron }
+		if = {
+			limit = { check_variable = { _wa_coop_min_ > 1 } }
+			# sold out when the unsold residue is worth less than one quantum
+			subtract_from_temp_variable = { _wa_coop_off_ = resource_exported@iron }
+			multiply_temp_variable = { _wa_coop_off_ = constant:wa_ai_resource.cic.iron }
+			if = {
+				limit = { check_variable = { _wa_coop_off_ < 1 } }
+				set_variable = { WA_AI_coop_can_supply_iron = 1 }
+			}
+		}
+	}
+
+	# [coal-prospect-loop] oil: same EXPORT-SHORTAGE question as coal above (faction offer below the
+	# members' post-import deficit, at least one quantum); read by WA_AI_allies_need_oil only.
+	set_variable = { WA_AI_coop_export_shortage_oil = 0 }
+	if = {
+		limit = { is_in_faction = yes }
+		set_temp_variable = { _wa_coop_offer_ = resource_exported@oil }
+		set_temp_variable = { _wa_coop_deficit_ = 0 }
+		every_other_country = {
+			limit = { is_in_faction_with = ROOT }
+			add_to_temp_variable = { _wa_coop_offer_ = resource_exported@oil }
+			if = {
+				limit = { check_variable = { resource@oil < 0 } }
+				subtract_from_temp_variable = { _wa_coop_deficit_ = resource@oil }
+			}
+		}
+		set_temp_variable = { _wa_coop_min_ = _wa_coop_deficit_ }
+		multiply_temp_variable = { _wa_coop_min_ = constant:wa_ai_resource.cic.oil }
+		if = {
+			limit = {
+				check_variable = { _wa_coop_min_ > 1 }
+				check_variable = { _wa_coop_offer_ < _wa_coop_deficit_ }
+			}
+			set_variable = { WA_AI_coop_export_shortage_oil = 1 }
+		}
+	}
+	##################################################################################
+
+	### allied resource needs
+
+	for_each_scope_loop = { array = allies
+
+		if = { limit = { check_variable = { resource@aluminium < -20 } } 	ROOT = { set_country_flag = { flag = WA_AI_allies_need_aluminium value = 1 days = 30 } } }
+		if = { limit = { check_variable = { resource@rubber < -20 } } 		ROOT = { set_country_flag = { flag = WA_AI_allies_need_rubber value = 1 days = 30 } } }
+		if = { limit = { check_variable = { resource@tungsten < -20 } } 	ROOT = { set_country_flag = { flag = WA_AI_allies_need_tungsten value = 1 days = 30 } } }
+		if = { limit = { check_variable = { resource@steel < -20 } } 		ROOT = { set_country_flag = { flag = WA_AI_allies_need_steel value = 1 days = 30 } } }
+		if = { limit = { check_variable = { resource@chromium < -20 } } 	ROOT = { set_country_flag = { flag = WA_AI_allies_need_chromium value = 1 days = 30 } } }
+		if = { limit = { check_variable = { resource@coal < -20 } } 	    ROOT = { set_country_flag = { flag = WA_AI_allies_need_coal value = 1 days = 30 } } }
+		if = { limit = { check_variable = { resource@bauxite < -20 } }   	ROOT = { set_country_flag = { flag = WA_AI_allies_need_bauxite value = 1 days = 30 } } }
+		if = { limit = { check_variable = { resource@iron < -20 } }     	ROOT = { set_country_flag = { flag = WA_AI_allies_need_iron value = 1 days = 30 } } }
+	}
+}
+
+# [overextension-brake] industry overextension hysteresis flag.
+# Scope: country (THIS = ROOT = evaluated country). Called MONTHLY from
+# on_monthly in common/on_actions/WA_AI_misc_on_actions.txt (is_ai gated there).
+# Inputs:  WA_AI_needs_steel/aluminium/rubber/tungsten/chromium (written by
+#          WA_AI_check_resource_needs above on a ~2-day cadence, clamped 0-3),
+#          resource@<r> post-import balances, factory counts.
+# Outputs: country flag WA_AI_industry_overextended_flag. Its LARGEST consumer is the
+#          equipment family - all 8 WA_AI_EQUIPMENT_*_headroom_* triggers carry
+#          NOT = { WA_AI_industry_overextended = yes }, so a standing flag stops the
+#          monthly _armed/_ok latch chain and closes ~640 design sites. Also read by
+#          WA_AI_industry_overextended (WA_AI_CONSTRUCTION_triggers.txt) and by
+#          WA_AI_RESEARCH_needs_synth_oil/_rubber (WA_AI_RESEARCH_industry.txt);
+#          WA_AI_overext_dbg_active - persistent debug counter, +1 per monthly
+#          evaluation while the flag is set (savegame-visible probe).
+# TRIP    (set flag):   2+ of {steel, aluminium, rubber, tungsten, chromium} at
+#                       needs = 3 AND still net-negative AFTER imports; AND
+#                       mil factories > civ factories; AND mil+civ > 100.
+#                       All state-based - no tags, no is_major: a resource-rich
+#                       country grown big never trips, any overextended one does.
+# RELEASE (clear flag): fewer than 2 of those resources at needs >= 2 AND still
+#                       net-negative - the same conjunction TRIP uses - held for
+#                       @WA_AI_OVEREXT_RELEASE_MONTHS consecutive monthly evaluations.
+# Between the two thresholds the flag keeps its previous state (hysteresis).
+# WHY THE RELEASE TESTS THE BALANCE ([overextension-brake]). It used to test needs alone, and
+# WA_AI_needs_<r> ratchets to 3 on the IMPORT-VOLUME leg of WA_AI_check_resource_needs,
+# so an import-dependent major never falls below the bar and the flag became a one-way
+# latch. WA_AI_EQUIPMENT_triggers.txt refused to read WA_AI_needs_<r> for exactly that
+# reason and chose this flag as its fragility guard - and the ratchet came back through
+# this release condition. Pairing the balance term cuts it where it re-entered.
+# WHY THE PERSISTENCE. The balance sign moves daily while this runs monthly, so the
+# paired term alone makes the flag chatter across every downstream reader. The dwell is
+# what buys the hysteresis that the needs axis has and the balance axis does not.
+# KNOWN RESIDUAL, deliberately not fixed here: about half the remaining state changes
+# are TRIP re-sets, not releases. TRIP sits on its own 2-of-5 boundary and spikes there
+# for a single month; no release-side term can damp that. Raising the TRIP bar removes
+# it, but the reconstruction that showed this is unreliable at exactly trip == 2, so it
+# is left alone until that is measured properly. See checklist R24.
+# Consecutive monthly evaluations the release condition must hold before the flag clears.
+# Protects ~640 equipment design sites from a flag that would otherwise chatter with the
+# daily balance sign. Assumes this effect stays monthly; if its cadence changes, this is a
+# count of evaluations, not of months. Read by this file only.
+@WA_AI_OVEREXT_RELEASE_MONTHS = 3
+
+# [usa-refactor] one-way latch for the Pacific-offensive phase (anglo majors - the faction
+# Pacific-trap wall reads the same trigger for ENG). The live conditions
+# (WA_AI_MILITARY_pacific_offensive_ready_live) can re-cross their bars, and the phase
+# pair flips whole wall/invasion books; latching on the first monthly tick where the live
+# trigger holds bounds the flap to at most one flip-back. Cleared by nothing - a fresh
+# campaign starts unlatched. Consumer: WA_AI_MILITARY_pacific_offensive_ready.
+WA_AI_MILITARY_update_pacific_phase_latch = {
+	# migrate the pre-rename flag so a resumed save keeps its latch (without this, a
+	# renamed-flag save starts un-latched and may flap once more until _live re-holds
+	# at a monthly tick - that one extra flip is the whole exposure).
+	if = {
+		limit = { has_country_flag = WA_AI_USA_pacific_offensive_latched }
+		set_country_flag = WA_AI_pacific_offensive_latched
+		clr_country_flag = WA_AI_USA_pacific_offensive_latched
+	}
+	if = {
+		limit = {
+			WA_AI_CONFIG_MILITARY_is_anglo_major = yes
+			NOT = { has_country_flag = WA_AI_pacific_offensive_latched }
+			WA_AI_MILITARY_pacific_offensive_ready_live = yes
+		}
+		set_country_flag = WA_AI_pacific_offensive_latched
+	}
+}
+
+# [usa-pacific-hoard] one-way latch for the large-army half of the Pacific share cap (owner order
+# 2026-09-04). Protects the Pacific garrison family from swapping blocks on every re-crossing of
+# the division bar (four blocks, all abort_when_not_enabled: a swap retracts and re-creates the
+# orders); assumes an army that once passed the bar keeps needing the capped family. How to tell
+# that is gone: a shrunken two-ocean army starving its island line under the capped ratios - the
+# lever is then a clearing branch with hysteresis, not a lower bar. Cleared by nothing. Anglo-major
+# gated like the phase latch. Consumer: WA_AI_MILITARY_is_two_ocean_war_with_large_army.
+WA_AI_MILITARY_update_pacific_share_cap_latch = {
+	if = {
+		limit = {
+			WA_AI_CONFIG_MILITARY_is_anglo_major = yes
+			NOT = { has_country_flag = WA_AI_pacific_share_cap_latched }
+			has_army_size = { size > constant:wa_ai_theatre.usa_pacific.cap_min_div }
+		}
+		set_country_flag = WA_AI_pacific_share_cap_latched
+	}
+}
+
+WA_AI_update_industry_overextension = {
+
+	### trip signal: sustained max need AND still short after imports
+
+	set_temp_variable = { _overext_trip_ = 0 }
+	if = { limit = { check_variable = { WA_AI_needs_steel = 3 } 	check_variable = { resource@steel < 0 } } 		add_to_temp_variable = { _overext_trip_ = 1 } }
+	if = { limit = { check_variable = { WA_AI_needs_aluminium = 3 } check_variable = { resource@aluminium < 0 } } 	add_to_temp_variable = { _overext_trip_ = 1 } }
+	if = { limit = { check_variable = { WA_AI_needs_rubber = 3 } 	check_variable = { resource@rubber < 0 } } 		add_to_temp_variable = { _overext_trip_ = 1 } }
+	if = { limit = { check_variable = { WA_AI_needs_tungsten = 3 } 	check_variable = { resource@tungsten < 0 } } 	add_to_temp_variable = { _overext_trip_ = 1 } }
+	if = { limit = { check_variable = { WA_AI_needs_chromium = 3 } 	check_variable = { resource@chromium < 0 } } 	add_to_temp_variable = { _overext_trip_ = 1 } }
+
+	### release signal: sustained need AND still short after imports (mirrors the trip legs)
+
+	set_temp_variable = { _overext_release_ = 0 }
+	if = { limit = { check_variable = { WA_AI_needs_steel > 1 } check_variable = { resource@steel < 0 } } 		add_to_temp_variable = { _overext_release_ = 1 } }
+	if = { limit = { check_variable = { WA_AI_needs_aluminium > 1 } check_variable = { resource@aluminium < 0 } } 	add_to_temp_variable = { _overext_release_ = 1 } }
+	if = { limit = { check_variable = { WA_AI_needs_rubber > 1 } check_variable = { resource@rubber < 0 } } 		add_to_temp_variable = { _overext_release_ = 1 } }
+	if = { limit = { check_variable = { WA_AI_needs_tungsten > 1 } check_variable = { resource@tungsten < 0 } } 	add_to_temp_variable = { _overext_release_ = 1 } }
+	if = { limit = { check_variable = { WA_AI_needs_chromium > 1 } check_variable = { resource@chromium < 0 } } 	add_to_temp_variable = { _overext_release_ = 1 } }
+
+	### release dwell: consecutive evaluations the release condition has held
+
+	if = {
+		limit = { check_variable = { _overext_release_ < 2 } }
+		add_to_variable = { WA_AI_overext_release_streak = 1 }
+	}
+	else = { set_variable = { WA_AI_overext_release_streak = 0 } }
+	clamp_variable = { var = WA_AI_overext_release_streak min = 0 max = @WA_AI_OVEREXT_RELEASE_MONTHS }
+
+	### scale guards (state-based, no tags)
+
+	set_temp_variable = { _overext_mils_ = num_of_military_factories }
+	set_temp_variable = { _overext_civs_ = num_of_civilian_factories }
+	set_temp_variable = { _overext_total_ = _overext_mils_ }
+	add_to_temp_variable = { _overext_total_ = _overext_civs_ }
+
+	if = {
+		limit = {
+			check_variable = { _overext_trip_ > 1 }
+			check_variable = { _overext_mils_ > _overext_civs_ }
+			check_variable = { _overext_total_ > 100 }
+		}
+
+		if = { limit = { has_country_flag = WA_AI_resources_logging NOT = { has_country_flag = WA_AI_industry_overextended_flag } } log = "[GetYear] [GetMonth] | AI | [Root.GetName] | RESOURCES: industry overextended - MIC substitution active" }
+		set_country_flag = WA_AI_industry_overextended_flag
+		set_variable = { WA_AI_overext_release_streak = 0 }
+	}
+	else_if = {
+		limit = {
+			has_country_flag = WA_AI_industry_overextended_flag
+			check_variable = { _overext_release_ < 2 }
+			check_variable = { WA_AI_overext_release_streak = @WA_AI_OVEREXT_RELEASE_MONTHS }
+		}
+
+		clr_country_flag = WA_AI_industry_overextended_flag
+		set_variable = { WA_AI_overext_release_streak = 0 }
+		if = { limit = { has_country_flag = WA_AI_resources_logging } log = "[GetYear] [GetMonth] | AI | [Root.GetName] | RESOURCES: industry overextension released" }
+	}
+
+	if = { limit = { has_country_flag = WA_AI_industry_overextended_flag }
+		add_to_variable = { WA_AI_overext_dbg_active = 1 }
+	}
+}
+
+WA_AI_calculate_fuel_need = {
+
+	### air
+
+	set_temp_variable = { air_force_size = num_deployed_planes }
+
+	multiply_temp_variable = { air_force_size = 1.8 } # fuel consumption estimate
+
+	### land
+
+	set_temp_variable = { armor_size = 0 }
+
+	set_temp_variable = { armor_size = num_battalions_with_type@medium_armor_battalion_line }
+	#add_to_temp_variable = { armor_size = num_battalions_with_type@medium_self_propelled_anti_air_battalion_line }
+	add_to_temp_variable = { armor_size = num_battalions_with_type@medium_self_propelled_gun_battalion_line }
+	add_to_temp_variable = { armor_size = num_battalions_with_type@medium_tank_destroyer_battalion_line }
+
+	add_to_temp_variable = { armor_size = num_battalions_with_type@heavy_armor_battalion_line }
+	#add_to_temp_variable = { armor_size = num_battalions_with_type@heavy_self_propelled_anti_air_battalion_line }
+	add_to_temp_variable = { armor_size = num_battalions_with_type@heavy_self_propelled_gun_battalion_line }
+	add_to_temp_variable = { armor_size = num_battalions_with_type@heavy_tank_destroyer_battalion_line }
+
+	add_to_temp_variable = { armor_size = num_battalions_with_type@modern_armor_battalion_line }
+	#add_to_temp_variable = { armor_size = num_battalions_with_type@modern_self_propelled_anti_air_battalion_line }
+	add_to_temp_variable = { armor_size = num_battalions_with_type@modern_self_propelled_gun_battalion_line }
+	add_to_temp_variable = { armor_size = num_battalions_with_type@modern_tank_destroyer_battalion_line }
+
+	add_to_temp_variable = { armor_size = num_battalions_with_type@light_armor_battalion_line }
+	#add_to_temp_variable = { armor_size = num_battalions_with_type@light_self_propelled_anti_air_battalion_line }
+	add_to_temp_variable = { armor_size = num_battalions_with_type@light_self_propelled_gun_battalion_line }
+	add_to_temp_variable = { armor_size = num_battalions_with_type@light_tank_destroyer_battalion_line }
+
+	multiply_temp_variable = { armor_size = 50 } # fuel consumption estimate
+
+	### navy
+
+	set_temp_variable = { navy_size = num_ships }
+
+	multiply_temp_variable = { navy_size = 60 } # fuel consumption estimate
+
+	### total
+
+	set_variable = { WA_AI_max_fuel_consumption_estimate = air_force_size }
+	add_to_variable = { WA_AI_max_fuel_consumption_estimate = armor_size }
+	add_to_variable = { WA_AI_max_fuel_consumption_estimate = navy_size }
+}
+
+
+WA_AI_num_surface_ships = {
+
+	set_variable = { WA_AI_num_surface_ships = num_ships_with_type@destroyer }
+	add_to_variable = { WA_AI_num_surface_ships = num_ships_with_type@light_cruiser }
+	add_to_variable = { WA_AI_num_surface_ships = num_ships_with_type@heavy_cruiser }
+	add_to_variable = { WA_AI_num_surface_ships = num_ships_with_type@battle_cruiser }
+	add_to_variable = { WA_AI_num_surface_ships = num_ships_with_type@battleship }
+	add_to_variable = { WA_AI_num_surface_ships = num_ships_with_type@frigate }
+}
+
+
+# submarines lost during 20 days
+WA_AI_track_submarine_losses = {
+
+	set_temp_variable = {WA_total_subs = num_ships_with_type@submarine}
+	add_to_temp_variable = {WA_total_subs = num_ships_with_type@cruiser_submarine}
+
+	subtract_from_variable = { WA_AI_previous_subs = WA_total_subs }
+
+	if = { limit = { check_variable = { WA_AI_previous_subs > 0 } }
+
+		divide_variable = { WA_AI_previous_subs = WA_total_subs }
+		if = { limit = { check_variable = { WA_AI_previous_subs > 0.05 } } # lost more than 5%
+			set_country_flag = { flag = WA_AI_halt_sub_missions value = 1 days = 14 }
+		}
+	}
+
+	set_variable = { WA_AI_previous_subs = WA_total_subs }
+}
+
+# track the max armor value seen from other countries and the max piercing value of this country
+# WA_AI_armor_intel_check = {
+
+# 	if = {
+# 		limit = {
+# 			OR = { # only check if it has a template that can upgrade its piercing
+# 				has_country_flag = WA_AI_anti_tank_template_upgrade
+# 				has_country_flag = WA_AI_marm_template_upgrade
+# 				has_country_flag = WA_AI_harm_template_upgrade
+# 			}
+# 		}
+
+# 		### armor intel from other countries
+
+# 		# enemies + neighbors
+
+# 		set_temp_variable = { armor_intel_value = WA_AI_max_armor_seen }
+
+# 		while_loop_effect = { limit = { check_variable = { armor_intel_value < 200 } }
+
+# 			if = {
+# 				limit = {
+# 					meta_trigger = {
+# 						text = {
+# 							NOT = {
+# 								any_neighbor_country = {
+# 									WA_AI_is_threat = yes
+# 									ROOT = { estimated_intel_max_armor = { tag = PREV value > [x] } }
+# 								}
+# 								any_enemy_country = { ROOT = { estimated_intel_max_armor = { tag = PREV value > [x] } } }
+# 							}
+# 						}
+# 						x = "[?armor_intel_value|.0]"
+# 					}
+# 				}
+
+# 				if = { limit = { NOT = { check_variable = { WA_AI_max_armor_seen = armor_intel_value } } }
+
+# 					if = { limit = { has_country_flag = WA_AI_logging } log = "[GetYear] [GetMonth] | AI | [Root.GetName] | ARMOR INTEL: new highest armor intel value = [?armor_intel_value]" }
+# 				}
+
+# 				set_variable = { WA_AI_max_armor_seen = armor_intel_value }
+# 				set_temp_variable = { break = 1 }
+# 			}
+
+# 			add_to_temp_variable = { armor_intel_value = 5 }
+# 		}
+
+# 		# enemies only
+
+# 		set_temp_variable = { armor_intel_value = WA_AI_max_armor_seen_enemies }
+
+# 		while_loop_effect = { limit = { check_variable = { armor_intel_value < 200 } }
+
+# 			if = {
+# 				limit = {
+# 					meta_trigger = {
+# 						text = {
+# 							NOT = {
+# 								any_enemy_country = { ROOT = { estimated_intel_max_armor = { tag = PREV value > [x] } } }
+# 							}
+# 						}
+# 						x = "[?armor_intel_value|.0]"
+# 					}
+# 				}
+
+# 				if = { limit = { NOT = { check_variable = { WA_AI_max_armor_seen_enemies = armor_intel_value } } }
+
+# 					if = { limit = { has_country_flag = WA_AI_logging } log = "[GetYear] [GetMonth] | AI | [Root.GetName] | ARMOR INTEL: new enemies highest armor intel value = [?armor_intel_value]" }
+# 				}
+
+# 				set_variable = { WA_AI_max_armor_seen_enemies = armor_intel_value }
+# 				set_temp_variable = { break = 1 }
+# 			}
+
+# 			add_to_temp_variable = { armor_intel_value = 5 }
+# 		}
+
+# 		### armor piercing of this country
+
+# 		set_temp_variable = { piercing_value = WA_AI_max_piercing }
+
+# 		while_loop_effect = { limit = { check_variable = { piercing_value < 200 } }
+
+# 			if = {
+# 				limit = {
+# 					meta_trigger = {
+# 						text = {
+# 							NOT = { ROOT = { estimated_intel_max_piercing = { tag = ROOT value > [x] } } }
+# 						}
+# 						x = "[?piercing_value|.0]"
+# 					}
+# 				}
+
+# 				set_variable = { WA_AI_max_piercing = piercing_value }
+# 				set_temp_variable = { break = 1 }
+# 			}
+
+# 			add_to_temp_variable = { piercing_value = 2 }
+# 		}
+# 	}
+# }
+
+### AI Training Modifier - recalculate weekly
+
+WA_AI_update_training_modifier = {
+
+	# Reset
+	set_variable = { WA_AI_minimum_training_level = 0 }
+	# Save hygiene: WA_AI_training_time_factor was a modifier slot that never had add logic
+	# (born unused in 248aa116c); clear the orphan from old saves.
+	clear_variable = WA_AI_training_time_factor
+
+	### DOCTRINE BONUS (one applies)
+
+	# large_front_operations: +0.29 (NOT SOV, NOT historical GER before Sep 1939)
+	if = {
+		limit = {
+			has_doctrine = large_front_operations
+			NOT = { original_tag = SOV }
+			NOT = {
+				AND = {
+					original_tag = GER
+					is_historical_focus_on = yes
+					date < 1939.9.1
+				}
+			}
+		}
+		add_to_variable = { WA_AI_minimum_training_level = 0.29 }
+	}
+
+	# decisive_strategy: +0.09 (USA only)
+	if = {
+		limit = {
+			has_doctrine = decisive_strategy
+			original_tag = USA
+		}
+		add_to_variable = { WA_AI_minimum_training_level = 0.09 }
+	}
+
+	# advanced_squad_tactics: -0.2 (SOV alt-history)
+	if = {
+		limit = {
+			has_doctrine = advanced_squad_tactics
+			original_tag = SOV
+		}
+		add_to_variable = { WA_AI_minimum_training_level = -0.2 }
+	}
+
+	### CONSCRIPTION BONUS (highest tier only, if/else_if chain)
+	# GER historical exemption wraps entire block
+
+	if = {
+		limit = {
+			NOT = {
+				AND = {
+					original_tag = GER
+					is_historical_focus_on = yes
+					date < 1939.9.1
+				}
+			}
+		}
+
+		if = {
+			limit = { has_idea = scraping_the_barrel }
+			add_to_variable = { WA_AI_minimum_training_level = 0.7 }
+		}
+		else_if = {
+			limit = { has_idea = all_adults_serve }
+			add_to_variable = { WA_AI_minimum_training_level = 0.55 }
+		}
+		else_if = {
+			limit = { has_idea = service_by_requirement }
+			add_to_variable = { WA_AI_minimum_training_level = 0.4 }
+		}
+		else_if = {
+			limit = { has_idea = extensive_conscription }
+			add_to_variable = { WA_AI_minimum_training_level = 0.25 }
+		}
+		else_if = {
+			limit = { has_idea = limited_conscription }
+			add_to_variable = { WA_AI_minimum_training_level = 0.1 }
+		}
+	}
+}

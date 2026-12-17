@@ -1,0 +1,1751 @@
+############################################################################################################
+#	World Ablaze AI mod - Priority Construction System - Core Module
+#	Project management system: queue, factory assignment, progress tracking, completion
+############################################################################################################
+
+######################################################
+# 	priority construction AI - Core System
+######################################################
+
+WA_AI_PC_set_global_variables = {
+
+	### BUILDING CONSTRUCTION COSTS and BUILDING TYPE IDS are script constants: constant:wa_ai_pc.cost.*
+	### and constant:wa_ai_pc.type_id.rail / .port. SOURCE OF TRUTH is common/buildings/00_buildings.txt -
+	### PC is a SHADOW construction system that pays that table, then spawns with instant_build, so every
+	### key is a registered mirror and `python tools/check_constants.py` reports a re-price. Per-level
+	### components live in WA_AI_PC_get_building_cost below. Known approximations: rail_way is flat
+	### (per_level 0) and charged once per province connection; conversions read the TARGET building's
+	### base_cost_conversion; naval_base is charged flat - exact at level 0, over-charging upgrades
+	### because the per-level taper needs the port level plumbed in (province building; railway_helpers
+	### models it via constant:wa_ai_railway.cost.naval_base_per_level).
+
+	every_country = {
+		### Dynamic queue system (replaces fixed 5-slot array)
+		# arr: WA_AI_PC_queue - dynamic queue of project IDs
+		# arr: WA_AI_PC_target_state - project state targets indexed by project_id
+		clear_array = WA_AI_PC_queue
+		clear_array = WA_AI_PC_target_state
+
+		# Initialize counters
+		set_variable = { WA_AI_PC_active_projects = 0 }
+		set_variable = { WA_AI_PC_assigned_factories_total = 0 }
+
+		add_dynamic_modifier = { modifier = WA_AI_PC_project_assigned_factories_modifier }
+	}
+}
+
+### Dynamic Queue System - Get new project ID
+# Finds an unused project ID or creates a new one
+# Output: new_project_ (temp variable)
+WA_AI_PC_get_new_project_ID = {
+	# Find first empty slot in target_state array (value = 0)
+	set_temp_variable = { new_project_ = -1 }
+	# Temp vars persist across calls within one execution chain: without this reset, the second and
+	# later calls (e.g. multi-segment railway queueing) inherit _found_id = 1 from the previous call,
+	# break after element 0, and append a new slot instead of reusing a free one.
+	set_temp_variable = { _found_id = 0 }
+
+	for_each_loop = { array = WA_AI_PC_target_state index = _idx value = _val break = _found_id
+		if = { limit = { check_variable = { _val = 0 } }
+			set_temp_variable = { new_project_ = _idx }
+			set_temp_variable = { _found_id = 1 }
+		}
+	}
+
+	# If no empty slot found, create new one at end
+	if = { limit = { check_variable = { new_project_ = -1 } }
+		set_temp_variable = { new_project_ = WA_AI_PC_target_state^num }
+		add_to_array = { WA_AI_PC_target_state = 0 }
+	}
+}
+
+### Dynamic Queue System - Get construction speed for a state
+# THIS = state, ROOT = the BUILDER country (weekly on_action and the progress recursion both keep it),
+# _project_building_type >>> construction_speed_ (per factory per day), pc_speed_mods_ (the country
+# modifier sum, 0.45 = +45 %), pc_speed_infra_ (the state infrastructure multiplier, 1 where not applied)
+WA_AI_PC_get_build_speed = {
+	set_temp_variable = { pc_speed_mods_ = 0 }
+	set_temp_variable = { pc_speed_infra_ = 1 }
+
+	# [pc-build-speed] the production_speed_* modifiers are COUNTRY-category (install
+	# modifiers_documentation.md), so they are read on the builder, never on the state - in state
+	# scope every one of them reads 0 and the ledger runs at the bare factory output whatever the
+	# country's construction bonuses or an economy-fatigue penalty say. Tell it is gone: a
+	# `PC SPEED` line with mods=0 for a country whose construction tooltip shows a non-zero total.
+	ROOT = {
+		# Add building type specific modifiers
+		if = { limit = { check_variable = { _project_building_type = 1 } }
+			add_to_temp_variable = { pc_speed_mods_ = modifier@production_speed_infrastructure_factor }
+		}
+		else_if = { limit = { check_variable = { _project_building_type = 2 } }
+			add_to_temp_variable = { pc_speed_mods_ = modifier@production_speed_air_base_factor }
+		}
+		else_if = { limit = { check_variable = { _project_building_type = 3 } }
+			add_to_temp_variable = { pc_speed_mods_ = modifier@production_speed_anti_air_building_factor }
+		}
+		else_if = { limit = { check_variable = { _project_building_type = 4 } }
+			add_to_temp_variable = { pc_speed_mods_ = modifier@production_speed_radar_station_factor }
+		}
+		else_if = { limit = { check_variable = { _project_building_type = 5 } }
+			add_to_temp_variable = { pc_speed_mods_ = modifier@production_speed_arms_factory_factor }
+		}
+		else_if = { limit = { check_variable = { _project_building_type = 6 } }
+			add_to_temp_variable = { pc_speed_mods_ = modifier@production_speed_industrial_complex_factor }
+		}
+		else_if = { limit = { check_variable = { _project_building_type = 7 } }
+			add_to_temp_variable = { pc_speed_mods_ = modifier@production_speed_dockyard_factor }
+		}
+		else_if = { limit = { check_variable = { _project_building_type = 8 } }
+			add_to_temp_variable = { pc_speed_mods_ = modifier@production_speed_synthetic_refinery_factor }
+		}
+		else_if = { limit = { check_variable = { _project_building_type = 11 } }
+			add_to_temp_variable = { pc_speed_mods_ = modifier@production_speed_hydro_steel_refinery_factor }
+		}
+		else_if = { limit = { check_variable = { _project_building_type = 12 } }
+			add_to_temp_variable = { pc_speed_mods_ = modifier@production_speed_hydro_aluminium_refinery_factor }
+		}
+		else_if = { limit = { check_variable = { _project_building_type = 15 } }
+			add_to_temp_variable = { pc_speed_mods_ = modifier@production_speed_steel_refinery_factor }
+		}
+		else_if = { limit = { check_variable = { _project_building_type = 16 } }
+			add_to_temp_variable = { pc_speed_mods_ = modifier@production_speed_aluminium_refinery_factor }
+		}
+		else_if = { limit = { check_variable = { _project_building_type = 13 } }
+			add_to_temp_variable = { pc_speed_mods_ = modifier@production_speed_rail_way_factor }
+		}
+		else_if = { limit = { check_variable = { _project_building_type = 14 } }
+			add_to_temp_variable = { pc_speed_mods_ = modifier@production_speed_naval_base_factor }
+		}
+		else_if = { limit = { check_variable = { _project_building_type = 17 } }
+			add_to_temp_variable = { pc_speed_mods_ = modifier@production_speed_supply_node_factor }
+		}
+
+		# Add general construction speed modifier
+		add_to_temp_variable = { pc_speed_mods_ = modifier@production_speed_buildings_factor }
+	}
+	# The one STATE-category member of the family (install modifiers_documentation.md), read where it
+	# lives: THIS = the target state. The mod writes it from dynamic modifiers and state ideas.
+	add_to_temp_variable = { pc_speed_mods_ = modifier@state_production_speed_buildings_factor }
+
+	# [pc-build-speed] state infrastructure multiplier (1 + infra_per_level x level) on every building
+	# type whose definition carries `infrastructure_construction_effect = yes` in
+	# common/buildings/00_buildings.txt - every PC type except infrastructure itself (type 1), which is
+	# the only unflagged one. Assumes: that flag is the engine's switch for the tooltip line "State
+	# infrastructure: x1.N" (read on a railway project, one flagged type). Gone when: a flagged type's
+	# tooltip shows no such line - then the type set here must follow the tooltips, not the file.
+	if = { limit = { NOT = { check_variable = { _project_building_type = 1 } } }
+		set_temp_variable = { pc_speed_infra_ = infrastructure_level }
+		multiply_temp_variable = { pc_speed_infra_ = constant:wa_ai_pc.speed.infra_per_level }
+		add_to_temp_variable = { pc_speed_infra_ = 1 }
+	}
+
+	# speed = output per factory x (1 + country modifiers) x infrastructure multiplier
+	set_temp_variable = { construction_speed_ = 1 }
+	add_to_temp_variable = { construction_speed_ = pc_speed_mods_ }
+	multiply_temp_variable = { construction_speed_ = pc_speed_infra_ }
+	# Base output per factory per day - the mod's POWERED_FACTORY_SPEED, registered (tools/constants_registry.json)
+	multiply_temp_variable = { construction_speed_ = constant:wa_ai_pc.speed.factory_output }
+}
+
+### Dynamic Queue System - Get building cost
+# THIS = state, _project_building_type, _project_province_id, _project_connect_id >>> building_cost_
+WA_AI_PC_get_building_cost = {
+	set_temp_variable = { building_cost_ = 0 }
+
+	if = { limit = { check_variable = { _project_building_type = 1 } }
+		set_temp_variable = { building_cost_ = constant:wa_ai_pc.cost.infrastructure }
+		# Level price effect
+		set_temp_variable = { _level_cost = infrastructure_level }
+		multiply_temp_variable = { _level_cost = 100 }
+		add_to_temp_variable = { building_cost_ = _level_cost }
+	}
+	else_if = { limit = { check_variable = { _project_building_type = 2 } }
+		set_temp_variable = { building_cost_ = constant:wa_ai_pc.cost.air_base }
+		set_temp_variable = { _level_cost = building_level@air_base }
+		# mirrors air_base.per_level_extra_cost in 00_buildings.txt
+		multiply_temp_variable = { _level_cost = constant:wa_ai_pc.cost.air_base_per_level }
+		add_to_temp_variable = { building_cost_ = _level_cost }
+	}
+	else_if = { limit = { check_variable = { _project_building_type = 3 } }
+		set_temp_variable = { building_cost_ = constant:wa_ai_pc.cost.anti_air }
+	}
+	else_if = { limit = { check_variable = { _project_building_type = 4 } }
+		set_temp_variable = { building_cost_ = constant:wa_ai_pc.cost.radar }
+		set_temp_variable = { _level_cost = building_level@radar_station }
+		# mirrors radar_station.per_level_extra_cost in 00_buildings.txt
+		multiply_temp_variable = { _level_cost = 2500 }
+		add_to_temp_variable = { building_cost_ = _level_cost }
+	}
+	else_if = { limit = { check_variable = { _project_building_type = 5 } }
+		set_temp_variable = { building_cost_ = constant:wa_ai_pc.cost.military_factory }
+	}
+	else_if = { limit = { check_variable = { _project_building_type = 6 } }
+		set_temp_variable = { building_cost_ = constant:wa_ai_pc.cost.civilian_factory }
+	}
+	else_if = { limit = { check_variable = { _project_building_type = 7 } }
+		set_temp_variable = { building_cost_ = constant:wa_ai_pc.cost.dockyard }
+	}
+	else_if = { limit = { check_variable = { _project_building_type = 8 } }
+		set_temp_variable = { building_cost_ = constant:wa_ai_pc.cost.synthetic_refinery }
+	}
+	else_if = { limit = { check_variable = { _project_building_type = 9 } }
+		set_temp_variable = { building_cost_ = constant:wa_ai_pc.cost.conversion_mil_to_civ }
+		set_temp_variable = { _conv_factor = modifier@conversion_cost_mil_to_civ_factor }
+		add_to_temp_variable = { _conv_factor = 1.0 }
+		multiply_temp_variable = { building_cost_ = _conv_factor }
+	}
+	else_if = { limit = { check_variable = { _project_building_type = 10 } }
+		set_temp_variable = { building_cost_ = constant:wa_ai_pc.cost.conversion_civ_to_mil }
+		set_temp_variable = { _conv_factor = modifier@conversion_cost_civ_to_mil_factor }
+		add_to_temp_variable = { _conv_factor = 1.0 }
+		multiply_temp_variable = { building_cost_ = _conv_factor }
+	}
+	else_if = { limit = { check_variable = { _project_building_type = 11 } }
+		set_temp_variable = { building_cost_ = constant:wa_ai_pc.cost.hydro_steel_mill }
+	}
+	else_if = { limit = { check_variable = { _project_building_type = 12 } }
+		set_temp_variable = { building_cost_ = constant:wa_ai_pc.cost.hydro_aluminium_smelter }
+	}
+	else_if = { limit = { check_variable = { _project_building_type = 15 } }
+		set_temp_variable = { building_cost_ = constant:wa_ai_pc.cost.steel_mill }
+	}
+	else_if = { limit = { check_variable = { _project_building_type = 16 } }
+		set_temp_variable = { building_cost_ = constant:wa_ai_pc.cost.aluminium_smelter }
+	}
+	else_if = { limit = { check_variable = { _project_building_type = 13 } }
+		# [pc-queue] one type-13 project spawns exactly one `build_railway level = 1 path = { from to }`
+		# (WA_AI_PC_add_finished_building_by_id), i.e. one level on one province connection, so the
+		# charge is one unit of rail_way.base_cost. NO level term: THIS MOD sets rail_way
+		# per_level_extra_cost = 0 (vanilla's 170/130 escalation does not apply here). If it is ever
+		# made non-zero, add a level term of the form `base + per_level * existing`, like the
+		# air-base and radar branches above - NOT `(1 + existing)`, which over-counts by one level.
+		# Same constant WA_AI_PC_estimate_railway_cost uses to SCORE routes, so selection and
+		# payment agree.
+		set_temp_variable = { building_cost_ = constant:wa_ai_pc.cost.railway }
+	}
+	else_if = { limit = { check_variable = { _project_building_type = 14 } }
+		set_temp_variable = { building_cost_ = constant:wa_ai_pc.cost.naval_base }
+	}
+	else_if = { limit = { check_variable = { _project_building_type = 17 } }
+		# [na-corridor] supply hub (supply_node), province building. Flat base_cost 10000 (00_buildings.txt);
+		# one project = one hub at _project_province_id, level 1, no upgrades exist for this type.
+		set_temp_variable = { building_cost_ = constant:wa_ai_pc.cost.supply_node }
+	}
+}
+
+### Allocation base constants: constant:wa_ai_pc.alloc.* in common/script_constants/wa_ai_pc.txt
+### (fraction / stable_base_fraction / hard_cap_fraction / stall_cancel_weeks / min_economy_civs /
+### max_civs_per_project ...). Script constants, visible from every file, so this file and the
+### triggers file read the SAME declaration - no per-file `@` copies to keep in sync. The band table
+### (prio.*), strategy tags (type_id.*) and budgets (qmax.*) live there too.
+### tools/constants_registry.json tracks the cross-format mirrors (savegame.py, 00_buildings,
+### 05_defines) - `python tools/check_constants.py`.
+
+### [uk-air-basing] air-basing throughput comes from three levers, all paid for out of the same pool:
+###   P1  a SECOND [pc-queue] lane slot while the UK air deficit exceeds constant:wa_ai_pc.alloc.air_lane_2nd_slot_pct
+###       (WA_AI_PC_air_deficit_pct, published by WA_AI_build_uk_air_hosting_capacity).
+###   (a) projects whose target state is ENEMY-controlled do not count against the per-type /
+###       per-strategy queue budget in WA_AI_PC_start_project. They stay queued and frozen for
+###       recapture, but stop holding a slot that would otherwise block new sites.
+###   (b) the UK hosting builder's concurrent-project budget widens while the deficit is deep
+###       (constant:wa_ai_pc.qmax.uk_air_deep in ..._strategies.txt) - throughput is concurrent
+###       projects x ~1 level/month, not civs.
+### REJECTED: letting the air-lane slots draw HEADROOM beyond the constant:wa_ai_pc.alloc.fraction cut
+### up to the hard cap. It inverts - it only draws on a host already at its cut (pure displacement of
+### the vanilla queue) and never on the rich ally, which lacks fundable projects, not civs.
+### Probes: WA_TLM_r54_air_lane2_grants / _first_t / _last_t (weeks the 2nd slot funded).
+
+### [pc-queue] priority bands + anti-starvation overtake lane. Without the bands, top-priority
+### railway segments replenished every cycle absorb the whole pool 20-at-a-time while low-band air
+### bases sit at 0 factories until the stall sweep cancels them and the strategies re-queue them -
+### a livelock, never a completion.
+###
+### PRIORITY BAND TABLE (every _project_priority in the PC system belongs to one band):
+###   1000  rail-war        constant:wa_ai_pc.prio.rail_war (railway_core/helpers; x1.1 high-route = 1100 cap)
+###    500  rail-prewar     constant:wa_ai_pc.prio.rail_prewar (railway_core/helpers/strategies)
+###    350  air-front       [na-corridor] theatre air bases (WA_AI_build_theatre_air_bases) in a deficit
+###                         theatre where the builder's OWN divisions stand - a beachhead. Above
+###                         air-basing so it leads the [pc-queue] lane and the sorted fill ahead of
+###                         uk_air (sharing one band, a beachhead base starves behind the UK
+###                         upgrades and ages out), below rail-prewar so the rail order is
+###                         untouched. Same WA_AI_PC_air_force_needs_basing_priority gate as 300.
+###    300  air-basing      [equipment-selection] air bases queued by WA_AI_build_uk_air_hosting_capacity or
+###                         WA_AI_build_theatre_air_bases *while* the builder (or a faction
+###                         partner it hosts) fields an air force past
+###                         WA_AI_PC_air_force_needs_basing_priority. Deliberately ABOVE the
+###                         strategic band and BELOW rail-prewar: an air force that cannot be
+###                         based is inert in a way a rubber shortage is not, but the rail
+###                         livelock this table was written to fix must stay fixed. Reverts to
+###                         100 on its own once the air force shrinks back under the gate.
+###    250  strategic       the three shortage-driven refinery families (WA_AI_CONSTRUCTION_queue_functions.txt)
+###    100  default         everything else (radar, air bases at rest, supply lines, MIC/CIC, ...)
+### Starvation is fixed by the overtake lane below, NOT by aging priorities upward - a blanket aging
+### boost was rejected: it funds geographically obsolete projects and buries new ones under aged debt.
+
+### Dynamic Queue System - Assign factories to projects
+# THIS = country
+# Allocates available factories to projects from the top of the queue
+# Persistent outputs (resynced on every pass): WA_AI_PC_assigned_factories_total,
+# WA_AI_PC_active_projects, WA_AI_PC_active_nonrail_projects, and
+# WA_AI_PC_air_factories_assigned ([uk-air-basing] civs actually assigned to air-base
+# [building_type 2] slots this pass; read CROSS-COUNTRY by the allied air-base
+# builder gates in WA_AI_CONSTRUCTION_PRIORITY_strategies.txt).
+WA_AI_PC_assign_factories = {
+	# [pc-queue] resumed-save migration - idempotent clamp of priorities written under the old
+	# 9999/5000 scale, which would permanently outrank every new 1000-band rail. Anything above
+	# constant:wa_ai_pc.prio.legacy_max (the highest value this build can write) is by definition
+	# legacy and is clamped to the rail-war band. One O(queue) loop, no-op after the first pass.
+	for_each_loop = { array = WA_AI_PC_queue value = _migr_proj_id
+		if = { limit = { check_variable = { WA_AI_PC_priority^_migr_proj_id > constant:wa_ai_pc.prio.legacy_max } }
+			set_variable = { WA_AI_PC_priority^_migr_proj_id = constant:wa_ai_pc.prio.rail_war }
+		}
+	}
+
+	# Calculate available factories BEFORE resetting (add back currently assigned to get true available)
+	set_temp_variable = { available_factories_ = num_of_civilian_factories_available_for_projects }
+	add_to_temp_variable = { available_factories_ = WA_AI_PC_assigned_factories_total }
+
+	# Breaks a self-referential decay loop: once the vanilla construction queue absorbs all civs,
+	# num_of_civilian_factories_available_for_projects reads 0, the recurrence becomes
+	# T(n+1) = fraction * T(n), and the pool decays geometrically to the clamp floor of 1, stranding
+	# the whole queue. Floor the base at a fraction of TOTAL civilian factories - a number this
+	# system's own output cannot influence. Gated so a genuinely collapsing economy degrades to the
+	# unfloored behaviour instead of reserving factories it cannot spare.
+	if = {
+		limit = {
+			check_variable = { WA_AI_PC_queue^num > 0 }
+			NOT = { num_of_civilian_factories < constant:wa_ai_pc.alloc.min_economy_civs }
+			WA_AI_PC_economy_alive = yes
+		}
+		set_temp_variable = { _pc_stable_base = num_of_civilian_factories }
+		multiply_temp_variable = { _pc_stable_base = constant:wa_ai_pc.alloc.stable_base_fraction }
+		if = { limit = { check_variable = { available_factories_ < _pc_stable_base } }
+			set_temp_variable = { available_factories_ = _pc_stable_base }
+		}
+	}
+
+	if = { limit = { has_country_flag = WA_AI_construction_logging }
+		log = "[GetYear] [GetMonth] | AI | [Root.GetName] | PC_ASSIGN: queue=[?WA_AI_PC_queue^num] raw_avail=[?available_factories_]"
+	}
+	set_temp_variable = { _pc_speed_logged_ = 0 }
+
+	# Check for override factor (e.g., during high-priority railway construction)
+	if = { limit = { has_country_flag = WA_AI_PC_override_max_factories_factor }
+		multiply_temp_variable = { available_factories_ = WA_AI_PC_override_max_factories_factor }
+	}
+	else = {
+		multiply_temp_variable = { available_factories_ = constant:wa_ai_pc.alloc.fraction }
+	}
+
+	# Hard ceiling: the floor above must never drive civilian_factory_use past half the civ pool
+	# (civilian_factory_use competes with consumer goods and trade).
+	set_temp_variable = { _pc_alloc_cap = num_of_civilian_factories }
+	multiply_temp_variable = { _pc_alloc_cap = constant:wa_ai_pc.alloc.hard_cap_fraction }
+	if = { limit = { check_variable = { available_factories_ > _pc_alloc_cap } }
+		set_temp_variable = { available_factories_ = _pc_alloc_cap }
+	}
+
+
+	if = { limit = { has_country_flag = WA_AI_construction_logging }
+		log = "[GetYear] [GetMonth] | AI | [Root.GetName] | PC_ASSIGN: after_alloc_fraction=[?available_factories_]"
+	}
+	# [rail-spine-tree] the pool this pass allocates from, published for the railway family cap
+	# (railway_core sizes its cap to what the builder can fund, read on the same weekly pulse -
+	# the on_weekly order assign -> progress -> railway is what makes it current). Ledger state,
+	# never read by gameplay outside PC.
+	set_variable = { WA_AI_PC_alloc_pool = available_factories_ }
+
+	# Reset all project factory assignments (use temp for new total)
+	for_each_loop = { array = WA_AI_PC_queue value = _project_id
+		set_variable = { WA_AI_PC_assigned_factories^_project_id = 0 }
+	}
+	set_temp_variable = { _new_total = 0 }
+	# [uk-air-basing] persistent per-country output - civilian factories assigned to air-base
+	# (building_type 2) projects this pass. Read CROSS-COUNTRY ("is the host actually funding air
+	# bases?") by the two air-base builders in ..._strategies.txt, so it must be a real variable,
+	# not a temp. An unset read is 0 = "not funding", which fails open toward the ally stepping in.
+	# Rewritten on every pass for every AI country reaching this effect.
+	set_variable = { WA_AI_PC_air_factories_assigned = 0 }
+
+	# Sort queue by priority (descending - highest priority first)
+	# Step 1: Build temp arrays for sorting
+	clear_temp_array = _sort_ids_
+	clear_temp_array = _sort_prios_
+	for_each_loop = { array = WA_AI_PC_queue value = _project_id
+		add_to_temp_array = { _sort_ids_ = _project_id }
+		add_to_temp_array = { _sort_prios_ = WA_AI_PC_priority^_project_id }
+	}
+
+	# Step 2: Bubble sort descending (higher priority first)
+	set_temp_variable = { _sort_n = _sort_ids_^num }
+	set_temp_variable = { _sort_i = 0 }
+	while_loop_effect = { limit = { check_variable = { _sort_i < _sort_n } }
+		set_temp_variable = { _sort_j = _sort_i }
+		add_to_temp_variable = { _sort_j = 1 }
+		while_loop_effect = { limit = { check_variable = { _sort_j < _sort_n } }
+			# Descending: swap if j > i (higher values should come first)
+			if = { limit = { check_variable = { _sort_prios_^_sort_j > _sort_prios_^_sort_i } }
+				# Swap priorities
+				set_temp_variable = { _tmp_prio = _sort_prios_^_sort_i }
+				set_temp_variable = { _sort_prios_^_sort_i = _sort_prios_^_sort_j }
+				set_temp_variable = { _sort_prios_^_sort_j = _tmp_prio }
+				# Swap IDs
+				set_temp_variable = { _tmp_id = _sort_ids_^_sort_i }
+				set_temp_variable = { _sort_ids_^_sort_i = _sort_ids_^_sort_j }
+				set_temp_variable = { _sort_ids_^_sort_j = _tmp_id }
+			}
+			add_to_temp_variable = { _sort_j = 1 }
+		}
+		add_to_temp_variable = { _sort_i = 1 }
+	}
+
+	# Step 3: Rebuild queue in sorted order
+	clear_array = WA_AI_PC_queue
+	for_each_loop = { array = _sort_ids_ value = _sorted_id
+		add_to_array = { WA_AI_PC_queue = _sorted_id }
+	}
+
+	if = { limit = { has_country_flag = WA_AI_construction_logging }
+		log = "[GetYear] [GetMonth] | AI | [Root.GetName] | PC_ASSIGN: queue sorted by priority"
+		# Log first 3 projects after sort to verify order
+		if = { limit = { check_variable = { WA_AI_PC_queue^num > 0 } }
+			set_temp_variable = { _dbg_p0 = WA_AI_PC_queue^0 }
+			set_temp_variable = { _dbg_prio0 = WA_AI_PC_priority^_dbg_p0 }
+			log = "[GetYear] [GetMonth] | AI | [Root.GetName] | PC_ASSIGN: [0] proj=[?_dbg_p0] prio=[?_dbg_prio0]"
+		}
+		if = { limit = { check_variable = { WA_AI_PC_queue^num > 1 } }
+			set_temp_variable = { _dbg_p1 = WA_AI_PC_queue^1 }
+			set_temp_variable = { _dbg_prio1 = WA_AI_PC_priority^_dbg_p1 }
+			log = "[GetYear] [GetMonth] | AI | [Root.GetName] | PC_ASSIGN: [1] proj=[?_dbg_p1] prio=[?_dbg_prio1]"
+		}
+		if = { limit = { check_variable = { WA_AI_PC_queue^num > 2 } }
+			set_temp_variable = { _dbg_p2 = WA_AI_PC_queue^2 }
+			set_temp_variable = { _dbg_prio2 = WA_AI_PC_priority^_dbg_p2 }
+			log = "[GetYear] [GetMonth] | AI | [Root.GetName] | PC_ASSIGN: [2] proj=[?_dbg_p2] prio=[?_dbg_prio2]"
+		}
+	}
+
+	# [pc-queue] anti-starvation OVERTAKE LANE - runs BEFORE the winner-takes-most fill.
+	# The single most-starved project (highest WA_AI_PC_stall_weeks, at least
+	# constant:wa_ai_pc.alloc.aging_lane_weeks of them) is revalidated (WA_AI_PC_project_still_relevant,
+	# WA_AI_CONSTRUCTION_triggers.txt); if still relevant it is served min(20, pool) factories ahead
+	# of the sorted fill. If revalidation FAILS the project is cancelled on the spot (same machinery
+	# as the stall sweep, so queue bookkeeping stays coherent) and the next-most-starved candidate
+	# is tried, at most constant:wa_ai_pc.alloc.aging_lane_max_candidates per pass.
+	#
+	# Invariants:
+	#   - at most ONE project is overtaking at any time, and it diverts at most 20 factories;
+	#   - a served project gets assigned_factories > 0, so the weekly stall maintenance in
+	#     WA_AI_PC_update_project_progress resets its stall_weeks to 0 and it LEAVES the lane
+	#     (the next-most-starved project becomes eligible on a later week);
+	#   - empty pool => the selection block is skipped => empty lane => the stall sweep keeps its
+	#     backstop role unchanged;
+	#   - candidates must pass the same target-valid / progress / friendly-controller tests as the
+	#     fill: a project frozen on hostile-controlled ground is NOT lane material - it is left to
+	#     recapture-or-sweep, not cancelled early.
+	#
+	# Re-entry policy: candidate SELECTION (and its revalidation cost) runs only on the first
+	# assign_factories call of the weekly effect chain, latched by the chain-persistent temp
+	# _pc_lane_selected_ (temp variables persist across nested scripted-effect calls within one
+	# execution chain; see WA_AI_PC_get_new_project_ID). The GRANT is re-applied on every re-entry
+	# (cleanup / mid-week completion / stall sweep all re-call assign_factories, which resets all
+	# assignments), otherwise the first re-entry strips the laned project back to 0 and voids the week.
+	if = { limit = { NOT = { check_variable = { _pc_lane_selected_ = 1 } } }
+		set_temp_variable = { _pc_lane_selected_ = 1 }
+		set_temp_variable = { _pc_lane_proj_ = -1 }
+		if = {
+			limit = {
+				check_variable = { available_factories_ > 0 }
+				check_variable = { WA_AI_PC_queue^num > 0 }
+			}
+			set_temp_variable = { _lane_tries_ = 0 }
+			set_temp_variable = { _lane_done_ = 0 }
+			while_loop_effect = {
+				limit = {
+					check_variable = { _lane_done_ = 0 }
+					check_variable = { _lane_tries_ < constant:wa_ai_pc.alloc.aging_lane_max_candidates }
+				}
+				add_to_temp_variable = { _lane_tries_ = 1 }
+
+				# most-starved eligible candidate (ties: first found). Cancelled candidates
+				# left the queue, so each rescan naturally moves to the next one.
+				set_temp_variable = { _lane_best_ = -1 }
+				set_temp_variable = { _lane_best_weeks_ = 0 }
+				for_each_loop = { array = WA_AI_PC_queue value = _lane_scan_
+					if = {
+						limit = {
+							check_variable = { WA_AI_PC_stall_weeks^_lane_scan_ > _lane_best_weeks_ }
+							NOT = { check_variable = { WA_AI_PC_stall_weeks^_lane_scan_ < constant:wa_ai_pc.alloc.aging_lane_weeks } }
+							NOT = { check_variable = { WA_AI_PC_target_state^_lane_scan_ = 0 } }
+							check_variable = { WA_AI_PC_progress^_lane_scan_ > 0 }
+							# same controller test as the fill below - hostile-frozen projects
+							# wait for recapture or the sweep, never the lane
+							var:WA_AI_PC_target_state^_lane_scan_ = {
+								CONTROLLER = {
+									OR = {
+										tag = ROOT
+										is_in_faction_with = ROOT
+										is_subject_of = ROOT
+										ROOT = { is_subject_of = PREV }
+									}
+								}
+							}
+						}
+						set_temp_variable = { _lane_best_ = _lane_scan_ }
+						set_temp_variable = { _lane_best_weeks_ = WA_AI_PC_stall_weeks^_lane_scan_ }
+					}
+				}
+
+				if = { limit = { check_variable = { _lane_best_ < 0 } }
+					set_temp_variable = { _lane_done_ = 1 }
+				}
+				else = {
+					set_temp_variable = { _reval_project_id = _lane_best_ }
+					if = { limit = { WA_AI_PC_project_still_relevant = yes }
+						set_temp_variable = { _pc_lane_proj_ = _lane_best_ }
+						set_temp_variable = { _lane_done_ = 1 }
+						if = { limit = { has_country_flag = WA_AI_construction_logging }
+							log = "[GetYear] [GetMonth] | AI | [Root.GetName] | PC LANE: proj=[?_lane_best_] starved [?_lane_best_weeks_] weeks - revalidated, overtaking"
+						}
+					}
+					else = {
+						# revalidation failed: cancel NOW instead of letting the week-25 sweep
+						# find it - the project is geographically/strategically obsolete
+						if = { limit = { has_country_flag = WA_AI_construction_logging }
+							log = "[GetYear] [GetMonth] | AI | [Root.GetName] | PC LANE: proj=[?_lane_best_] starved [?_lane_best_weeks_] weeks - revalidation FAILED, cancelling"
+						}
+						clear_temp_array = _cancel_projects_IDS
+						add_to_temp_array = { _cancel_projects_IDS = _lane_best_ }
+						WA_AI_PC_cancel_projects = yes
+						# tlm: pc_aging_reval_cancels - counter, per revalidation-cancel (the
+						# cancel above is the verified effect) - consumer: R26
+						add_to_variable = { WA_TLM_pc_aging_reval_cancels = 1 }
+					}
+				}
+			}
+		}
+	}
+
+	# [pc-queue] lane GRANT - every pass, so re-entries do not strip the laned project.
+	# Re-checks the project is still live (it may have completed mid-week, which is
+	# exactly what triggers a re-entry). Control cannot flip inside one effect chain,
+	# so the selection-time controller test is not repeated here.
+	if = {
+		limit = {
+			NOT = { check_variable = { _pc_lane_proj_ < 0 } }
+			check_variable = { available_factories_ > 0 }
+			is_in_array = { WA_AI_PC_queue = _pc_lane_proj_ }
+			NOT = { check_variable = { WA_AI_PC_target_state^_pc_lane_proj_ = 0 } }
+			check_variable = { WA_AI_PC_progress^_pc_lane_proj_ > 0 }
+		}
+		set_temp_variable = { assign_amount = available_factories_ }
+		clamp_temp_variable = { var = assign_amount min = 1 max = constant:wa_ai_pc.alloc.max_civs_per_project }
+		round_temp_variable = assign_amount
+		set_variable = { WA_AI_PC_assigned_factories^_pc_lane_proj_ = assign_amount }
+		add_to_temp_variable = { _new_total = assign_amount }
+		subtract_from_temp_variable = { available_factories_ = assign_amount }
+		# [uk-air-basing] accumulator: the laned project counts toward the air share like any other
+		if = { limit = { check_variable = { WA_AI_PC_building_type^_pc_lane_proj_ = 2 } }
+			add_to_variable = { WA_AI_PC_air_factories_assigned = assign_amount }
+		}
+		# tlm: pc_aging_grants - counter, ONLY when the lane actually assigned >= 1 factory
+		# (the set_variable above is the verified effect); latched so the same weekly grant
+		# is not recounted on re-entry re-grants - consumer: R26
+		if = { limit = { NOT = { check_variable = { _pc_lane_counted_ = 1 } } }
+			set_temp_variable = { _pc_lane_counted_ = 1 }
+			add_to_variable = { WA_TLM_pc_aging_grants = 1 }
+		}
+		if = { limit = { has_country_flag = WA_AI_construction_logging }
+			log = "[GetYear] [GetMonth] | AI | [Root.GetName] | PC LANE: proj=[?_pc_lane_proj_] granted [?assign_amount] factories ahead of the fill"
+		}
+	}
+
+	# [pc-queue] AIR-BASING RESERVATION LANE - one slot for the air-basing band, ahead of the rail
+	# fill, only while WA_AI_PC_air_basing_reserve is set (30-day flag, refreshed by
+	# WA_AI_build_uk_air_hosting_capacity's deficit branch and by nothing else).
+	# The starvation it exists for: the sorted fill spends the whole pool on band-1000 rails, and
+	# the overtake lane above serves ONE project a week across the entire queue, so a band-300 air
+	# project waits 12+ weeks for its turn while its unfunded projects also occupy the strategy's
+	# concurrent-project budget - funding starvation and ordering throughput are one defect.
+	# Why not raise the air band above rail instead: the band table deliberately keeps rail-war on
+	# top (the livelock it fixed must stay fixed). A reservation of at most ONE 20-civ slot leaves
+	# the band order intact for everything else, reuses the overtake lane's machinery (chain-latched
+	# selection, per-pass re-grant), and self-releases within 30 days of the deficit closing.
+	# Selection: first type-2 project above the strategic band (priority > 250) in the already-sorted
+	# queue = the highest-priority air-basing project. Same liveness and controller tests as the
+	# fill; skips the overtake lane's pick (already served).
+	if = { limit = { NOT = { check_variable = { _pc_air_lane_selected_ = 1 } } }
+		set_temp_variable = { _pc_air_lane_selected_ = 1 }
+		set_temp_variable = { _pc_air_lane_proj_ = -1 }
+		# [uk-air-basing] / P1: second slot, only while the published UK air deficit is deep
+		set_temp_variable = { _pc_air_lane2_proj_ = -1 }
+		set_temp_variable = { _pc_air_lane2_open_ = 0 }
+		if = { limit = { check_variable = { WA_AI_PC_air_deficit_pct > constant:wa_ai_pc.alloc.air_lane_2nd_slot_pct } }
+			set_temp_variable = { _pc_air_lane2_open_ = 1 }
+		}
+		if = {
+			limit = {
+				has_country_flag = WA_AI_PC_air_basing_reserve
+				check_variable = { available_factories_ > 0 }
+			}
+			for_each_loop = { array = WA_AI_PC_queue value = _air_lane_scan_
+				if = {
+					limit = {
+						OR = {
+							check_variable = { _pc_air_lane_proj_ < 0 }
+							AND = {
+								check_variable = { _pc_air_lane2_open_ = 1 }
+								check_variable = { _pc_air_lane2_proj_ < 0 }
+							}
+						}
+						NOT = { check_variable = { _air_lane_scan_ = _pc_lane_proj_ } }
+						NOT = { check_variable = { _air_lane_scan_ = _pc_air_lane_proj_ } }
+						check_variable = { WA_AI_PC_building_type^_air_lane_scan_ = 2 }
+						check_variable = { WA_AI_PC_priority^_air_lane_scan_ > 250 }
+						NOT = { check_variable = { WA_AI_PC_target_state^_air_lane_scan_ = 0 } }
+						check_variable = { WA_AI_PC_progress^_air_lane_scan_ > 0 }
+						var:WA_AI_PC_target_state^_air_lane_scan_ = {
+							CONTROLLER = {
+								OR = {
+									tag = ROOT
+									is_in_faction_with = ROOT
+									is_subject_of = ROOT
+									ROOT = { is_subject_of = PREV }
+								}
+							}
+						}
+					}
+					if = { limit = { check_variable = { _pc_air_lane_proj_ < 0 } }
+						set_temp_variable = { _pc_air_lane_proj_ = _air_lane_scan_ }
+					}
+					else = {
+						set_temp_variable = { _pc_air_lane2_proj_ = _air_lane_scan_ }
+					}
+				}
+			}
+		}
+	}
+
+	# [pc-queue] reservation GRANT - every pass, same re-entry contract as the overtake grant above
+	# (a re-entry resets all assignments; without the re-grant the reserved project is silently
+	# stripped back to 0 and the week voided).
+	if = {
+		limit = {
+			NOT = { check_variable = { _pc_air_lane_proj_ < 0 } }
+			check_variable = { available_factories_ > 0 }
+			is_in_array = { WA_AI_PC_queue = _pc_air_lane_proj_ }
+			NOT = { check_variable = { WA_AI_PC_target_state^_pc_air_lane_proj_ = 0 } }
+			check_variable = { WA_AI_PC_progress^_pc_air_lane_proj_ > 0 }
+		}
+		set_temp_variable = { assign_amount = available_factories_ }
+		clamp_temp_variable = { var = assign_amount min = 1 max = constant:wa_ai_pc.alloc.max_civs_per_project }
+		round_temp_variable = assign_amount
+		set_variable = { WA_AI_PC_assigned_factories^_pc_air_lane_proj_ = assign_amount }
+		add_to_temp_variable = { _new_total = assign_amount }
+		subtract_from_temp_variable = { available_factories_ = assign_amount }
+		# [uk-air-basing] accumulator: type 2 by construction of the selection above
+		add_to_variable = { WA_AI_PC_air_factories_assigned = assign_amount }
+		# tlm: r8_air_lane_grants / _first_t / _last_t - counter + stamp, ONLY when the
+		# reservation actually assigned >= 1 factory (the set_variable above is the verified
+		# effect); latched so re-entry re-grants of the same weekly grant are not recounted,
+		# same shape as pc_aging_grants - consumer: checklist R8 (lane leg). Retire with it.
+		if = { limit = { NOT = { check_variable = { _pc_air_lane_counted_ = 1 } } }
+			set_temp_variable = { _pc_air_lane_counted_ = 1 }
+			add_to_variable = { WA_TLM_r8_air_lane_grants = 1 }
+			# _first_t is stamped once (0 = never granted; the clock is >= 1 from 1936.2, so the
+			# init value cannot collide with a real reading) - R8 asks WHEN the lane started
+			# funding against the deficit window, not just how often.
+			if = { limit = { check_variable = { WA_TLM_r8_air_lane_first_t = 0 } }
+				set_variable = { WA_TLM_r8_air_lane_first_t = global.WA_TLM_clock }
+			}
+			set_variable = { WA_TLM_r8_air_lane_last_t = global.WA_TLM_clock }
+		}
+		if = { limit = { has_country_flag = WA_AI_construction_logging }
+			log = "[GetYear] [GetMonth] | AI | [Root.GetName] | PC AIR LANE: proj=[?_pc_air_lane_proj_] granted [?assign_amount] factories ahead of the fill"
+		}
+	}
+
+	# [uk-air-basing] / P1: SECOND air-lane grant - same body as the first, for _pc_air_lane2_proj_.
+	# Only exists while WA_AI_PC_air_deficit_pct > constant:wa_ai_pc.alloc.air_lane_2nd_slot_pct (selection above).
+	if = {
+		limit = {
+			NOT = { check_variable = { _pc_air_lane2_proj_ < 0 } }
+			check_variable = { available_factories_ > 0 }
+			is_in_array = { WA_AI_PC_queue = _pc_air_lane2_proj_ }
+			NOT = { check_variable = { WA_AI_PC_target_state^_pc_air_lane2_proj_ = 0 } }
+			check_variable = { WA_AI_PC_progress^_pc_air_lane2_proj_ > 0 }
+		}
+		set_temp_variable = { assign_amount = available_factories_ }
+		clamp_temp_variable = { var = assign_amount min = 1 max = constant:wa_ai_pc.alloc.max_civs_per_project }
+		round_temp_variable = assign_amount
+		set_variable = { WA_AI_PC_assigned_factories^_pc_air_lane2_proj_ = assign_amount }
+		add_to_temp_variable = { _new_total = assign_amount }
+		subtract_from_temp_variable = { available_factories_ = assign_amount }
+		add_to_variable = { WA_AI_PC_air_factories_assigned = assign_amount }
+		# tlm: r54_air_lane2_grants - weeks the SECOND slot funded >= 1 factory (verified by the
+		# set_variable above), latched per pass. Consumer: checklist R54.
+		if = { limit = { NOT = { check_variable = { _pc_air_lane2_counted_ = 1 } } }
+			set_temp_variable = { _pc_air_lane2_counted_ = 1 }
+			add_to_variable = { WA_TLM_r54_air_lane2_grants = 1 }
+			if = { limit = { check_variable = { WA_TLM_r54_air_lane2_first_t = 0 } }
+				set_variable = { WA_TLM_r54_air_lane2_first_t = global.WA_TLM_clock }
+			}
+			set_variable = { WA_TLM_r54_air_lane2_last_t = global.WA_TLM_clock }
+		}
+		if = { limit = { has_country_flag = WA_AI_construction_logging }
+			log = "[GetYear] [GetMonth] | AI | [Root.GetName] | PC AIR LANE 2: proj=[?_pc_air_lane2_proj_] granted [?assign_amount] factories ahead of the fill"
+		}
+	}
+
+	# Assign to projects from top of queue
+	# [pc-queue] the laned project (_pc_lane_proj_, -1 when no lane) is excluded - it was
+	# already served above and must not be double-assigned (the set_variable here would
+	# otherwise overwrite its grant and double-count it in _new_total).
+	# [pc-queue] the air-reservation project is excluded for the same reason.
+	for_each_loop = { array = WA_AI_PC_queue value = _project_id break = _assign_break
+		if = {
+			limit = {
+				check_variable = { available_factories_ > 0 }
+				NOT = { check_variable = { _project_id = _pc_lane_proj_ } }
+				NOT = { check_variable = { _project_id = _pc_air_lane_proj_ } }
+				NOT = { check_variable = { _project_id = _pc_air_lane2_proj_ } }	# [uk-air-basing]
+				# Check state is still valid
+				NOT = { check_variable = { WA_AI_PC_target_state^_project_id = 0 } }
+				# Check progress remaining
+				check_variable = { WA_AI_PC_progress^_project_id > 0 }
+				# [pc-queue] never feed factories to a project whose target state is hostile-controlled:
+				# WA_AI_PC_complete_project_by_id refuses to spawn the building there, so every
+				# civ-week spent is pure waste. Progress freezes instead, the stall counter ages the
+				# project into the sweep below, and a recapture within the window resumes the build
+				# with progress intact. Same controller test as the completion path (ROOT = builder
+				# country in every call chain - weekly on_action and recursion).
+				var:WA_AI_PC_target_state^_project_id = {
+					CONTROLLER = {
+						OR = {
+							tag = ROOT
+							is_in_faction_with = ROOT
+							is_subject_of = ROOT
+							ROOT = { is_subject_of = PREV }
+						}
+					}
+				}
+			}
+
+			set_temp_variable = { assign_amount = available_factories_ }
+			clamp_temp_variable = { var = assign_amount min = 1 max = constant:wa_ai_pc.alloc.max_civs_per_project }
+			round_temp_variable = assign_amount
+
+			set_variable = { WA_AI_PC_assigned_factories^_project_id = assign_amount }
+			add_to_temp_variable = { _new_total = assign_amount }
+			subtract_from_temp_variable = { available_factories_ = assign_amount }
+			# [uk-air-basing] accumulate the air-base share of the assignment (see reset above)
+			if = { limit = { check_variable = { WA_AI_PC_building_type^_project_id = 2 } }
+				add_to_variable = { WA_AI_PC_air_factories_assigned = assign_amount }
+			}
+
+			if = { limit = { has_country_flag = WA_AI_construction_logging }
+				set_temp_variable = { _dbg_state = WA_AI_PC_target_state^_project_id }
+				set_temp_variable = { _dbg_prog = WA_AI_PC_progress^_project_id }
+				log = "[GetYear] [GetMonth] | AI | [Root.GetName] | PC_ASSIGN: proj=[?_project_id] assigned=[?assign_amount] state=[?_dbg_state] prog=[?_dbg_prog]"
+				# [pc-build-speed] the ledger speed of the FIRST funded project only - one line per pass,
+				# enough to read mods / infra against the construction tooltip of the same project.
+				if = { limit = { check_variable = { _pc_speed_logged_ = 0 } }
+					set_temp_variable = { _pc_speed_logged_ = 1 }
+					set_temp_variable = { _project_building_type = WA_AI_PC_building_type^_project_id }
+					var:WA_AI_PC_target_state^_project_id = {
+						WA_AI_PC_get_build_speed = yes
+					}
+					log = "[GetYear] [GetMonth] | AI | [Root.GetName] | PC SPEED: type=[?_project_building_type] state=[?_dbg_state] mods=[?pc_speed_mods_] infra=[?pc_speed_infra_] speed=[?construction_speed_]"
+				}
+			}
+		}
+		else_if = {
+			limit = { check_variable = { available_factories_ < 1 } }
+			set_temp_variable = { _assign_break = 1 }
+		}
+		else = {
+			# Log why project was skipped
+			if = { limit = { has_country_flag = WA_AI_construction_logging }
+				set_temp_variable = { _dbg_state = WA_AI_PC_target_state^_project_id }
+				set_temp_variable = { _dbg_prog = WA_AI_PC_progress^_project_id }
+				log = "[GetYear] [GetMonth] | AI | [Root.GetName] | PC_ASSIGN: SKIPPED proj=[?_project_id] state=[?_dbg_state] prog=[?_dbg_prog] avail=[?available_factories_]"
+			}
+		}
+	}
+
+	# Update total only once at the end, then force single modifier update
+	set_variable = { WA_AI_PC_assigned_factories_total = _new_total }
+
+	# Resync the counter with reality: WA_AI_PC_active_projects is maintained by +1/-1 bookkeeping
+	# with no reconciliation, and a desync (e.g. the debug queue-clear path) is permanent.
+	set_variable = { WA_AI_PC_active_projects = WA_AI_PC_queue^num }
+
+	# [railway-landwar] companion non-railway count, for readers that must not see railway work as
+	# ordinary queue load. Railways queue up to 5 segments per route at top priority; naval bases
+	# (type 14) are queued exclusively by the railway system (port upgrades, frontier ports); and
+	# [na-corridor] supply hubs (type 17) only by the railway pass (theatre corridor depots). All
+	# three are excluded so a country with a corridor queued does not read as fully occupied.
+	# Must stay in sync with the two +1/-1 bookkeeping sites below (start/end project).
+	set_temp_variable = { _nonrail_count = 0 }
+	for_each_loop = { array = WA_AI_PC_queue value = _count_proj_id
+		if = {
+			limit = {
+				NOT = {
+					OR = {
+						check_variable = { WA_AI_PC_building_type^_count_proj_id = 13 }
+						check_variable = { WA_AI_PC_building_type^_count_proj_id = 14 }
+						check_variable = { WA_AI_PC_building_type^_count_proj_id = 17 }
+					}
+				}
+			}
+			add_to_temp_variable = { _nonrail_count = 1 }
+		}
+	}
+	set_variable = { WA_AI_PC_active_nonrail_projects = _nonrail_count }
+
+	if = { limit = { has_country_flag = WA_AI_construction_logging }
+		log = "[GetYear] [GetMonth] | AI | [Root.GetName] | PC_ASSIGN: TOTAL=[?WA_AI_PC_assigned_factories_total]"
+	}
+
+	force_update_dynamic_modifier = yes
+}
+
+### Dynamic Queue System - Update project progress
+# THIS = country
+# Called weekly to progress construction and complete finished projects
+# Handles mid-week completions by reassigning freed factories immediately
+WA_AI_PC_update_project_progress = {
+	set_temp_variable = { _remaining_days = 7 }
+	set_temp_variable = { _progress_iterations = 0 }
+
+	# Cleanup pass: complete finished projects, and REMOVE broken ones.
+	# Broken = target_state 0 (WA_AI_PC_complete_project_by_id no-ops on those, so they could
+	# never leave the queue) or cost <= 0 (a failed cost lookup - routing it through completion
+	# would spawn a free instant building). Both go straight to WA_AI_PC_end_project_by_id.
+	clear_temp_array = _cleanup_project_ids
+	clear_temp_array = _orphan_project_ids
+	for_each_loop = { array = WA_AI_PC_queue value = _project_id
+		if = {
+			limit = {
+				OR = {
+					check_variable = { WA_AI_PC_target_state^_project_id = 0 }
+					NOT = { check_variable = { WA_AI_PC_project_cost^_project_id > 0 } }
+				}
+			}
+			add_to_temp_array = { _orphan_project_ids = _project_id }
+		}
+		else_if = {
+			limit = { NOT = { check_variable = { WA_AI_PC_progress^_project_id > 0 } } }
+			add_to_temp_array = { _cleanup_project_ids = _project_id }
+		}
+	}
+	if = {
+		limit = { check_variable = { _orphan_project_ids^num > 0 } }
+		for_each_loop = { array = _orphan_project_ids value = _project_id
+			if = { limit = { has_country_flag = WA_AI_construction_logging }
+				set_temp_variable = { _dbg_state = WA_AI_PC_target_state^_project_id }
+				set_temp_variable = { _dbg_cost = WA_AI_PC_project_cost^_project_id }
+				log = "[GetYear] [GetMonth] | AI | [Root.GetName] | PC CLEANUP: removing broken proj=[?_project_id] state=[?_dbg_state] cost=[?_dbg_cost]"
+			}
+			WA_AI_PC_end_project_by_id = yes
+			# tlm: pc_orphan_n - counter, one per BROKEN project removed (target_state 0
+			# or cost <= 0). Written AFTER end_project_by_id, so it counts removals and not
+			# candidates - consumer: standing (the PC termination ledger)
+			add_to_variable = { WA_TLM_pc_orphan_n = 1 }
+		}
+	}
+	if = {
+		limit = { check_variable = { _cleanup_project_ids^num > 0 } }
+		for_each_loop = { array = _cleanup_project_ids value = _project_id
+			if = { limit = { has_country_flag = WA_AI_construction_logging }
+				set_temp_variable = { _dbg_prog = WA_AI_PC_progress^_project_id }
+				set_temp_variable = { _dbg_cost = WA_AI_PC_project_cost^_project_id }
+				log = "[GetYear] [GetMonth] | AI | [Root.GetName] | PC CLEANUP: proj=[?_project_id] prog=[?_dbg_prog] cost=[?_dbg_cost]"
+			}
+			WA_AI_PC_complete_project_by_id = yes
+		}
+	}
+	# Reassign factories after any cleanup
+	if = {
+		limit = {
+			OR = {
+				check_variable = { _orphan_project_ids^num > 0 }
+				check_variable = { _cleanup_project_ids^num > 0 }
+			}
+		}
+		WA_AI_PC_assign_factories = yes
+	}
+
+	# Process the week in segments, reassigning factories when projects complete
+	while_loop_effect = {
+		limit = {
+			check_variable = { _remaining_days > 0.1 }
+			check_variable = { _progress_iterations < 10 }
+		}
+		add_to_temp_variable = { _progress_iterations = 1 }
+
+		# Find the earliest completing project
+		set_temp_variable = { _earliest_completion_days = 999 }
+		set_temp_variable = { _earliest_completion_id = -1 }
+
+		for_each_loop = { array = WA_AI_PC_queue value = _project_id
+			if = {
+				limit = {
+					check_variable = { WA_AI_PC_assigned_factories^_project_id > 0 }
+					check_variable = { WA_AI_PC_progress^_project_id > 0 }
+				}
+
+				# Get construction speed
+				set_temp_variable = { _project_building_type = WA_AI_PC_building_type^_project_id }
+				var:WA_AI_PC_target_state^_project_id = {
+					WA_AI_PC_get_build_speed = yes
+				}
+
+				# Calculate days to completion for this project
+				set_temp_variable = { _daily_progress = construction_speed_ }
+				multiply_temp_variable = { _daily_progress = WA_AI_PC_assigned_factories^_project_id }
+
+				if = { limit = { check_variable = { _daily_progress > 0 } }
+					set_temp_variable = { _days_needed = WA_AI_PC_progress^_project_id }
+					divide_temp_variable = { _days_needed = _daily_progress }
+
+					# Check if this completes within remaining days and is earliest
+					if = {
+						limit = {
+							NOT = { check_variable = { _days_needed > _remaining_days } }
+							check_variable = { _days_needed < _earliest_completion_days }
+						}
+						set_temp_variable = { _earliest_completion_days = _days_needed }
+						set_temp_variable = { _earliest_completion_id = _project_id }
+					}
+				}
+			}
+		}
+
+		# Determine how many days to process this iteration
+		if = { limit = { NOT = { check_variable = { _earliest_completion_id < 0 } } }
+			# Process up to the completion point
+			set_temp_variable = { _days_to_process = _earliest_completion_days }
+		}
+		else = {
+			# No completions - process remaining days
+			set_temp_variable = { _days_to_process = _remaining_days }
+		}
+
+		# Apply progress for _days_to_process to all active projects
+		for_each_loop = { array = WA_AI_PC_queue value = _project_id
+			if = {
+				limit = {
+					check_variable = { WA_AI_PC_assigned_factories^_project_id > 0 }
+					check_variable = { WA_AI_PC_progress^_project_id > 0 }
+				}
+
+				set_temp_variable = { _project_building_type = WA_AI_PC_building_type^_project_id }
+				var:WA_AI_PC_target_state^_project_id = {
+					WA_AI_PC_get_build_speed = yes
+				}
+
+				set_temp_variable = { _segment_progress = construction_speed_ }
+				multiply_temp_variable = { _segment_progress = WA_AI_PC_assigned_factories^_project_id }
+				multiply_temp_variable = { _segment_progress = _days_to_process }
+				subtract_from_variable = { WA_AI_PC_progress^_project_id = _segment_progress }
+
+				# Update estimated build time
+				if = { limit = { check_variable = { construction_speed_ > 0 } }
+					set_variable = { WA_AI_PC_build_time^_project_id = WA_AI_PC_progress^_project_id }
+					set_temp_variable = { _daily_speed = construction_speed_ }
+					multiply_temp_variable = { _daily_speed = WA_AI_PC_assigned_factories^_project_id }
+					if = { limit = { check_variable = { _daily_speed > 0 } }
+						divide_variable = { WA_AI_PC_build_time^_project_id = _daily_speed }
+					}
+				}
+			}
+		}
+
+		subtract_from_temp_variable = { _remaining_days = _days_to_process }
+
+		# If a project completed, handle it and reassign factories
+		if = { limit = { NOT = { check_variable = { _earliest_completion_id < 0 } } }
+			set_temp_variable = { _project_id = _earliest_completion_id }
+			WA_AI_PC_complete_project_by_id = yes
+			WA_AI_PC_assign_factories = yes
+		}
+	}
+
+	# Stall sweep: a project that ends week after week with 0 assigned factories is being starved by
+	# higher-priority queue entries, and left alone it occupies its strategy's budget forever.
+	# Cancel after constant:wa_ai_pc.alloc.stall_cancel_weeks starved weeks.
+	# [pc-queue] the gate is factories actually FLOWING (assigned total > 0), not queue length: a
+	# queue-length gate assumes a short queue drains and the starved project gets its turn, which is
+	# false while the railway system replenishes top-priority segments every cycle.
+	# Total = 0 (economic collapse / full occupation) cancels nothing: no project is being outranked
+	# when nobody gets factories, so starvation proves nothing there.
+	clear_temp_array = _cancel_projects_IDS
+	for_each_loop = { array = WA_AI_PC_queue value = _project_id
+		if = {
+			limit = { NOT = { check_variable = { WA_AI_PC_assigned_factories^_project_id > 0 } } }
+			add_to_variable = { WA_AI_PC_stall_weeks^_project_id = 1 }
+			if = {
+				limit = {
+					check_variable = { WA_AI_PC_stall_weeks^_project_id > constant:wa_ai_pc.alloc.stall_cancel_weeks }
+					check_variable = { WA_AI_PC_assigned_factories_total > 0 }
+				}
+				add_to_temp_array = { _cancel_projects_IDS = _project_id }
+				# tlm: pc_sweep_n - counter, one per project the week-30 stall sweep cancels.
+				# Everything added to _cancel_projects_IDS here is unconditionally ended by
+				# the WA_AI_PC_cancel_projects call a few lines below (its ^num > 0 guard is
+				# satisfied by this very add), so this is the cancel, not an attempt at one -
+				# consumer: standing (the PC termination ledger)
+				add_to_variable = { WA_TLM_pc_sweep_n = 1 }
+			}
+		}
+		else = {
+			set_variable = { WA_AI_PC_stall_weeks^_project_id = 0 }
+		}
+	}
+	if = {
+		limit = { check_variable = { _cancel_projects_IDS^num > 0 } }
+		if = { limit = { has_country_flag = WA_AI_construction_logging }
+			log = "[GetYear] [GetMonth] | AI | [Root.GetName] | PC STALL SWEEP: cancelling [?_cancel_projects_IDS^num] starved projects"
+		}
+		WA_AI_PC_cancel_projects = yes
+		WA_AI_PC_assign_factories = yes
+	}
+}
+
+### Dynamic Queue System - Complete project by ID
+# _project_id >>> completes project and spawns building
+WA_AI_PC_complete_project_by_id = {
+	# Check if state is still controlled by us
+	if = {
+		limit = {
+			NOT = { check_variable = { WA_AI_PC_target_state^_project_id = 0 } }
+		}
+
+		# Set project_type for the slot availability trigger
+		set_variable = { WA_AI_PC_project_type = _project_id }
+
+		# Check if this building type can be built in allied territory
+		# Types: 1=infra, 2=airbase, 3=AA, 4=radar, 13=railway, 14=naval_base, 17=supply_node ([na-corridor],
+		# allied_build = yes in 00_buildings.txt)
+		set_temp_variable = { _can_build_in_allied = 0 }
+		if = {
+			limit = {
+				OR = {
+					check_variable = { WA_AI_PC_building_type^_project_id = 1 }
+					check_variable = { WA_AI_PC_building_type^_project_id = 2 }
+					check_variable = { WA_AI_PC_building_type^_project_id = 3 }
+					check_variable = { WA_AI_PC_building_type^_project_id = 4 }
+					check_variable = { WA_AI_PC_building_type^_project_id = 13 }
+					check_variable = { WA_AI_PC_building_type^_project_id = 14 }
+					check_variable = { WA_AI_PC_building_type^_project_id = 17 }
+				}
+			}
+			set_temp_variable = { _can_build_in_allied = 1 }
+		}
+
+		var:WA_AI_PC_target_state^_project_id = {
+			# Strategic buildings (infra, airbase, AA, radar, railway) can be built in allied territory
+			if = {
+				limit = {
+					check_variable = { _can_build_in_allied = 1 }
+					CONTROLLER = {
+						OR = {
+							tag = ROOT
+							is_in_faction_with = ROOT
+							is_subject_of = ROOT
+							ROOT = { is_subject_of = PREV }
+						}
+					}
+					# Railways, naval_bases and supply hubs (province buildings) don't need slot check, others do
+					OR = {
+						check_variable = { ROOT.WA_AI_PC_building_type^_project_id = 13 }
+						check_variable = { ROOT.WA_AI_PC_building_type^_project_id = 14 }
+						check_variable = { ROOT.WA_AI_PC_building_type^_project_id = 17 }
+						WA_AI_PC_building_slot_available = yes
+					}
+				}
+
+				# Spawn the building
+				WA_AI_PC_add_finished_building_by_id = yes
+			}
+			# Factories and refineries require direct control
+			else_if = {
+				limit = {
+					check_variable = { _can_build_in_allied = 0 }
+					CONTROLLER = { tag = ROOT }
+					WA_AI_PC_building_slot_available = yes
+				}
+
+				# Spawn the building
+				WA_AI_PC_add_finished_building_by_id = yes
+			}
+			# tlm: pc_refused_n / pc_refused_ctrl_n - counters, one per project that reached
+			# progress <= 0 (fully PAID FOR) and was then denied its building by the two tests
+			# above, after which WA_AI_PC_end_project_by_id discards it anyway. From outside, a
+			# refused project is otherwise indistinguishable from one that completed. The _ctrl_n
+			# subset repeats each branch's OWN controller test so the split is exact, and the
+			# remainder (_refused_n - _refused_ctrl_n) is "friendly ground, no free building slot".
+			# Runs only on refusals, so the duplicated trigger costs nothing in the common case.
+			# consumer: standing (the PC termination ledger)
+			else = {
+				ROOT = { add_to_variable = { WA_TLM_pc_refused_n = 1 } }
+				if = {
+					limit = {
+						OR = {
+							AND = {
+								check_variable = { _can_build_in_allied = 1 }
+								NOT = {
+									CONTROLLER = {
+										OR = {
+											tag = ROOT
+											is_in_faction_with = ROOT
+											is_subject_of = ROOT
+											ROOT = { is_subject_of = PREV }
+										}
+									}
+								}
+							}
+							AND = {
+								check_variable = { _can_build_in_allied = 0 }
+								NOT = { CONTROLLER = { tag = ROOT } }
+							}
+						}
+					}
+					ROOT = { add_to_variable = { WA_TLM_pc_refused_ctrl_n = 1 } }
+				}
+			}
+		}
+
+		WA_AI_PC_end_project_by_id = yes
+	}
+}
+
+### Dynamic Queue System - End project by ID
+# _project_id >>> removes project from queue and clears variables
+WA_AI_PC_end_project_by_id = {
+	# Remove from queue
+	remove_from_array = { array = WA_AI_PC_queue value = _project_id }
+	subtract_from_variable = { WA_AI_PC_active_projects = 1 }
+	# [railway-landwar] types 13 AND 14 excluded from the nonrail gate counter (must match the resync
+	# in WA_AI_PC_assign_factories and the increment in WA_AI_PC_start_project); [na-corridor] adds 17.
+	if = {
+		limit = {
+			NOT = {
+				OR = {
+					check_variable = { WA_AI_PC_building_type^_project_id = 13 }
+					check_variable = { WA_AI_PC_building_type^_project_id = 14 }
+					check_variable = { WA_AI_PC_building_type^_project_id = 17 }
+				}
+			}
+		}
+		subtract_from_variable = { WA_AI_PC_active_nonrail_projects = 1 }
+	}
+	# Factory total is recalculated by WA_AI_PC_assign_factories after all completions
+
+	# Remove from state tracking (per-country array stores project IDs)
+	# [uk-air-basing] the builder-agnostic counter added by WA_AI_PC_start_project is decremented
+	# here, through the SAME var: accessor, so the pair can never desync. Read the type into a temp
+	# FIRST - building_type is cleared a few lines below, and an indexed variable cannot be resolved
+	# from inside the state scope once it is gone. The > 0 guard makes this idempotent and safe on
+	# resumed saves whose in-flight projects were queued without an increment, which would otherwise
+	# drive the counter negative (negative reads as "no project here" and disables the guard).
+	set_temp_variable = { _pc_end_btype_ = WA_AI_PC_building_type^_project_id }
+	if = { limit = { NOT = { check_variable = { WA_AI_PC_target_state^_project_id = 0 } } }
+		var:WA_AI_PC_target_state^_project_id = {
+			# [pc-lost-state-purge] keyed by PREV (the builder calling this effect), not ROOT: from
+			# on_state_control_changed ROOT is the NEW controller, and @ROOT there would strip the new
+			# controller's same-numbered slot while leaving the loser's entry behind. Every caller runs
+			# in the builder's scope, so PREV == ROOT on the ordinary paths. The fact is gone when a
+			# caller ends a project from a scope that is not the builder.
+			remove_from_array = { array = WA_AI_PC_projects_in_state_of_@PREV value = _project_id }
+			if = {
+				limit = { check_variable = { WA_AI_PC_state_type_projects^_pc_end_btype_ > 0 } }
+				subtract_from_variable = { WA_AI_PC_state_type_projects^_pc_end_btype_ = 1 }
+			}
+		}
+	}
+
+	# Clear project variables (mark slot as available by setting target_state to 0)
+	set_variable = { WA_AI_PC_target_state^_project_id = 0 }
+	clear_variable = WA_AI_PC_target_province^_project_id
+	clear_variable = WA_AI_PC_connect_province^_project_id
+	clear_variable = WA_AI_PC_project_cost^_project_id
+	clear_variable = WA_AI_PC_progress^_project_id
+	clear_variable = WA_AI_PC_building_type^_project_id
+	clear_variable = WA_AI_PC_build_time^_project_id
+	clear_variable = WA_AI_PC_priority^_project_id
+	clear_variable = WA_AI_PC_assigned_factories^_project_id
+	clear_variable = WA_AI_PC_type_id^_project_id
+	clear_variable = WA_AI_PC_stall_weeks^_project_id
+	# tlm: pc_queued_t - cleared with the slot it belongs to. Slot ids are recycled by
+	# WA_AI_PC_get_new_project_ID, so a stale stamp left here would date the NEXT project to
+	# occupy this id (and start_project overwrites it anyway - this clear is what keeps a
+	# free slot from reading as an ancient queued one).
+	clear_variable = WA_TLM_pc_queued_t^_project_id
+}
+
+### Cancel multiple projects at once
+# THIS = BUILDER (ROOT is not read: on_state_control_changed calls this with ROOT = the new
+# controller), _cancel_projects_IDS array (temp)
+WA_AI_PC_cancel_projects = {
+	for_each_loop = { array = _cancel_projects_IDS value = _project_id
+		if = { limit = { has_country_flag = WA_AI_construction_logging }
+			log = "[GetYear] [GetMonth] | AI | [This.GetName] | PC CANCELLED: project_id=[?_project_id]"
+		}
+		WA_AI_PC_end_project_by_id = yes
+	}
+	clear_temp_array = _cancel_projects_IDS
+}
+
+### Validate queued provincial projects against current valid paths
+# ROOT = BUILDER, _strategy_id (type_id to filter), _valid_provinces array (temp)
+# Cancels any projects of the given strategy type whose target province is not in the valid paths
+WA_AI_PC_validate_queued_provincial_projects = {
+	clear_temp_array = _cancel_projects_IDS
+
+	# [rail-admission-churn] a project that is mostly PAID is kept even off the current paths. The
+	# engine building exists only at completion (WA_AI_PC_add_finished_building_by_id) and
+	# WA_AI_PC_end_project_by_id clears the progress, so a cancel here discards every civ-week spent;
+	# a segment's build time equals the pass interval, so a route change at the next pass catches
+	# segments at or near 100 % paid. Assumes: a rail on friendly ground is still supply whatever
+	# route the selector draws next. A kept project is funded like any other at its band; if the
+	# fill starves it, the stall sweep (alloc.stall_cancel_weeks) is its exit and it holds one budget
+	# slot until then. Fact is gone when: the engine building can be placed before completion.
+	# Cost <= 0 has no paid fraction to argue from and is cancelled as before (the orphan cleanup in
+	# WA_AI_PC_update_project_progress owns those; WA_TEST_railway test 014 builds one).
+	set_temp_variable = { _vq_keep_factor_ = 1 }
+	subtract_from_temp_variable = { _vq_keep_factor_ = constant:wa_ai_pc.alloc.stale_keep_paid_fraction }
+
+	for_each_loop = { array = WA_AI_PC_queue value = _project_id
+		# progress = REMAINING cost; remaining above cost x (1 - fraction) = paid below the fraction
+		set_temp_variable = { _vq_keep_below_ = WA_AI_PC_project_cost^_project_id }
+		multiply_temp_variable = { _vq_keep_below_ = _vq_keep_factor_ }
+		if = {
+			limit = {
+				# Match the strategy type (railway = type_id 13)
+				check_variable = { WA_AI_PC_type_id^_project_id = _strategy_id }
+				# Project target province is NOT in the current valid paths
+				NOT = { is_in_array = { _valid_provinces = WA_AI_PC_target_province^_project_id } }
+				OR = {
+					NOT = { check_variable = { WA_AI_PC_project_cost^_project_id > 0 } }
+					check_variable = { WA_AI_PC_progress^_project_id > _vq_keep_below_ }
+				}
+			}
+			add_to_temp_array = { _cancel_projects_IDS = _project_id }
+			# tlm: pc_stale_n - counter, one per queued project cancelled because its target
+			# province left the strategy's current valid path set (railway routes, type 13).
+			# Same verified-effect argument as pc_sweep_n: the WA_AI_PC_cancel_projects call
+			# below ends every id added here. It exists to separate this validator from the
+			# stall sweep as a cause of railway-queue collapse - read pc_stale_n against
+			# pc_sweep_n, never assume either.
+			#
+			# WATCH ITEM: the skip gate opens on the LIVE queue count, so this validator runs on
+			# many pulses against a queue at its admission cap. If a pulse recomputes routes that
+			# miss the half-built segments they are cancelled and their paid-for progress is
+			# discarded; and if every WA_AI_PATHFIND_PROV_get_path fails, `_valid_provinces` is
+			# EMPTY and this block cancels 100% of type-13 projects in one call. A pc_stale_n
+			# spike tracking a type-13 collapse is that scenario.
+			# consumer: standing (the PC termination ledger)
+			add_to_variable = { WA_TLM_pc_stale_n = 1 }
+		}
+		else_if = {
+			limit = {
+				check_variable = { WA_AI_PC_type_id^_project_id = _strategy_id }
+				NOT = { is_in_array = { _valid_provinces = WA_AI_PC_target_province^_project_id } }
+			}
+			# tlm: pc_stale_kept_n - counter, one per off-path project this validator KEPT for being
+			# paid past alloc.stale_keep_paid_fraction ([rail-admission-churn]). Read against
+			# pc_stale_n: the pair is the validator's whole verdict on off-path projects, and a
+			# kept_n that stays 0 while stale_n climbs means the fraction never fires.
+			# consumer: standing (the PC termination ledger)
+			add_to_variable = { WA_TLM_pc_stale_kept_n = 1 }
+			if = { limit = { has_country_flag = WA_AI_construction_logging }
+				set_temp_variable = { _dbg_prog = WA_AI_PC_progress^_project_id }
+				log = "[GetYear] [GetMonth] | AI | [Root.GetName] | PC VALIDATION: KEPT off-path proj=[?_project_id] remaining=[?_dbg_prog] (paid past the keep fraction)"
+			}
+		}
+	}
+
+	# Cancel invalid projects if any found
+	if = { limit = { check_variable = { _cancel_projects_IDS^num > 0 } }
+		if = { limit = { has_country_flag = WA_AI_construction_logging }
+			log = "[GetYear] [GetMonth] | AI | [Root.GetName] | PC VALIDATION: Cancelling [?_cancel_projects_IDS^num] stale railway projects"
+		}
+		WA_AI_PC_cancel_projects = yes
+	}
+
+	# Clear input arrays
+	clear_temp_array = _valid_provinces
+}
+
+### Dynamic Queue System - Add finished building by ID
+# THIS = state, _project_id >>> spawns the building
+WA_AI_PC_add_finished_building_by_id = {
+	set_temp_variable = { _build_type = ROOT.WA_AI_PC_building_type^_project_id }
+
+	# [impassable-rail-guard] A type-13 hop is the ONE branch below whose effect the engine can
+	# refuse outright: build_railway rejects a province of an impassable state (and any other
+	# non-land end) silently, with no error the script can see. Ask can_build_railway FIRST, here,
+	# so the answer gates BOTH the pc_built_n counter below and the branch itself. The whole-path
+	# form is deliberately not used anywhere: it is all-or-nothing and fails without a log
+	# (MEASURED 2026-08-27 owner test, 30-province path built zero track). Idiom copied from
+	# WA_AI_RAIL_CORRIDOR_build_1. Fact is gone when: a refused edge still raises pc_built_n.
+	set_temp_variable = { _pc_rail_refused_ = 0 }
+	if = {
+		limit = { check_variable = { _build_type = 13 } }
+		set_temp_variable = { _prov_from = ROOT.WA_AI_PC_target_province^_project_id }
+		set_temp_variable = { _prov_to = ROOT.WA_AI_PC_connect_province^_project_id }
+		set_temp_variable = { _pc_rail_refused_ = 1 }
+		meta_effect = {
+			text = {
+				if = { limit = { can_build_railway = { path = { [x] [y] } } }
+					set_temp_variable = { _pc_rail_refused_ = 0 }
+				}
+			}
+			x = "[?_prov_from]"
+			y = "[?_prov_to]"
+		}
+	}
+
+	# tlm: pc_built_n / pc_built_by_type - counters, one per building this system actually
+	# spawns. THIS = state, ROOT = builder, so both are written on the builder country.
+	# The 1..17 guard is not a formality: it is exactly the range the ladder below covers, so the
+	# counter increments if and only if one of its add_building_construction / build_railway
+	# branches fires. An out-of-range _build_type falls through the whole ladder silently and must
+	# not be counted as a build (honesty rule 1 - verified effect, never code-path entry); widen the
+	# guard whenever a branch is added. [impassable-rail-guard] the _pc_rail_refused_ term is the
+	# same rule for the one branch the ENGINE can refuse: a type-13 hop whose can_build_railway is
+	# no spawns nothing, so it is a refusal (pc_refused_n below), not a build.
+	# pc_built_by_type is INDEXED by the building type code, so
+	# "did the air bases ever actually finish" is one read. Absence of an index means this country
+	# never completed that type - unambiguous, because the zero-initialised pc_built_n beside it is
+	# the family's presence witness.
+	# consumer: standing (the PC termination ledger; the success half of it)
+	if = {
+		limit = {
+			check_variable = { _build_type > 0 }
+			check_variable = { _build_type < 18 }
+			check_variable = { _pc_rail_refused_ = 0 }
+		}
+		ROOT = {
+			add_to_variable = { WA_TLM_pc_built_n = 1 }
+			add_to_variable = { WA_TLM_pc_built_by_type^_build_type = 1 }
+		}
+	}
+
+	if = { limit = { check_variable = { _build_type = 1 } }
+		add_building_construction = { type = infrastructure level = 1 instant_build = yes }
+	}
+	else_if = { limit = { check_variable = { _build_type = 2 } }
+		add_building_construction = { type = air_base level = 1 instant_build = yes }
+	}
+	else_if = { limit = { check_variable = { _build_type = 3 } }
+		add_building_construction = { type = anti_air_building level = 1 instant_build = yes }
+	}
+	else_if = { limit = { check_variable = { _build_type = 4 } }
+		add_building_construction = { type = radar_station level = 1 instant_build = yes }
+	}
+	else_if = { limit = { check_variable = { _build_type = 5 } }
+		add_building_construction = { type = arms_factory level = 1 instant_build = yes }
+	}
+	else_if = { limit = { check_variable = { _build_type = 6 } }
+		add_building_construction = { type = industrial_complex level = 1 instant_build = yes }
+	}
+	else_if = { limit = { check_variable = { _build_type = 7 } }
+		add_building_construction = { type = dockyard level = 1 instant_build = yes }
+	}
+	else_if = { limit = { check_variable = { _build_type = 8 } }
+		add_building_construction = { type = synthetic_refinery level = 1 instant_build = yes }
+	}
+	else_if = { limit = { check_variable = { _build_type = 9 } }
+		remove_building = { type = arms_factory level = 1 }
+		add_building_construction = { type = industrial_complex level = 1 instant_build = yes }
+	}
+	else_if = { limit = { check_variable = { _build_type = 10 } }
+		remove_building = { type = industrial_complex level = 1 }
+		add_building_construction = { type = arms_factory level = 1 instant_build = yes }
+	}
+	else_if = { limit = { check_variable = { _build_type = 11 } }
+		add_building_construction = { type = hydro_steel_refinery level = 1 instant_build = yes }
+	}
+	else_if = { limit = { check_variable = { _build_type = 12 } }
+		add_building_construction = { type = hydro_aluminium_refinery level = 1 instant_build = yes }
+	}
+	else_if = { limit = { check_variable = { _build_type = 15 } }
+		add_building_construction = { type = steel_refinery level = 1 instant_build = yes }
+	}
+	else_if = { limit = { check_variable = { _build_type = 16 } }
+		add_building_construction = { type = aluminium_refinery level = 1 instant_build = yes }
+	}
+	else_if = { limit = { check_variable = { _build_type = 13 } }
+		# Railway construction using stored province data. _prov_from / _prov_to and
+		# _pc_rail_refused_ were set at the top of this effect, before the counter.
+		# [impassable-rail-guard] The PC railway mirror (readers: railway_core, railway_helpers,
+		# railway_strategies, WA_AI_pathfinding_effects) is stamped ONLY on the success branch.
+		# Stamping it unconditionally recorded track the engine never laid, and the rail g-cost
+		# divides by level+1, so the phantom hop then became the cheapest step on the map and
+		# attracted every later route into it.
+		if = {
+			limit = { check_variable = { _pc_rail_refused_ = 0 } }
+			meta_effect = {
+				text = {
+					build_railway = {
+						level = 1
+						path = { [x] [y] }
+					}
+					set_variable = { global.WA_AI_PC_railway_connections^[x] = 1 }
+					add_to_variable = { global.WA_AI_PC_railway_connection_level_[x]^[y] = 1 }
+					set_variable = { global.WA_AI_PC_railway_connections^[y] = 1 }
+					add_to_variable = { global.WA_AI_PC_railway_connection_level_[y]^[x] = 1 }
+				}
+				x = "[?_prov_from]"
+				y = "[?_prov_to]"
+			}
+
+			if = { limit = { ROOT = { has_country_flag = WA_AI_construction_logging } }
+				ROOT = { log = "[GetYear] [GetMonth] | AI | [Root.GetName] | CONSTRUCTION: Railway built [?_prov_from] -> [?_prov_to]" }
+			}
+		}
+		# tlm: pc_refused_n - the same failure half the completion site books when a project is
+		# fully paid for and then denied its building (WA_AI_PC_complete_project_by_id). Booked
+		# here instead because this refusal is the ENGINE's, one level deeper than the two
+		# controller/slot tests that else-branch covers. Not booked to pc_refused_ctrl_n: the
+		# cause is geography, not control. Always logged, not only under the logging flag - a
+		# refused rail is the fingerprint this whole guard exists to expose.
+		else = {
+			ROOT = { add_to_variable = { WA_TLM_pc_refused_n = 1 } }
+			ROOT = { log = "[GetYear] [GetMonth] | AI | [Root.GetName] | CONSTRUCTION: Railway REFUSED by can_build_railway [?_prov_from] -> [?_prov_to]" }
+		}
+	}
+	else_if = { limit = { check_variable = { _build_type = 14 } }
+		# Naval base construction using stored province data
+		set_temp_variable = { _port_prov = ROOT.WA_AI_PC_target_province^_project_id }
+
+		meta_effect = {
+			text = {
+				add_building_construction = {
+					type = naval_base
+					level = 1
+					province = { id = [PROV] }
+					instant_build = yes
+				}
+			}
+			PROV = "[?_port_prov]"
+		}
+
+		if = { limit = { ROOT = { has_country_flag = WA_AI_construction_logging } }
+			ROOT = { log = "[GetYear] [GetMonth] | AI | [Root.GetName] | CONSTRUCTION: Naval base built at province [?_port_prov]" }
+		}
+	}
+	else_if = { limit = { check_variable = { _build_type = 17 } }
+		# [na-corridor] supply hub (supply_node) at the stored province - same province-keyed idiom as
+		# the naval-base branch above. Level 1 only: supply_node has a single level.
+		set_temp_variable = { _hub_prov = ROOT.WA_AI_PC_target_province^_project_id }
+
+		meta_effect = {
+			text = {
+				add_building_construction = {
+					type = supply_node
+					level = 1
+					province = { id = [PROV] }
+					instant_build = yes
+				}
+			}
+			PROV = "[?_hub_prov]"
+		}
+
+		if = { limit = { ROOT = { has_country_flag = WA_AI_construction_logging } }
+			ROOT = { log = "[GetYear] [GetMonth] | AI | [Root.GetName] | CONSTRUCTION: Supply hub built at province [?_hub_prov]" }
+		}
+	}
+}
+
+### projects
+
+### Dynamic Queue System - Start Project
+# THIS = state, PREV = builder country
+# Input: _project_building_type, _project_province_id, _project_connect_id,
+#        _project_priority, _project_queue_num, _project_queue_max, _project_target_level, _project_type_id
+# Optional input: _project_queue_max_scoped ([equipment-selection]) - see the latch immediately below
+# Creates projects and adds them to the dynamic queue
+WA_AI_PC_start_project = {
+	# Debug: log entry
+	ROOT = { if = { limit = { has_country_flag = WA_AI_construction_logging }
+		log = "[GetYear] [GetMonth] | AI | [Root.GetName] | PC START_PROJECT ENTRY: type=[?_project_building_type] state=[PREV.GetName] prov=[?_project_province_id]->[?_project_connect_id]"
+	} }
+
+	# [equipment-selection] OPT-IN queue_max scoping, latched and immediately cleared.
+	# By default _project_queue_max is a country-wide budget over the BUILDING TYPE (queued_amount_
+	# below counts every queued project of the same type, whatever created it), which puts two
+	# unrelated type-2 strategies on ONE budget competing first-come-first-served - and the priority
+	# band cannot arbitrate, because UK and theatre air bases sit in the same band. Setting
+	# _project_queue_max_scoped = 1 makes queue_max count only projects carrying the caller's own
+	# _project_type_id, giving each strategy an independent budget.
+	# CLEAR-ON-READ on the opt-in switch only: it is a shared temp that persists across the whole
+	# execution chain, and this codebase has already been bitten by exactly that (refinery projects
+	# inheriting a queue_max from the air strategies and the railway core because they set
+	# _project_queue_num but not _project_queue_max - see WA_AI_CONSTRUCTION_queue_functions.txt).
+	# Latching the switch and zeroing the original means the ~30 call sites that never set it CANNOT
+	# inherit an opted-in state; unscoped stays structurally the default.
+	# _project_type_id is deliberately NOT cleared the same way - it is still an input below (the
+	# scoped budget compares it, and the new project persists it). Clearing it here would strip the
+	# caller's tag before either use and collapse the independent air budgets back together. Callers
+	# that introduce a private tag retire it caller-side. Railway stale-project validation is pinned
+	# to type 13 separately, so a port helper's type-14 tag cannot redirect that validator.
+	set_temp_variable = { _qmax_scoped_ = _project_queue_max_scoped }
+	set_temp_variable = { _project_queue_max_scoped = 0 }
+
+	# Validate location is controlled: WA_AI_PC_state_controller_allows_admission
+	# (WA_AI_CONSTRUCTION_triggers.txt), THIS = state, ROOT = builder. [na-corridor] named it because
+	# two other places must AGREE with it and could otherwise only copy it - the corridor's
+	# province-scoped selector (WA_AI_PC_is_corridor_side_holder) and the
+	# WA_TLM_r103_corridor_blocked_n probe that counts the segments THIS gate refuses.
+	# Do NOT fold the four validity tests in this file (overtake lane, air lane, fill, completion)
+	# into the same trigger: they deliberately carry a fourth term, `ROOT = { is_subject_of = PREV }`.
+	# selector <= admission <= validity - see the trigger header.
+	if = {
+		limit = { WA_AI_PC_state_controller_allows_admission = yes }
+
+		ROOT = {
+			# Default queue_num to 1 if not set
+			if = { limit = { check_variable = { _project_queue_num = 0 } }
+				set_temp_variable = { _project_queue_num = 1 }
+			}
+
+			# Get current queued amount for this building type (for queue_max check)
+			# Also check for province-level duplicates (naval bases, supply hubs, etc.)
+			# [uk-air-basing] resolve THIS state's id up front so the loop below can also count
+			# same-type projects targeting THIS state only (_queued_here_). The target-level test
+			# MUST use the per-state count: a country-wide queued_amount_ makes N queued air-base
+			# projects anywhere read as +N levels on an unrelated candidate state and reject it.
+			# queued_amount_ itself stays country-wide - that is the queue_max budget's semantic.
+			# Same state-id resolution idiom as the target-state fallback further down.
+			set_temp_variable = { _level_check_state_ = _project_target_state }
+			if = { limit = { NOT = { check_variable = { _level_check_state_ > 0 } } }
+				PREV = {
+					set_temp_variable = { _lvl_first_prov_ = global.WA_AI_MAP_state_province_ids@THIS^0 }
+					set_temp_variable = { _level_check_state_ = global.WA_AI_MAP_province_state_id^_lvl_first_prov_ }
+				}
+			}
+			set_temp_variable = { queued_amount_ = 0 }
+			set_temp_variable = { _queued_here_ = 0 }
+			set_temp_variable = { _province_already_queued = 0 }
+			for_each_loop = { array = WA_AI_PC_queue value = _check_proj_id
+				if = { limit = { check_variable = { WA_AI_PC_building_type^_check_proj_id = _project_building_type } }
+					# [equipment-selection] queued_amount_ backs the queue_max budget: unscoped it is a
+					# country-wide count over the building type, scoped it counts only projects
+					# tagged with the caller's own type_id. _queued_here_ and the province-duplicate
+					# test below are deliberately NOT scoped - they guard against building twice in
+					# one place, which is wrong whichever strategy queued the other project.
+					if = {
+						limit = {
+							OR = {
+								NOT = { check_variable = { _qmax_scoped_ = 1 } }
+								check_variable = { WA_AI_PC_type_id^_check_proj_id = _project_type_id }
+							}
+							# [uk-air-basing] (a): a project frozen on ENEMY-controlled ground does
+							# not hold a budget slot. Same controller test as the fill; state-keyed
+							# projects only (target_state 0 = province project, unchanged).
+							OR = {
+								NOT = { check_variable = { WA_AI_PC_target_state^_check_proj_id > 0 } }
+								var:WA_AI_PC_target_state^_check_proj_id = {
+									CONTROLLER = {
+										OR = {
+											tag = ROOT
+											is_in_faction_with = ROOT
+											is_subject_of = ROOT
+											ROOT = { is_subject_of = PREV }
+										}
+									}
+								}
+							}
+						}
+						add_to_temp_variable = { queued_amount_ = 1 }
+					}
+					# [uk-air-basing] per-state count for the target-level test
+					if = { limit = { check_variable = { WA_AI_PC_target_state^_check_proj_id = _level_check_state_ } }
+						add_to_temp_variable = { _queued_here_ = 1 }
+					}
+					# Check for province-level duplicate (same type + same province)
+					if = {
+						limit = {
+							check_variable = { _project_province_id > 0 }
+							check_variable = { WA_AI_PC_target_province^_check_proj_id = _project_province_id }
+						}
+						set_temp_variable = { _province_already_queued = 1 }
+					}
+				}
+			}
+
+			# Skip if this exact province is already queued for this building type
+			if = { limit = { check_variable = { _province_already_queued = 1 } }
+				if = { limit = { has_country_flag = WA_AI_construction_logging }
+					log = "[GetYear] [GetMonth] | AI | [Root.GetName] | PC SKIP DUPLICATE: type=[?_project_building_type] prov=[?_project_province_id] already queued"
+				}
+			}
+			else = {
+
+			# Get current building level for target_level check (state-level buildings)
+			set_temp_variable = { final_building_level_ = 0 }
+			if = { limit = { check_variable = { _project_target_level > 0 } }
+				PREV = {
+					if = { limit = { check_variable = { _project_building_type = 1 } }
+						set_temp_variable = { final_building_level_ = infrastructure_level }
+					}
+					else_if = { limit = { check_variable = { _project_building_type = 2 } }
+						set_temp_variable = { final_building_level_ = building_level@air_base }
+					}
+					else_if = { limit = { check_variable = { _project_building_type = 4 } }
+						set_temp_variable = { final_building_level_ = building_level@radar_station }
+					}
+				}
+				# [uk-air-basing] add only projects already queued FOR THIS STATE to the
+				# effective level (was queued_amount_, the country-wide type total)
+				add_to_temp_variable = { final_building_level_ = _queued_here_ }
+			}
+
+			# Create up to _project_queue_num projects
+			while_loop_effect = { break = _start_project_break
+				limit = {
+					check_variable = { _project_queue_num > 0 }
+					# Respect target level limit
+					if = { limit = { check_variable = { _project_target_level > 0 } }
+						check_variable = { final_building_level_ < _project_target_level }
+					}
+					# Respect queue max limit
+					if = { limit = { check_variable = { _project_queue_max > 0 } }
+						check_variable = { queued_amount_ < _project_queue_max }
+					}
+				}
+
+				# Get new project ID
+				WA_AI_PC_get_new_project_ID = yes
+				set_temp_variable = { _project_id = new_project_ }
+
+				# Get building cost
+				PREV = { WA_AI_PC_get_building_cost = yes }
+
+				# Set project variables
+				# Use _project_target_state if provided (for railways), otherwise get from PREV scope
+				if = { limit = { check_variable = { _project_target_state > 0 } }
+					set_variable = { WA_AI_PC_target_state^_project_id = _project_target_state }
+				}
+				else = {
+					# For state-level buildings called from state scope, get state ID via province mapping
+					PREV = {
+						set_temp_variable = { _temp_first_prov = global.WA_AI_MAP_state_province_ids@THIS^0 }
+						set_temp_variable = { _project_target_state = global.WA_AI_MAP_province_state_id^_temp_first_prov }
+					}
+					set_variable = { WA_AI_PC_target_state^_project_id = _project_target_state }
+				}
+				set_variable = { WA_AI_PC_target_province^_project_id = _project_province_id }
+				set_variable = { WA_AI_PC_connect_province^_project_id = _project_connect_id }
+				set_variable = { WA_AI_PC_project_cost^_project_id = building_cost_ }
+				set_variable = { WA_AI_PC_progress^_project_id = building_cost_ }
+				set_variable = { WA_AI_PC_building_type^_project_id = _project_building_type }
+				set_variable = { WA_AI_PC_priority^_project_id = _project_priority }
+				set_variable = { WA_AI_PC_type_id^_project_id = _project_type_id }
+
+				# tlm: pc_queued_t - stamp, INDEXED by project id: the clock at which this slot
+				# entered the queue, cleared with the rest of the slot in
+				# WA_AI_PC_end_project_by_id. Telemetry rather than system state precisely so
+				# reading global.WA_TLM_clock here stays legal - a wa_ai_* field fed from the clock
+				# would be gameplay reading telemetry, which the namespace forbids. It is what makes
+				# queue AGE readable at all. WA_AI_PC_stall_weeks is NOT a substitute: it resets to 0
+				# whenever a project is funded, so it measures the current starvation streak, not
+				# time in the queue.
+				# consumer: standing (queue-age questions; `savegame.py pc` prints age_m)
+				set_variable = { WA_TLM_pc_queued_t^_project_id = global.WA_TLM_clock }
+
+				# Add to queue
+				add_to_array = { WA_AI_PC_queue = _project_id }
+				add_to_variable = { WA_AI_PC_active_projects = 1 }
+
+				# tlm: r104_ally_fund_n / _first_t / _last_t - counter on the VERIFIED effect,
+				# [na-corridor]: one per LOGISTICS project (building type 13 rail / 14 naval_base /
+				# 17 supply_node - the only types its selectors can queue) that entered the queue on
+				# ground held by a faction ally which is neither us nor our subject. Type-scoped
+				# deliberately: air bases and refineries reach allied ground by their own rules, and
+				# counting them would make the r103_corridor_orphan comparison unattributable. It is
+				# not a pure count of one change - the older ally leg and the corridor segments both
+				# write it - so read it as "logistics queued on an ally's soil", with the r103 gauge
+				# for attribution: orphan should fall as this rises.
+				# Placed HERE and not in the selectors deliberately: the selectors propose far more
+				# than the admission gate and the type budget accept, so "requested" and "queued"
+				# diverge (see the sibling r103_corridor_blocked_n note).
+				# ROOT is the builder in this scope; WA_AI_PC_target_state^_project_id was set above.
+				# consumer: checklist R69
+				if = {
+					limit = {
+						OR = {
+							check_variable = { _project_building_type = 13 }
+							check_variable = { _project_building_type = 14 }
+							check_variable = { _project_building_type = 17 }
+						}
+						check_variable = { WA_AI_PC_target_state^_project_id > 0 }
+						var:WA_AI_PC_target_state^_project_id = {
+							CONTROLLER = {
+								NOT = { tag = ROOT }
+								NOT = { is_subject_of = ROOT }
+								is_in_faction_with = ROOT
+							}
+						}
+					}
+					add_to_variable = { WA_TLM_r104_ally_fund_n = 1 }
+					if = { limit = { check_variable = { WA_TLM_r104_ally_fund_first_t = 0 } }
+						set_variable = { WA_TLM_r104_ally_fund_first_t = global.WA_TLM_clock }
+					}
+					set_variable = { WA_TLM_r104_ally_fund_last_t = global.WA_TLM_clock }
+				}
+				# Keep the non-railway counter live between weekly resyncs (strategies run from a
+				# 2-day background event, so waiting for assign_factories lets them over-queue
+				# within a week). [railway-landwar] types 13/14 and [na-corridor] type 17 excluded -
+				# must match the resync in WA_AI_PC_assign_factories and the decrement in
+				# WA_AI_PC_end_project_by_id.
+				if = {
+					limit = {
+						NOT = {
+							OR = {
+								check_variable = { WA_AI_PC_building_type^_project_id = 13 }
+								check_variable = { WA_AI_PC_building_type^_project_id = 14 }
+								check_variable = { WA_AI_PC_building_type^_project_id = 17 }
+							}
+						}
+					}
+					add_to_variable = { WA_AI_PC_active_nonrail_projects = 1 }
+				}
+
+				# Track in state (per-country array stores project IDs)
+				PREV = {
+					# [pc-lost-state-purge] keyed by PREV (the builder, THIS of this effect) - the same accessor
+					# as the removal in WA_AI_PC_end_project_by_id, so the pair cannot desync when ROOT is not
+					# the builder (on_state_control_changed). Every caller has ROOT == THIS here.
+					add_to_array = { WA_AI_PC_projects_in_state_of_@PREV = _project_id }
+				}
+
+				# [uk-air-basing] BUILDER-AGNOSTIC per-state, per-building-type project counter, read
+				# by WA_AI_PC_has_same_type_project_here. WA_AI_PC_projects_in_state_of_@ROOT above
+				# is keyed by BUILDER, so with allied_build buildings (air_base, infrastructure) an
+				# allied builder cannot see the host's project in the same state and both fund one -
+				# one of the two guaranteed to be wasted civ-weeks.
+				# Written through var:WA_AI_PC_target_state (NOT PREV) so the increment uses the
+				# identical accessor as the decrement in WA_AI_PC_end_project_by_id - PREV is a
+				# province scope on the railway path and would desync the pair.
+				var:WA_AI_PC_target_state^_project_id = {
+					add_to_variable = { WA_AI_PC_state_type_projects^_project_building_type = 1 }
+				}
+
+				# Update counters for next iteration
+				add_to_temp_variable = { final_building_level_ = 1 }
+				add_to_temp_variable = { queued_amount_ = 1 }
+				subtract_from_temp_variable = { _project_queue_num = 1 }
+
+				if = { limit = { has_country_flag = WA_AI_construction_logging }
+					log = "[GetYear] [GetMonth] | AI | [Root.GetName] | PC QUEUED: type=[?_project_building_type] cost=[?building_cost_] state=[PREV.GetName] prov=[?_project_province_id]->[?_project_connect_id]"
+				}
+			}
+		} # end else (not duplicate)
+	} # end ROOT
+	} # end if (controlled)
+}

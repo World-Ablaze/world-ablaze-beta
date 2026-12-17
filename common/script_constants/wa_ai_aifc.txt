@@ -1,0 +1,61 @@
+####################################################################################################
+#	World Ablaze AI - AI FORCE CONCENTRATION (AIFC) constants.
+#	Read with `constant:wa_ai_aifc.<group>.<key>` (HOI4 1.18 script constants) from WA_AI_AIFC_triggers
+#	(eligibility - the control panel), WA_AI_AIFC_core (sector age) and WA_AI_AIFC_helpers (corridor cap,
+#	selection - anchor feasibility floor).
+#	Replaces the file-scoped `@` copies (2026-08-16). Behavioural switches that are triggers, not numbers,
+#	stay in WA_AI_AIFC_triggers.txt. Full restart (not `reload`) when tuning.
+####################################################################################################
+
+wa_ai_aifc = {
+	schema = {
+		any_key = yes
+		data = {
+			{
+				any_key = yes
+				data = fixed_point
+			}
+		}
+	}
+
+	# WA_AI_AIFC_country_eligible (triggers file). [aifc] escape hatch = recovery_*; [aifc] = min_div.
+	eligibility = {
+		min_states          = 2	# skip micro-nations; nothing to concentrate with
+		                      # was @WA_AI_AIFC_MIN_STATES
+		min_div             = 12	# ...and armies too small to HAVE a surplus ([aifc])
+		                      # was @WA_AI_AIFC_MIN_DIV
+		max_surrender       = 0.35	# skip countries already collapsing...
+		                      # was @WA_AI_AIFC_MAX_SURRENDER
+		recovery_min_states = 20	# ...unless the army is intact: states above this AND
+		                      # was @WA_AI_AIFC_RECOVERY_MIN_STATES
+		recovery_min_div    = 40	# divisions above this ([aifc] escape hatch)
+		                      # was @WA_AI_AIFC_RECOVERY_MIN_DIV
+	}
+
+	# Anchor selection (helpers, sections 1b and 2).
+	selection = {
+		min_pad = 1	# [aifc-traction] a candidate is anchor-eligible only with launching-pad band sum
+		            # ABOVE this (strict >, repo idiom) - i.e. >= 2: two occupied adjacent friendly
+		            # states, or one holding 5+ ROOT divisions. Protects against a sector the country
+		            # cannot act on (ENG pinned 24 months on an unheld Western Desert, 24933fb9);
+		            # assumes the @AIFC_PAD_* banding declared in WA_AI_AIFC_helpers.txt.
+		            # SECOND ROLE (same bar by design): only candidates above it VOTE in the 1d
+		            # main-enemy election (per-enemy pad-band sums) - a candidate too weak to anchor
+		            # must not elect the enemy either.
+		exp_gate_pad = 2	# [aifc-traction] the expeditionary merge (helpers 1b) runs unless some NATIVE
+		            # candidate's pad is ABOVE this (strict >, i.e. skips at pad >= 3: ~10+ divisions
+		            # massed adjacent, or 3 occupied adjacent states). Protects the FIX-56 walk cost;
+		            # assumes pad >= 3 native = an army worth anchoring on natively. Count-based
+		            # predecessor starved ENG of Tunisia/Normandy through 5 token desert contacts
+		            # (fork 1944.6.20).
+	}
+
+	# Weekly sector selection (core) and corridor size (helpers).
+	sector = {
+		max_age    = 4	# weeks before a sector is re-evaluated regardless of validity (age is 1-based)
+		             # was @WA_AI_AIFC_SECTOR_MAX_AGE
+		max_states = 8	# corridor cap - every entry costs on each Layer 4 is_in_array lookup
+		             # was @WA_AI_AIFC_SECTOR_MAX_STATES
+	}
+
+}

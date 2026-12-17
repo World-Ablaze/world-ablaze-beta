@@ -1,0 +1,390 @@
+###############################################################################
+# AI Resource Prospecting Decision Triggers
+#
+# Provides needs-aware triggers for prospecting decisions:
+# - Reactive: Check if AI has resource shortages
+# - Cooperative: Check if faction allies have critical shortages
+# - Proactive: Check if AI is a strategic exporter
+#
+# Used by: common/decisions/_resource_prospecting.txt (ai_will_do blocks)
+###############################################################################
+
+
+###############################################################################
+# Reactive Layer: Check if AI needs resources
+###############################################################################
+
+# NOTE (audit 2026-08-11): WA_AI_resource_<r>_shortage_months is only written for
+# rubber, steel and aluminium (WA_AI_CONSTRUCTION_PRIORITY_strategies.txt). The
+# shortage-months leg of the other reactive triggers below reads a variable that
+# is never written (always 0 = false); those triggers work through WA_AI_needs_<r>
+# alone (written by WA_AI_check_resource_needs, WA_AI_misc_effects.txt, on a ~2-day
+# event - NOT monthly: the ramp to 3 and back takes about six days, so a monthly save
+# can miss whole cycles).
+
+# Check if AI has any shortage of a resource (OR: critical need OR 3+ months history)
+# Coal is strategic (every synthetic refinery burns it): prospect PROACTIVELY
+# while the effective balance is under +100, not only once it is negative.
+# resource@coal is net-available minus unmet demand (see wa-savegame-analysis).
+# What resource@coal measures: extraction X, minus the trade law's export share
+# (already gone, not counted here), minus own consumption. The engine trade AI
+# only imports when that number is NEGATIVE, to bring it back to ~0 - it never
+# builds a reserve. So "< 100" is a genuine proactive bar: it fires for a
+# producer whose retained surplus is under 100 (and for an importer parked at
+# ~0), and stops for a producer keeping 100+ after export share and use. GER
+# late 1943 (+15 000) is far above it. See the lessons log entry "resource@X
+# and the engine trade AI" before changing the threshold.
+# The gauge (resource@) carries the peacetime/proactive case; the WA_AI_needs
+# counter (0..3, ~2-day ramp) carries the wartime shortage case.
+# Since 2026-08-15 the prospecting ai_will_do blocks have base weight 0 and this
+# trigger is the only thing that gives the coal decisions any weight for ROOT's
+# own sake, so a country sitting on +15 000 coal (GER, late 1943) no longer
+# re-prospects its states just because civs and PP are free.
+# Two live legs, not three: WA_AI_resource_coal_shortage_months has no writer in the
+# repo. A country flag of the same name as the cooperative trigger is written at
+# WA_AI_misc_effects.txt:646 and read nowhere; the scripted trigger shadows it.
+WA_AI_should_prospect_resource_coal = {
+	OR = {
+		check_variable = { resource@coal < 100 }
+		check_variable = { WA_AI_needs_coal > 1 }
+		check_variable = { WA_AI_resource_coal_shortage_months > 0 }
+	}
+	WA_AI_CONFIG_prospect_resource_disabled = no
+}
+
+WA_AI_should_prospect_resource_oil = {
+	OR = {
+		# [oil-need-is-fuel] WA_AI_needs_oil (WA_AI_check_resource_needs, WA_AI_misc_effects.txt)
+		# arms on oil IMPORTS or on a wartime fuel_ratio below 0.5 - never on resource@oil, which
+		# has no industrial demand. WA_AI_resource_oil_shortage_months is never written (always
+		# 0) - this trigger works through WA_AI_needs_oil alone.
+		check_variable = { WA_AI_needs_oil > 1 }
+		check_variable = { WA_AI_resource_oil_shortage_months > 0 }
+		WA_AI_CONFIG_MILITARY_is_axis_or_co_prosperity_sphere_member = yes
+	}
+	WA_AI_CONFIG_prospect_resource_disabled = no
+}
+
+WA_AI_should_prospect_resource_iron = {
+	OR = {
+		check_variable = { WA_AI_needs_iron > 1 }
+		check_variable = { WA_AI_resource_iron_shortage_months > 0 }
+	}
+	WA_AI_CONFIG_prospect_resource_disabled = no
+}
+
+WA_AI_should_prospect_resource_steel = {
+	OR = {
+		check_variable = { WA_AI_needs_steel > 1 }
+		check_variable = { WA_AI_resource_steel_shortage_months > 0 }
+	}
+	WA_AI_CONFIG_prospect_resource_disabled = no
+}
+
+WA_AI_should_prospect_resource_aluminum = {
+	OR = {
+		# fixed audit 2026-08-11: the writers use the British spelling
+		# (WA_AI_needs_aluminium in WA_AI_misc_effects.txt,
+		# WA_AI_resource_aluminium_shortage_months in
+		# WA_AI_CONSTRUCTION_PRIORITY_strategies.txt); the American-spelled reads
+		# here were never written, so this trigger was permanently false. The
+		# trigger NAME keeps the American spelling its callers use.
+		check_variable = { WA_AI_needs_aluminium > 1 }
+		check_variable = { WA_AI_resource_aluminium_shortage_months > 0 }
+	}
+	WA_AI_CONFIG_prospect_resource_disabled = no
+}
+
+WA_AI_should_prospect_resource_tungsten = {
+	OR = {
+		check_variable = { WA_AI_needs_tungsten > 1 }
+		check_variable = { WA_AI_resource_tungsten_shortage_months > 0 }
+	}
+	WA_AI_CONFIG_prospect_resource_disabled = no
+}
+
+WA_AI_should_prospect_resource_chromium = {
+	OR = {
+		check_variable = { WA_AI_needs_chromium > 1 }
+		check_variable = { WA_AI_resource_chromium_shortage_months > 0 }
+	}
+	WA_AI_CONFIG_prospect_resource_disabled = no
+}
+
+WA_AI_should_prospect_resource_rubber = {
+	OR = {
+		check_variable = { WA_AI_needs_rubber > 1 }
+		check_variable = { WA_AI_resource_rubber_shortage_months > 0 }
+	}
+	WA_AI_CONFIG_prospect_resource_disabled = no
+}
+
+WA_AI_should_prospect_resource_bauxite = {
+	OR = {
+		check_variable = { WA_AI_needs_bauxite > 1 }
+		check_variable = { WA_AI_resource_bauxite_shortage_months > 0 }
+	}
+	WA_AI_CONFIG_prospect_resource_disabled = no
+}
+
+
+###############################################################################
+# Cooperative Layer: Check if allies have critical resource shortages
+###############################################################################
+# Each leg asks two things: does an ally have UNMET need, and could ROOT's extraction actually
+# reach it.
+# [coal-prospect-loop] the ally term reads the ally's effective balance (resource@<r> < 0: demand
+# its imports do not cover), not WA_AI_needs_<r> alone. That counter ratchets to 3 on import
+# VOLUME (WA_AI_check_resource_needs), so an importer the trade AI parks at ~0 reads "critical"
+# for the whole war and a supplier prospects for allies it already supplies. If an ally can hold
+# a positive balance while genuinely short (a subject stripped by its overlord), this under-fires:
+# retune the ally term here, never in the writer - its import leg has readers of its own.
+#
+# ROOT can help in exactly two situations, and the trigger tests both:
+#   it is short of the resource itself, or its OFFERED export share is already bought out, so extra
+#   extraction finds a buyer. The second is computed per country in WA_AI_check_resource_needs
+#   (WA_AI_misc_effects.txt) because a trigger read per decision target cannot do that arithmetic;
+#   that header carries the estimator, its three biases and its falsifier.
+#
+# WHY NOT THE BALANCE SIGN, WHICH THIS REPLACES ([prospecting-coop], commits 2cf5f214f / ed29adbe5).
+# Those headers asserted "ZERO IS NOT TUNABLE" and listed "a gate reading the offered share or the
+# trade law directly" as NOT BUILT. Both are now overturned by measurement, not by preference: on
+# campaign 7c7803a8, 184 of 2706 country/resource rows have their offered share bought out and 160
+# of those - 87 % - still hold a POSITIVE balance. A sign test blocks every one of them. CAN sells
+# all 1126.7 aluminium it offers on a +148 balance; ENG all 216 iron on +201; USA all 177.2 tungsten
+# on +1. Scored against "fire if short OR sold out", the sign gate makes 166 errors, all of them
+# refusals to prospect where extraction would have delivered; this pair makes 20, and blocks the
+# same 15 of 16 known waste cases. The coal ceiling of 500 goes with it: the sold-out test keeps a
+# selling producer (SAF at +442) and still blocks a hoarding one (GER at +13 396), which is what the
+# ceiling was approximating.
+#
+# Evidence and probes: checklist R66. Durable rule: lessons-log, "The export share scales with
+# extraction".
+
+# Scope: country. Every call site is an ai_will_do block in
+# common/decisions/_resource_prospecting.txt, so the bare check_variable reads ROOT. Keep the
+# ROOT-side OR OUTSIDE any_other_country.
+# [coal-prospect-loop] coal fires only on an EXPORT SHORTAGE of ROOT's faction: the members'
+# post-import deficit exceeds what the faction offers (WA_AI_coop_export_shortage_coal, written
+# once per pulse by WA_AI_check_resource_needs) and ROOT itself offers coal - a closed economy's
+# extraction reaches nobody. A member in deficit is NOT enough: the market may hold unsold offer.
+# Under-detects by design (the sold amount has no token); an unset variable reads false.
+WA_AI_allies_need_coal = {
+	check_variable = { resource_exported@coal > 0 }
+	check_variable = { WA_AI_coop_export_shortage_coal = 1 }
+}
+
+# [coal-prospect-loop] oil: same EXPORT-SHORTAGE rule as coal (see WA_AI_allies_need_coal).
+WA_AI_allies_need_oil = {
+	check_variable = { resource_exported@oil > 0 }
+	check_variable = { WA_AI_coop_export_shortage_oil = 1 }
+}
+
+# [prospecting-coop-solvency] the needy ally must also be able to BUY: the engine reports spare
+# civs, or its trade AI already imports the resource. Assumes engine trade preempts construction,
+# so a solvent ally that wants the resource is already importing; if a solvent ally can sit at
+# 0 imports with the market stocked, this over-blocks - retune here, not in the callers.
+# [coal-prospect-loop] the ally-side `resource@<r> < 0` term (section header) is the ALLY's
+# demand test; the ROOT-side sign test in the OR is a different question (can ROOT's extraction
+# reach anyone) and stays as R66 left it. The seven non-coal/oil siblings carry the same ally term.
+WA_AI_allies_need_iron = {
+	OR = {
+		check_variable = { resource@iron < 0 }
+		check_variable = { WA_AI_coop_can_supply_iron = 1 }
+	}
+	any_other_country = {
+		is_in_faction_with = ROOT
+		check_variable = { WA_AI_needs_iron = 3 }
+		check_variable = { resource@iron < 0 }
+		OR = {
+			num_of_civilian_factories_available_for_projects > 0
+			check_variable = { resource_imported@iron > 0 }
+		}
+	}
+}
+
+WA_AI_allies_need_steel = {
+	OR = {
+		check_variable = { resource@steel < 0 }
+		check_variable = { WA_AI_coop_can_supply_steel = 1 }
+	}
+	any_other_country = {
+		is_in_faction_with = ROOT
+		check_variable = { WA_AI_needs_steel = 3 }
+		check_variable = { resource@steel < 0 }
+		OR = {
+			num_of_civilian_factories_available_for_projects > 0
+			check_variable = { resource_imported@steel > 0 }
+		}
+	}
+}
+
+WA_AI_allies_need_aluminum = {
+	OR = {
+		check_variable = { resource@aluminium < 0 }
+		check_variable = { WA_AI_coop_can_supply_aluminium = 1 }
+	}
+	any_other_country = {
+		is_in_faction_with = ROOT
+		# fixed audit 2026-08-11: writer uses the British spelling (see the
+		# reactive aluminium trigger above)
+		check_variable = { WA_AI_needs_aluminium = 3 }
+		check_variable = { resource@aluminium < 0 }
+		OR = {
+			num_of_civilian_factories_available_for_projects > 0
+			check_variable = { resource_imported@aluminium > 0 }
+		}
+	}
+}
+
+WA_AI_allies_need_tungsten = {
+	OR = {
+		check_variable = { resource@tungsten < 0 }
+		check_variable = { WA_AI_coop_can_supply_tungsten = 1 }
+	}
+	any_other_country = {
+		is_in_faction_with = ROOT
+		check_variable = { WA_AI_needs_tungsten = 3 }
+		check_variable = { resource@tungsten < 0 }
+		OR = {
+			num_of_civilian_factories_available_for_projects > 0
+			check_variable = { resource_imported@tungsten > 0 }
+		}
+	}
+}
+
+WA_AI_allies_need_chromium = {
+	OR = {
+		check_variable = { resource@chromium < 0 }
+		check_variable = { WA_AI_coop_can_supply_chromium = 1 }
+	}
+	any_other_country = {
+		is_in_faction_with = ROOT
+		check_variable = { WA_AI_needs_chromium = 3 }
+		check_variable = { resource@chromium < 0 }
+		OR = {
+			num_of_civilian_factories_available_for_projects > 0
+			check_variable = { resource_imported@chromium > 0 }
+		}
+	}
+}
+
+WA_AI_allies_need_rubber = {
+	OR = {
+		check_variable = { resource@rubber < 0 }
+		check_variable = { WA_AI_coop_can_supply_rubber = 1 }
+	}
+	any_other_country = {
+		is_in_faction_with = ROOT
+		check_variable = { WA_AI_needs_rubber = 3 }
+		check_variable = { resource@rubber < 0 }
+		OR = {
+			num_of_civilian_factories_available_for_projects > 0
+			check_variable = { resource_imported@rubber > 0 }
+		}
+	}
+}
+
+WA_AI_allies_need_bauxite = {
+	OR = {
+		check_variable = { resource@bauxite < 0 }
+		check_variable = { WA_AI_coop_can_supply_bauxite = 1 }
+	}
+	any_other_country = {
+		is_in_faction_with = ROOT
+		check_variable = { WA_AI_needs_bauxite = 3 }
+		check_variable = { resource@bauxite < 0 }
+		OR = {
+			num_of_civilian_factories_available_for_projects > 0
+			check_variable = { resource_imported@bauxite > 0 }
+		}
+	}
+}
+
+
+###############################################################################
+# Proactive Layer: Check if AI is a strategic exporter
+###############################################################################
+
+# Strategic exporters maintain high production during peace.
+# WHO is an exporter lives in WA_AI_CONFIG.txt (WA_AI_CONFIG_is_strategic_<r>_exporter);
+# this file only adds the capability conditions (peace + a trade posture that
+# actually sells). Read by the "Proactive: Strategic exporter boost" modifier
+# that tools/migrations/prospecting/needs_aware_generator.py emits into every tungsten / rubber / oil
+# prospecting decision (add = 100 on a base of 0).
+
+WA_AI_is_strategic_chromium_exporter = {
+	has_war = no
+	WA_AI_CONFIG_is_strategic_chromium_exporter = yes
+	OR = {
+		has_idea = free_trade
+		has_completed_focus = TUR_the_clodius_agreement  # TUR focus requirement
+	}
+}
+
+WA_AI_is_strategic_tungsten_exporter = {
+	has_war = no
+	WA_AI_CONFIG_is_strategic_tungsten_exporter = yes
+	OR = {
+		has_idea = free_trade
+		has_completed_focus = POR_extraction_industries  # POR focus requirement
+	}
+}
+
+WA_AI_is_strategic_rubber_exporter = {
+	has_war = no
+	WA_AI_CONFIG_is_strategic_rubber_exporter = yes
+	has_idea = free_trade
+}
+
+WA_AI_is_strategic_oil_exporter = {
+	has_war = no
+	WA_AI_CONFIG_is_strategic_oil_exporter = yes
+	has_idea = free_trade
+}
+
+# Generic dynamic exporter: any country with Free Trade law and surplus factories
+WA_AI_is_dynamic_exporter = {
+	has_war = no
+	has_idea = free_trade
+	num_of_civilian_factories > 50
+}
+
+
+###############################################################################
+# Resource-Specific Export Detection
+# (For future enhancement: detect if exports are actually being bought)
+###############################################################################
+
+# Placeholder for future export tracking logic
+# These would check:
+# - If country has active lend-lease trades
+# - If resource is being imported by faction members
+# - If export volume > threshold
+
+WA_AI_coal_exports_are_needed = {
+	always = no  # TODO: Implement export detection
+}
+
+WA_AI_oil_exports_are_needed = {
+	always = no  # TODO: Implement export detection
+}
+
+WA_AI_tungsten_exports_are_needed = {
+	always = no  # TODO: Implement export detection
+}
+
+WA_AI_rubber_exports_are_needed = {
+	always = no  # TODO: Implement export detection
+}
+
+###############################################################################
+# Major-shortage reading of the WA_AI_chromium_resource_shortage counter
+# (owner: WA_AI_check_resource_shortages, common/scripted_effects/WA_AI_misc_effects.txt,
+# ~2-day background event; +1 per reading with a deficit over 5 % of need, -1 otherwise,
+# clamped 0..3). 3 is the counter ceiling, not a tunable: three bad readings in a row.
+# THIS = country. Read this, never the counter, so the ceiling has one home.
+###############################################################################
+WA_AI_RESOURCE_is_major_shortage_chromium = {
+	check_variable = { WA_AI_chromium_resource_shortage = 3 }
+}

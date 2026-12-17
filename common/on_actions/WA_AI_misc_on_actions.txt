@@ -1,0 +1,1018 @@
+############################################################################################################
+#	World Ablaze AI mod - on_actions
+############################################################################################################
+
+### [pc-queue] the railway eligibility constants that used to be redeclared here are gone. The filter
+### block that read them is now the scripted trigger WA_AI_PC_country_can_build_own_logistics
+### (common/scripted_triggers/WA_AI_CONSTRUCTION_triggers.txt), which owns its own copies - so this
+### file no longer participates in the "@ constants are file-scoped, keep the copies in sync"
+### contract at all. WA_AI_CONSTRUCTION_PRIORITY_railway_core.txt remains authoritative.
+
+on_actions = {
+	on_daily = {
+		effect = {
+
+			### cancel invalid projects
+
+#			if = { limit = { check_variable = { WA_AI_PC_active_projects > 0 } }
+#
+#				for_each_loop = { array = WA_AI_PC_project_array
+#
+#					if = { limit = { check_variable = { v < 0 } }
+#
+#						set_variable = { WA_AI_PC_project_type = i }
+#
+#						if = {
+#							limit = {
+#								OR = {
+#									CONTROLLER = { has_war_with = ROOT } # target state controller at war with project owner
+#
+#									var:v = { NOT = { WA_AI_PC_building_slot_available = yes } } # building slot unavailable in target state
+#								}
+#							}
+#
+#							set_variable = { WA_AI_PC_project = i }
+#							WA_AI_PC_end_project = yes
+#						}
+#					}
+#				}
+#
+#				clear_variable = WA_AI_PC_project_type
+#			}
+
+			### ai scripts
+
+			if = { limit = { is_ai = yes }
+
+				### train navy (game AI never training its navy workaround)
+
+				if = {
+					limit = {
+						check_variable = { num_ships > 0 }
+						OR = {
+							has_war = no
+							alliance_naval_strength_ratio > 10
+						}
+						has_navy_experience < 100
+						fuel_ratio > 0.5
+					}
+
+					WA_AI_train_navy = yes
+				}
+
+				###
+
+				# WA_AI_manage_xp = yes
+			}
+		}
+	}
+	on_weekly = {
+		effect = {
+
+			# [sov-hub-defense] Run cleanup even after peace, a player takeover or the date cutoff.
+			if = {
+				limit = {
+					OR = {
+						WA_AI_MILITARY_should_defend_sov_hubs = yes
+						check_variable = { WA_AI_sov_hub_states^num > 0 }
+					}
+				}
+				WA_AI_MILITARY_refresh_sov_hubs = yes
+			}
+
+			if = { limit = { check_variable = { WA_AI_prepare_for_war_targets^num > 0 } }
+
+				for_each_scope_loop = { array = WA_AI_prepare_for_war_targets
+
+					if = { limit = { NOT = { has_country_flag = WA_AI_prepare_for_war_from_@ROOT } }
+
+						add_to_temp_array = { remove_prepare_for_war_targets = THIS.id }
+					}
+				}
+
+				for_each_scope_loop = { array = remove_prepare_for_war_targets
+
+					remove_from_array = { array = ROOT.WA_AI_prepare_for_war_targets value = THIS.id }
+				}
+			}
+
+			### Priority Construction System - Weekly Update
+			#
+			# FIX 75 (2026-08-14, campaign f9321934): the block gate was `is_ai = yes` +
+			# `has_capitulated = no`. It is now `is_ai = yes` + `exists = yes`, and the three calls
+			# that genuinely need the capitulation test carry it individually (training modifier,
+			# offensive posture, lend-lease relief). Statement ORDER is unchanged - that is why the
+			# gate moved onto the calls instead of the block being split in two.
+			#
+			# Root cause it fixes: `WA_AI_priority_construction_strategies` fires from
+			# WA_AI_background.1 gated only on `is_ai = yes`, so a capitulated country kept QUEUEING
+			# projects while never assigning factories to them or progressing them - the queue was
+			# write-only. FRA on f9321934 sat on 14 projects byte-identical across 12 months
+			# (assigned_factories and progress frozen mid-value), 10 of them railways aimed at
+			# GER-held metropolitan France, with 21 civ factories idle and 49 controlled states
+			# including the whole Maghreb. `has_capitulated` answers "did this government fall", not
+			# "can this country build" - same category error R27 records for surrender_progress.
+			#
+			# Safety already in place for the newly-iterated population: [pc-queue]'s controller test in
+			# WA_AI_PC_assign_factories refuses factories to any project whose target state is
+			# hostile-controlled, so the France-aimed fossils stay frozen rather than burning civ
+			# weeks; the [pc-queue] aging lane then revalidates them and cancels what is obsolete, which
+			# is how the queue self-cleans. WA_AI_PC_complete_project_by_id applies the same
+			# controller test before spawning anything. `exists = yes` keeps annexed corpses out (the
+			# open question [aifc] flagged as unverified) at the cost of one cheap trigger.
+			if = {
+				limit = {
+					is_ai = yes
+					exists = yes
+				}
+
+				### AI Training Modifier System
+				# Still capitulation-gated: this trains divisions, which is not what a fallen
+				# government should be doing with the pulse.
+				if = {
+					limit = { has_capitulated = no }
+
+					if = {
+						limit = {
+							NOT = { has_dynamic_modifier = { modifier = WA_AI_training_modifier } }
+						}
+						add_dynamic_modifier = { modifier = WA_AI_training_modifier }
+					}
+					WA_AI_update_training_modifier = yes
+				}
+
+				if = {
+					limit = { WA_AI_CONFIG_PC_is_disabled = no }
+
+					# Dynamic factory allocation to projects
+					WA_AI_PC_assign_factories = yes
+
+					# Update construction progress and complete finished projects
+					WA_AI_PC_update_project_progress = yes
+
+					### Railway building - with eligibility filters to reduce processing.
+					# [pc-queue] the filter block that used to be inlined here now lives in
+					# WA_AI_PC_country_can_build_own_logistics (WA_AI_CONSTRUCTION_triggers.txt), terms
+					# and thresholds unchanged. It is the same judgement [na-corridor]'s ally leg needs, and
+					# two hand-maintained copies of it were already listed as a drift risk on R46.
+					if = {
+						limit = { WA_AI_PC_country_can_build_own_logistics = yes }
+						if = { limit = { has_country_flag = WA_AI_construction_logging } log = "[GetYear] [GetMonth] | AI | [Root.GetName] | RAILWAY DEBUG: on_weekly eligibility PASSED - calling WA_AI_PC_railway" }
+						WA_AI_PC_railway = yes
+					}
+					else = {
+						# Keep the interval counter ticking while ineligible, so a country that
+						# recovers eligibility fires on its first eligible week instead of waiting
+						# out up to 8 remaining weeks of a frozen interval.
+						if = {
+							limit = { check_variable = { WA_AI_PC_railway_INTERVAL_counter > 0 } }
+							subtract_from_variable = { WA_AI_PC_railway_INTERVAL_counter = 1 }
+						}
+					}
+				}
+
+				### Offensive posture and lend-lease relief - both still capitulation-gated ([pc-queue]).
+				# Posture publishes an "attack now" verdict for front_control blocks and lend-lease
+				# pulls equipment from allies; neither is something a fallen government should be
+				# doing, and unlike PC neither has a controller test protecting it downstream.
+				if = {
+					limit = { has_capitulated = no }
+
+					### Offensive posture - weekly "should we execute battle plans" verdict
+					# Publishes WA_AI_MILITARY_posture / _posture_vs_<TAG>, consumed by front_control blocks.
+					# Eligibility lives in WA_AI_MILITARY_should_update_posture; the effect no-ops when the
+					# country does not qualify. Switches: WA_AI_MILITARY_posture_triggers.txt.
+					WA_AI_MILITARY_update_posture = yes
+
+					### Lend-lease surplus relief - pull an overland transfer from a hoarding ally
+					# ROOT = recipient; no-ops unless ROOT is starving (per archetype, 9 archetypes since
+					# [lend-lease-relief], never summed). Policy triggers live in WA_AI_LEND_LEASE_triggers.txt,
+					# numbers in common/script_constants/wa_ai_lend_lease.txt, effect in
+					# WA_AI_lend_lease_effects.txt; donors are required to be AI by the pair trigger and
+					# to have LAND ACCESS (capital-to-capital state A*, pathfind type 3) - sea pairs are
+					# the engine's native lend-lease. Cost: <= 1 A* per starving recipient per week.
+					WA_AI_LEND_LEASE_request_surplus_relief = yes
+				}
+			}
+
+			### AI Force Concentration - weekly sector maintenance
+			# Eligibility lives in WA_AI_AIFC_should_select_sector; the effect no-ops (and clears any
+			# stale sector) when the country does not qualify. Switches: WA_AI_AIFC_triggers.txt.
+			#
+			# FIX 68 (2026-08-14, campaign f9321934): this call used to sit inside the Priority
+			# Construction block above, which is gated `is_ai = yes` + `has_capitulated = no`. That made
+			# WA_AI_AIFC_core.txt's "not eligible -> clear sector" branch UNREACHABLE for exactly the
+			# population it was written for: a capitulated country was never iterated, so its sector could
+			# not age, could not be revalidated, and could not be cleared. It simply froze at whatever was
+			# selected the week before the capital fell. FRA carried its May-1940 sector (anchor = 34
+			# Wallonie, age = 4) byte-identical through SEVEN samples spanning 1942.6 -> 1946.8 while alive
+			# and controlling 50 states, and surfaced on checklist R39 leg 1 as a 5-division sector holder
+			# that [aifc]'s `has_army_size` term could never reach. Annexed tags (DEN, SHA, SIC, PER, BRM
+			# on 02bd4445) show the same frozen sectors; whether THAT half is also fixed here depends on
+			# whether on_weekly iterates non-existent countries at all, which is UNVERIFIED - do not claim
+			# it without checking a save. Harmless either way: the tags do not exist and nothing reads them.
+			#
+			# Lifted to its own `is_ai = yes` block rather than deleting `has_capitulated = no` from the
+			# block above: that word is load-bearing for everything else in it - the AI training modifier,
+			# PC factory assignment, PC project progress, the railway queue, offensive posture and
+			# lend-lease relief would ALL newly run for every capitulated tag, a far larger blast radius
+			# than the defect being fixed. AIFC is the only one of the seven whose effect is DESIGNED to be
+			# entered while ineligible, so it is the only one that can safely move out.
+			#
+			# Cost for the newly-iterated tags is a failed cheap trigger (has_capitulated is the 3rd
+			# conjunct, ahead of every scope walk) plus an idempotent clear - four clear_array, two
+			# clear_variable - and an armour reconcile that finds empty books after the first pass. The
+			# expensive selection body is NOT reached: it lives behind the else branch.
+			#
+			# NOTE this does not give a capitulated country a sector - `has_capitulated = no` still stands
+			# in WA_AI_AIFC_should_select_sector, which is where that judgement belongs. It gives it a
+			# CLEARED one. If a campaign ever shows a capitulated-but-recovered major (a liberated France
+			# fielding a real army) that visibly wants a schwerpunkt, relax the term in the trigger file -
+			# not here.
+			if = {
+				limit = { is_ai = yes }
+
+				WA_AI_AIFC_update_sector = yes
+			}
+
+			# [air-budget] Battle of Britain latch, weekly; the on_monthly twin below takes over in
+			# performance mode. Order-free: it reads only the park the 2-day pulse wrote.
+			if = {
+				limit = {
+					is_ai = yes
+					NOT = { has_global_flag = WA_AI_performance_mode }
+				}
+				WA_AI_PRODUCTION_update_bob_programme = yes
+			}
+		}
+		effect = {
+			if = {
+				limit = {
+					is_ai = yes
+					not = {has_country_flag = trade_fix_ai_strat}
+				}
+				if = {
+					limit = {
+						not = {has_tech = trade_fix_tech}
+					}
+					set_technology = { trade_fix_tech = 1 popup = no }
+				}
+				set_country_flag = trade_fix_ai_strat
+				add_equipment_production = {
+					equipment = {
+						type = trade_fix_equipment_0
+					}
+					requested_factories = 1
+					progress = 0.65
+					amount = 1
+				}
+				add_offsite_building = { type = dockyard level = 1 }
+			}
+		}
+	}
+	on_monthly = {
+		effect = {
+			# Outside the is_ai gate on purpose: WA_AI_CONFIG_DIVISIONS_can_motorize_support is
+			# read by the reserve system and the scripted division creator, which run for the
+			# player too. Sets a country flag once and never clears it.
+			WA_AI_TEMPLATES_update_motorized_support_latch = yes
+
+			if = {
+				limit = { is_ai = yes }
+				# [templates-admission] deadline latch must run before the calculate so a country
+				# admitted this month designs this month, not next.
+				WA_AI_TEMPLATES_update_design_deadline_latch = yes
+				# [mech-window] FIRST of the template latches: WA_AI_TEMPLATES_update_modern_chassis_latch
+				# below reads WA_AI_TEMPLATES_use_mechanized_templates, which reads the flag this
+				# one sets. Set after it, the chassis latch would arm a month late.
+				WA_AI_TEMPLATES_update_mechanization_latch = yes
+				# [modern-chassis-tier] same ordering rule: the chassis latch must be set before
+				# the calculate, or the +500 tier offset lands one month late.
+				WA_AI_TEMPLATES_update_modern_chassis_latch = yes
+				# [modern-tier-ladder] AFTER the chassis latch (it reads the flag that one sets) and
+				# BEFORE the calculate: the tier flag changes WHICH target of the modern family is
+				# enabled for this month's code, so a step must precede the design pass.
+				WA_AI_TEMPLATES_update_modern_tier_latch = yes
+				# [mot-field-hospital] same ordering rule: the hospital latch must be set before
+				# the calculate, or the +100 mirror offset lands one month late.
+				WA_AI_TEMPLATES_update_motorized_hospital_latch = yes
+				# [heavy-in-support] same ordering rule, and it must also precede the armour-budget
+				# reconcile below: the latch is what closes the heavy ROLE, and the reconcile prices
+				# this month's open roles.
+				WA_AI_TEMPLATES_update_heavy_support_latch = yes
+				WA_AI_TEMPLATES_calculate_templates = yes
+				# [italian-light-infantry-retirement] Repeat monthly so a newly
+				# generated lettered light template cannot keep fielded divisions.
+				WA_AI_TEMPLATES_retire_italian_light_infantry = yes
+
+				# [light-medium-conversion] AFTER the calculate: the gate below reads this month's
+				# medium-role verdict and the template the calculate may have just created. Scraps
+				# ONE legacy light tank division and raises a medium one in its place - the only
+				# lever that moves a division's ROLE, since replace_with cannot cross role groups.
+				# Gate: WA_AI_TEMPLATES_should_convert_light_armor_division.
+				if = {
+					limit = { WA_AI_TEMPLATES_should_convert_light_armor_division = yes }
+					WA_AI_TEMPLATES_convert_one_light_armor_division = yes
+				}
+
+				# [tank-brigade-swap] AFTER the calculate, for the same reason: the swap spawns on
+				# the template set this month's role verdict left. Gate re-read per swap inside.
+				WA_AI_TEMPLATES_swap_tank_brigades = yes
+
+				# [armor-role-budget] price this month's OPEN tank roles into one constant
+				# role_ratio budget. Must run AFTER the calculate above so the role set it
+				# reads is this month's. Reconciles against a stored book - an unchanged
+				# role set emits nothing. (WA_AI_PRODUCTION_armor_budget.txt)
+				WA_AI_ARMOR_BUDGET_reconcile = yes
+
+				# [air-budget] Battle of Britain latch in performance mode (weekly otherwise, on_weekly
+				# above). Before the reconcile, so this month's weights see this month's programme.
+				if = {
+					limit = { has_global_flag = WA_AI_performance_mode }
+					WA_AI_PRODUCTION_update_bob_programme = yes
+				}
+
+				# [air-budget] emit this month's land air unit_ratio weights from the open lines,
+				# reconciled against the books - an unchanged line set emits nothing.
+				# (WA_AI_PRODUCTION_air_budget.txt)
+				WA_AI_AIR_BUDGET_reconcile = yes
+
+				WA_AI_RESEARCH_check_for_empty_research_slots = yes
+
+				# [overextension-brake] maintain the industry-overextension hysteresis flag (reads the
+				# WA_AI_needs_* trackers; consumed by WA_AI_queue_MIC's substitution
+				# cascade and the synth research triggers). Evaluation logic and flag
+				# semantics: WA_AI_update_industry_overextension in WA_AI_misc_effects.txt.
+				WA_AI_update_industry_overextension = yes
+
+				# [usa-refactor] one-way Pacific-phase latch (anglo-major-gated inside,
+				# so every other country pays one archetype test). Semantics and consumers:
+				# WA_AI_MILITARY_update_pacific_phase_latch in WA_AI_misc_effects.txt.
+				WA_AI_MILITARY_update_pacific_phase_latch = yes
+
+				# [usa-pacific-hoard] one-way large-army latch behind the Pacific share cap (same
+				# anglo-major gate inside). Semantics: WA_AI_MILITARY_update_pacific_share_cap_latch.
+				WA_AI_MILITARY_update_pacific_share_cap_latch = yes
+
+				# WA_TLM telemetry: month clock (once per month via timed global flag)
+				# + gauge/ring-buffer sampling. Write-only observability - no gameplay
+				# reads. (documentation/WA_TLM_TELEMETRY_SYSTEM.md; WA_TLM_core.txt)
+				WA_TLM_tick_clock = yes
+				WA_TLM_monthly_sample = yes
+
+				# [rail-corridors] strategic corridor railways (AI pathfinding cheat):
+				# once-per-month GLOBAL sweep - the first AI monthly pulse claims a timed
+				# flag inside, every other country pays 2 flag reads. Retires itself once
+				# all corridors are built. (WA_AI_RAIL_CORRIDOR_effects.txt)
+				WA_AI_RAIL_CORRIDOR_monthly_tick = yes
+
+				# [scripted-invasion-reservation] renew the scripted-calendar target reservations.
+				# Runs only for the 5 calendar invaders (op_n is set by the generated loader and by
+				# nothing else), at war, on the historical difficulty - the same gate the calendar
+				# events themselves carry. Lease (50d) > pulse gap (31d), so reservations hold
+				# between pulses. Effects: WA_AI_LANDING_effects.txt.
+				if = {
+					limit = {
+						check_variable = { WA_AI_LANDING_op_n > 0 }
+						has_war = yes
+						WA_AI_DIFFICULTY_is_historical = yes
+					}
+					WA_AI_LANDING_update_reservations = yes
+				}
+
+				# [naval-invasion-discipline] R5 input: age of the organic-invasion permission, plus its
+				# telemetry months. Every AI major, at war or not: peace must clear the age flag.
+				if = {
+					limit = { WA_AI_CONFIG_is_major_country = yes }
+					WA_AI_LANDING_update_organic_permission = yes
+				}
+
+				# [naval-invasion-discipline] R4: renew every beachhead that is still cut off. One global
+				# pass per month, claimed by the first AI pulse (timed global flag inside).
+				WA_AI_LANDING_beachhead_monthly_tick = yes
+
+				# [naval-invasion-discipline] N3 naval posture + sea control: one global sweep per month,
+				# claimed by the first AI country's pulse (timed global flag inside), every other
+				# country pays one flag read. Effects: WA_AI_NAVAL_posture_effects.txt.
+				WA_AI_NAVAL_posture_monthly_tick = yes
+
+				# [train-variant-choice] latch the armored-train reserve gate into a country flag:
+				# train_equipment_4's can_be_produced cannot read a variable/constant (evaluated at
+				# load outside country scope - a check_variable there crashes on launch), so the
+				# monthly pulse decides here, in country scope, and the flag carries the verdict.
+				if = {
+					limit = { WA_AI_PRODUCTION_should_build_armored_trains = yes }
+					set_country_flag = WA_AI_armored_trains_allowed
+				}
+				else = {
+					clr_country_flag = WA_AI_armored_trains_allowed
+				}
+
+				# [equipment-selection] latch the ai_equipment design-context gates into timed
+				# country flags (resource headroom, long-range air need, enemy
+				# strategic bombing). Design switches cost XP and reset production
+				# efficiency, so the ai_equipment priority modifiers read the
+				# LATCHED flags, never the instantaneous readings. Latch shapes and
+				# lifetimes: WA_AI_EQUIPMENT_update_context_flags in
+				# common/scripted_effects/WA_AI_EQUIPMENT_effects.txt. Placed after
+				# WA_TLM_tick_clock so its R31/R32 probe stamps carry this month's
+				# clock value.
+				WA_AI_EQUIPMENT_update_context_flags = yes
+
+				# [convoys] the convoy arsenal's gate. Recomputed monthly for the only countries
+				# that can ever open it - an AI major at war above the large-dockyard band - so
+				# the every_country walk inside runs a handful of times, not once per tag. A
+				# country that stops qualifying keeps a stale share, which is harmless: the
+				# arsenal trigger re-tests the dockyard band and the partner's shortage anyway.
+				if = {
+					limit = {
+						is_major = yes
+						has_war = yes
+						num_of_naval_factories > constant:wa_ai_lend_lease.convoy.dockyards_large
+					}
+					WA_AI_PRODUCTION_update_coalition_sea_weight = yes
+				}
+			}
+		}
+	}
+	on_bi_yearly_pulse = {
+		effect = {
+
+			if = { limit = { NOT = { has_country_flag = WA_AI_on_bi_yearly_pulse_checked } } # on_bi_yearly_pulse triggers 24x per pulse?
+
+				set_country_flag = { flag = WA_AI_on_bi_yearly_pulse_checked value = 1 days = 10 }
+			}
+		}
+	}
+	on_puppet = {
+		effect = {
+
+			### clear ideology advisors
+
+			ROOT = {
+
+				if = { limit = { is_ai = yes }
+
+					clr_country_flag = WA_AI_democratic_focus
+					clr_country_flag = WA_AI_fascist_focus
+					clr_country_flag = WA_AI_communist_focus
+					clr_country_flag = WA_AI_neutral_focus
+
+					remove_ideas_with_trait = communist_revolutionary
+					remove_ideas_with_trait = ambitious_union_boss
+					remove_ideas_with_trait = fascist_demagogue
+					remove_ideas_with_trait = syncretic_revanchist
+					remove_ideas_with_trait = staunch_monarchist
+					remove_ideas_with_trait = colonial_communist
+					remove_ideas_with_trait = social_reformer
+					remove_ideas_with_trait = liberal_journalist
+					remove_ideas_with_trait = ambitious_union_boss
+					remove_ideas_with_trait = socialist_novelist
+					remove_ideas_with_trait = anti_communist_crusader
+					remove_ideas_with_trait = monarchist_media_mogul
+					remove_ideas_with_trait = royalist_bulldog
+					remove_ideas_with_trait = shadow_of_calles
+
+					if = { limit = { FROM = { WA_AI_democratic_nation = yes } } set_country_flag = WA_AI_democratic_focus }
+					else_if = { limit = { FROM = { WA_AI_fascist_nation = yes } } set_country_flag = WA_AI_fascist_focus }
+					else_if = { limit = { FROM = { WA_AI_communist_nation = yes } } set_country_flag = WA_AI_communist_focus }
+					else_if = { limit = { FROM = { WA_AI_nonaligned_nation = yes } } set_country_flag = WA_AI_neutral_focus }
+				}
+			}
+		}
+	}
+#	on_annex = {
+#		effect = {
+#
+#			# remove all projects by the annexed country
+#			if = { limit = { check_variable = { WA_AI_PC_active_projects > 0 } }
+#
+#				for_each_loop = { array = WA_AI_PC_project_array
+#
+#					if = { limit = { check_variable = { v < 0 } }
+#
+#						set_variable = { WA_AI_PC_project = i }
+#						WA_AI_PC_end_project = yes
+#					}
+#				}
+#			}
+#		}
+#	}
+	on_war = {
+		effect = {
+			WA_AI_TEMPLATES_disband_cavalry_divisions_on_war = yes
+			WA_AI_TEMPLATES_disband_light_infantry_divisions_on_war = yes
+			WA_AI_TEMPLATES_create_war_suppression_template = yes
+			if = {
+				limit = {
+					is_ai = yes
+					has_idea = WA_AI_peace_attrition_cheat
+				}
+				remove_ideas = WA_AI_peace_attrition_cheat
+			}
+		}
+	}
+
+	on_declare_war = {
+		effect = {
+
+			# force update scipted AI
+			if = { limit = { FROM = { is_ai = yes } }
+				hidden_effect = {
+					FROM = { country_event = { id = WA_AI_background.0 hours = 1 } }
+				}
+			}
+			if = { limit = { is_ai = yes }
+				hidden_effect = {
+					country_event = { id = WA_AI_background.0 hours = 1 }
+				}
+			}
+
+			# barbarossa
+			if = {
+				limit = {
+					is_ai = yes
+					is_in_faction_with = GER
+					is_neighbor_of = SOV
+					FROM = { tag = SOV }
+				}
+
+				hidden_effect = {
+					# set_country_flag = { flag = WA_AI_barbarossa_blitz value = 1 days = 30 }
+
+					SOV = { set_country_flag = { flag = WA_AI_barbarossa_defensive value = 1 days = 270 } }
+				}
+			}
+		}
+	}
+	on_nuke_drop = {
+		effect = {
+			if = { limit = { has_country_flag = WA_AI_logging } log = "[Root.GetName] nuked [From.GetName]" }
+		}
+	}
+	# [naval-invasion-discipline] R2/R4 marker for ENGINE-planned landings. ROOT = the invader, THIS =
+	# the invaded state, FROM = the departure state. Scripted spawns mark their own beach inside
+	# WA_AI_DIVISION_spawn_invasion; the effect below separates the two (WA_AI_LANDING_effects.txt).
+	on_naval_invasion = {
+		effect = {
+			if = {
+				limit = { ROOT = { is_ai = yes } }
+				WA_AI_LANDING_register_organic_landing = yes
+			}
+		}
+	}
+	on_state_control_changed = { #ROOT is new controller #FROM is old controller #FROM.FROM is state ID
+		effect = {
+
+			# [naval-invasion-discipline] R1 input: a MAINLAND state (coastal or not - an island is a
+			# landing, not a front) changing hands between two belligerents means their land front moves
+			# in that macro-theatre, so neither should draw divisions into an organic invasion there.
+			# Tested at the effect root, where FROM is still the old controller (it re-binds inside a
+			# FROM.FROM block - see the [refineries] note below). The Americas map to no theatre.
+			if = {
+				limit = {
+					has_war_with = FROM
+					FROM.FROM = {
+						is_island_state = no
+						OR = {
+							is_on_continent = europe
+							is_on_continent = africa
+							is_on_continent = middle_east
+						}
+					}
+				}
+				WA_AI_LANDING_note_land_front_moved_west = yes
+				FROM = { WA_AI_LANDING_note_land_front_moved_west = yes }
+			}
+			else_if = {
+				limit = {
+					has_war_with = FROM
+					FROM.FROM = {
+						is_island_state = no
+						OR = {
+							is_on_continent = asia
+							is_on_continent = australia
+						}
+					}
+				}
+				WA_AI_LANDING_note_land_front_moved_east = yes
+				FROM = { WA_AI_LANDING_note_land_front_moved_east = yes }
+			}
+
+			# [refineries] the engine drops the old controller's construction queue in this state, so the
+			# per-state "built + queued levels" sums (WA_AI_committed_<X>, building_adders; [pc-queue] added CIC/MIC/NIC)
+			# would over-count for the new controller. Dropping the TTL flags makes WA_AI_available_<X>
+			# fall back to the built level and the next WA_AI_add_<X> rebase the sum.
+			# tlm: WA_TLM_sq_ctrl_reset_n (standing, family sq) on the OLD controller - counted only when a
+			# live flag is actually being dropped. Written from the effect root, where FROM is the old
+			# controller: inside the FROM.FROM state block below, FROM re-binds to the state and the first
+			# cut of this counter landed as a STATE variable (local run BHU_1941_11_18_12: 7 states carried
+			# wa_tlm_sq_ctrl_reset_n = 1, every country read 0). Consumer: R49 (cancellation path).
+			if = {
+				limit = {
+					FROM.FROM = {
+						OR = {
+							has_state_flag = WA_AI_committed_CIC_recent
+							has_state_flag = WA_AI_committed_MIC_recent
+							has_state_flag = WA_AI_committed_NIC_recent
+							has_state_flag = WA_AI_committed_REF_recent
+							has_state_flag = WA_AI_committed_SR_recent
+							has_state_flag = WA_AI_committed_HSR_recent
+							has_state_flag = WA_AI_committed_AR_recent
+							has_state_flag = WA_AI_committed_HAR_recent
+							has_state_flag = WA_AI_committed_SILO_recent
+						}
+					}
+				}
+				FROM = { add_to_variable = { WA_TLM_sq_ctrl_reset_n = 1 } }
+			}
+			FROM.FROM = {
+				clr_state_flag = WA_AI_committed_CIC_recent
+				clr_state_flag = WA_AI_committed_MIC_recent
+				clr_state_flag = WA_AI_committed_NIC_recent
+				clr_state_flag = WA_AI_committed_REF_recent
+				clr_state_flag = WA_AI_committed_SR_recent
+				clr_state_flag = WA_AI_committed_HSR_recent
+				clr_state_flag = WA_AI_committed_AR_recent
+				clr_state_flag = WA_AI_committed_HAR_recent
+				clr_state_flag = WA_AI_committed_SILO_recent
+			}
+
+			# [pc-lost-state-purge] the old controller is captured HERE, at the effect root, because inside
+			# the FROM.FROM state block FROM re-binds to the state (measured above for sq_ctrl_reset_n): a
+			# FROM read below is a STATE read, the builder-keyed array resolves empty and the purge is dead.
+			# The fact is gone when a save carries pc_lost_n > 0 with plain FROM reads restored here.
+			set_temp_variable = { _pc_lost_old_ctrl_ = FROM }
+			FROM.FROM = {
+				# Check if the old controller has any projects in this state (array keyed by builder)
+				if = { limit = { check_variable = { WA_AI_PC_projects_in_state_of_@var:_pc_lost_old_ctrl_^num > 0 } }
+
+					# [pc-lost-state-purge] the classification below is computed with EFFECTS in the old
+					# controller's scope and read back through plain temps, never through a `var:` block used as
+					# a TRIGGER scope and never by comparing a scope's `.id` (engine-encoded) with a stored plain
+					# state id: the first cut did both and classified every live project as stale (console test,
+					# Tripoli 1944.1). The state marks itself with a flag so the project's own target_state can
+					# answer "is it here" by a scope walk. Gone when: a plain-id accessor for a state exists.
+					set_state_flag = WA_AI_PC_lost_here
+					# Collect project IDs to cancel
+					clear_temp_array = _cancel_projects_IDS
+					clear_temp_array = _pc_lost_stale_IDS
+					for_each_loop = { array = WA_AI_PC_projects_in_state_of_@var:_pc_lost_old_ctrl_ value = _proj_id
+
+						set_temp_variable = { _pc_lost_here_ = 0 }
+						set_temp_variable = { _pc_lost_ok_ = 0 }
+						var:_pc_lost_old_ctrl_ = {
+							# THIS = old controller. Does slot _proj_id still target the state being lost?
+							if = { limit = { check_variable = { WA_AI_PC_target_state^_proj_id > 0 } }
+								var:WA_AI_PC_target_state^_proj_id = {
+									if = { limit = { has_state_flag = WA_AI_PC_lost_here }
+										set_temp_variable = { _pc_lost_here_ = 1 }
+									}
+								}
+							}
+							# May the new controller (ROOT, never re-bound) carry this project on?
+							# WA_AI_PC_construction_permissions has no writer in the repo (kept as the documented hook).
+							if = {
+								limit = {
+									OR = {
+										is_in_array = { array = WA_AI_PC_construction_permissions value = ROOT.id }
+										tag = ROOT
+										is_in_faction_with = ROOT
+										is_subject_of = ROOT
+										ROOT = { is_subject_of = PREV }
+									}
+								}
+								set_temp_variable = { _pc_lost_ok_ = 1 }
+							}
+						}
+						if = {
+							# a state-side id whose slot no longer targets THIS state is a leftover of the years
+							# this purge was dead (slot ids are recycled, so it may now be a live project
+							# elsewhere): drop the entry, never cancel through it.
+							limit = { check_variable = { _pc_lost_here_ = 0 } }
+							add_to_temp_array = { _pc_lost_stale_IDS = _proj_id }
+						}
+						else_if = {
+							limit = { check_variable = { _pc_lost_ok_ = 0 } }
+							add_to_temp_array = { _cancel_projects_IDS = _proj_id }
+						}
+					}
+					clr_state_flag = WA_AI_PC_lost_here
+					for_each_loop = { array = _pc_lost_stale_IDS value = _proj_id
+						remove_from_array = { array = WA_AI_PC_projects_in_state_of_@var:_pc_lost_old_ctrl_ value = _proj_id }
+					}
+					clear_temp_array = _pc_lost_stale_IDS
+
+					# Cancel invalid projects - in the OLD controller's scope (the queue is its)
+					if = { limit = { check_variable = { _cancel_projects_IDS^num > 0 } }
+						var:_pc_lost_old_ctrl_ = {
+							# tlm: pc_lost_n - counter, projects the OLD controller loses because
+							# the state changed hands and the new controller is not a party it may
+							# build through. Added before the cancel call because that call clears
+							# _cancel_projects_IDS; it ends every id in the array unconditionally,
+							# so the count is the cancel. This is the dominant termination reason
+							# for a country losing ground, and nothing else distinguishes it from
+							# a project that completed - consumer: standing (the PC termination
+							# ledger)
+							add_to_variable = { WA_TLM_pc_lost_n = _cancel_projects_IDS^num }
+							WA_AI_PC_cancel_projects = yes
+						}
+					}
+				}
+			}
+		}
+		effect = {
+			if = {
+				limit = {
+					FROM.FROM = {
+						OR = {
+							is_one_state_island = yes
+							is_island_state = yes
+						}
+						NOT = {
+							has_dynamic_modifier = { modifier = island_province_ai }
+						}
+						CONTROLLER = {
+							is_ai = yes
+						}
+					}
+				}
+				FROM.FROM = {
+					add_dynamic_modifier = { modifier = island_province_ai }
+				}
+			}
+		}
+	}
+	on_startup = {
+		effect = {
+			if = {
+				limit = {
+					is_historical_focus_on = yes
+					POR = {
+						is_ai = yes
+					}
+				}
+				POR = {
+					set_rule = { can_not_declare_war = yes }
+				}
+			}
+		}
+	}
+
+	### [railway-landwar] + [pc-queue] Clear railway projects when peace is made
+	### This prevents outdated railway projects from continuing after frontlines disappear
+	# [rail-spine-tree] a declared war moves the front NOW: the railway pass runs on the next weekly
+	# pulse instead of waiting out a counter set in peace (up to 12 weeks - measured 9.5 weeks of war
+	# with no pass). Both sides, AI only; tag-free. ROOT = the declaring country, FROM = the war target
+	# (vanilla on_actions convention). A pass costs one weekly pulse at most, whatever the number of
+	# declarations in the week.
+	on_declare_war = {
+		effect = {
+			if = {
+				limit = { is_ai = yes }
+				set_variable = { WA_AI_PC_railway_INTERVAL_counter = 0 }
+			}
+			FROM = {
+				if = {
+					limit = { is_ai = yes }
+					set_variable = { WA_AI_PC_railway_INTERVAL_counter = 0 }
+				}
+			}
+		}
+	}
+
+	on_peace = {
+		effect = {
+			if = {
+				limit = {
+					is_ai = yes
+					check_variable = { WA_AI_PC_queue^num > 0 }
+				}
+
+				# Cancel all railway projects (type 13) from the PC queue
+				# Store IDs first, then remove (can't modify array during iteration)
+				set_temp_variable = { _cancel_count = 0 }
+				while_loop_effect = {
+					limit = {
+						check_variable = { WA_AI_PC_queue^num > 0 }
+						check_variable = { _cancel_count < 100 }  # Safety limit
+					}
+
+					set_temp_variable = { _found_railway = 0 }
+					# Reset the break var each pass: temp vars persist across while_loop iterations, so a
+					# stale _found_break = 1 would make every later pass break on element 0 and miss the
+					# remaining railway projects (only ~1 project per peace deal was actually cancelled).
+					set_temp_variable = { _found_break = 0 }
+					for_each_loop = { array = WA_AI_PC_queue value = _proj_id break = _found_break
+						if = { limit = { check_variable = { WA_AI_PC_building_type^_proj_id = 13 } }
+							set_temp_variable = { _project_id = _proj_id }
+							set_temp_variable = { _found_railway = 1 }
+							set_temp_variable = { _found_break = 1 }
+						}
+					}
+
+					if = { limit = { check_variable = { _found_railway = 1 } }
+						WA_AI_PC_end_project_by_id = yes
+						add_to_temp_variable = { _cancel_count = 1 }
+						# tlm: pc_peace_n - counter, railway projects (type 13) purged by the
+						# [railway-landwar] + [pc-queue] on_peace sweep. Written after end_project_by_id, so it counts
+						# removals. Kept apart from pc_stale_n because the two answer different
+						# questions: peace purges are correct behaviour clearing an obsolete
+						# frontline, stale-path cancels are the route selector changing its mind
+						# mid-war - consumer: standing (the PC termination ledger)
+						add_to_variable = { WA_TLM_pc_peace_n = 1 }
+					}
+					else = {
+						# No more railway projects
+						set_temp_variable = { _cancel_count = 100 }
+					}
+				}
+
+				# Reset interval counter to trigger immediate recalculation
+				set_variable = { WA_AI_PC_railway_INTERVAL_counter = 0 }
+				# [na-corridor] the theatre-corridor pass has its own counter; its rails were purged above
+				# (type 13) and it should re-plan on the next pulse for the same reason.
+				set_variable = { WA_AI_PC_corridor_INTERVAL_counter = 0 }
+
+				if = { limit = { has_country_flag = WA_AI_construction_logging } log = "[GetYear] [GetMonth] | AI | [Root.GetName] | CONSTRUCTION: Railway projects cancelled due to peace" }
+			}
+		}
+		effect = {
+			# [rail-spine-tree] the per-enemy railhead memory (WA_AI_PC_spine_railhead@<enemy>) goes with the
+			# rails it anchored: a country ROOT is no longer at war with keeps no railhead, so a later war
+			# starts its trunk afresh. Outside the queue gate above on purpose - the memory exists whether or
+			# not a rail project was still queued. The CONFIG-declared peace-mode targets are EXCLUDED: their
+			# memory is the peace trunk's hysteresis, and every peace ROOT signs with anyone else would
+			# otherwise wipe it before the war it prepares for. (on_peace gives no partner scope to key on.)
+			if = {
+				limit = { is_ai = yes }
+				clear_temp_array = _scripted_override_targets_
+				WA_AI_PC_railway_get_scripted_override_targets = yes
+				every_country = {
+					limit = {
+						NOT = { has_war_with = ROOT }
+						NOT = { is_in_array = { _scripted_override_targets_ = THIS.id } }
+					}
+					set_temp_variable = { _spine_purge_tag_ = THIS }
+					ROOT = { clear_variable = WA_AI_PC_spine_railhead@var:_spine_purge_tag_ }
+				}
+				clear_temp_array = _scripted_override_targets_
+			}
+		}
+		effect = {
+			if = {
+				limit = {
+					is_ai = yes
+					has_war = no
+					NOT = { has_idea = WA_AI_peace_attrition_cheat }
+				}
+				add_ideas = WA_AI_peace_attrition_cheat
+			}
+		}
+	}
+
+	on_peaceconference_ended = {
+		effect = {
+			every_country = {
+				limit = {
+					is_ai = yes
+					has_war = no
+					NOT = { has_idea = WA_AI_peace_attrition_cheat }
+				}
+				add_ideas = WA_AI_peace_attrition_cheat
+			}
+		}
+	}
+
+	on_capitulation_immediate = {
+		effect = {
+			ROOT = {
+				if = {
+					limit = {
+						tag = HOL
+						is_ai = yes
+					}
+					remove_resource_rights = 672
+					remove_resource_rights = 334
+					remove_resource_rights = 673
+					remove_resource_rights = 287
+				}
+			}
+		}
+	}
+
+	on_weekly_GER = {
+		effect = {
+			if = {
+				limit = {
+					is_ai = yes
+					tag = GER
+					has_war_with = SOV
+					date > 1941.10.1
+					date < 1945.4.1
+				}
+				if = {
+					limit = {
+						has_equipment = { infantry_equipment < 1000 }
+					}
+					add_equipment_to_stockpile = {
+						type = infantry_equipment
+						producer = GER
+						amount = 40000
+					}
+				}
+				if = {
+					limit = {
+						has_equipment = { support_equipment < 1000 }
+					}
+					add_equipment_to_stockpile = {
+						type = support_equipment
+						producer = GER
+						amount = 35000
+					}
+				}
+				if = {
+					limit = {
+						has_equipment = { heavy_infantry_equipment < 1000 }
+					}
+					add_equipment_to_stockpile = {
+						type = heavy_infantry_equipment
+						producer = GER
+						amount = 30000
+					}
+				}
+				if = {
+					limit = {
+						has_equipment = { artillery_equipment < 100 }
+					}
+					add_equipment_to_stockpile = {
+						type = artillery_equipment
+						producer = GER
+						amount = 3000
+					}
+				}
+				if = {
+					limit = {
+						has_equipment = { heavy_artillery_equipment < 100 }
+					}
+					add_equipment_to_stockpile = {
+						type = heavy_artillery_equipment
+						producer = GER
+						amount = 3000
+					}
+				}
+				if = {
+					limit = {
+						has_equipment = { mechanized_equipment < 100 }
+					}
+					add_equipment_to_stockpile = {
+						type = mechanized_equipment
+						producer = GER
+						amount = 1000
+					}
+				}
+				if = {
+					limit = {
+						has_equipment = { heavy_anti_air_equipment < 100 }
+					}
+					add_equipment_to_stockpile = {
+						type = heavy_anti_air_equipment
+						producer = GER
+						amount = 2000
+					}
+				}
+				if = {
+					limit = {
+						has_equipment = { anti_tank_equipment < 100 }
+					}
+					add_equipment_to_stockpile = {
+						type = anti_tank_equipment
+						producer = GER
+						amount = 3000
+					}
+				}
+				if = {
+					limit = {
+						has_equipment = { medium_tank_chassis < 100 }
+					}
+					add_equipment_to_stockpile = {
+						type = medium_tank_chassis
+						producer = GER
+						amount = 500
+					}
+				}
+				if = {
+					limit = {
+						has_tech = ger_modern_tank_chassis_1
+						has_equipment = { modern_tank_chassis < 100 }
+					}
+					add_equipment_to_stockpile = {
+						type = modern_tank_chassis
+						producer = GER
+						amount = 500
+					}
+				}
+			}
+		}
+	}
+}

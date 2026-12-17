@@ -1,0 +1,306 @@
+# ============================================================================
+# AI Research Needs Triggers for Tanks and Mechanized
+# ============================================================================
+# These triggers determine when the AI should prioritize researching tank/mech techs.
+# They are based on strategic desire/config, NOT on whether equipment is already unlocked,
+# to avoid circular logic (AI needs research to unlock, but needs unlock to research).
+#
+# [techtree-capability] Each variant trigger below asks THREE separate questions, one per layer:
+#   WA_AI_TEMPLATES_use_armor_templates      does this country field armour at all
+#   WA_AI_CONFIG_DIVISIONS_use_<variant>     do we WANT this variant (doctrine switch)
+#   WA_AI_TECHTREE_has_branch_<cap>          does this country's TREE contain the branch
+# The third one is new. Every trigger here used to carry the comment "has X tech tree" while
+# asking only the first two - so the tree question was answered by hand-written tag lists inside
+# WA_AI_CONFIG (light TD = "ITA JAP GER", mechanized SPAA = "SOV"). Those lists are gone; the
+# question is now asked against common/technology_tags/00_technology.txt, tag OR tree flag, so a
+# country that ADOPTED another tree (common/decisions/_unique_technologies_adoption.txt sets
+# <x>_technologies_tree_flag) is answered on the tree it actually owns.
+# ============================================================================
+
+WA_AI_RESEARCH_needs_light_armor = {
+	# AI wants to use armored divisions at all
+	WA_AI_TEMPLATES_use_armor_templates = yes
+}
+
+WA_AI_RESEARCH_needs_medium_armor = {
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	OR = {
+		# Focused on medium armor
+		WA_AI_CONFIG_DIVISIONS_focus_on_medium_armor = yes
+		# Focused on heavy armor (often requires medium research path)
+		WA_AI_CONFIG_DIVISIONS_focus_on_heavy_armor = yes
+		# After 1941, all armor-using nations should research mediums
+		WA_AI_CONFIG_after_1941 = yes
+	}
+}
+
+WA_AI_RESEARCH_needs_heavy_armor = {
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_CONFIG_DIVISIONS_focus_on_heavy_armor = yes
+}
+
+# [modern-chassis-tier] Same shape as needs_medium_armor, because the modern chassis IS the last
+# generation of the medium class. The old `date > 1945.1.1` sat 28 months behind the template
+# layer's own gate, so no AI ever researched a modern chassis inside a normal campaign and every
+# medium army finished the war on its 1943 tank. The binding date is now the per-tech ai_will_do
+# window (1943, or 1942 with free research slots), which is the intent everywhere else here.
+WA_AI_RESEARCH_needs_modern_armor = {
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	OR = {
+		WA_AI_CONFIG_DIVISIONS_focus_on_medium_armor = yes
+		WA_AI_CONFIG_DIVISIONS_focus_on_heavy_armor = yes
+	}
+	WA_AI_CONFIG_after_global_war_begins = yes
+}
+
+# [raj-trucks] two independent truck demands, either one justifies the tech: the transport under
+# motorised SUPPORT companies (~220 per division, WA_AI_DIVISION_CREATOR_effects.txt), and supply-hub
+# motorization, which a horse army needs just as much (500 trucks per hub,
+# NDefines.NSupply.SUPPLY_HUB_FULL_MOTORIZATION_TRUCK_COST; the engine AI motorizes on its own below
+# NDefines.NAI.DIVISION_SUPPLY_RATIO_TO_MOTORIZE). The factory floor keeps the truck line payable.
+WA_AI_RESEARCH_needs_trucks = {
+	OR = {
+		WA_AI_CONFIG_DIVISIONS_can_motorize_support = yes
+		WA_AI_RESEARCH_needs_mechanized = yes
+		WA_AI_TEMPLATES_use_armor_templates = yes
+		WA_AI_TEMPLATES_use_motorized_templates = yes
+		WA_AI_CONFIG_is_major_country = yes
+		num_of_military_factories > 10
+	}
+}
+
+WA_AI_RESEARCH_needs_mechanized = {
+	OR = {
+		# Nations configured to use mechanized
+		WA_AI_CONFIG_DIVISIONS_use_mechanized_divisions = yes
+		# Nations focusing on medium/heavy armor should also get mechs for combined arms
+		AND = {
+			WA_AI_TEMPLATES_use_armor_templates = yes
+			OR = {
+				WA_AI_CONFIG_DIVISIONS_focus_on_medium_armor = yes
+				WA_AI_CONFIG_DIVISIONS_focus_on_heavy_armor = yes
+			}
+		}
+		# Late game, larger nations should research mechanized
+		AND = {
+			num_of_military_factories > 100
+			WA_AI_CONFIG_after_1941 = yes
+		}
+	}
+}
+
+# ============================================================================
+# Tank Variants - Tank Destroyers, Self-Propelled Artillery, Self-Propelled AA
+# ============================================================================
+
+WA_AI_RESEARCH_needs_mechanized_tank_destroyers = {
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_CONFIG_DIVISIONS_use_mechanized_tank_destroyers = yes
+	WA_AI_TECHTREE_has_branch_mechanized_td = yes
+}
+
+WA_AI_RESEARCH_needs_light_tank_destroyers = {
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_CONFIG_DIVISIONS_use_light_tank_destroyers = yes
+	WA_AI_TECHTREE_has_branch_light_td = yes
+}
+
+WA_AI_RESEARCH_needs_medium_tank_destroyers = {
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_CONFIG_DIVISIONS_use_medium_tank_destroyers = yes
+	WA_AI_TECHTREE_has_branch_medium_td = yes
+}
+
+WA_AI_RESEARCH_needs_heavy_tank_destroyers = {
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_CONFIG_DIVISIONS_use_heavy_tank_destroyers = yes
+	WA_AI_TECHTREE_has_branch_heavy_td = yes
+}
+
+# [modern-chassis-tier] Modern VARIANTS (TD / SPAA / SPG / assault / infantry support) are researched
+# only while the country can absorb their chromium draw - the constructibility latch of
+# WA_AI_EQUIPMENT_update_context_flags. Assumes every modern variant chassis lists chromium in its
+# `resources` (common/units/equipment/x_tank_chassis.txt); if a country's modern variants stop
+# drawing chromium this gate holds back a tech it could afford. The hull is not gated here.
+WA_AI_RESEARCH_needs_modern_tank_destroyers = {
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_CONFIG_DIVISIONS_use_modern_tank_destroyers = yes
+	WA_AI_EQUIPMENT_can_absorb_chromium_shock_small = yes
+	WA_AI_TECHTREE_has_branch_modern_td = yes
+}
+
+WA_AI_RESEARCH_needs_light_assault = {
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_CONFIG_DIVISIONS_use_light_self_propelled_gun = yes
+	WA_AI_TECHTREE_has_branch_light_assault = yes
+}
+
+WA_AI_RESEARCH_needs_medium_assault = {
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_CONFIG_DIVISIONS_use_medium_self_propelled_gun = yes
+	WA_AI_TECHTREE_has_branch_medium_assault = yes
+}
+
+WA_AI_RESEARCH_needs_heavy_assault = {
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_CONFIG_DIVISIONS_use_heavy_self_propelled_gun = yes
+	WA_AI_TECHTREE_has_branch_heavy_assault = yes
+}
+
+WA_AI_RESEARCH_needs_modern_assault = {
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_CONFIG_DIVISIONS_use_modern_self_propelled_gun = yes
+	WA_AI_EQUIPMENT_can_absorb_chromium_shock_small = yes
+	WA_AI_TECHTREE_has_branch_modern_assault = yes
+}
+
+WA_AI_RESEARCH_needs_light_infantry_support = {
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_CONFIG_DIVISIONS_use_light_self_propelled_gun = yes
+	WA_AI_TECHTREE_has_branch_light_inf_support = yes
+}
+
+WA_AI_RESEARCH_needs_medium_infantry_support = {
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_CONFIG_DIVISIONS_use_medium_self_propelled_gun = yes
+	WA_AI_TECHTREE_has_branch_medium_inf_support = yes
+}
+
+WA_AI_RESEARCH_needs_heavy_infantry_support = {
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_CONFIG_DIVISIONS_use_heavy_self_propelled_gun = yes
+	WA_AI_TECHTREE_has_branch_heavy_inf_support = yes
+}
+
+# [techtree-capability] The one variant with NO has_branch term, because no tree could satisfy one:
+# no technology anywhere in common/technologies/ unlocks a modern_infantry_support_tank chassis,
+# so tools/techtree_registry.json has no entry to build the gate from and no generated ai_will_do
+# block reads this trigger. Left as it stands rather than forced to always = no, so that adding
+# the chassis one day is a registry entry plus one line here.
+WA_AI_RESEARCH_needs_modern_infantry_support = {
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_CONFIG_DIVISIONS_use_modern_self_propelled_gun = yes
+	WA_AI_EQUIPMENT_can_absorb_chromium_shock_small = yes
+}
+
+WA_AI_RESEARCH_needs_mechanized_rocket_artillery = {
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_CONFIG_DIVISIONS_use_mechanized_rocket_artillery = yes
+	WA_AI_TECHTREE_has_branch_mechanized_rocket_artillery = yes
+}
+
+WA_AI_RESEARCH_needs_tank_rocket_artillery = {
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_CONFIG_DIVISIONS_use_tank_rocket_artillery = yes
+	WA_AI_TECHTREE_has_branch_tank_rocket_artillery = yes
+}
+
+WA_AI_RESEARCH_needs_mechanized_self_propelled_guns = {
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_CONFIG_DIVISIONS_use_mechanized_self_propelled_gun = yes
+	WA_AI_TECHTREE_has_branch_mechanized_spg = yes
+}
+
+WA_AI_RESEARCH_needs_light_self_propelled_guns = {
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_CONFIG_DIVISIONS_use_light_self_propelled_gun = yes
+	WA_AI_TECHTREE_has_branch_light_spg = yes
+}
+
+WA_AI_RESEARCH_needs_medium_self_propelled_guns = {
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_CONFIG_DIVISIONS_use_medium_self_propelled_gun = yes
+	WA_AI_TECHTREE_has_branch_medium_spg = yes
+}
+
+WA_AI_RESEARCH_needs_heavy_self_propelled_guns = {
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_CONFIG_DIVISIONS_use_heavy_self_propelled_gun = yes
+	WA_AI_TECHTREE_has_branch_heavy_spg = yes
+}
+
+WA_AI_RESEARCH_needs_modern_self_propelled_guns = {
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_CONFIG_DIVISIONS_use_modern_self_propelled_gun = yes
+	WA_AI_EQUIPMENT_can_absorb_chromium_shock_small = yes
+	WA_AI_TECHTREE_has_branch_modern_spg = yes
+}
+
+WA_AI_RESEARCH_needs_mechanized_self_propelled_aa = {
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_CONFIG_DIVISIONS_use_mechanized_self_propelled_aa = yes
+	WA_AI_TECHTREE_has_branch_mechanized_spaa = yes
+}
+
+WA_AI_RESEARCH_needs_light_self_propelled_aa = {
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_CONFIG_DIVISIONS_use_light_self_propelled_aa = yes
+	WA_AI_TECHTREE_has_branch_light_spaa = yes
+}
+
+WA_AI_RESEARCH_needs_medium_self_propelled_aa = {
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_CONFIG_DIVISIONS_use_medium_self_propelled_aa = yes
+	WA_AI_TECHTREE_has_branch_medium_spaa = yes
+}
+
+WA_AI_RESEARCH_needs_modern_self_propelled_aa = {
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_CONFIG_DIVISIONS_use_modern_self_propelled_aa = yes
+	WA_AI_EQUIPMENT_can_absorb_chromium_shock_small = yes
+	WA_AI_TECHTREE_has_branch_modern_spaa = yes
+}
+
+# Tier-agnostic variants, read by the GENERATED ai_will_do blocks in
+# common/technologies/armor_non_nsb_*.txt and artillery_*.txt, where the tech is a
+# chassis/gun step that no single tier owns. Assumes the tiered triggers above stay
+# the only place a tier is decided; if one is renamed these silently stop matching it.
+WA_AI_RESEARCH_needs_self_propelled_guns = {
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	OR = {
+		WA_AI_CONFIG_DIVISIONS_use_mechanized_self_propelled_gun = yes
+		WA_AI_CONFIG_DIVISIONS_use_light_self_propelled_gun = yes
+		WA_AI_CONFIG_DIVISIONS_use_medium_self_propelled_gun = yes
+		WA_AI_CONFIG_DIVISIONS_use_heavy_self_propelled_gun = yes
+		WA_AI_CONFIG_DIVISIONS_use_modern_self_propelled_gun = yes
+	}
+	OR = {
+		WA_AI_TECHTREE_has_branch_mechanized_spg = yes
+		WA_AI_TECHTREE_has_branch_light_spg = yes
+		WA_AI_TECHTREE_has_branch_medium_spg = yes
+		WA_AI_TECHTREE_has_branch_heavy_spg = yes
+		WA_AI_TECHTREE_has_branch_modern_spg = yes
+	}
+}
+
+WA_AI_RESEARCH_needs_self_propelled_aa = {
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	OR = {
+		WA_AI_CONFIG_DIVISIONS_use_mechanized_self_propelled_aa = yes
+		WA_AI_CONFIG_DIVISIONS_use_light_self_propelled_aa = yes
+		WA_AI_CONFIG_DIVISIONS_use_medium_self_propelled_aa = yes
+		WA_AI_CONFIG_DIVISIONS_use_modern_self_propelled_aa = yes
+	}
+	OR = {
+		WA_AI_TECHTREE_has_branch_mechanized_spaa = yes
+		WA_AI_TECHTREE_has_branch_light_spaa = yes
+		WA_AI_TECHTREE_has_branch_medium_spaa = yes
+		WA_AI_TECHTREE_has_branch_modern_spaa = yes
+	}
+}
+
+# Amphibious mechanized equipment: only worth a slot to a country that wants BOTH
+# mechanized and an amphibious capability. Read by the GENERATED armor_*.txt blocks.
+WA_AI_RESEARCH_needs_amphibious_mechanized = {
+	WA_AI_RESEARCH_needs_mechanized = yes
+	WA_AI_RESEARCH_needs_amphibious = yes
+	WA_AI_TECHTREE_has_branch_amphibious_mechanized = yes
+}
+
+# ============================================================================
+# Armored Cars
+# ============================================================================
+
+WA_AI_RESEARCH_needs_armored_cars = {
+	WA_AI_CONFIG_DIVISIONS_use_armored_cars = yes
+}

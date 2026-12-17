@@ -1,0 +1,678 @@
+############################################################################################################
+#	World Ablaze - ARMOR ROLE BUDGET console harness. harness-contract: v1 (wa-testing SKILL).
+############################################################################################################
+#	[armor-role-budget] Instrument for the runtime role_ratio budget
+#	(common/scripted_effects/WA_AI_PRODUCTION_armor_budget.txt). Nothing in a savegame names a
+#	role_ratio strategy by role, and the split is computed from a book that gameplay never reads
+#	back, so the only way to see whether the budget is correct is to print it.
+#
+#	Recipe: events/wa_test_armor_budget.txt header. Fire `event wa_abg.1 SOV` from ANY tag - do NOT
+#	tag into the country under test. Output: logs/game.log, "ARMOR BUDGET TEST".
+#
+#	Section C RE-DERIVES the open-role set from template inputs and retyped policy terms, then
+#	re-does the split with its own arithmetic (contract rule 4). It does not call the shipped
+#	slot triggers. When C and D disagree the fault is in one of the two, not hidden between them.
+#
+#	[armor-budget-ramp] The budget is DATE-dependent (5 / 10 / 15 / 20 / 25 by year), so `budget=`
+#	changing between two runs on different years is correct, not a fault. One expected transient:
+#	the rung steps on 1 January but the books are rewritten on the next MONTHLY pulse, so a run in
+#	the first days of a new year can read offset-equals-budget=0. Re-fire after a month passes
+#	before treating it as a failure.
+#
+#	READ THE VERDICT LINE AT THE BOTTOM. All four values must read 1.
+############################################################################################################
+
+WA_TEST_ABG_report = {
+
+	log = "=== ARMOR BUDGET TEST === [Root.GetName] [GetDateText]"
+
+	### CONTEXT HEADER - printed FIRST, on every run. harness-contract: v1 (wa-testing SKILL).
+	log = "  who   : THIS = [This.GetName]   ROOT = [Root.GetName]   FROM = [From.GetName]"
+	set_temp_variable = { _abt_e1_ = 0 }
+	set_temp_variable = { _abt_e2_ = 0 }
+	set_temp_variable = { _abt_e3_ = 0 }
+	set_temp_variable = { _abt_e4_ = 0 }
+	set_temp_variable = { _abt_e5_ = 0 }
+	if = { limit = { always = yes } set_temp_variable = { _abt_e1_ = 1 } }
+	if = { limit = { tag = ROOT } set_temp_variable = { _abt_e2_ = 1 } }
+	if = { limit = { tag = THIS } set_temp_variable = { _abt_e3_ = 1 } }
+	if = { limit = { ROOT = { always = yes } } set_temp_variable = { _abt_e4_ = 1 } }
+	if = { limit = { NOT = { always = yes } } set_temp_variable = { _abt_e5_ = 1 } }
+	log = "  scope : always=[?_abt_e1_|.0]  I-am-ROOT=[?_abt_e2_|.0]  I-am-THIS=[?_abt_e3_|.0]  ROOT-scope-usable=[?_abt_e4_|.0]  control-false=[?_abt_e5_|.0]"
+	log = "            (anything but 1 1 1 1 0 here: STOP. Nothing below is a measurement. Re-fire the same report from another event file - tag GER then event wa_iso.3 - before editing a line of this effect.)"
+
+	############################################################
+	# A. Gates - the terms that can zero the whole budget
+	############################################################
+
+	set_temp_variable = { _abt_ai = 0 }
+	if = { limit = { is_ai = yes } set_temp_variable = { _abt_ai = 1 } }
+	set_temp_variable = { _abt_comp = 0 }
+	if = { limit = { WA_AI_PRODUCTION_army_composition_is_enabled = yes } set_temp_variable = { _abt_comp = 1 } }
+	set_temp_variable = { _abt_nodiv = 0 }
+	if = { limit = { WA_AI_PRODUCTION_trains_no_divisions = yes } set_temp_variable = { _abt_nodiv = 1 } }
+	set_temp_variable = { _abt_expand = 0 }
+	if = { limit = { WA_AI_CONFIG_early_game_army_expansion_override = yes } set_temp_variable = { _abt_expand = 1 } }
+	set_temp_variable = { _abt_armortpl = 0 }
+	if = { limit = { WA_AI_TEMPLATES_use_armor_templates = yes } set_temp_variable = { _abt_armortpl = 1 } }
+	set_temp_variable = { _abt_parkcontinue = 0 }
+	if = { limit = { WA_AI_PRODUCTION_should_continue_historical_tank_park = yes } set_temp_variable = { _abt_parkcontinue = 1 } }
+	set_temp_variable = { _abt_parkforce = 0 }
+	if = { limit = { WA_AI_PRODUCTION_should_force_historical_tank_park = yes } set_temp_variable = { _abt_parkforce = 1 } }
+	set_temp_variable = { _abt_lightrole = 0 }
+	if = { limit = { WA_AI_PRODUCTION_build_army_light_armor = yes } set_temp_variable = { _abt_lightrole = 1 } }
+	set_temp_variable = { _abt_parkhold = 0 }
+	if = { limit = { WA_AI_PRODUCTION_should_hold_historical_tank_park = yes } set_temp_variable = { _abt_parkhold = 1 } }
+
+	log = "  gates : is_ai=[?_abt_ai|.0]  composition-enabled=[?_abt_comp|.0]  trains-no-divisions=[?_abt_nodiv|.0]  early-expansion-override=[?_abt_expand|.0]  use-armor-templates=[?_abt_armortpl|.0]"
+	log = "  park  : continues=[?_abt_parkcontinue|.0]  force-500=[?_abt_parkforce|.0]  hold-30=[?_abt_parkhold|.0]  light-role-open=[?_abt_lightrole|.0]"
+
+	############################################################
+	# B. Template layer - which tank templates the country may design
+	############################################################
+
+	set_temp_variable = { _abt_tl = 0 }
+	if = { limit = { WA_AI_TEMPLATES_use_light_armor_templates = yes } set_temp_variable = { _abt_tl = 1 } }
+	set_temp_variable = { _abt_tls = 0 }
+	if = { limit = { WA_AI_TEMPLATES_use_light_support_armor_templates = yes } set_temp_variable = { _abt_tls = 1 } }
+	set_temp_variable = { _abt_tm = 0 }
+	if = { limit = { WA_AI_TEMPLATES_use_medium_armor_templates = yes } set_temp_variable = { _abt_tm = 1 } }
+	set_temp_variable = { _abt_tsw = 0 }
+	if = { limit = { WA_AI_TEMPLATES_switch_from_light_to_medium_armor = yes } set_temp_variable = { _abt_tsw = 1 } }
+	set_temp_variable = { _abt_th = 0 }
+	if = { limit = { WA_AI_TEMPLATES_use_heavy_armor_templates = yes } set_temp_variable = { _abt_th = 1 } }
+	set_temp_variable = { _abt_tmo = 0 }
+	if = { limit = { WA_AI_TEMPLATES_use_modern_armor = yes } set_temp_variable = { _abt_tmo = 1 } }
+	# [heavy-in-support] the role that REPLACES heavy. heavy=1 and hvysup=1 together is the
+	# defect: the two gates are mutually exclusive, so both set means the latch is not read.
+	set_temp_variable = { _abt_thsup = 0 }
+	if = { limit = { WA_AI_TEMPLATES_use_heavy_armor_support_templates = yes } set_temp_variable = { _abt_thsup = 1 } }
+
+	# Flags actually carried. A light-support country must show the SUPPORT flag and not the plain one.
+	set_temp_variable = { _abt_fl = 0 }
+	if = { limit = { has_country_flag = WA_LIGHT_ARMOR_TEMPLATE } set_temp_variable = { _abt_fl = 1 } }
+	set_temp_variable = { _abt_fls = 0 }
+	if = { limit = { has_country_flag = WA_LIGHT_SUPPORT_ARMOR_TEMPLATE } set_temp_variable = { _abt_fls = 1 } }
+	set_temp_variable = { _abt_lstemp = 0 }
+	if = { limit = { has_country_flag = { flag = WA_LIGHT_SUPPORT_ARMOR_TEMPLATE value = 15006 } } set_temp_variable = { _abt_lstemp = 1 } }
+	set_temp_variable = { _abt_lsmission = 0 }
+	if = { limit = { has_active_mission = SOV_the_greatest_tank_army } set_temp_variable = { _abt_lsmission = 1 } }
+	# [historical-tank-park] Retype the two identical Soviet source targets. The active target has
+	# no replace_with; after the mission, the conversion target owns the replace_with chain.
+	set_temp_variable = { _abt_lssourceactive = 0 }
+	if = {
+		limit = {
+			has_country_flag = { flag = WA_LIGHT_SUPPORT_ARMOR_TEMPLATE value = 15006 }
+			has_active_mission = SOV_the_greatest_tank_army
+		}
+		set_temp_variable = { _abt_lssourceactive = 1 }
+	}
+	set_temp_variable = { _abt_lssourceconvert = 0 }
+	if = { limit = { has_country_flag = { flag = WA_LIGHT_SUPPORT_ARMOR_TEMPLATE value = 15009 } } set_temp_variable = { _abt_lssourceconvert = 1 } }
+	set_temp_variable = { _abt_lsstable = 0 }
+	if = { limit = { has_country_flag = { flag = WA_LIGHT_SUPPORT_ARMOR_TEMPLATE value = 15010 } } set_temp_variable = { _abt_lsstable = 1 } }
+	# [light-support-conversion] Set membership, not an enable evaluation: 1 = the carried value is one
+	# of the 17 values the ai_templates file declares (15000-15016), each of which enables a target on
+	# its value alone. Assumes that list is complete: a value the calculator adds without extending it
+	# reads a false 0 here; the has_template terms of STARTER / STARTER_MIX are not retyped.
+	set_temp_variable = { _abt_lstarget = 0 }
+	if = {
+		limit = {
+			OR = {
+				has_country_flag = { flag = WA_LIGHT_SUPPORT_ARMOR_TEMPLATE value = 15000 }
+				has_country_flag = { flag = WA_LIGHT_SUPPORT_ARMOR_TEMPLATE value = 15001 }
+				has_country_flag = { flag = WA_LIGHT_SUPPORT_ARMOR_TEMPLATE value = 15002 }
+				has_country_flag = { flag = WA_LIGHT_SUPPORT_ARMOR_TEMPLATE value = 15003 }
+				has_country_flag = { flag = WA_LIGHT_SUPPORT_ARMOR_TEMPLATE value = 15004 }
+				has_country_flag = { flag = WA_LIGHT_SUPPORT_ARMOR_TEMPLATE value = 15005 }
+				has_country_flag = { flag = WA_LIGHT_SUPPORT_ARMOR_TEMPLATE value = 15006 }
+				has_country_flag = { flag = WA_LIGHT_SUPPORT_ARMOR_TEMPLATE value = 15007 }
+				has_country_flag = { flag = WA_LIGHT_SUPPORT_ARMOR_TEMPLATE value = 15008 }
+				has_country_flag = { flag = WA_LIGHT_SUPPORT_ARMOR_TEMPLATE value = 15009 }
+				has_country_flag = { flag = WA_LIGHT_SUPPORT_ARMOR_TEMPLATE value = 15010 }
+				has_country_flag = { flag = WA_LIGHT_SUPPORT_ARMOR_TEMPLATE value = 15011 }
+				has_country_flag = { flag = WA_LIGHT_SUPPORT_ARMOR_TEMPLATE value = 15012 }
+				has_country_flag = { flag = WA_LIGHT_SUPPORT_ARMOR_TEMPLATE value = 15013 }
+				has_country_flag = { flag = WA_LIGHT_SUPPORT_ARMOR_TEMPLATE value = 15014 }
+				has_country_flag = { flag = WA_LIGHT_SUPPORT_ARMOR_TEMPLATE value = 15015 }
+				has_country_flag = { flag = WA_LIGHT_SUPPORT_ARMOR_TEMPLATE value = 15016 }
+			}
+		}
+		set_temp_variable = { _abt_lstarget = 1 }
+	}
+	# [light-support-conversion] Phase memory of the temporary corps, re-typed from the flags and
+	# the counter the calculator writes: MISSION -> PONT (K pulses) -> STABLE -> CONVERT-1 (K) -> CONVERT-2.
+	set_temp_variable = { _abt_lsk = constant:wa_ai_production.army_composition.light_support_phase_pulses }
+	set_temp_variable = { _abt_lspulses = 0 }
+	if = { limit = { has_variable = WA_AI_TEMPLATES_ls_phase_pulses } set_temp_variable = { _abt_lspulses = WA_AI_TEMPLATES_ls_phase_pulses } }
+	set_temp_variable = { _abt_lsbridge = 0 }
+	if = { limit = { has_country_flag = WA_AI_TEMPLATES_ls_bridge_done } set_temp_variable = { _abt_lsbridge = 1 } }
+	set_temp_variable = { _abt_lscstart = 0 }
+	if = { limit = { has_country_flag = WA_AI_TEMPLATES_ls_conversion_started } set_temp_variable = { _abt_lscstart = 1 } }
+	set_temp_variable = { _abt_lscsettled = 0 }
+	if = { limit = { has_country_flag = WA_AI_TEMPLATES_ls_conversion_settled } set_temp_variable = { _abt_lscsettled = 1 } }
+	set_temp_variable = { _abt_lscheavy = 0 }
+	if = { limit = { has_country_flag = WA_AI_TEMPLATES_ls_conversion_heavy } set_temp_variable = { _abt_lscheavy = 1 } }
+	set_temp_variable = { _abt_lscmec = 0 }
+	if = { limit = { has_country_flag = WA_AI_TEMPLATES_ls_conversion_mec } set_temp_variable = { _abt_lscmec = 1 } }
+
+	# Light-support run state - the two ends of the finite run, printed even when it is shut.
+	set_temp_variable = { _abt_lschassis = 0 }
+	if = { limit = { WA_AI_TEMPLATES_has_light_support_armor_unlocked = yes } set_temp_variable = { _abt_lschassis = 1 } }
+	set_temp_variable = { _abt_lsfield = num_equipment_in_armies@light_tank_support_chassis }
+	set_temp_variable = { _abt_lscap = constant:wa_ai_production.army_composition.light_support_armor_fielded_cap }
+	set_temp_variable = { _abt_lsdate = 0 }
+	if = { limit = { date < 1942.1.1 } set_temp_variable = { _abt_lsdate = 1 } }
+	set_temp_variable = { _abt_lsowns = 0 }
+	if = { limit = { WA_AI_TEMPLATES_light_support_armor_owns_light_role = yes } set_temp_variable = { _abt_lsowns = 1 } }
+	set_temp_variable = { _abt_lsline = 0 }
+	if = { limit = { WA_AI_PRODUCTION_build_light_support_armor = yes } set_temp_variable = { _abt_lsline = 1 } }
+	set_temp_variable = { _abt_lsoff = 0 }
+	if = { limit = { WA_AI_PRODUCTION_light_support_armor_line_off = yes } set_temp_variable = { _abt_lsoff = 1 } }
+	set_temp_variable = { _abt_lscapped = 0 }
+	if = { limit = { WA_AI_PRODUCTION_light_support_armor_at_fielded_cap = yes } set_temp_variable = { _abt_lscapped = 1 } }
+	set_temp_variable = { _abt_ltcap = constant:wa_ai_production.army_composition.light_armor_fielded_cap }
+	set_temp_variable = { _abt_ltcapped = 0 }
+	if = { limit = { WA_AI_PRODUCTION_light_armor_at_fielded_cap = yes } set_temp_variable = { _abt_ltcapped = 1 } }
+
+	# [historical-tank-park] Mixed-composition latch vs live trigger: latched is what the enables
+	# read (flag value 15001), live is what the latch would decide today - divergence after a
+	# difficulty change is EXPECTED and is the latch doing its job.
+	set_temp_variable = { _abt_lsmixl = 0 }
+	if = { limit = { has_country_flag = WA_AI_TEMPLATES_light_support_mixed } set_temp_variable = { _abt_lsmixl = 1 } }
+	set_temp_variable = { _abt_lsmixt = 0 }
+	if = { limit = { WA_AI_TEMPLATES_use_mixed_light_support_armor = yes } set_temp_variable = { _abt_lsmixt = 1 } }
+	set_temp_variable = { _abt_ltfield = num_equipment_in_armies@light_tank_chassis }
+	# [sov-light-support-retire] Written once by the retire effect; 1 with containing-LS=1 = the sweep missed a name.
+	set_temp_variable = { _abt_lsretired = 0 }
+	if = { limit = { has_country_flag = WA_AI_TEMPLATES_light_support_park_retired } set_temp_variable = { _abt_lsretired = 1 } }
+	set_temp_variable = { _abt_lsconv = 0 }
+	if = { limit = { WA_AI_TEMPLATES_should_convert_light_support_to_medium_armor = yes } set_temp_variable = { _abt_lsconv = 1 } }
+	# [light-support-conversion] The two park-fielded tests the window can retire on, read apart:
+	# the temporary corps ties the majority vote (6 support / 6 mot), so it retires on containing.
+	set_temp_variable = { _abt_lsmaj = 0 }
+	if = { limit = { has_template_ai_majority_unit = light_support_armor_battalion_line } set_temp_variable = { _abt_lsmaj = 1 } }
+	set_temp_variable = { _abt_lscont = 0 }
+	if = { limit = { has_template_containing_unit = light_support_armor_battalion_line } set_temp_variable = { _abt_lscont = 1 } }
+	set_temp_variable = { _abt_lsconvv = 0 }
+	if = { limit = { has_country_flag = { flag = WA_LIGHT_SUPPORT_ARMOR_TEMPLATE value = 15007 } } set_temp_variable = { _abt_lsconvv = 15007 } }
+	if = { limit = { has_country_flag = { flag = WA_LIGHT_SUPPORT_ARMOR_TEMPLATE value = 15008 } } set_temp_variable = { _abt_lsconvv = 15008 } }
+	if = { limit = { has_country_flag = { flag = WA_LIGHT_SUPPORT_ARMOR_TEMPLATE value = 15002 } } set_temp_variable = { _abt_lsconvv = 15002 } }
+	if = { limit = { has_country_flag = { flag = WA_LIGHT_SUPPORT_ARMOR_TEMPLATE value = 15003 } } set_temp_variable = { _abt_lsconvv = 15003 } }
+	if = { limit = { has_country_flag = { flag = WA_LIGHT_SUPPORT_ARMOR_TEMPLATE value = 15004 } } set_temp_variable = { _abt_lsconvv = 15004 } }
+	if = { limit = { has_country_flag = { flag = WA_LIGHT_SUPPORT_ARMOR_TEMPLATE value = 15005 } } set_temp_variable = { _abt_lsconvv = 15005 } }
+	if = { limit = { has_country_flag = { flag = WA_LIGHT_SUPPORT_ARMOR_TEMPLATE value = 15011 } } set_temp_variable = { _abt_lsconvv = 15011 } }
+	if = { limit = { has_country_flag = { flag = WA_LIGHT_SUPPORT_ARMOR_TEMPLATE value = 15012 } } set_temp_variable = { _abt_lsconvv = 15012 } }
+	if = { limit = { has_country_flag = { flag = WA_LIGHT_SUPPORT_ARMOR_TEMPLATE value = 15013 } } set_temp_variable = { _abt_lsconvv = 15013 } }
+	if = { limit = { has_country_flag = { flag = WA_LIGHT_SUPPORT_ARMOR_TEMPLATE value = 15014 } } set_temp_variable = { _abt_lsconvv = 15014 } }
+	if = { limit = { has_country_flag = { flag = WA_LIGHT_SUPPORT_ARMOR_TEMPLATE value = 15015 } } set_temp_variable = { _abt_lsconvv = 15015 } }
+	if = { limit = { has_country_flag = { flag = WA_LIGHT_SUPPORT_ARMOR_TEMPLATE value = 15016 } } set_temp_variable = { _abt_lsconvv = 15016 } }
+
+	log = "  tmpl  : light=[?_abt_tl|.0]  light-support=[?_abt_tls|.0]  medium=[?_abt_tm|.0]  light-to-medium-switch=[?_abt_tsw|.0]  heavy=[?_abt_th|.0]  hvysup=[?_abt_thsup|.0]  modern=[?_abt_tmo|.0]"
+	log = "  lsrun : has-support-chassis=[?_abt_lschassis|.0]  owns-light-role=[?_abt_lsowns|.0]  fielded=[?_abt_lsfield|.0](cap [?_abt_lscap|.0], reached=[?_abt_lscapped|.0])  before-1942=[?_abt_lsdate|.0]"
+	log = "  lsmix : latched-mixed=[?_abt_lsmixl|.0]  live-trigger=[?_abt_lsmixt|.0]  fielded-plain-lights=[?_abt_ltfield|.0](cap [?_abt_ltcap|.0], reached=[?_abt_ltcapped|.0])  conv-window=[?_abt_lsconv|.0]  conv-value=[?_abt_lsconvv|.0]  majority-LS=[?_abt_lsmaj|.0]  containing-LS=[?_abt_lscont|.0]  retired=[?_abt_lsretired|.0]  (latched drives the enables; conv-window=1 = park converting, and then conv-value must be a rung or FINAL value 15002-15005 / 15007-15008 / 15011-15016, never 15006 / 15009 / 15010; window=0 with containing-LS=1 after the mission and conv-started=0 = the defect)"
+	log = "  lsline: chassis-line-ON=[?_abt_lsline|.0]  chassis-line-OFF=[?_abt_lsoff|.0]  (exactly one must be 1 once the chassis is unlocked; both 0 = the country has no support chassis)"
+	log = "  flags : WA_LIGHT_ARMOR_TEMPLATE=[?_abt_fl|.0]  WA_LIGHT_SUPPORT_ARMOR_TEMPLATE=[?_abt_fls|.0]  sov-mission-15006=[?_abt_lstemp|.0]  sov-tank-mission-active=[?_abt_lsmission|.0]  temporary-source-active=[?_abt_lssourceactive|.0]  pont-15009=[?_abt_lssourceconvert|.0]  stable-15010=[?_abt_lsstable|.0]  target-live=[?_abt_lstarget|.0]  (mission=1 requires 15006; mission=0 + bridge-done=0 requires 15009; bridge-done=1 + conv-started=0 requires 15010)"
+	log = "  lsphase: K=[?_abt_lsk|.0]  pulses=[?_abt_lspulses|.0]  bridge-done=[?_abt_lsbridge|.0]  conv-started=[?_abt_lscstart|.0]  conv-settled=[?_abt_lscsettled|.0]  conv-heavy=[?_abt_lscheavy|.0]  conv-mec=[?_abt_lscmec|.0]  (conv-started=1 + settled=0 requires containing-LS=1 and conv-value 15007 / 15008 with mec=1, or 15013 / 15014 with heavy=1; settled=1 requires containing-LS=0 and 15011 / 15012, or 15015 / 15016 with heavy=1; pulses counts PONT only and never exceeds K)"
+
+	############################################################
+	# B1b. [armor-class-handoff] The light-to-medium HANDOFF, re-typed from its own terms.
+	#      The switch closes light; admits + medium-unlocked open medium. If the switch is 1
+	#      while medium is 0, the country has just lost its armour layer - that is the defect
+	#      this section exists to make visible in one line.
+	############################################################
+
+	set_temp_variable = { _abt_era = 0 }
+	if = { limit = { WA_AI_CONFIG_switch_from_light_to_medium_armor = yes } set_temp_variable = { _abt_era = 1 } }
+	set_temp_variable = { _abt_madm = 0 }
+	if = { limit = { WA_AI_CONFIG_TEMPLATES_admits_medium_armor = yes } set_temp_variable = { _abt_madm = 1 } }
+	set_temp_variable = { _abt_munl = 0 }
+	if = { limit = { WA_AI_TEMPLATES_has_medium_armor_unlocked = yes } set_temp_variable = { _abt_munl = 1 } }
+	set_temp_variable = { _abt_lunl = 0 }
+	if = { limit = { WA_AI_TEMPLATES_has_light_armor_unlocked = yes } set_temp_variable = { _abt_lunl = 1 } }
+
+	set_temp_variable = { _abt_fm = 0 }
+	if = { limit = { has_country_flag = WA_MEDIUM_ARMOR_TEMPLATE } set_temp_variable = { _abt_fm = 1 } }
+	set_temp_variable = { _abt_fh = 0 }
+	if = { limit = { has_country_flag = WA_HEAVY_ARMOR_TEMPLATE } set_temp_variable = { _abt_fh = 1 } }
+	set_temp_variable = { _abt_open = _abt_fl }
+	add_to_temp_variable = { _abt_open = _abt_fls }
+	add_to_temp_variable = { _abt_open = _abt_fm }
+	add_to_temp_variable = { _abt_open = _abt_fh }
+
+	log = "  handoff: era-boundary=[?_abt_era|.0]  admits-medium=[?_abt_madm|.0]  medium-unlocked=[?_abt_munl|.0]  light-unlocked=[?_abt_lunl|.0]  (era=1 + medium-unlocked=0 must leave the switch at 0, or light closes with nothing to hand to)"
+	log = "  coverage: use-armor-templates=[?_abt_armortpl|.0]  armour-template-flags-carried=[?_abt_open|.0]  (1 and 0 IS the defect - the country wants armour and can design none)"
+
+	############################################################
+	# B2. [modern-chassis-tier] Which CHASSIS TIER the medium role fields
+	#     Modern armour is the last chassis generation of the MEDIUM class, not a role. The
+	#     selector adds +500 to the medium template value when the latch is set, so the carried
+	#     flag value is the only place the decision is observable.
+	############################################################
+
+	set_temp_variable = { _abt_modtech = 0 }
+	if = { limit = { WA_AI_TEMPLATES_has_modern_armor_unlocked = yes } set_temp_variable = { _abt_modtech = 1 } }
+	set_temp_variable = { _abt_modmech = 0 }
+	if = { limit = { WA_AI_TEMPLATES_use_mechanized_templates = yes } set_temp_variable = { _abt_modmech = 1 } }
+	set_temp_variable = { _abt_modlatch = 0 }
+	if = { limit = { has_country_flag = WA_AI_TEMPLATES_modern_chassis_earned } set_temp_variable = { _abt_modlatch = 1 } }
+	set_temp_variable = { _abt_modowns = 0 }
+	if = { limit = { WA_AI_TEMPLATES_modern_chassis_owns_medium_role = yes } set_temp_variable = { _abt_modowns = 1 } }
+	set_temp_variable = { _abt_modline = 0 }
+	if = { limit = { WA_AI_PRODUCTION_build_modern_armor = yes } set_temp_variable = { _abt_modline = 1 } }
+
+	# [armor-template-generator] The chassis band can no longer be read back from the carried
+	# value. It used to be a +500 offset on a hand-written ladder; the medium and modern families
+	# now own separate computed ranges (20000-23023 and 24000-24611), and a flag value still cannot
+	# be loaded into a variable, so testing it would take one comparison per code - 2064 for medium.
+	# What is printed instead is the DECISION the ladder takes, read from the same trigger it reads.
+	# The "a value no template answers" check moved to tools/check_templates.py, which re-derives
+	# the ladder's reachable values from the shipped script and diffs them against the templates.
+	set_temp_variable = { _abt_bandmed = 0 }
+	set_temp_variable = { _abt_bandmod = 0 }
+	if = {
+		limit = {
+			has_country_flag = WA_MEDIUM_ARMOR_TEMPLATE
+			NOT = { WA_AI_TEMPLATES_modern_chassis_owns_medium_role = yes }
+		}
+		set_temp_variable = { _abt_bandmed = 1 }
+	}
+	if = {
+		limit = {
+			has_country_flag = WA_MEDIUM_ARMOR_TEMPLATE
+			WA_AI_TEMPLATES_modern_chassis_owns_medium_role = yes
+		}
+		set_temp_variable = { _abt_bandmod = 1 }
+	}
+
+	# [modern-switch-amorce] The amorce: the latch may only read 1 once the stock bar is cleared,
+	# and the priming floor must be 0 once it has. Both are printed so a campaign can falsify either.
+	set_temp_variable = { _abt_modwin = 0 }
+	if = { limit = { WA_AI_TEMPLATES_modern_line_open = yes } set_temp_variable = { _abt_modwin = 1 } }
+	set_temp_variable = { _abt_modstock = num_equipment@modern_tank_chassis }
+	set_temp_variable = { _abt_modfield = num_equipment_in_armies@modern_tank_chassis }
+	set_temp_variable = { _abt_modpark = num_target_equipment_in_armies@medium_tank_chassis }
+	set_temp_variable = { _abt_modcov = 0 }
+	if = {
+		limit = { check_variable = { num_target_equipment_in_armies@medium_tank_chassis > constant:wa_ai_production.armor.modern_switch_min_park } }
+		set_temp_variable = { _abt_modcov = num_equipment@modern_tank_chassis }
+		add_to_temp_variable = { _abt_modcov = num_equipment_in_armies@modern_tank_chassis }
+		divide_temp_variable = { _abt_modcov = num_target_equipment_in_armies@medium_tank_chassis }
+	}
+	set_temp_variable = { _abt_modcatch = 0 }
+	if = { limit = { WA_AI_PRODUCTION_should_catch_up_modern_chassis_small = yes } set_temp_variable = { _abt_modcatch = constant:wa_ai_production.armor.modern_catchup_floor_small } }
+	if = { limit = { WA_AI_PRODUCTION_should_catch_up_modern_chassis_medium = yes } set_temp_variable = { _abt_modcatch = constant:wa_ai_production.armor.modern_catchup_floor_medium } }
+	if = { limit = { WA_AI_PRODUCTION_should_catch_up_modern_chassis_large = yes } set_temp_variable = { _abt_modcatch = constant:wa_ai_production.armor.modern_catchup_floor_large } }
+	# [modern-switch-amorce] The medium weight the modern line competes against. A priming floor
+	# above 0 with medium-damp 0 and nothing assigned to modern is the 1943.5 deadlock: medium at
+	# full class weight starves a need-blind floor.
+	set_temp_variable = { _abt_moddamp = 0 }
+	if = { limit = { WA_AI_PRODUCTION_should_damp_medium_main_for_priming = yes } set_temp_variable = { _abt_moddamp = constant:wa_ai_production.armor.modern_prime_medium_factor } }
+	set_temp_variable = { _abt_modfloor = 0 }
+	if = { limit = { WA_AI_PRODUCTION_should_prime_modern_chassis_small = yes } set_temp_variable = { _abt_modfloor = constant:wa_ai_production.armor.modern_prime_floor_small } }
+	if = { limit = { WA_AI_PRODUCTION_should_prime_modern_chassis_medium = yes } set_temp_variable = { _abt_modfloor = constant:wa_ai_production.armor.modern_prime_floor_medium } }
+	if = { limit = { WA_AI_PRODUCTION_should_prime_modern_chassis_large = yes } set_temp_variable = { _abt_modfloor = constant:wa_ai_production.armor.modern_prime_floor_large } }
+
+	log = "  tier  : modern-chassis-tech=[?_abt_modtech|.0]  mechanized=[?_abt_modmech|.0]  medium-role-open=[?_abt_tm|.0]  ->  latch=[?_abt_modlatch|.0]  owns-medium-role=[?_abt_modowns|.0]  modern-production-line=[?_abt_modline|.0]"
+
+	# [modern-switch-amorce] CONVERSION of the fielded park. Read this row BEFORE any fill number.
+	# What it can PROVE: whether conversion is happening at all - medium demand falling while modern
+	# demand rises. What it CANNOT do is name the cause when it is not: the engine ignoring
+	# can_upgrade_in_field on a target with no replace_with, a park frozen on the template
+	# decommissioned at the switch, no army XP, or divisions in combat all look the same here.
+	# The division counts do not separate a frozen park from the PERMANENT medium residue either
+	# (light-support family + 1936 OOB divisions hold medium battalions forever) - the two DEMANDS
+	# do, because the residue's demand is small and flat.
+	set_temp_variable = { _abt_modconv = 0 }
+	if = { limit = { WA_AI_TEMPLATES_can_convert_park_to_modern = yes } set_temp_variable = { _abt_modconv = 1 } }
+	set_temp_variable = { _abt_tgtmod = num_target_equipment_in_armies@modern_tank_chassis }
+	set_temp_variable = { _abt_medivs = 0 }
+	set_temp_variable = { _abt_moddivs = 0 }
+	every_country_division = {
+		limit = { division_has_majority_template = medium_armor_battalion_line }
+		add_to_temp_variable = { _abt_medivs = 1 }
+	}
+	every_country_division = {
+		limit = { division_has_majority_template = modern_armor_battalion_line }
+		add_to_temp_variable = { _abt_moddivs = 1 }
+	}
+	log = "  amorce: window=[?_abt_modwin|.0]  held=[?_abt_modstock|.0]+[?_abt_modfield|.0]  medium-park-demand=[?_abt_modpark|.0]  cover=[?_abt_modcov|.2]  priming-floor=[?_abt_modfloor|.0]  catchup-floor=[?_abt_modcatch|.0]  medium-damp=[?_abt_moddamp|.0]  (latch=1 with cover under the bar and a park over min IS the defect; so is priming-floor > 0 with latch=1, or both floors > 0 at once)"
+	log = "  convert: latch=[?_abt_modlatch|.0]  gate=[?_abt_modconv|.0]  divisions medium=[?_abt_medivs|.0] modern=[?_abt_moddivs|.0]  demand medium=[?_abt_modpark|.0] modern=[?_abt_tgtmod|.0]"
+	log = "           latch=1 + gate=1 across runs with medium demand FLAT = no conversion is happening, cause not distinguished (engine ignoring can_upgrade_in_field / frozen decommissioned template / no XP / in combat)"
+	log = "           latch=1 + gate=0 while medium demand STILL FALLS = the gate is not read on a target without replace_with - the bet is lost and the field is inert, which costs nothing"
+
+	# [modern-tier-ladder] The tier the modern family is enabled on (1 = one modern battalion; the
+	# ceiling is registry max_value), and the two terms that step it. A flag value cannot be
+	# loaded into a variable, so the tier is read by one comparison per value. -1 = no flag yet.
+	set_temp_variable = { _abt_tier = -1 }
+	if = { limit = { has_country_flag = { flag = WA_AI_TEMPLATES_modern_tier value = 1 } } set_temp_variable = { _abt_tier = 1 } }
+	if = { limit = { has_country_flag = { flag = WA_AI_TEMPLATES_modern_tier value = 2 } } set_temp_variable = { _abt_tier = 2 } }
+	if = { limit = { has_country_flag = { flag = WA_AI_TEMPLATES_modern_tier value = 3 } } set_temp_variable = { _abt_tier = 3 } }
+	if = { limit = { has_country_flag = { flag = WA_AI_TEMPLATES_modern_tier value = 4 } } set_temp_variable = { _abt_tier = 4 } }
+	if = { limit = { has_country_flag = { flag = WA_AI_TEMPLATES_modern_tier value = 5 } } set_temp_variable = { _abt_tier = 5 } }
+	if = { limit = { has_country_flag = { flag = WA_AI_TEMPLATES_modern_tier value = 6 } } set_temp_variable = { _abt_tier = 6 } }
+	if = { limit = { has_country_flag = { flag = WA_AI_TEMPLATES_modern_tier value = 7 } } set_temp_variable = { _abt_tier = 7 } }
+	if = { limit = { has_country_flag = { flag = WA_AI_TEMPLATES_modern_tier value = 8 } } set_temp_variable = { _abt_tier = 8 } }
+	if = { limit = { has_country_flag = { flag = WA_AI_TEMPLATES_modern_tier value = 9 } } set_temp_variable = { _abt_tier = 9 } }
+	if = { limit = { has_country_flag = { flag = WA_AI_TEMPLATES_modern_tier value = 10 } } set_temp_variable = { _abt_tier = 10 } }
+	if = { limit = { has_country_flag = { flag = WA_AI_TEMPLATES_modern_tier value = 11 } } set_temp_variable = { _abt_tier = 11 } }
+	if = { limit = { has_country_flag = { flag = WA_AI_TEMPLATES_modern_tier value = 12 } } set_temp_variable = { _abt_tier = 12 } }
+	set_temp_variable = { _abt_tfill = 0 }
+	set_temp_variable = { _abt_treq = num_target_equipment_in_armies@modern_tank_chassis }
+	if = {
+		limit = { check_variable = { num_target_equipment_in_armies@modern_tank_chassis > 0 } }
+		set_temp_variable = { _abt_tfill = num_equipment_in_armies@modern_tank_chassis }
+		divide_temp_variable = { _abt_tfill = num_target_equipment_in_armies@modern_tank_chassis }
+	}
+	set_temp_variable = { _abt_tstep = WA_AI_TEMPLATES_modern_tier_required_at_step }
+	set_temp_variable = { _abt_tfilled = 0 }
+	if = { limit = { WA_AI_TEMPLATES_is_modern_tier_filled = yes } set_temp_variable = { _abt_tfilled = 1 } }
+	set_temp_variable = { _abt_tadopt = 0 }
+	if = { limit = { WA_AI_TEMPLATES_has_adopted_modern_tier = yes } set_temp_variable = { _abt_tadopt = 1 } }
+	set_temp_variable = { _abt_tnow = 0 }
+	if = { limit = { WA_AI_TEMPLATES_should_step_modern_tier = yes } set_temp_variable = { _abt_tnow = 1 } }
+	log = "  ladder: tier=[?_abt_tier|.0]  fill=[?_abt_tfill|.2]  required=[?_abt_treq|.0]  required-at-step=[?_abt_tstep|.0]  filled=[?_abt_tfilled|.0]  adopted=[?_abt_tadopt|.0]  step-now=[?_abt_tnow|.0]"
+	log = "           (tier -1 with latch=1 = the tier latch never ran; tier stuck for three pulses with filled=1 and adopted=1 = the effect's else_if chain is broken; fill > 1 for three months with adopted=0 = the park is not re-cutting to the enabled tier, read imgui ai_templates; tier at the ceiling on the first line after the latch = a pre-ladder save, expected)"
+	log = "  band  : medium-chassis=[?_abt_bandmed|.0]  modern-chassis=[?_abt_bandmod|.0]  (exactly one must be 1 once the medium role is open; this is the ladder INTENT, not the carried value - see the comment above)"
+
+	############################################################
+	# B3. [mech-window] WHEN the armour ladders may swap their motorised line battalions for
+	#     mechanized ones. The window is the policy, the latch is what the ladders actually read,
+	#     and `mechanized` on the tier line above is the result. Window 1 with latch 0 means the
+	#     monthly pulse has not run since it opened; latch 1 with window 0 is CORRECT and expected
+	#     (the latch is one-way - GER bled below 1.6M men and keeps its mechanized templates).
+	############################################################
+
+	set_temp_variable = { _abt_mwin = 0 }
+	if = { limit = { WA_AI_CONFIG_DIVISIONS_mechanization_window_open = yes } set_temp_variable = { _abt_mwin = 1 } }
+	set_temp_variable = { _abt_mlatch = 0 }
+	if = { limit = { has_country_flag = WA_AI_TEMPLATES_mechanization_earned } set_temp_variable = { _abt_mlatch = 1 } }
+	set_temp_variable = { _abt_mid = 0 }
+	if = { limit = { WA_AI_CONFIG_DIVISIONS_use_mechanized_divisions = yes } set_temp_variable = { _abt_mid = 1 } }
+	set_temp_variable = { _abt_mtech = 0 }
+	if = { limit = { WA_AI_TEMPLATES_has_mechanized_unlocked = yes } set_temp_variable = { _abt_mtech = 1 } }
+	set_temp_variable = { _abt_mmen = 0 }
+	if = { limit = { has_army_manpower = { size > 1600000 } } set_temp_variable = { _abt_mmen = 1 } }
+	set_temp_variable = { _abt_mdate = 0 }
+	if = { limit = { date > 1940.1.1 } set_temp_variable = { _abt_mdate = 1 } }
+	set_temp_variable = { _abt_mline = 0 }
+	if = { limit = { WA_AI_PRODUCTION_build_mechanized = yes } set_temp_variable = { _abt_mline = 1 } }
+	set_temp_variable = { _abt_mfloor = 0 }
+	if = { limit = { WA_AI_PRODUCTION_mech_min_factories_small = yes } set_temp_variable = { _abt_mfloor = 3 } }
+	if = { limit = { WA_AI_PRODUCTION_mech_min_factories_medium = yes } set_temp_variable = { _abt_mfloor = 8 } }
+	if = { limit = { WA_AI_PRODUCTION_mech_min_factories_large = yes } set_temp_variable = { _abt_mfloor = 15 } }
+	set_temp_variable = { _abt_mstock = num_equipment_in_armies@mechanized_equipment }
+	# The three terms of the LINE trigger that are not the window. Printed because without them a
+	# country failing any one of them reads as "the gate is not being read" on the line below.
+	set_temp_variable = { _abt_mfac = 0 }
+	if = { limit = { num_of_military_factories > 100 } set_temp_variable = { _abt_mfac = 1 } }
+	set_temp_variable = { _abt_mxp = 0 }
+	if = {
+		limit = {
+			OR = {
+				date > 1942.1.1
+				NOT = { WA_AI_TEMPLATES_has_penalised_army_xp_gain = yes }
+			}
+		}
+		set_temp_variable = { _abt_mxp = 1 }
+	}
+	set_temp_variable = { _abt_mlineopen = 0 }
+	if = { limit = { WA_AI_TEMPLATES_mechanization_line_open = yes } set_temp_variable = { _abt_mlineopen = 1 } }
+
+	log = "  mline : mech-tech=[?_abt_mtech|.0]  identity-branch=[?_abt_mid|.0]  mil-factories>100=[?_abt_mfac|.0]  xp-term=[?_abt_mxp|.0]  no-early-expansion-override=[?_abt_expand|.0](inverted: 0 means the override is OFF)  ->  line-open=[?_abt_mlineopen|.0]  mech-production-line=[?_abt_mline|.0]  mech-in-armies=[?_abt_mstock|.0]"
+	log = "  mwin  : over-1.6M-men=[?_abt_mmen|.0]  after-1940.1=[?_abt_mdate|.0]  (GER branch needs BOTH)  window-open=[?_abt_mwin|.0]  ->  latch=[?_abt_mlatch|.0]"
+	log = "            (non-GER countries reach window-open only on date > 1941.1.1, so over-1.6M-men and after-1940.1 are informational for them, not terms.)"
+	log = "            (mechanized on the tier line = line-open AND (identity-branch OR latch) - nothing else. line-open=1 with mechanized=0 is the window doing its job, not a fault. line-open=0 explains itself from the mline terms, not from the window.)"
+	log = "  mfloor: mech-factory-floor=[?_abt_mfloor|.0]  (opens with line-open, BEFORE the window; the production WEIGHT mech-production-line opens with the window. Weight late, floor early.)"
+	log = "            (mech-in-armies should be NON-ZERO before mechanized flips to 1: the floor builds the buffer during the window, the templates spend it at the flip. Zero stock at the flip = the floor never ran.)"
+
+	############################################################
+	# C. Independent re-derivation of the split (contract rule 4)
+	#    Retypes slot policy over TEMPLATE inputs, not the shipped slot triggers.
+	############################################################
+
+	set_temp_variable = { _abt_n = 0 }
+	set_temp_variable = { _abt_wl = 0 }
+	set_temp_variable = { _abt_wm = 0 }
+	set_temp_variable = { _abt_wh = 0 }
+	set_temp_variable = { _abt_wmo = 0 }
+
+	if = {
+		limit = {
+			check_variable = { _abt_nodiv < 1 }
+			check_variable = { _abt_comp > 0 }
+		}
+		if = {
+			# [light-support-conversion] Fund the carried historical park, including FINAL targets;
+			# template-use inputs can close at mission end and are not the park budget's lifetime.
+			limit = {
+				OR = {
+					AND = {
+						WA_AI_DIFFICULTY_is_historical = yes
+						WA_AI_CONFIG_pursues_historical_tank_park = yes
+						WA_AI_CONFIG_before_global_war_begins = yes
+						check_variable = { _abt_lsretired < 1 }
+						check_variable = { _abt_fls > 0 }
+					}
+					AND = {
+						NOT = {
+							AND = {
+								WA_AI_DIFFICULTY_is_historical = yes
+								WA_AI_CONFIG_pursues_historical_tank_park = yes
+							}
+						}
+						check_variable = { _abt_expand < 1 }
+						OR = { check_variable = { _abt_tl > 0 } check_variable = { _abt_tls > 0 } }
+					}
+				}
+			}
+			set_temp_variable = { _abt_wl = 1 }
+			add_to_temp_variable = { _abt_n = 1 }
+		}
+		if = {
+			limit = {
+				check_variable = { _abt_expand < 1 }
+				OR = {
+					check_variable = { _abt_tm > 0 }
+					AND = {
+						NOT = { WA_AI_CONFIG_pursues_historical_tank_park = yes }
+						check_variable = { _abt_tsw > 0 }
+					}
+				}
+			}
+			set_temp_variable = { _abt_wm = 1 }
+			add_to_temp_variable = { _abt_n = 1 }
+		}
+		if = {
+			limit = {
+				check_variable = { _abt_expand < 1 }
+				check_variable = { _abt_th > 0 }
+			}
+			set_temp_variable = { _abt_wh = 1 }
+			add_to_temp_variable = { _abt_n = 1 }
+		}
+		# [modern-chassis-tier] modern_armor is NOT an open role since 2026-08-28 - the modern
+		# chassis is priced inside the medium slot. _abt_wmo stays 0 on purpose; the modern
+		# columns below are kept so a stale book from a pre-change save is visible, not hidden.
+	}
+
+	# [armor-budget-ramp] Same calendar ladder as the shipped effect, RE-TYPED on purpose (contract
+	# rule 4). If C and D disagree on the budget alone, one of the two ladders is wrong - read both.
+	set_temp_variable = { _abt_budget = constant:wa_ai_production.army_composition.armor_budget_start }
+	if = { limit = { date > 1938.12.31 } set_temp_variable = { _abt_budget = constant:wa_ai_production.army_composition.armor_budget_1939 } }
+	if = { limit = { date > 1939.12.31 } set_temp_variable = { _abt_budget = constant:wa_ai_production.army_composition.armor_budget_1940 } }
+	if = { limit = { date > 1940.12.31 } set_temp_variable = { _abt_budget = constant:wa_ai_production.army_composition.armor_budget_1941 } }
+	if = { limit = { date > 1941.12.31 } set_temp_variable = { _abt_budget = constant:wa_ai_production.army_composition.armor_budget_total } }
+	set_temp_variable = { _abt_wstd = constant:wa_ai_production.army_composition.armor_weight_standard }
+	set_temp_variable = { _abt_whvy = constant:wa_ai_production.army_composition.armor_weight_heavy }
+	set_temp_variable = { _abt_total = 0 }
+	set_temp_variable = { _abt_wsum = 0 }
+	set_temp_variable = { _abt_std = 0 }
+	set_temp_variable = { _abt_hvy = 0 }
+	if = {
+		limit = { check_variable = { _abt_n > 0 } }
+		set_temp_variable = { _abt_total = _abt_budget }
+
+		# Weight sum, counted from the open flags rather than from a shared helper.
+		set_temp_variable = { _abt_nstd = 0 }
+		if = { limit = { check_variable = { _abt_wl > 0 } } add_to_temp_variable = { _abt_nstd = 1 } }
+		if = { limit = { check_variable = { _abt_wm > 0 } } add_to_temp_variable = { _abt_nstd = 1 } }
+		if = { limit = { check_variable = { _abt_wmo > 0 } } add_to_temp_variable = { _abt_nstd = 1 } }
+		set_temp_variable = { _abt_wsum = _abt_nstd }
+		multiply_temp_variable = { _abt_wsum = _abt_wstd }
+		if = { limit = { check_variable = { _abt_wh > 0 } } add_to_temp_variable = { _abt_wsum = _abt_whvy } }
+
+		# Standard share, floored. Re-typed rather than shared: a rounded-up share fails multiply-back.
+		set_temp_variable = { _abt_nstd = _abt_budget }
+		multiply_temp_variable = { _abt_nstd = _abt_wstd }
+		set_temp_variable = { _abt_std = _abt_nstd }
+		divide_temp_variable = { _abt_std = _abt_wsum }
+		round_temp_variable = _abt_std
+		set_temp_variable = { _abt_back = _abt_std }
+		multiply_temp_variable = { _abt_back = _abt_wsum }
+		if = {
+			limit = { check_variable = { _abt_back > _abt_nstd } }
+			subtract_from_temp_variable = { _abt_std = 1 }
+		}
+
+		# Heavy share, same construction.
+		set_temp_variable = { _abt_nhvy = _abt_budget }
+		multiply_temp_variable = { _abt_nhvy = _abt_whvy }
+		set_temp_variable = { _abt_hvy = _abt_nhvy }
+		divide_temp_variable = { _abt_hvy = _abt_wsum }
+		round_temp_variable = _abt_hvy
+		set_temp_variable = { _abt_back = _abt_hvy }
+		multiply_temp_variable = { _abt_back = _abt_wsum }
+		if = {
+			limit = { check_variable = { _abt_back > _abt_nhvy } }
+			subtract_from_temp_variable = { _abt_hvy = 1 }
+		}
+	}
+
+	set_temp_variable = { _abt_xl = 0 }
+	set_temp_variable = { _abt_xm = 0 }
+	set_temp_variable = { _abt_xh = 0 }
+	set_temp_variable = { _abt_xmo = 0 }
+	if = { limit = { check_variable = { _abt_wl > 0 } } set_temp_variable = { _abt_xl = _abt_std } }
+	if = { limit = { check_variable = { _abt_wm > 0 } } set_temp_variable = { _abt_xm = _abt_std } }
+	if = { limit = { check_variable = { _abt_wmo > 0 } } set_temp_variable = { _abt_xmo = _abt_std } }
+	if = { limit = { check_variable = { _abt_wh > 0 } } set_temp_variable = { _abt_xh = _abt_hvy } }
+
+	set_temp_variable = { _abt_rem = _abt_total }
+	subtract_from_temp_variable = { _abt_rem = _abt_xl }
+	subtract_from_temp_variable = { _abt_rem = _abt_xm }
+	subtract_from_temp_variable = { _abt_rem = _abt_xh }
+	subtract_from_temp_variable = { _abt_rem = _abt_xmo }
+	if = { limit = { check_variable = { _abt_wmo > 0 } } add_to_temp_variable = { _abt_xmo = _abt_rem } }
+	else_if = { limit = { check_variable = { _abt_wm > 0 } } add_to_temp_variable = { _abt_xm = _abt_rem } }
+	else_if = { limit = { check_variable = { _abt_wl > 0 } } add_to_temp_variable = { _abt_xl = _abt_rem } }
+	else_if = { limit = { check_variable = { _abt_wh > 0 } } add_to_temp_variable = { _abt_xh = _abt_rem } }
+
+	# [light-support-conversion] Same tank-park light floor as the shipped effect, RE-TYPED
+	# (contract rule 4) INCLUDING the gate - spelled from its terms rather than calling
+	# WA_AI_PRODUCTION_should_floor_tank_park_budget, so a gate defect shows as a C/D mismatch
+	# instead of reproducing in the expect walk.
+	set_temp_variable = { _abt_floor = 0 }
+	if = {
+		limit = {
+			check_variable = { _abt_wl > 0 }
+			WA_AI_PRODUCTION_army_composition_is_enabled = yes
+			WA_AI_DIFFICULTY_is_historical = yes
+			WA_AI_CONFIG_pursues_historical_tank_park = yes
+			NOT = { has_country_flag = WA_AI_TEMPLATES_light_support_park_retired }
+			NOT = { any_enemy_country = { is_major = yes } }
+			OR = {
+				NOT = { WA_AI_PRODUCTION_light_support_armor_at_fielded_cap = yes }
+				NOT = { WA_AI_PRODUCTION_light_armor_at_fielded_cap = yes }
+			}
+			has_active_mission = SOV_the_greatest_tank_army
+			WA_AI_TEMPLATES_use_light_support_armor_templates = yes
+			check_variable = { _abt_xl < constant:wa_ai_production.army_composition.tank_park_light_floor }
+		}
+		set_temp_variable = { _abt_floor = constant:wa_ai_production.army_composition.tank_park_light_floor }
+		subtract_from_temp_variable = { _abt_floor = _abt_xl }
+		add_to_temp_variable = { _abt_total = _abt_floor }
+		set_temp_variable = { _abt_xl = constant:wa_ai_production.army_composition.tank_park_light_floor }
+	}
+
+	log = "  expect: budget=[?_abt_budget|.0]  open-roles=[?_abt_n|.0]  weight-sum=[?_abt_wsum|.0](std [?_abt_wstd|.0] / heavy [?_abt_whvy|.0])  std-share=[?_abt_std|.0]  heavy-share=[?_abt_hvy|.0]  leftover=[?_abt_rem|.0]  park-floor-add=[?_abt_floor|.0]"
+	log = "  expect: light=[?_abt_xl|.0] medium=[?_abt_xm|.0] heavy=[?_abt_xh|.0] modern=[?_abt_xmo|.0] infantry-offset=[?_abt_total|.0]"
+
+	############################################################
+	# D. What the shipped effect actually applied - its own books
+	############################################################
+
+	set_temp_variable = { _abt_bl = 0 }
+	if = { limit = { has_variable = WA_AI_ARMOR_BUDGET_light } set_temp_variable = { _abt_bl = WA_AI_ARMOR_BUDGET_light } }
+	set_temp_variable = { _abt_bm = 0 }
+	if = { limit = { has_variable = WA_AI_ARMOR_BUDGET_medium } set_temp_variable = { _abt_bm = WA_AI_ARMOR_BUDGET_medium } }
+	set_temp_variable = { _abt_bh = 0 }
+	if = { limit = { has_variable = WA_AI_ARMOR_BUDGET_heavy } set_temp_variable = { _abt_bh = WA_AI_ARMOR_BUDGET_heavy } }
+	set_temp_variable = { _abt_bmo = 0 }
+	if = { limit = { has_variable = WA_AI_ARMOR_BUDGET_modern } set_temp_variable = { _abt_bmo = WA_AI_ARMOR_BUDGET_modern } }
+	set_temp_variable = { _abt_binf = 0 }
+	if = { limit = { has_variable = WA_AI_ARMOR_BUDGET_inf } set_temp_variable = { _abt_binf = WA_AI_ARMOR_BUDGET_inf } }
+
+	set_temp_variable = { _abt_bsum = _abt_bl }
+	add_to_temp_variable = { _abt_bsum = _abt_bm }
+	add_to_temp_variable = { _abt_bsum = _abt_bh }
+	add_to_temp_variable = { _abt_bsum = _abt_bmo }
+
+	log = "  books : light=[?_abt_bl|.0] medium=[?_abt_bm|.0] heavy=[?_abt_bh|.0] modern=[?_abt_bmo|.0]  sum=[?_abt_bsum|.0]  infantry-offset=[?_abt_binf|.0]"
+
+	############################################################
+	# E. Verdicts - all three must read 1
+	############################################################
+
+	# V1 - the constancy claim: whatever the number of open roles, the tank rows sum to the infantry
+	# offset. A 0 here means infantry is paying more (or less) than the tanks receive.
+	set_temp_variable = { _abt_v1 = 0 }
+	if = { limit = { check_variable = { _abt_bsum = _abt_binf } } set_temp_variable = { _abt_v1 = 1 } }
+
+	# V2 - the budget claim: with at least one open role the offset IS the budget, and with none it
+	# is zero. A 0 here with V1 at 1 means the split is internally consistent but the wrong size.
+	set_temp_variable = { _abt_v2 = 0 }
+	if = { limit = { check_variable = { _abt_binf = _abt_total } } set_temp_variable = { _abt_v2 = 1 } }
+
+	# V3 - the reconciliation claim: the books match an independent re-derivation from the template
+	# layer. A 0 here is the interesting failure - a slot trigger and its template trigger disagree,
+	# or a reconcile tick was missed.
+	set_temp_variable = { _abt_v3 = 0 }
+	if = {
+		limit = {
+			check_variable = { _abt_bl = _abt_xl }
+			check_variable = { _abt_bm = _abt_xm }
+			check_variable = { _abt_bh = _abt_xh }
+			check_variable = { _abt_bmo = _abt_xmo }
+		}
+		set_temp_variable = { _abt_v3 = 1 }
+	}
+
+	# V4 - [modern-chassis-tier] the chassis-tier claim: the carried template value sits in exactly
+	# one band, and that band is the one the latch asked for. A 0 with the medium role open is the
+	# interesting failure - either the mirror is missing the value the ladder produced (regenerate
+	# with tools/gen/gen_ai_medium_modern_mirror.py), or the latch and the offset disagree.
+	set_temp_variable = { _abt_v4 = 1 }
+	if = {
+		limit = { check_variable = { _abt_tm > 0 } }
+		set_temp_variable = { _abt_v4 = 0 }
+		if = {
+			limit = {
+				check_variable = { _abt_bandmed = 1 }
+				check_variable = { _abt_bandmod = 0 }
+				check_variable = { _abt_modowns = 0 }
+			}
+			set_temp_variable = { _abt_v4 = 1 }
+		}
+		if = {
+			limit = {
+				check_variable = { _abt_bandmed = 0 }
+				check_variable = { _abt_bandmod = 1 }
+				check_variable = { _abt_modowns = 1 }
+			}
+			set_temp_variable = { _abt_v4 = 1 }
+		}
+	}
+
+	log = "  VERDICT: sum-equals-offset=[?_abt_v1|.0]  offset-equals-budget=[?_abt_v2|.0]  books-match-independent-split=[?_abt_v3|.0]  chassis-tier-consistent=[?_abt_v4|.0]   (all four must read 1)"
+}

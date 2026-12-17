@@ -1,0 +1,517 @@
+############################################################################################################
+# WA AI Military V2 - COUNTRY_USA_INVASION
+############################################################################################################
+# Phase 6 split: every ai_strategy in this file has type ∈ { invade, invasion_unit_request, naval_invasion_focus }.
+# Canonical domain: INVASION. See documentation/WA_AI_MILITARY_TYPES_REFERENCE.md.
+# [usa-refactor] naming convention WA_AI_MILITARY_COUNTRY_USA_INVASION_<descriptor>; hard dates
+# replaced by dynamic gates. The multi-tag Allies suicide-invasion brake moved to
+# WA_AI_MILITARY_FACTION_ALLIES_INVASION.txt (it was never USA-specific).
+
+
+# purpose: with the homeland invaded, forbid overseas adventures against the exile tags and
+#          Germany
+# range:   -2000
+# policy:  invade, Additive per target
+# domain:  INVASION
+WA_AI_MILITARY_COUNTRY_USA_INVASION_home_land_defense = {
+
+	allowed = {
+		original_tag = USA
+	}
+	enable = {
+		WA_AI_MILITARY_should_usa_home_land_defense = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = invade
+		id = "REN"
+		value = -2000
+	}
+	ai_strategy = {
+		type = invade
+		id = "RIR"
+		value = -2000
+	}
+	ai_strategy = {
+		type = invade
+		id = "GER"
+		value = -2000
+	}
+}
+
+
+# purpose: feed the invasion of the Japanese home islands once the Pacific offensive is ready
+#          and Japan is cracking or a Philippine foothold is regained (formerly date > 1944.12;
+#          mirror of COUNTRY_USA_FRONT_invade_japan_execute - keep the two enables identical)
+# range:   +1000
+# policy:  invasion_unit_request, Additive per target
+# domain:  INVASION
+WA_AI_MILITARY_COUNTRY_USA_INVASION_invade_japan_units = {
+
+	allowed = {
+		tag = USA
+	}
+	enable = {
+		WA_AI_MILITARY_should_usa_invade_japan_units = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = invasion_unit_request
+		tag = JAP
+		value = 1000
+	}
+}
+
+
+
+
+# purpose: while the desert war is being won overland (Egypt/Libya friendly, Maghreb quiet), no
+#          Balkan invasion hops (formerly also gated on is_historical/date > 1943.7 - the
+#          state-control terms below carry the sequencing in any timeline)
+# range:   -2000
+# policy:  invade, Additive per target
+# domain:  INVASION
+WA_AI_MILITARY_COUNTRY_USA_INVASION_no_balkan_hops_during_desert_war = {
+
+	allowed = {
+		tag = USA
+	}
+	enable = {
+		WA_AI_MILITARY_should_usa_no_balkan_hops_during_desert_war = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = invade
+		id = "CRO"
+		value = -2000
+	}
+	ai_strategy = {
+		type = invade
+		id = "BUL"
+		value = -2000
+	}
+}
+
+
+# purpose: the Torch target book - invade Vichy Morocco/French West Africa, never the Atlantic
+#          islands, and steer the landing units onto Morocco (461) rather than Tunisia/Algeria.
+#          Replaces the two 1942.9/1942.11 date-gated blocks (identical payloads; both armed
+#          together from 1942.11, so their additive values summed - the merge deliberately
+#          HALVES the post-landing pressure back to the single-block magnitude)
+# range:   -5000 to +4000 (saturated legacy values, E1 worklist)
+# policy:  invade + invasion_unit_request, Additive per target
+# domain:  INVASION
+WA_AI_MILITARY_COUNTRY_USA_INVASION_torch_targets = {
+
+	allowed = {
+		tag = USA
+	}
+	enable = {
+		WA_AI_MILITARY_should_usa_torch_targets = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = invade
+		id = "VIC"
+		value = 4000
+	}
+	ai_strategy = {
+		type = invade
+		id = "FRM"
+		value = 4000
+	}
+	ai_strategy = {
+		type = invade
+		id = "FRN"
+		value = -4000
+	}
+	ai_strategy = {
+		type = invade
+		id = "FRT"
+		value = -4000
+	}
+	ai_strategy = {
+		type = invade
+		id = "RGR"
+		value = -4000
+	}
+	ai_strategy = {
+		type = invasion_unit_request
+		state = 458
+		value = -5000
+	}
+	ai_strategy = {
+		type = invasion_unit_request
+		state = 460
+		value = -5000
+	}
+	ai_strategy = {
+		type = invasion_unit_request
+		state = 461
+		value = 2000
+	}
+}
+
+
+# purpose: once the Normandy exile beachhead exists, invade toward it and stop wasting hulls on
+#          the Balkans and the Reichskommissariats (formerly also date > 1944.3 - REN's
+#          existence is the real gate)
+# range:   -2000 to +500
+# policy:  invade, Additive per target
+# domain:  INVASION
+WA_AI_MILITARY_COUNTRY_USA_INVASION_reinforce_normandy_beachhead = {
+
+	allowed = {
+		tag = USA
+	}
+	enable = {
+		WA_AI_MILITARY_should_usa_reinforce_normandy_beachhead = yes
+	}
+
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = invade
+		id = "REN"
+		value = 500
+	}
+	ai_strategy = {
+		type = invade
+		id = "RIR"
+		value = 500
+	}
+	ai_strategy = {
+		type = invade
+		id = "GER"
+		value = -500
+	}
+	ai_strategy = {
+		type = invade
+		id = "CRO"
+		value = -2000
+	}
+	ai_strategy = {
+		type = invade
+		id = "YUG"
+		value = -2000
+	}
+	ai_strategy = {
+		type = invade
+		id = "GRE"
+		value = -2000
+	}
+	ai_strategy = {
+		type = invade
+		id = "BUL"
+		value = -2000
+	}
+	ai_strategy = {
+		type = invade
+		id = "RIT"
+		value = -2000
+	}
+	ai_strategy = {
+		type = invade
+		id = "ALB"
+		value = -2000
+	}
+	ai_strategy = {
+		type = invade
+		id = "RBE"
+		value = -500
+	}
+	ai_strategy = {
+		type = invade
+		id = "RHO"
+		value = -500
+	}
+	ai_strategy = {
+		type = invade
+		id = "RNO"
+		value = -500
+	}
+	ai_strategy = {
+		type = invade
+		id = "RDE"
+		value = -500
+	}
+	ai_strategy = {
+		type = invade
+		id = "SCA"
+		value = -500
+	}
+	ai_strategy = {
+		type = invade
+		id = "BEN"
+		value = -500
+	}
+}
+
+
+
+
+# purpose: once the Pacific offensive is ready, the invasion book flips - Japan and the
+#          Philippines up, the mainland side-shows down (formerly the 1944.8 hard date)
+# range:   -2000 to +4000
+# policy:  invade, Additive per target
+# domain:  INVASION
+WA_AI_MILITARY_COUNTRY_USA_INVASION_pacific_offensive = {
+
+	allowed = {
+		tag = USA
+	}
+	enable = {
+		WA_AI_MILITARY_should_usa_invasion_pacific_offensive = yes
+	}
+
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = invade
+		id = "JAP"
+		value = 4000
+	}
+	ai_strategy = {
+		type = invade
+		id = "SIA"
+		value = -2000
+	}
+	ai_strategy = {
+		type = invade
+		id = "RNC"
+		value = -2000
+	}
+	ai_strategy = {
+		type = invade
+		id = "PGC"
+		value = -2000
+	}
+	ai_strategy = {
+		type = invade
+		id = "REF"
+		value = -2000
+	}
+	ai_strategy = {
+		type = invade
+		id = "MAN"
+		value = -2000
+	}
+	ai_strategy = {
+		type = invade
+		id = "IPP"
+		value = 2000
+	}
+	ai_strategy = {
+		type = invade
+		id = "IPM"
+		value = -2000
+	}
+	ai_strategy = {
+		type = invade
+		id = "IPI"
+		value = -2000
+	}
+
+	ai_strategy = {
+		type = invade
+		id = "JVA"
+		value = -2000
+	}
+
+	ai_strategy = {
+		type = invade
+		id = "SMT"
+		value = -2000
+	}
+
+	ai_strategy = {
+		type = invade
+		id = "NCG"
+		value = -2000
+	}
+	ai_strategy = {
+		type = invade
+		id = "IPS"
+		value = -2000
+	}
+}
+
+
+# purpose: with a small army, no early invasions of major-held or Commonwealth shores - the
+#          deathtrap brake (formerly historical-only and date < 1942.6; capability-gated so an
+#          ahistorical small USA is protected too)
+# range:   -2000
+# policy:  invade, Additive per target
+# domain:  INVASION
+WA_AI_MILITARY_COUNTRY_USA_INVASION_avoid_early_deathtraps = {
+	allowed = {
+		original_tag = USA
+	}
+	enable = {
+		WA_AI_MILITARY_should_usa_avoid_early_deathtraps = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = invade
+		id = "FRA"
+		value = -2000
+	}
+
+	ai_strategy = {
+		type = invade
+		id = "ENG"
+		value = -2000
+	}
+
+	ai_strategy = {
+		type = invade
+		id = "RUK"
+		value = -2000
+	}
+
+	ai_strategy = {
+		type = invade
+		id = "RIR"
+		value = -2000
+	}
+
+	ai_strategy = {
+		type = invade
+		id = "AST"
+		value = -2000
+	}
+
+	ai_strategy = {
+		type = invade
+		id = "NZL"
+		value = -2000
+	}
+}
+
+
+# purpose: while the Pacific offensive is not ready, do not invade the Japanese sphere at all -
+#          exact mirror of _pacific_offensive (formerly date < 1944.8; the two enables flip on
+#          the same trigger with no gap and no overlap)
+# range:   -4000
+# policy:  invade, Additive per target
+# domain:  INVASION
+WA_AI_MILITARY_COUNTRY_USA_INVASION_dont_invade_japan_yet = {
+	allowed = {
+		tag = USA
+	}
+	enable = {
+		WA_AI_MILITARY_should_usa_not_invade_japan_yet = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = invade
+		id = "JAP"
+		value = -4000
+	}
+
+	ai_strategy = {
+		type = invade
+		id = "IPI"
+		value = -4000
+	}
+
+	ai_strategy = {
+		type = invade
+		id = "JVA"
+		value = -4000
+	}
+
+	ai_strategy = {
+		type = invade
+		id = "SMT"
+		value = -4000
+	}
+
+	ai_strategy = {
+		type = invade
+		id = "NCG"
+		value = -4000
+	}
+
+	ai_strategy = {
+		type = invade
+		id = "IPM"
+		value = -4000
+	}
+
+	ai_strategy = {
+		type = invade
+		id = "IPP"
+		value = -4000
+	}
+
+	ai_strategy = {
+		type = invade
+		id = "SIA"
+		value = -4000
+	}
+
+	ai_strategy = {
+		type = invade
+		id = "RNC"
+		value = -4000
+	}
+
+	ai_strategy = {
+		type = invade
+		id = "MAN"
+		value = -4000
+	}
+}
+
+
+# purpose: once the Allied side holds the Maghreb, stop invading Vichy - the follow-up war is
+#          fought overland (formerly capped date < 1944.4.20; now lifts when the Allies hold a
+#          metropolitan-France foothold and the mainland campaign begins)
+# range:   -1000
+# policy:  invade, Additive per target
+# domain:  INVASION
+WA_AI_MILITARY_COUNTRY_USA_INVASION_torch_done_no_vichy = {
+	allowed = {
+		tag = USA
+	}
+	enable = {
+		WA_AI_MILITARY_should_usa_torch_done_no_vichy = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = invade
+		id = "VIC"
+		value = -1000
+	}
+
+}
+
+
+# purpose: retake Iceland when at war with its holder and Greenland's airfield is ours
+# range:   +500
+# policy:  invade, Additive per target
+# domain:  INVASION
+WA_AI_MILITARY_COUNTRY_USA_INVASION_retake_iceland = {
+	allowed = {
+		tag = USA
+	}
+	enable = {
+		WA_AI_MILITARY_should_usa_retake_iceland = yes
+	}
+
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = invade
+		id = "ICE"
+		value = 500
+	}
+}

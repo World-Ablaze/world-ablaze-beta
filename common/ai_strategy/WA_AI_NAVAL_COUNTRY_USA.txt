@@ -1,0 +1,642 @@
+############################################################################################################
+# WA AI Naval - COUNTRY_USA
+############################################################################################################
+# Phase 6 split: every ai_strategy in this file has type ∈ { naval_avoid_region, naval_convoy_raid_region, strategic_air_importance, strike_force_home_base }.
+# Canonical domain: NAVAL. See documentation/WA_AI_MILITARY_TYPES_REFERENCE.md.
+# [usa-refactor] legacy_USA_ name noise stripped; hard dates replaced by the same dynamic gates
+# as the land files (WA_AI_MILITARY_pacific_offensive_ready /
+# WA_AI_MILITARY_has_minimum_expeditionary_army); the bad_torpedos naval twin (a strict SUBSET
+# of europe_first's region list, summing to 4000 on 19 shared regions while both armed) deleted
+# with the halving accepted - same ruling as the land twins.
+# naval_avoid_region is SIGNED: positive = wall, negative = attraction (doc §4).
+# [usa-refactor] RETIRED AS FACTION DUPS (2026-08-27, owner order): war_against_ITA,
+# war_against_ITA_2 and smart_axis_coast_adriatic (region 168 - italian_coastal_seas owns it;
+# USA summed up to +8000), dont_waste_ships_here and invade_the_axis_avoid_regions_france
+# (region 42 - enemy_holds_french_atlantic_coast owns it; USA summed +6000),
+# invade_the_axis_avoid_regions_norway (region 174 - enemy_holds_norwegian_coast, stricter gate).
+# The FACTION blocks in WA_AI_NAVAL_FACTION_ALLIES.txt are the sole owners now.
+
+
+
+
+
+
+# [atlantic-naval] (2026-08-14) - AUDITED, DELIBERATELY NOT CHANGED IN INTENT. Read this before
+# "fixing" the Bay of Biscay, because the obvious repair is the wrong one.
+#
+# Six blocks wrote region 42; the Torch pair carried the only negatives, and being Additive the
+# negatives were OUTVOTED in every window in which they could fire (walls +6000 vs -2000/-4000).
+# The "#open" intent below has therefore NEVER taken effect. Consequences, still standing:
+#  - Deleting the -2000 would be behaviour-neutral but is a design decision (does Torch open
+#    the Bay?) reserved to the user - kept.
+#  - Geography argues the walls are right: the Bay of Biscay lies off the Britain/US -> Morocco
+#    route and was U-boat transit water under Luftwaffe cover. If the Torch route ever needs
+#    opening, the walls should YIELD during the operation, not be shouted over.
+# [usa-refactor] the two date-staggered Torch blocks (1942.9 prep -2000 / 1942.11 landing
+# -2000 + three flank walls) are MERGED - being both armed from 1942.11, their negatives summed
+# to -4000; one block now carries -2000 + the flank walls. Still outvoted, so behaviour-neutral;
+# the audit's net-per-window table shrinks accordingly (the -4000 window no longer exists).
+# The Bay stays WALLED during Torch - owner decision 2026-08-27 (the audit's reserved
+# question, settled): the Britain/US -> Morocco route does not need the Bay, it is U-boat
+# transit water, and every measured campaign ran Torch with the wall up. The FACTION coast
+# block is the sole +2000 owner; do not re-add an opener here - if a route ever needs the
+# Bay, make the walls YIELD during the operation instead.
+#
+# purpose: Torch corridor book - wall
+#          the Balearic/Ionian flanks and the Norwegian Trench while the landing is on
+# range:   -2000 (inert attraction) to +2000 (walls)
+# policy:  Additive per region
+# domain:  NAVAL
+WA_AI_NAVAL_COUNTRY_USA_torch_corridor = {
+
+	allowed = {
+		tag = USA
+	}
+	enable = {
+		WA_AI_NAVAL_should_usa_torch_corridor = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = naval_avoid_region
+		id = 219 #Baleric Sea
+		value = 2000
+	}
+	# [atlantic-naval] (2026-08-14): dropped `id = 220`. Region 220 is Chahar - a LAND
+	# strategic region with no naval_terrain - so the entry never did anything.
+	ai_strategy = {
+		type = naval_avoid_region
+		id = 218 #Ionian Sea
+		value = 2000
+	}
+	# [atlantic-naval] (2026-08-14, checklist R36): dropped `id = 112` (Azores Region) - a
+	# stray 1500 km west of the Torch route; the south corridor owns 112 (dominance 70,
+	# pull -1000). Same class of defect as the 244 stray in smart_pacific_fleet.
+	ai_strategy = {
+		type = naval_avoid_region
+		id = 173 #Norwegian Trench
+		value = 2000
+	}
+}
+
+
+# purpose: while the Pacific offensive is not ready, wall the INDIAN-OCEAN approaches (the
+#          7 regions no other Allied navy walls). The 14 regions shared with ENG moved to
+#          WA_AI_NAVAL_FACTION_ALLIES_western_pacific_trap (2026-08-27, owner order) - one
+#          coalition wall instead of two country copies summing. bad_torpedos twin history:
+#          see the land files.
+# range:   +2000 (walls)
+# policy:  Additive per region
+# domain:  NAVAL
+WA_AI_NAVAL_COUNTRY_USA_europe_first = {
+
+	allowed = {
+		original_tag = USA
+	}
+	enable = {
+		WA_AI_NAVAL_should_usa_europe_first = yes
+	}
+
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = naval_avoid_region
+		id = 60 #W Indian Ocean
+		value = 2000
+	}
+	ai_strategy = {
+		type = naval_avoid_region
+		id = 85 #SW Indian Ocean
+		value = 2000
+	}
+	ai_strategy = {
+		type = naval_avoid_region
+		id = 74 #S Indian Ocean
+		value = 2000
+	}
+	ai_strategy = {
+		type = naval_avoid_region
+		id = 67
+		value = 2000
+	}
+	ai_strategy = {
+		type = naval_avoid_region
+		id = 72
+		value = 2000
+	}
+	ai_strategy = {
+		type = naval_avoid_region
+		id = 71
+		value = 2000
+	}
+	ai_strategy = {
+		type = naval_avoid_region
+		id = 101
+		value = 2000
+	}
+}
+
+
+# purpose: once the Pacific offensive is ready, keep the USN out of the Indian-Ocean, Malacca
+#          and SW-Pacific rear waters (13 regions shared with europe_first, incl. 84/88) - the
+#          offensive runs through the central Pacific. Formerly gated date > 1944.8; the old
+#          date pair left a 1943.6-1944.8 GAP with no wall at all - the mirror flip closes it
+#          (walls continuous across the phase change, the anti-shuffling direction). ASSUMED
+#          the gap was date residue, not a designed roaming window - campaign probe: USN
+#          presence in 84/88 during a Solomons-type war.
+# range:   +2000 (walls)
+# policy:  Additive per region
+# domain:  NAVAL
+WA_AI_NAVAL_COUNTRY_USA_pacific_offensive = {
+
+	allowed = {
+		tag = USA
+	}
+	enable = {
+		WA_AI_NAVAL_should_usa_pacific_offensive = yes
+	}
+
+	abort_when_not_enabled = yes
+
+	# [atlantic-naval] (2026-08-14): removed duplicate entries for 72 Straits of Malacca,
+	# 73 Gulf of Thailand and 93 Banda Sea. naval_avoid_region is Additive per
+	# region, so each listed id was summing to 4000 - double every other region in
+	# the same block, for no stated reason. Intended single values kept.
+	ai_strategy = {
+		type = naval_avoid_region
+		id = 93
+		value = 2000
+	}
+	ai_strategy = {
+		type = naval_avoid_region
+		id = 72
+		value = 2000
+	}
+	ai_strategy = {
+		type = naval_avoid_region
+		id = 73
+		value = 2000
+	}
+	ai_strategy = {
+		type = naval_avoid_region
+		id = 88
+		value = 2000
+	}
+	ai_strategy = {
+		type = naval_avoid_region
+		id = 81
+		value = 2000
+	}
+	ai_strategy = {
+		type = naval_avoid_region
+		id = 83
+		value = 2000
+	}
+	ai_strategy = {
+		type = naval_avoid_region
+		id = 84
+		value = 2000
+	}
+	ai_strategy = {
+		type = naval_avoid_region
+		id = 71
+		value = 2000
+	}
+	ai_strategy = {
+		type = naval_avoid_region
+		id = 101
+		value = 2000
+	}
+	ai_strategy = {
+		type = naval_avoid_region
+		id = 99
+		value = 2000
+	}
+	ai_strategy = {
+		type = naval_avoid_region
+		id = 91
+		value = 2000
+	}
+	ai_strategy = {
+		type = naval_avoid_region
+		id = 92
+		value = 2000
+	}
+	ai_strategy = {
+		type = naval_avoid_region
+		id = 98
+		value = 2000
+	}
+}
+
+
+# purpose: keep US convoy raiders off the Mediterranean chokepoints and the Bay (the escorts
+#          own those waters) and send them to the Japanese supply lanes instead
+# range:   -1000 (keep out) to +1000 (raid here)
+# policy:  Additive per region
+# domain:  NAVAL
+WA_AI_NAVAL_COUNTRY_USA_convoy_raid_strategy = {
+	allowed = {
+		tag = USA
+	}
+
+	enable = {
+		WA_AI_NAVAL_should_usa_convoy_raid_strategy = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = naval_convoy_raid_region
+		id = 69
+		value = -1000
+	}
+
+	ai_strategy = {
+		type = naval_convoy_raid_region
+		id = 327
+		value = -1000
+	}
+
+	ai_strategy = {
+		type = naval_convoy_raid_region
+		id = 202
+		value = -1000
+	}
+
+	ai_strategy = {
+		type = naval_convoy_raid_region
+		id = 269
+		value = -1000
+	}
+
+	ai_strategy = {
+		type = naval_convoy_raid_region
+		id = 218
+		value = -1000
+	}
+
+	ai_strategy = {
+		type = naval_convoy_raid_region
+		id = 168
+		value = -1000
+	}
+
+	ai_strategy = {
+		type = naval_convoy_raid_region
+		id = 373 #ligurian sea
+		value = -1000
+	}
+	ai_strategy = {
+		type = naval_convoy_raid_region
+		id = 169
+		value = -1000
+	}
+
+	ai_strategy = {
+		type = naval_convoy_raid_region
+		id = 29
+		value = -1000
+	}
+
+	ai_strategy = {
+		type = naval_convoy_raid_region
+		id = 219
+		value = -1000
+	}
+
+	ai_strategy = {
+		type = naval_convoy_raid_region
+		id = 68
+		value = -1000
+	}
+
+	ai_strategy = {
+		type = naval_convoy_raid_region
+		id = 249
+		value = -1000
+	}
+
+	ai_strategy = {
+		type = naval_convoy_raid_region
+		id = 309
+		value = -1000
+	}
+
+	ai_strategy = {
+		type = naval_convoy_raid_region
+		id = 42
+		value = -1000
+	}
+
+	ai_strategy = {
+		type = naval_convoy_raid_region
+		id = 94
+		value = 1000
+	}
+
+	ai_strategy = {
+		type = naval_convoy_raid_region
+		id = 225
+		value = 1000
+	}
+
+	ai_strategy = {
+		type = naval_convoy_raid_region
+		id = 350
+		value = 1000
+	}
+}
+
+
+
+
+
+
+
+
+# purpose: keep the fleet out of the Gulf of Panama's far side while Central America is quiet
+#          (formerly also gated `date > 1939.1.1`)
+# range:   +2000 (wall)
+# policy:  Additive per region
+# domain:  NAVAL
+WA_AI_NAVAL_COUNTRY_USA_smart_central_america_fleet = {
+	allowed = {
+		tag = USA
+	}
+	enable = {
+		WA_AI_NAVAL_should_usa_smart_central_america_fleet = yes
+	}
+
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = naval_avoid_region
+		id = 52 #
+		value = 2000
+	}
+}
+
+
+
+
+
+
+
+
+# purpose: home-base the strike forces on the Pacific anchorages while at peace or at war with
+#          Japan (formerly `date < 1944.1.1` kept them Pacific pre-war; peacetime is the
+#          dynamic equivalent - in a Europe-only war these disarm and the Faction western
+#          anchorage (atlantic_home_base_western) or protect_eastern_waters takes over)
+# range:   n/a (strike_force_home_base)
+# policy:  Exclusive per region (ownership triggers)
+# domain:  NAVAL
+WA_AI_NAVAL_COUNTRY_USA_pacific_strike_bases = {
+	allowed = {
+		original_tag = USA
+	}
+	enable = {
+		WA_AI_NAVAL_should_usa_pacific_strike_bases = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = strike_force_home_base
+		id = 349 # pearl harbor
+	}
+
+	ai_strategy = {
+		type = strike_force_home_base
+		id = 224 #S.E. Emperor Chain
+	}
+
+	# [atlantic-naval] (2026-08-14): dropped `id = 234` (Northern Borneo). All of its
+	# provinces are type `land` in map/definition.csv, so it can never host a
+	# strike force home base. Intent was probably a western-Pacific anchorage;
+	# deliberately NOT guessed at a replacement id here - Phase 0 only removes
+	# entries that provably do nothing.
+	ai_strategy = {
+		type = strike_force_home_base
+		id = 180 #Micronesian Gap
+	}
+}
+
+
+# purpose: home-base the strike forces on the Atlantic seaboard when the Atlantic is the live
+#          naval war (mirrored by WA_AI_MILITARY_USA_protect_eastern_waters_active in
+#          WA_AI_MILITARY_ownership_triggers.txt - edit both in the same commit)
+# range:   n/a (strike_force_home_base)
+# policy:  Exclusive per region (ownership slugs strike_force_home_base_55/54)
+# domain:  NAVAL
+WA_AI_NAVAL_COUNTRY_USA_protect_eastern_waters = {
+	allowed = {
+		original_tag = USA
+	}
+	enable = {
+		WA_AI_NAVAL_should_usa_protect_eastern_waters = yes
+	}
+
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = strike_force_home_base
+		id = 55 # Newfoundland Sea (the actual US East Coast region is 54, set below)
+	}
+
+	ai_strategy = {
+		type = strike_force_home_base
+		id = 54 #
+	}
+
+	ai_strategy = {
+		type = strike_force_home_base
+		id = 170 #
+	}
+}
+
+
+# purpose: avoid Philippine waters while the islands are enemy-held
+# range:   +2000 (walls)
+# policy:  Additive per region
+# domain:  NAVAL
+WA_AI_NAVAL_COUNTRY_USA_philippines_is_a_death_trap = {
+	allowed = {
+		original_tag = USA
+	}
+	enable = {
+		WA_AI_NAVAL_should_usa_philippines_is_a_death_trap = yes
+	}
+
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = naval_avoid_region
+		id = 75 #
+		value = 2000
+	}
+
+	ai_strategy = {
+		type = naval_avoid_region
+		id = 231 #
+		value = 2000
+	}
+
+	ai_strategy = {
+		type = naval_avoid_region
+		id = 252 #
+		value = 2000
+	}
+}
+
+
+# purpose: avoid the Japanese home waters until the offensive is ready to enter them
+#          (formerly `date < 1945.9.1`; the phase trigger releases the walls exactly when the
+#          invade-Japan book arms). A USA that never reaches the trigger's capability arms
+#          keeps these walls up - INTENDED caution, not a lock: the trigger's enemy-state
+#          arms (JAP crumbling, GER dead/no GER war) are the state-side release.
+# range:   +2000 (walls)
+# policy:  Additive per region
+# domain:  NAVAL
+WA_AI_NAVAL_COUNTRY_USA_home_islands_are_a_death_trap = {
+	allowed = {
+		original_tag = USA
+	}
+	enable = {
+		WA_AI_NAVAL_should_usa_home_islands_are_a_death_trap = yes
+	}
+
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = naval_avoid_region
+		id = 87
+		value = 2000
+	}
+
+	ai_strategy = {
+		type = naval_avoid_region
+		id = 90
+		value = 2000
+	}
+
+	ai_strategy = {
+		type = naval_avoid_region
+		id = 79
+		value = 2000
+	}
+}
+
+
+# purpose: avoid Okinawan waters while Japan holds the island in strength and the offensive is
+#          not ready (formerly `date < 1944.12.1`)
+# range:   +2000 (wall)
+# policy:  Additive per region
+# domain:  NAVAL
+WA_AI_NAVAL_COUNTRY_USA_okinawa_is_a_death_trap = {
+	allowed = {
+		original_tag = USA
+	}
+	enable = {
+		WA_AI_NAVAL_should_usa_okinawa_is_a_death_trap = yes
+	}
+
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = naval_avoid_region
+		id = 240 #
+		value = 2000
+	}
+}
+
+
+# purpose: avoid Iwo Jima's waters while the enemy holds it and the offensive is not ready
+#          (formerly `date < 1944.1.1`)
+# range:   +2000 (wall)
+# policy:  Additive per region
+# domain:  NAVAL
+WA_AI_NAVAL_COUNTRY_USA_iwo_jima_is_a_death_trap = {
+	allowed = {
+		original_tag = USA
+	}
+	enable = {
+		WA_AI_NAVAL_should_usa_iwo_jima_is_a_death_trap = yes
+	}
+
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = naval_avoid_region
+		id = 94 #
+		value = 2000
+	}
+}
+
+
+
+
+
+
+# Migrated from common/ai_strategy/USA.txt:3665-3694 (NAVAL domain)
+
+# [atlantic-naval] (2026-08-14, checklist R36): WA_AI_NAVAL_COUNTRY_USA_legacy_USA_war_against_axis PROMOTED to
+# WA_AI_NAVAL_FACTION_ALLIES_italian_coastal_seas and removed here. It was identical to the ENG block of the same name - same three regions, same
+# enable, only the `allowed` tag differed. Both are gone; the promoted block is
+# gated on WA_AI_CONFIG_MILITARY_is_anglo_major.
+
+
+# purpose: once the Allied side holds the Maghreb and no metropolitan-France foothold exists
+#          yet, re-wall the Bay of Biscay (Torch is over, the Bay is U-boat water again;
+#          formerly `date < 1944.4.20` - the foothold gate matches the land twin)
+# range:   +2000 (wall)
+# policy:  Additive per region
+# domain:  NAVAL
+WA_AI_NAVAL_COUNTRY_USA_torch_done_biscay_wall = {
+	allowed = {
+		tag = USA
+	}
+	enable = {
+		WA_AI_NAVAL_should_usa_torch_done_biscay_wall = yes
+	}
+	abort_when_not_enabled = yes
+
+
+	ai_strategy = {
+		type = naval_avoid_region
+		id = 42 #Bay of Biscay
+		value = 2000 #wall
+	}
+}
+
+
+# purpose: avoid the Norwegian Trench while Germany holds the Bight coast
+# range:   +2000 (wall)
+# policy:  Additive per region
+# domain:  NAVAL
+WA_AI_NAVAL_COUNTRY_USA_invade_the_axis_avoid_regions_germany = {
+	allowed = {
+		tag = USA
+	}
+	enable = {
+		WA_AI_NAVAL_should_usa_invade_the_axis_avoid_regions_germany = yes
+	}
+	abort = {
+		OR = {
+			NOT = { has_war_with = GER }
+			36 = { is_controlled_by = HOL }
+			NOT = { 58 = { is_controlled_by = GER } }
+			NOT = { 803 = { is_controlled_by = GER } }
+			NOT = { 59 = { is_controlled_by = GER } }
+			NOT = { 56 = { is_controlled_by = GER } }
+		}
+	}
+
+	ai_strategy = {
+		type = naval_avoid_region
+		id = 173 #Norwegian Trench
+		value = 2000
+	}
+}
+
+
+
+

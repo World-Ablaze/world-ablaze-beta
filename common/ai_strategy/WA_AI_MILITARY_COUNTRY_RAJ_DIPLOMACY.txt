@@ -1,0 +1,86 @@
+############################################################################################################
+# WA AI Military V2 - COUNTRY_RAJ_DIPLOMACY
+############################################################################################################
+# Phase 6 split: every ai_strategy in this file has type ∈ { antagonize, conquer, contain, declare_war, diplo_action_acceptance, diplo_action_desire, dont_defend_ally_borders, force_defend_ally_borders, ignore, ignore_claim, protect }.
+# Canonical domain: DIPLOMACY. See documentation/WA_AI_MILITARY_TYPES_REFERENCE.md.
+
+############################################################################################################
+# WA Military V2 - RAJ Country Overlay
+############################################################################################################
+# Phase 2 split: DIPLOMACY domain blocks.
+
+# Phase 2 split: DIPLOMACY domain blocks.
+# Phase 6 split from WA_AI_MILITARY_RAJ_kill_ITS (DIPLOMACY domain)
+WA_AI_MILITARY_RAJ_kill_ITS_DIPLOMACY = {
+
+	allowed = {
+		tag = RAJ
+	}
+	enable = {
+		WA_AI_MILITARY_should_raj_kill_its_diplomacy = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = force_defend_ally_borders
+		id = "UKE"
+		value = 500
+	}
+	ai_strategy = {
+		type = force_defend_ally_borders
+		id = "UKT"
+		value = 500
+	}
+	ai_strategy = {
+		type = force_defend_ally_borders
+		id = "ENG"
+		value = 500
+	}
+}
+
+
+# purpose: [med-axis-posture] - the `conquer ITS` half of the former RAJ_kill_ITS_DIPLOMACY: the type takes a tag id, so
+#          this block is ITS-forced by construction (inert when Italy administers the AOI directly).
+# range:   conquer 500
+# policy:  Additive
+# domain:  DIPLOMACY
+WA_AI_MILITARY_RAJ_conquer_ITS_DIPLOMACY = {
+	allowed = {
+		tag = RAJ
+	}
+	enable = {
+		WA_AI_MILITARY_should_raj_conquer_its_diplomacy = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = conquer
+		id = "ITS"
+		value = 500
+	}
+}
+
+
+# purpose: bind RAJ's north-African ally-border defence to the same verdict as its El-Alamein buffer.
+# range:   force_defend_ally_borders 100
+# policy:  Exclusive per target; Country writer
+# domain:  DIPLOMACY
+WA_AI_MILITARY_COUNTRY_RAJ_DIPLOMACY_defend_north_africa = {
+	allowed = {
+		WA_AI_CONFIG_MILITARY_is_commonwealth_egypt_support = yes
+	}
+	enable = {
+		# [commonwealth-handoff] (2026-08-21): reinforcement verdict, bar 29. This writer ADDS RAJ weight to the
+		# North-African border and makes nobody stand down, so it belongs with the two other
+		# force-adding writers, not with the handoff. See the verdict's header.
+		WA_AI_MILITARY_RAJ_egypt_reinforcement_available = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = force_defend_ally_borders
+		value = 100
+		target = north_africa
+	}
+}
+

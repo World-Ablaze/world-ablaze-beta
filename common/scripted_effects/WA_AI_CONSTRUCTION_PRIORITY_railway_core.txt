@@ -1,0 +1,1343 @@
+############################################################################################################
+#	World Ablaze AI mod - Railway Construction Priority - Core Module
+#	Entry point, dispatcher, and configuration constants
+#	Builds railways from capital to front lines on constant:wa_ai_railway.interval.* (war / peace)
+#	Supports: Land wars, overseas invasions, pre-war preparation, theatre corridors
+############################################################################################################
+
+### Railway Building - HIGHEST PRIORITY
+### Performance-optimized: limits which countries run and caps routes calculated
+###
+### CONSTANTS CONTROL PANEL -> common/script_constants/wa_ai_railway.txt.
+### The railway numbers - run interval, country eligibility, route caps, queue size, supply model,
+### scoring costs - are HOI4 script constants read as constant:wa_ai_railway.<group>.<key> from this
+### file, railway_helpers, railway_strategies AND WA_AI_CONSTRUCTION_triggers.txt (the on_weekly
+### eligibility filter and the per-enemy route budget test), so there are no per-file `@` copies to
+### keep in sync. Type id and priority bands are PC-wide: constant:wa_ai_pc.type_id.rail,
+### constant:wa_ai_pc.prio.rail_war / .rail_prewar in wa_ai_pc.txt; the x1.1 high-route multiplier in
+### railway_strategies applies on top. Full band table: comment above WA_AI_PC_assign_factories (core.txt).
+###
+### [pc-queue] constant:wa_ai_railway.routes.queue_full is ONE key doing two jobs and must stay one:
+### the recalculation-skip threshold below (LIVE type-13 projects only) AND the admission cap on
+### queued segments in railway_helpers. As two names they drift - a cap below the threshold never
+### skips, a cap above it re-grows past it. Counting the whole queue rather than rail here suppresses
+### railway queueing for good; and one route is up to 5 segments, so a small value is smaller than a
+### single corridor.
+
+############################################################################################################
+#	ENTRY POINT
+#	Called weekly from on_actions
+############################################################################################################
+
+WA_AI_PC_railway = {
+
+	if = { limit = { has_country_flag = WA_AI_construction_logging } log = "[GetYear] [GetMonth] | AI | [Root.GetName] | RAILWAY ENTRY: interval_counter=[?WA_AI_PC_railway_INTERVAL_counter]" }
+
+	### [na-corridor] theatre corridors run on their OWN interval (constant:wa_ai_railway.corridor.interval_weeks),
+	### before and independently of the main pass below - see WA_AI_PC_railway_corridor_pass.
+	WA_AI_PC_railway_corridor_pass = yes
+
+	### [rail-spine-tree] MOMENTUM. A pass admits ~cap segments and pool/20 slots finish them in ~4 weeks of
+	### a 6-week interval; the lane then sits empty until the counter runs out. When the live rails fall
+	### below routes.refill_slots x the funded slots and the last pass ADMITTED work (WA_AI_PC_railway_refill_on),
+	### the pass runs now with the countdown PRESERVED: the scheduled pass keeps its date and stays the only
+	### writer of the x0.6 override (21 days in 42). Worst case: one pass per weekly pulse. Timeline at 5
+	### slots: t0 scheduled pass admits ~21, t0+4w live < 5 -> refill (+~20, counter still 2), t0+6w the
+	### scheduled pass runs on time and re-arms the override; a network with nothing to admit refills never.
+	set_temp_variable = { _rail_refill_pass_ = 0 }
+	set_temp_variable = { _rail_refill_saved_ = 0 }
+	set_temp_variable = { _rail_peace_work_ = 0 }
+	set_temp_variable = { _rail_work_admitted_ = 0 }
+	if = {
+		limit = {
+			check_variable = { WA_AI_PC_railway_INTERVAL_counter > 0 }
+			check_variable = { WA_AI_PC_railway_refill_on = 1 }
+			check_variable = { constant:wa_ai_railway.routes.refill_slots > 0 }
+		}
+		WA_AI_PC_railway_count_live_rail = yes
+		set_temp_variable = { _rail_slots_ = WA_AI_PC_alloc_pool }
+		divide_temp_variable = { _rail_slots_ = constant:wa_ai_pc.alloc.max_civs_per_project }
+		multiply_temp_variable = { _rail_slots_ = constant:wa_ai_railway.routes.refill_slots }
+		if = {
+			limit = {
+				check_variable = { _rail_slots_ > 0 }
+				check_variable = { _rail_live_queued_ < _rail_slots_ }
+			}
+			set_temp_variable = { _rail_refill_saved_ = WA_AI_PC_railway_INTERVAL_counter }
+			set_variable = { WA_AI_PC_railway_INTERVAL_counter = 0 }
+			set_temp_variable = { _rail_refill_pass_ = 1 }
+			if = { limit = { has_country_flag = WA_AI_construction_logging } log = "[GetYear] [GetMonth] | AI | [Root.GetName] | RAILWAY REFILL: live=[?_rail_live_queued_] slots=[?_rail_slots_] - pass now (override not re-armed)" }
+		}
+	}
+
+	if = { limit = { check_variable = { WA_AI_PC_railway_INTERVAL_counter = 0 } }
+
+		if = { limit = { has_country_flag = WA_AI_construction_logging } log = "[GetYear] [GetMonth] | AI | [Root.GetName] | RAILWAY ENTRY: interval check PASSED - executing" }
+
+		### Dynamic interval - longer during peace, shorter during war
+		if = {
+			limit = { has_war = yes }
+			set_variable = { WA_AI_PC_railway_INTERVAL_counter = constant:wa_ai_railway.interval.war_weeks }
+		}
+		else = {
+			set_variable = { WA_AI_PC_railway_INTERVAL_counter = constant:wa_ai_railway.interval.peace_weeks }
+		}
+
+		set_temp_variable = { _project_building_type = constant:wa_ai_pc.type_id.rail }
+		set_temp_variable = { _project_build_for_ally = 1 }
+		set_temp_variable = { _project_type_id = constant:wa_ai_pc.type_id.rail }
+		set_temp_variable = { _project_priority = constant:wa_ai_pc.prio.rail_war }
+		set_temp_variable = { _project_queue_num = 5 }
+		set_temp_variable = { _project_queue_max = 5 }
+
+		### Industrial base requirement: 50+ civilian factories (30+ during war)
+		set_temp_variable = { _min_civs_required = constant:wa_ai_railway.eligibility.min_civs }
+		if = {
+			limit = { has_war = yes }
+			# [na-corridor] the wartime floor is the declared constant min_civs_war, no longer a product
+			# computed here - WA_AI_PC_country_can_fund_own_logistics has to read the same floor from
+			# a trigger, and a scripted trigger cannot multiply.
+			set_temp_variable = { _min_civs_required = constant:wa_ai_railway.eligibility.min_civs_war }
+		}
+
+		# [pc-queue] `has_capitulated = no` is deliberately ABSENT: it was the third of three gates on
+		# the same word and would silently reimpose the lockout one level down. Capability decides
+		# instead - the civ-factory floor below plus WA_AI_PC_country_can_build_own_logistics at the
+		# call site. A capitulated rump fails those on its own merits, so this does not hand the
+		# railway system to a corpse; it stops refusing it to a country whose war economy is intact.
+		if = {
+			limit = {
+				num_of_civilian_factories > _min_civs_required
+			}
+
+			### Skip recalculation only if the queue already holds enough LIVE railway projects ([railway-landwar])
+			# [pc-queue] the count excludes projects whose target state is hostile-controlled.
+			# Dead weight must not read as a full queue: segments queued onto ground that then
+			# flips sit undone until the 30-week stall sweep, and while they do, this very gate
+			# keeps route recalculation AND stale-path validation switched off - exactly when the
+			# front is moving. Once the gate passes, the validation call below cancels them the
+			# same run (their provinces cannot lie on any recomputed path - the pathfinder only
+			# walks friendly ground), so the queue heals within one interval.
+			# Controller test = the [pc-queue] test used by the allocator fill and the completion
+			# path; a project those paths would refuse to fund or spawn is not "live" here.
+			# The admission cap in WA_AI_PC_start_railway_project still counts ALL type-13
+			# (dead included), so the first pulse after a mass flip validates-and-cancels but
+			# queues nothing new; fresh segments follow on the next interval.
+			# [na-corridor] keyed on the STRATEGY TAG (WA_AI_PC_type_id = rail), not the building
+			# type: corridor segments are type-13 too but carry type_id corridor and have their
+			# own scoped budget, so counting them here would let a full corridor queue switch the
+			# whole land-war pass off, and vice versa.
+			WA_AI_PC_railway_count_live_rail = yes
+			# [rail-spine-tree] the family cap = max(routes.queue_full, pool / civs per slot x routes.rails_per_slot):
+			# a full queue is what the builder cannot fund more of, not a constant. Read by the skip gate here, by
+			# WA_AI_PC_start_railway_project (admission) and by phase A (the trunk reserve); zeroed by
+			# WA_AI_PC_clear_project_inputs at the end of the pass. WA_AI_PC_alloc_pool is 0 on a save whose
+			# allocator never ran this build - the cap is then queue_full. Fractional: admits up to the next integer.
+			set_temp_variable = { _rail_queue_cap_ = constant:wa_ai_railway.routes.queue_full }
+			set_temp_variable = { _rail_cap_pool_ = WA_AI_PC_alloc_pool }
+			divide_temp_variable = { _rail_cap_pool_ = constant:wa_ai_pc.alloc.max_civs_per_project }
+			multiply_temp_variable = { _rail_cap_pool_ = constant:wa_ai_railway.routes.rails_per_slot }
+			if = {
+				limit = { check_variable = { _rail_cap_pool_ > _rail_queue_cap_ } }
+				set_temp_variable = { _rail_queue_cap_ = _rail_cap_pool_ }
+			}
+			if = {
+				limit = {
+					check_variable = { _rail_live_queued_ < _rail_queue_cap_ }
+				}
+
+				### Execute all applicable strategies
+				WA_AI_PC_railway_STRATEGIES = yes
+
+				if = {
+					limit = {
+						check_variable = { WA_AI_PC_railway_STRATEGIES = 1 }
+					}
+
+					### [rail-admission-churn] ONE pass, three phases over ONE set of pathfinds - the shape the
+					### corridor already uses (WA_AI_PC_railway_corridor_run_one), adopted here for two measured reasons:
+					###   phase 0   pathfind every route (cap routes.max_total), collect each segment with its RAW map
+					###             level, and every path province into _valid_provinces. Frontier ports for partial
+					###             paths are placed here, while pathfind_prov_path_ is still this route's.
+					###   validate  stale projects are cancelled BEFORE any admission. Done after, the stale slots
+					###             hold the family budget (routes.queue_full) through the whole pass and are freed
+					###             for the interval in which nobody admits.
+					###   phase A   segments BELOW land_war.rail_level_floor first, target = floor. The chain is in
+					###             series, so one level-1 hop at the front caps the whole trunk whatever the rear
+					###             reads; a capital-first walk gives the budget to the rear upgrades.
+					###   phase T   [rail-spine-tree] the TRUNK hops (route kind 1) by VALUE - the number of branches
+					###             each hop caps - then level ascending, then capital-first; the value block below
+					###             and WA_AI_PC_railway_spine_attach. Trunk hops carry prio.rail_connect, so the fill
+					###             serves them before every branch hop (rail_war) and every corridor RAISE project;
+					###             they TIE with the corridor's CONNECT hops and with phase-A heads (rail_connect too),
+					###             where insertion order decides - accepted, no new band (savegame.py bands unchanged).
+					###   phase B   the BRANCH hops, at the sizing target, one sweep per map level from the floor up (weakest
+					###             links first). Unlike the corridor, B ALWAYS runs after A: A takes
+					###             only what it needs from the budget, B fills the remainder. A's projects carry their
+					###             route's band + (prio.rail_connect - prio.rail_war), so the fill serves them before
+					###             every rail-war upgrade, this pass's or an earlier one's - insertion order alone
+					###             would rank a new head hop behind last pass's still-valid rear upgrades.
+					### Tell it is gone: a `PC CANCELLED` line after the first `PC QUEUED` of a pass, or a level-1
+					### hop refused while a 3->4 hop of the same pass was admitted.
+					set_temp_variable = { _routes_processed = 0 }
+					set_temp_variable = { _partial_routes = 0 }
+					clear_temp_array = _lseg_a_
+					clear_temp_array = _lseg_b_
+					clear_temp_array = _lseg_tgt_
+					clear_temp_array = _lseg_prio_
+					clear_temp_array = _lseg_state_
+					clear_temp_array = _lseg_lvl_
+					clear_temp_array = _lseg_kind_
+					clear_temp_array = _lseg_route_
+					clear_temp_array = _lseg_hop_
+
+					### Phase 0 - pathfind and collect
+					for_each_loop = { array = railway_end_provinces_ index = railway_i value = railway_v break = railway_b
+
+						### Break if max routes reached (use > with value-1 since >= not supported)
+						set_temp_variable = { _max_routes_minus_one = constant:wa_ai_railway.routes.max_total }
+						subtract_from_temp_variable = { _max_routes_minus_one = 1 }
+						if = {
+							limit = { check_variable = { _routes_processed > _max_routes_minus_one } }
+							set_temp_variable = { railway_b = 1 }
+						}
+						else = {
+							set_temp_variable = { _pathfind_prov_start = railway_start_provinces_^railway_i }
+							set_temp_variable = { _pathfind_prov_end = railway_end_provinces_^railway_i }
+							set_temp_variable = { _pathfind_prov_type = 2 } # Rail networks - only ROOT-controlled provinces
+							# [rail-spine-tree] NO partial paths for the land family (kind 0 branch / plain routes,
+							# kind 1 trunk): a stub toward an unreachable hub was admitted at 70 % band and connected
+							# nothing. The frontier fallback stays for the overseas beachhead routes (kind 2) only.
+							set_temp_variable = { _lseg_route_kind_ = railway_route_kind_^railway_i }
+							set_temp_variable = { _pathfind_prov_allow_partial = 0 }
+							if = {
+								limit = { check_variable = { _lseg_route_kind_ = 2 } }
+								set_temp_variable = { _pathfind_prov_allow_partial = 1 }
+							}
+							WA_AI_PATHFIND_PROV_get_path = yes
+							if = { limit = { check_variable = { pathfind_prov_success_ > 0 } } # 1 = full path, 2 = partial path to frontier
+
+								### Apply priority penalty for partial paths (dead-ends get 70% priority)
+								set_temp_variable = { _route_priority = railway_priorities_^railway_i }
+								if = {
+									limit = { check_variable = { pathfind_prov_success_ = 2 } }
+									multiply_temp_variable = { _route_priority = constant:wa_ai_railway.routes.partial_path_priority_factor }
+								}
+
+								for_each_loop = { array = pathfind_prov_path_ index = path_i value = path_v break = path_b
+									add_to_temp_array = { _valid_provinces = path_v }
+									set_temp_variable = { next_i = path_i }
+									add_to_temp_variable = { next_i = 1 }
+									if = { limit = { check_variable = { next_i < pathfind_prov_path_^num } }
+										set_temp_variable = { _lseg_next_prov_ = pathfind_prov_path_^next_i }
+										set_temp_variable = { _state_for_project = global.WA_AI_MAP_province_state_id^path_v }
+										# Validate state lookup succeeded (0 = no mapping in map data)
+										if = {
+											limit = { check_variable = { _state_for_project > 0 } }
+											# RAW map level of this connection - the same global ledger the helper reads,
+											# seeded at startup from the generated map data and moved only at completion.
+											meta_effect = {
+												text = {
+													set_temp_variable = { _lseg_this_lvl_ = global.WA_AI_PC_railway_connection_level_[x]^[y] }
+												}
+												x = "[?path_v]"
+												y = "[?_lseg_next_prov_]"
+											}
+											add_to_temp_array = { _lseg_a_ = path_v }
+											add_to_temp_array = { _lseg_b_ = _lseg_next_prov_ }
+											add_to_temp_array = { _lseg_tgt_ = railway_target_levels_^railway_i }
+											add_to_temp_array = { _lseg_prio_ = _route_priority }
+											add_to_temp_array = { _lseg_state_ = _state_for_project }
+											add_to_temp_array = { _lseg_lvl_ = _lseg_this_lvl_ }
+											add_to_temp_array = { _lseg_kind_ = _lseg_route_kind_ }
+											add_to_temp_array = { _lseg_route_ = railway_i }
+											add_to_temp_array = { _lseg_hop_ = path_i }
+										}
+										else = {
+											if = { limit = { has_country_flag = WA_AI_construction_logging }
+												log = "[GetYear] [GetMonth] | AI | [Root.GetName] | RAILWAY: WARNING - province [?path_v] has no state mapping"
+											}
+										}
+										set_temp_variable = { _designated_railway_network_^path_v = 1 }
+										set_temp_variable = { _designated_railway_network_^pathfind_prov_path_^next_i = 1 }
+									}
+								}
+
+								add_to_temp_variable = { _routes_processed = 1 }
+								if = { limit = { check_variable = { pathfind_prov_success_ = 2 } }
+									add_to_temp_variable = { _partial_routes = 1 }
+
+									### Create frontier port at coastal dead-ends
+									### Get frontier province (last element of partial path)
+									set_temp_variable = { _last_path_index = pathfind_prov_path_^num }
+									subtract_from_temp_variable = { _last_path_index = 1 }
+									set_temp_variable = { _frontier_province_id = pathfind_prov_path_^_last_path_index }
+
+									### Create port if frontier is coastal and has no naval base
+									WA_AI_PC_create_frontier_port = yes
+								}
+							}
+						}
+					}
+
+					### Summary log - one line per execution cycle
+					if = { limit = { has_country_flag = WA_AI_construction_logging }
+						log = "[GetYear] [GetMonth] | AI | [Root.GetName] | RAILWAY: processed [?_routes_processed]/[?railway_end_provinces_^num] routes ([?_partial_routes] partial)"
+					}
+
+					### Validate BEFORE admission - cancel queued segments no longer on any valid path, so their
+					### slots are free for this pass. SKIPPED when routes were requested and every pathfind failed:
+					### an empty _valid_provinces cancels 100 % of the family (the corridor pass has the same guard).
+					if = {
+						limit = {
+							OR = {
+								check_variable = { railway_end_provinces_^num = 0 }
+								check_variable = { _routes_processed > 0 }
+							}
+						}
+						WA_AI_PC_railway_validate_queued_projects = yes
+					}
+					else = {
+						# The validator normally clears this on exit; a skipped validation must leave the same state.
+						clear_temp_array = _valid_provinces
+						if = { limit = { has_country_flag = WA_AI_construction_logging }
+							log = "[GetYear] [GetMonth] | AI | [Root.GetName] | RAILWAY: every pathfind failed - stale validation SKIPPED"
+						}
+					}
+					# Routes past routes.max_total are not pathfound, so their in-flight segments are off
+					# _valid_provinces and exposed to the stale test above (kept only if paid past the fraction).
+					# The cap is sized to the realistic list (max_per_enemy x bordered enemies + overseas); this
+					# line is the witness when it is not.
+					if = {
+						limit = {
+							has_country_flag = WA_AI_construction_logging
+							check_variable = { railway_end_provinces_^num > constant:wa_ai_railway.routes.max_total }
+						}
+						log = "[GetYear] [GetMonth] | AI | [Root.GetName] | RAILWAY: WARNING - [?railway_end_provinces_^num] routes requested, only [?_routes_processed] pathfound (routes.max_total) - the rest are exposed to stale validation"
+					}
+
+					### [rail-spine-tree] trunk hop VALUE = the number of hubs this very hop caps on its own: branches
+					### attached downstream of it whose effective minimum - min(trunk prefix from the capital to the
+					### attachment, the branch's own minimum) - equals the hop's level AND whose own minimum lies above
+					### it. A branch whose own hops sit at the trunk's level is held back by itself as much as by the
+					### trunk: raising the trunk under it delivers nothing until phase B moves its hops, so it counts
+					### for nothing here. A hub whose state already holds the family's done level draws no branch (the
+					### candidate test) but is still capped by the trunk under it: it counts as a SERVED hub whose minimum is
+					### the level it read done at, attached at the spine element nearest it (spine_done_attach_).
+					### Worked example this ordering must reproduce: trunk Berlin->Minsk 30 hops at 3, Pskov already
+					### served at 5 and attached at hop 10, other branches at 3 attached at hop 30.
+					###   pass 1: hops 1-10 value 1 (Pskov: eff min 3 = their level, 5 > 3), hops 11-30 value 0
+					###           (the far branches are capped by their own level-3 hops too) -> hops 1-10 go 3->4 first;
+					###   pass 2: hops 1-10 at 4 still cap Pskov alone (value 1), hops 11-30 still 0 -> hops 1-10 go
+					###           4->5: Pskov reads 44 after 20 hop-levels of work, not after all 30 hops reached 5;
+					###   pass 3: every value 0 -> level ascending, capital-first: hops 11-30 at 3->4, then their
+					###           branches by the phase-B sweep.
+					### Counting the far branches on every level-3 hop instead (the plain "equals level(h)") would
+					### flip pass 2 to hops 11-30 as soon as two far branches exist, and the example would not hold.
+					# attach misses: a branch that started on the spine (kind 3) whose start is on no trunk segment
+					# collected this pass and not in T - phase 0 re-pathfound the trunk on another line, and the
+					# branch falls to the level sweep for this pass. Reported in RAILWAY ADMISSION so the harness
+					# can tell "value 0 by design" from "the trunk moved under its branches".
+					set_temp_variable = { _rail_attach_miss_ = 0 }
+					clear_temp_array = _lseg_val_
+					clear_temp_array = _lseg_done_
+					for_each_loop = { array = _lseg_a_ value = _lv_dummy_
+						add_to_temp_array = { _lseg_val_ = 0 }
+						add_to_temp_array = { _lseg_done_ = 0 }
+					}
+					# branches drawn this pass: their own minimum over their collected segments
+					for_each_loop = { array = railway_end_provinces_ index = _vr_i_ value = _vr_end_
+						if = {
+							limit = { NOT = { check_variable = { railway_route_kind_^_vr_i_ = 1 } } }
+							set_temp_variable = { _vb_min_ = 99 }
+							set_temp_variable = { _vb_has_ = 0 }
+							for_each_loop = { array = _lseg_a_ index = _vs_i_ value = _vs_a_
+								if = {
+									limit = { check_variable = { _lseg_route_^_vs_i_ = _vr_i_ } }
+									set_temp_variable = { _vb_has_ = 1 }
+									if = {
+										limit = { check_variable = { _lseg_lvl_^_vs_i_ < _vb_min_ } }
+										set_temp_variable = { _vb_min_ = _lseg_lvl_^_vs_i_ }
+									}
+								}
+							}
+							if = {
+								limit = { check_variable = { _vb_has_ = 1 } }
+								set_temp_variable = { _att_prov_ = railway_start_provinces_^_vr_i_ }
+								set_temp_variable = { _vb_spine_ = 0 }
+								if = {
+									limit = { check_variable = { railway_route_kind_^_vr_i_ = 3 } }
+									set_temp_variable = { _vb_spine_ = 1 }
+								}
+								WA_AI_PC_railway_spine_value_add = yes
+							}
+						}
+					}
+					# served hubs (already at the done level): no branch, minimum = the level they read done at
+					for_each_loop = { array = spine_done_attach_ index = _vd_i_ value = _vd_att_
+						set_temp_variable = { _att_prov_ = _vd_att_ }
+						set_temp_variable = { _vb_min_ = spine_done_min_^_vd_i_ }
+						set_temp_variable = { _vb_spine_ = 0 }
+						WA_AI_PC_railway_spine_value_add = yes
+					}
+
+					### [rail-spine-tree] TRUNK RESERVE. Free admissions this pass = the family cap minus the live
+					### rails counted before the strategies (stale cancellations since then only widen the room). A
+					### share spine.trunk_share of them is held back from the branch heads for phase T, never more
+					### than there are trunk hops phase T could raise. A trunk hop below the floor is head AND trunk
+					### and is never held back. Phase T takes at most the reserve while branch heads wait, the waiting
+					### heads follow (A'), the trunk gets what is left (T'): a branch head loses at most the reserve
+					### to the trunk in one pass, never the pass. No trunk in the pass: reserve 0, A unchanged.
+					set_temp_variable = { _rail_free_ = _rail_queue_cap_ }
+					subtract_from_temp_variable = { _rail_free_ = _rail_live_queued_ }
+					set_temp_variable = { _rail_trunk_todo_ = 0 }
+					for_each_loop = { array = _lseg_a_ index = _rt_i_ value = _rt_a_
+						if = {
+							limit = {
+								check_variable = { _lseg_kind_^_rt_i_ = 1 }
+								NOT = { check_variable = { _lseg_lvl_^_rt_i_ < constant:wa_ai_railway.land_war.rail_level_floor } }
+								check_variable = { _lseg_lvl_^_rt_i_ < _lseg_tgt_^_rt_i_ }
+							}
+							add_to_temp_variable = { _rail_trunk_todo_ = 1 }
+						}
+					}
+					set_temp_variable = { _rail_reserve_ = _rail_free_ }
+					multiply_temp_variable = { _rail_reserve_ = constant:wa_ai_railway.spine.trunk_share }
+					if = {
+						limit = { check_variable = { _rail_reserve_ > _rail_trunk_todo_ } }
+						set_temp_variable = { _rail_reserve_ = _rail_trunk_todo_ }
+					}
+					set_temp_variable = { _rail_head_room_ = _rail_free_ }
+					subtract_from_temp_variable = { _rail_head_room_ = _rail_reserve_ }
+
+					### Phase A - HEAD. Segments below the family floor, target = the floor.
+					set_temp_variable = { _rail_head_admitted_ = 0 }
+					set_temp_variable = { _rail_head_pending_ = 0 }
+					for_each_loop = { array = _lseg_a_ index = _ls_i_ value = _ls_a_ break = _ls_b_
+						if = {
+							limit = { check_variable = { _lseg_lvl_^_ls_i_ < constant:wa_ai_railway.land_war.rail_level_floor } }
+							if = {
+								limit = {
+									OR = {
+										check_variable = { _lseg_kind_^_ls_i_ = 1 }
+										check_variable = { _rail_head_admitted_ < _rail_head_room_ }
+									}
+								}
+								set_temp_variable = { _project_province_id = _ls_a_ }
+								set_temp_variable = { _project_connect_id = _lseg_b_^_ls_i_ }
+								set_temp_variable = { _project_target_level = constant:wa_ai_railway.land_war.rail_level_floor }
+								# Head band = the route's band + (rail_connect - rail_war): a full route's head hop lands on
+								# prio.rail_connect (the corridor's connect band, no new band), a partial route's stays
+								# below every full route. [rail-spine-tree] a trunk hop never goes above rail_connect -
+								# above it lies the resumed-save legacy clamp of WA_AI_PC_assign_factories.
+								set_temp_variable = { _project_priority = _lseg_prio_^_ls_i_ }
+								add_to_temp_variable = { _project_priority = constant:wa_ai_pc.prio.rail_connect }
+								subtract_from_temp_variable = { _project_priority = constant:wa_ai_pc.prio.rail_war }
+								if = {
+									limit = {
+										check_variable = { _lseg_kind_^_ls_i_ = 1 }
+										check_variable = { _project_priority > constant:wa_ai_pc.prio.rail_connect }
+									}
+									set_temp_variable = { _project_priority = constant:wa_ai_pc.prio.rail_connect }
+								}
+								set_temp_variable = { _lseg_cur_state_ = _lseg_state_^_ls_i_ }
+								set_temp_variable = { _rail_q_before_ = WA_AI_PC_queue^num }
+								var:_lseg_cur_state_ = { WA_AI_PC_start_railway_project = yes }
+								if = {
+									limit = { check_variable = { WA_AI_PC_queue^num > _rail_q_before_ } }
+									add_to_temp_variable = { _rail_head_admitted_ = 1 }
+								}
+							}
+							else = {
+								# a branch head past the head room: waits for phase A' (after the trunk reserve)
+								add_to_temp_variable = { _rail_head_pending_ = 1 }
+							}
+						}
+					}
+
+					### [rail-spine-tree] Phase T - TRUNK hops by VALUE (descending), then level ascending, then
+					### capital-first (WA_AI_PC_railway_spine_phase_T). While branch heads are waiting (phase A
+					### held some back) it takes at most the reserve; T' below takes the rest after them, so a
+					### branch head loses at most the reserve to the trunk in a pass ("create" outranks "improve").
+					set_temp_variable = { _rail_trunk_admitted_ = 0 }
+					set_temp_variable = { _pt_limit_ = -1 }
+					if = {
+						limit = { check_variable = { _rail_head_pending_ > 0 } }
+						set_temp_variable = { _pt_limit_ = _rail_reserve_ }
+					}
+					WA_AI_PC_railway_spine_phase_T = yes
+
+					### [rail-spine-tree] Phase A' - the branch heads the trunk reserve held back; same call as
+					### phase A (the province-duplicate guard skips the ones phase A admitted), counted with the heads.
+					if = {
+						limit = { check_variable = { _rail_head_pending_ > 0 } }
+						for_each_loop = { array = _lseg_a_ index = _ls_i_ value = _ls_a_ break = _ls_b_
+							if = {
+								limit = {
+									check_variable = { _lseg_lvl_^_ls_i_ < constant:wa_ai_railway.land_war.rail_level_floor }
+									NOT = { check_variable = { _lseg_kind_^_ls_i_ = 1 } }
+								}
+								set_temp_variable = { _project_province_id = _ls_a_ }
+								set_temp_variable = { _project_connect_id = _lseg_b_^_ls_i_ }
+								set_temp_variable = { _project_target_level = constant:wa_ai_railway.land_war.rail_level_floor }
+								set_temp_variable = { _project_priority = _lseg_prio_^_ls_i_ }
+								add_to_temp_variable = { _project_priority = constant:wa_ai_pc.prio.rail_connect }
+								subtract_from_temp_variable = { _project_priority = constant:wa_ai_pc.prio.rail_war }
+								set_temp_variable = { _lseg_cur_state_ = _lseg_state_^_ls_i_ }
+								set_temp_variable = { _rail_q_before_ = WA_AI_PC_queue^num }
+								var:_lseg_cur_state_ = { WA_AI_PC_start_railway_project = yes }
+								if = {
+									limit = { check_variable = { WA_AI_PC_queue^num > _rail_q_before_ } }
+									add_to_temp_variable = { _rail_head_admitted_ = 1 }
+								}
+							}
+						}
+					}
+
+					### [rail-spine-tree] Phase T' - the trunk hops phase T left (no limit; _lseg_done_ keeps its picks)
+					set_temp_variable = { _pt_limit_ = -1 }
+					WA_AI_PC_railway_spine_phase_T = yes
+
+					### Phase B - RAISE the branches, weakest links first: one sweep per RAW map level from the floor
+					### up to rail_level_cap_overland - 1, so every level-2 hop of every route is offered before any
+					### level-3 hop, and so on. The chain is in series: a level-2 link on a target-5 route caps
+					### the whole route at 20 supply whatever the rear reads, and a single route-order sweep
+					### gave the budget to the 3->5 and 4->5 hops nearest the capital while the level-2 links
+					### were refused. Segments already at the overland cap need no call. Trunk hops were phase T's.
+					set_temp_variable = { _rail_rest_admitted_ = 0 }
+					set_temp_variable = { _rail_sweep_lvl_ = constant:wa_ai_railway.land_war.rail_level_floor }
+					while_loop_effect = {
+						limit = { check_variable = { _rail_sweep_lvl_ < constant:wa_ai_railway.land_war.rail_level_cap_overland } }
+						for_each_loop = { array = _lseg_a_ index = _ls_i_ value = _ls_a_ break = _ls_b_
+							if = {
+								limit = {
+									check_variable = { _lseg_lvl_^_ls_i_ = _rail_sweep_lvl_ }
+									NOT = { check_variable = { _lseg_kind_^_ls_i_ = 1 } }
+								}
+								set_temp_variable = { _project_province_id = _ls_a_ }
+								set_temp_variable = { _project_connect_id = _lseg_b_^_ls_i_ }
+								set_temp_variable = { _project_target_level = _lseg_tgt_^_ls_i_ }
+								set_temp_variable = { _project_priority = _lseg_prio_^_ls_i_ }
+								set_temp_variable = { _lseg_cur_state_ = _lseg_state_^_ls_i_ }
+								set_temp_variable = { _rail_q_before_ = WA_AI_PC_queue^num }
+								var:_lseg_cur_state_ = { WA_AI_PC_start_railway_project = yes }
+								if = {
+									limit = { check_variable = { WA_AI_PC_queue^num > _rail_q_before_ } }
+									add_to_temp_variable = { _rail_rest_admitted_ = 1 }
+								}
+							}
+						}
+						add_to_temp_variable = { _rail_sweep_lvl_ = 1 }
+					}
+					if = { limit = { has_country_flag = WA_AI_construction_logging }
+						log = "[GetYear] [GetMonth] | AI | [Root.GetName] | RAILWAY ADMISSION: segments=[?_lseg_a_^num] head=[?_rail_head_admitted_] trunk=[?_rail_trunk_admitted_] rest=[?_rail_rest_admitted_] attach_miss=[?_rail_attach_miss_] cap=[?_rail_queue_cap_] free=[?_rail_free_] reserve=[?_rail_reserve_]"
+					}
+					# [rail-spine-tree] what this pass admitted, read by the pass tail for the momentum refill
+					set_temp_variable = { _rail_work_admitted_ = _rail_head_admitted_ }
+					add_to_temp_variable = { _rail_work_admitted_ = _rail_trunk_admitted_ }
+					add_to_temp_variable = { _rail_work_admitted_ = _rail_rest_admitted_ }
+					# The collection arrays are this pass's working set; nothing downstream reads them (editing rule 9).
+					clear_temp_array = _lseg_a_
+					clear_temp_array = _lseg_b_
+					clear_temp_array = _lseg_tgt_
+					clear_temp_array = _lseg_prio_
+					clear_temp_array = _lseg_state_
+					clear_temp_array = _lseg_lvl_
+					clear_temp_array = _lseg_kind_
+					clear_temp_array = _lseg_route_
+					clear_temp_array = _lseg_hop_
+					clear_temp_array = _lseg_val_
+					clear_temp_array = _lseg_done_
+
+				### Process port upgrades for overseas operations
+					if = { limit = { check_variable = { railway_port_upgrades_^num > 0 } }
+						WA_AI_PC_process_port_upgrades = yes
+					}
+
+				### Assign more IC to PC if these types are queued
+
+					set_temp_variable = { _get_queued_num_building_type = _project_building_type }
+					set_temp_variable = { _get_queued_num_type_id = _project_type_id }
+					WA_AI_PC_get_total_queued_num = yes
+					if = {
+						limit = {
+							check_variable = { queued_type_num_ > 0 }
+							# [rail-spine-tree] a momentum refill pass never re-arms the override (pool share unchanged)
+							check_variable = { _rail_refill_pass_ = 0 }
+						}
+						# 21 days: the override exists to give the lot the SCHEDULED pass admitted a head start;
+						# past that the extra pool only starves the standard queue (owner ruling). With the
+						# pool-sized cap the lot is one interval of work per slot and the momentum refill lot
+						# mid-interval runs at the normal share - the ratio stays 21 days in 42. Read against
+						# the pass interval: a timer longer than the interval makes the override permanent.
+						set_country_flag = { flag = WA_AI_PC_override_max_factories_factor value = 1 days = 21 }
+						# HAZARD: this flag/variable pair is DELIBERATELY SHARED with
+						# WA_AI_build_uk_air_hosting_capacity (WA_AI_CONSTRUCTION_PRIORITY_strategies.txt).
+						# The two writers must hold the IDENTICAL VALUE (0.6) or they alternate on a
+						# last-writer-wins timer, each stamping its own over the other's - and this
+						# writer runs on far more pulses, so it wins during the window the other one
+						# exists to fund. The timers may differ (21 here, 30 there): the last writer's
+						# expiry wins, the value never changes. Do not diverge the VALUE without giving
+						# each system its own flag.
+						set_variable = { WA_AI_PC_override_max_factories_factor = 0.6 }
+					}
+
+					###
+				}
+			}
+		}
+
+		### [rail-spine-tree] what the momentum refill may act on until the next pass: this pass ADMITTED
+		### segments (head + trunk + rest of the admission). A pass that admitted nothing - network done, cap
+		### full, no enemy worth it - switches the refill off until the scheduled pass. Ledger state; absent on
+		### a resumed save reads 0 = off.
+		set_variable = { WA_AI_PC_railway_refill_on = 0 }
+		if = {
+			limit = { check_variable = { _rail_work_admitted_ > 0 } }
+			set_variable = { WA_AI_PC_railway_refill_on = 1 }
+		}
+		### [rail-spine-tree] PREWAR CADENCE: a country with a CONFIG-declared target keeps the WAR interval in
+		### peace - the peace interval is for a country with nothing to prepare.
+		if = {
+			limit = {
+				has_war = no
+				check_variable = { _rail_peace_work_ = 1 }
+			}
+			set_variable = { WA_AI_PC_railway_INTERVAL_counter = constant:wa_ai_railway.interval.war_weeks }
+		}
+		### [rail-spine-tree] a refill pass gives the countdown back, minus this week's tick: the scheduled
+		### pass keeps its date.
+		if = {
+			limit = { check_variable = { _rail_refill_pass_ = 1 } }
+			set_variable = { WA_AI_PC_railway_INTERVAL_counter = _rail_refill_saved_ }
+			subtract_from_variable = { WA_AI_PC_railway_INTERVAL_counter = 1 }
+		}
+
+		WA_AI_PC_clear_project_inputs = yes
+	}
+	else = {
+		add_to_variable = { WA_AI_PC_railway_INTERVAL_counter = -1 }
+	}
+}
+
+############################################################################################################
+#	THEATRE CORRIDOR PASS ([na-corridor])
+#	ROOT = builder country. Called every weekly pulse from WA_AI_PC_railway (so it inherits the
+#	on_weekly gate: is_ai, exists, WA_AI_PC_country_can_build_own_logistics). Own interval counter,
+#	own scoped project budget, own stale-path validation. Selection lives in
+#	WA_AI_PC_railway_STRATEGY_theatre_corridor (railway_strategies); node data in
+#	WA_AI_CONSTRUCTION_PRIORITY_corridor_data.txt; the hub helper in railway_helpers.
+#
+#	[levant-iraq] This effect is now the interval gate, the industrial floor and the CALL LIST; one
+#	corridor's work is WA_AI_PC_railway_corridor_run_one, called once per corridor id with that
+#	corridor's own PC type_id. Everything below about budget, cadence and validation is per corridor.
+#
+#	A separate pass, not four more routes in the main batch: the main pass runs every 8 weeks at war,
+#	one type-13 project is one level on one hop and the province-duplicate guard admits one project
+#	per province per pass, so a 20-hop route to level 1 takes ~24 weeks - the CADENCE bounds it, not
+#	the civ pool. It also leaves the main pass's route cap and skip gate untouched by construction.
+#	Cost: at most corridor.max_routes_per_run pathfinds per CORRIDOR per pass per eligible builder.
+#
+#	[levant-iraq] ALLOCATION CONSEQUENCE, stated because nothing else states it. Separate type_ids
+#	give each corridor its own ADMISSION budget; they do NOT give it its own factories. A corridor
+#	whose define declares _corridor_war_band_ = 1 admits up to queue_max rails plus its depots at
+#	constant:wa_ai_pc.prio.rail_war with NO contested node, i.e. at the head of a priority-sorted
+#	queue, so for a builder running two war-band corridors at once (ENG holding Egypt and Jordan
+#	while at war with the Iraqi power is the case that exists) the lower bands - theatre air 350,
+#	air front 300, strategic 250 - wait until one of the two corridors is finished or its gate
+#	closes. Owner-ordered and accepted; the closing criterion of [levant-iraq] in WORK.md carries
+#	the t0/t1/t2 reading that bounds it.
+#
+#	Stale-path validation is pinned to type_id corridor and fed the provinces of THIS pass's
+#	successful paths plus the node provinces of its hubs. It is SKIPPED when routes were requested
+#	and every pathfind failed: an empty _valid_provinces cancels 100% of the queue, so a transient
+#	hole would destroy paid-for progress. [rail-admission-churn] the validator also KEEPS an
+#	off-path project paid past constant:wa_ai_pc.alloc.stale_keep_paid_fraction - such a project
+#	holds a corridor.queue_max slot until it completes. Rails queued here are type-13 and are purged at peace with
+#	the rest (intended); queued depots (17) are NOT - a hub in peace is preparation, not waste, and
+#	the pass will not queue a second one at the same province.
+############################################################################################################
+
+WA_AI_PC_railway_corridor_pass = {
+	if = {
+		limit = { check_variable = { WA_AI_PC_corridor_INTERVAL_counter > 0 } }
+		subtract_from_variable = { WA_AI_PC_corridor_INTERVAL_counter = 1 }
+	}
+	else = {
+		set_variable = { WA_AI_PC_corridor_INTERVAL_counter = constant:wa_ai_railway.corridor.interval_weeks }
+
+		### Same industrial floor as the main pass - both sites read the same two constants, so the
+		### two passes cannot drift apart, and WA_AI_PC_country_can_fund_own_logistics reads the
+		### wartime key too.
+		set_temp_variable = { _corridor_min_civs_ = constant:wa_ai_railway.eligibility.min_civs }
+		if = {
+			limit = { has_war = yes }
+			set_temp_variable = { _corridor_min_civs_ = constant:wa_ai_railway.eligibility.min_civs_war }
+		}
+		if = {
+			limit = { num_of_civilian_factories > _corridor_min_civs_ }
+
+			### [levant-iraq] ONE PASS PER CORRIDOR, each with its own type_id. The tag is what keeps
+			### them apart: WA_AI_PC_railway_corridor_run_one ends with a stale-path validation that
+			### cancels every queued project of ITS tag whose target province is not on the routes it
+			### just pathfound, so two corridors sharing a tag would cancel each other every pass. The
+			### per-tag budget (constant:wa_ai_railway.corridor.queue_max) follows from the same split.
+			### Order is therefore not load-bearing. A third corridor = a third id + a third type_id.
+			###
+			### The tag is NOT set here: run_one derives it from the id at its own entry, so there is
+			### one derivation site and no call site can hand the helpers an id and a tag that
+			### disagree.
+			set_temp_variable = { _corridor_id_ = constant:wa_ai_pc.corridor_id.north_africa }
+			WA_AI_PC_railway_corridor_run_one = yes
+
+			set_temp_variable = { _corridor_id_ = constant:wa_ai_pc.corridor_id.levant_iraq }
+			WA_AI_PC_railway_corridor_run_one = yes
+		}
+
+		# Chain hygiene (editing rule 9): both temps are read by railway_helpers on every corridor
+		# start call, and a leaked tag would follow the rest of the weekly chain. Zeroed OUTSIDE the
+		# civ-floor branch on purpose - a pass that fails the floor must leave the same state behind
+		# as one that ran, not whatever the branch happened not to write.
+		set_temp_variable = { _corridor_id_ = 0 }
+		set_temp_variable = { _corridor_type_id_ = 0 }
+	}
+}
+
+### [rail-spine-tree] the collected TRUNK segment (kind 1) whose far end is a province, or -1: where a
+### branch - or the second trunk route - attaches to the trunk. A route's own start is never the far end
+### of one of its own hops, so a route never attaches to itself.
+# <<< _att_prov_, the _lseg_* arrays of the pass   >>> _att_idx_
+WA_AI_PC_railway_spine_attach = {
+	set_temp_variable = { _att_idx_ = -1 }
+	for_each_loop = { array = _lseg_b_ index = _att_i_ value = _att_b_
+		if = {
+			limit = {
+				check_variable = { _att_idx_ < 0 }
+				check_variable = { _lseg_kind_^_att_i_ = 1 }
+				check_variable = { _att_b_ = _att_prov_ }
+			}
+			set_temp_variable = { _att_idx_ = _att_i_ }
+		}
+	}
+}
+
+### [rail-spine-tree] add one branch's (or served hub's) vote to the trunk hops that cap it alone: the trunk
+### prefix from the capital to the attachment (depth 2: the trunk route the start lies on, then the trunk
+### route THAT one starts on - R2 on R1; empty when the start is in T proper, which is at the trunk level).
+# <<< _att_prov_ (the branch's start / the hub's spine element), _vb_min_ (its own minimum), _vb_spine_
+#     (1 = a kind-3 branch: an attach miss is counted), the _lseg_* arrays   >>> _lseg_val_, _rail_attach_miss_
+WA_AI_PC_railway_spine_value_add = {
+	clear_temp_array = _vp_idx_
+	WA_AI_PC_railway_spine_attach = yes
+	if = {
+		limit = {
+			check_variable = { _vb_spine_ = 1 }
+			check_variable = { _att_idx_ < 0 }
+			NOT = { is_in_array = { spine_T_ = _att_prov_ } }
+		}
+		add_to_temp_variable = { _rail_attach_miss_ = 1 }
+	}
+	set_temp_variable = { _vp_depth_ = 0 }
+	while_loop_effect = {
+		limit = {
+			NOT = { check_variable = { _att_idx_ < 0 } }
+			check_variable = { _vp_depth_ < 2 }
+		}
+		set_temp_variable = { _vp_route_ = _lseg_route_^_att_idx_ }
+		set_temp_variable = { _vp_hop_ = _lseg_hop_^_att_idx_ }
+		for_each_loop = { array = _lseg_a_ index = _vs_i_ value = _vs_a_
+			if = {
+				limit = {
+					check_variable = { _lseg_kind_^_vs_i_ = 1 }
+					check_variable = { _lseg_route_^_vs_i_ = _vp_route_ }
+					NOT = { check_variable = { _lseg_hop_^_vs_i_ > _vp_hop_ } }
+				}
+				add_to_temp_array = { _vp_idx_ = _vs_i_ }
+			}
+		}
+		# climb: where does THIS trunk route start? (a route's own hops never end at its start)
+		set_temp_variable = { _att_prov_ = railway_start_provinces_^_vp_route_ }
+		WA_AI_PC_railway_spine_attach = yes
+		if = {
+			limit = {
+				NOT = { check_variable = { _att_idx_ < 0 } }
+				check_variable = { _lseg_route_^_att_idx_ = _vp_route_ }
+			}
+			set_temp_variable = { _att_idx_ = -1 }
+		}
+		add_to_temp_variable = { _vp_depth_ = 1 }
+	}
+	if = {
+		limit = { check_variable = { _vp_idx_^num > 0 } }
+		set_temp_variable = { _vp_min_ = 99 }
+		for_each_loop = { array = _vp_idx_ value = _vp_v_
+			if = {
+				limit = { check_variable = { _lseg_lvl_^_vp_v_ < _vp_min_ } }
+				set_temp_variable = { _vp_min_ = _lseg_lvl_^_vp_v_ }
+			}
+		}
+		set_temp_variable = { _veff_ = _vp_min_ }
+		if = {
+			limit = { check_variable = { _vb_min_ < _veff_ } }
+			set_temp_variable = { _veff_ = _vb_min_ }
+		}
+		if = {
+			limit = { check_variable = { _vb_min_ > _veff_ } }
+			for_each_loop = { array = _vp_idx_ value = _vp_v_
+				if = {
+					limit = { check_variable = { _lseg_lvl_^_vp_v_ = _veff_ } }
+					set_temp_variable = { _vtmp_ = _lseg_val_^_vp_v_ }
+					add_to_temp_variable = { _vtmp_ = 1 }
+					set_temp_variable = { _lseg_val_^_vp_v_ = _vtmp_ }
+				}
+			}
+		}
+	}
+	clear_temp_array = _vp_idx_
+}
+
+### [rail-spine-tree] Phase T of the admission: trunk hops (kind 1, at or above the floor, below target) by
+### VALUE descending, then level ascending, then capital-first; one selection per admission, marked
+### _lseg_done_ so a second call continues where the first stopped. _pt_limit_ >= 0 stops after that many
+### ADMISSIONS (queue grew; a duplicate refusal costs nothing) - the trunk reserve while branch heads wait;
+### -1 = until no hop is left. A hop's priority never goes above rail_connect (the allocator's legacy clamp).
+# <<< _pt_limit_, the _lseg_* arrays, _lseg_val_ / _lseg_done_ of the pass   >>> _rail_trunk_admitted_ (added to), _lseg_done_
+WA_AI_PC_railway_spine_phase_T = {
+	set_temp_variable = { _pt_taken_ = 0 }
+	set_temp_variable = { _pt_stop_ = 0 }
+	if = {
+		limit = {
+			NOT = { check_variable = { _pt_limit_ < 0 } }
+			NOT = { check_variable = { _pt_taken_ < _pt_limit_ } }
+		}
+		set_temp_variable = { _pt_stop_ = 1 }
+	}
+	while_loop_effect = {
+		limit = { check_variable = { _pt_stop_ = 0 } }
+		set_temp_variable = { _pt_best_ = -1 }
+		set_temp_variable = { _pt_best_key_ = -1 }
+		for_each_loop = { array = _lseg_a_ index = _pt_i_ value = _pt_a_
+			if = {
+				limit = {
+					check_variable = { _lseg_kind_^_pt_i_ = 1 }
+					check_variable = { _lseg_done_^_pt_i_ = 0 }
+					NOT = { check_variable = { _lseg_lvl_^_pt_i_ < constant:wa_ai_railway.land_war.rail_level_floor } }
+					check_variable = { _lseg_lvl_^_pt_i_ < _lseg_tgt_^_pt_i_ }
+				}
+				# key = value, then the lowest level, then the earliest route, then the hop nearest the capital
+				set_temp_variable = { _pt_key_ = _lseg_val_^_pt_i_ }
+				multiply_temp_variable = { _pt_key_ = 20000 }
+				set_temp_variable = { _pt_term_ = 9 }
+				subtract_from_temp_variable = { _pt_term_ = _lseg_lvl_^_pt_i_ }
+				multiply_temp_variable = { _pt_term_ = 2000 }
+				add_to_temp_variable = { _pt_key_ = _pt_term_ }
+				set_temp_variable = { _pt_term_ = 19 }
+				subtract_from_temp_variable = { _pt_term_ = _lseg_route_^_pt_i_ }
+				multiply_temp_variable = { _pt_term_ = 100 }
+				add_to_temp_variable = { _pt_key_ = _pt_term_ }
+				set_temp_variable = { _pt_term_ = 99 }
+				subtract_from_temp_variable = { _pt_term_ = _lseg_hop_^_pt_i_ }
+				add_to_temp_variable = { _pt_key_ = _pt_term_ }
+				if = {
+					limit = { check_variable = { _pt_key_ > _pt_best_key_ } }
+					set_temp_variable = { _pt_best_key_ = _pt_key_ }
+					set_temp_variable = { _pt_best_ = _pt_i_ }
+				}
+			}
+		}
+		if = {
+			limit = { check_variable = { _pt_best_ < 0 } }
+			set_temp_variable = { _pt_stop_ = 1 }
+		}
+		else = {
+			set_temp_variable = { _lseg_done_^_pt_best_ = 1 }
+			set_temp_variable = { _project_province_id = _lseg_a_^_pt_best_ }
+			set_temp_variable = { _project_connect_id = _lseg_b_^_pt_best_ }
+			set_temp_variable = { _project_target_level = _lseg_tgt_^_pt_best_ }
+			set_temp_variable = { _project_priority = _lseg_prio_^_pt_best_ }
+			if = {
+				limit = { check_variable = { _project_priority > constant:wa_ai_pc.prio.rail_connect } }
+				set_temp_variable = { _project_priority = constant:wa_ai_pc.prio.rail_connect }
+			}
+			set_temp_variable = { _lseg_cur_state_ = _lseg_state_^_pt_best_ }
+			if = { limit = { has_country_flag = WA_AI_construction_logging }
+				set_temp_variable = { _dbg_tlvl_ = _lseg_lvl_^_pt_best_ }
+				set_temp_variable = { _dbg_tval_ = _lseg_val_^_pt_best_ }
+				log = "[GetYear] [GetMonth] | AI | [Root.GetName] | RAILWAY TRUNK: hop [?_project_province_id]->[?_project_connect_id] level=[?_dbg_tlvl_] value=[?_dbg_tval_]"
+			}
+			set_temp_variable = { _rail_q_before_ = WA_AI_PC_queue^num }
+			var:_lseg_cur_state_ = { WA_AI_PC_start_railway_project = yes }
+			if = {
+				limit = { check_variable = { WA_AI_PC_queue^num > _rail_q_before_ } }
+				add_to_temp_variable = { _rail_trunk_admitted_ = 1 }
+				add_to_temp_variable = { _pt_taken_ = 1 }
+				if = {
+					limit = {
+						NOT = { check_variable = { _pt_limit_ < 0 } }
+						NOT = { check_variable = { _pt_taken_ < _pt_limit_ } }
+					}
+					set_temp_variable = { _pt_stop_ = 1 }
+				}
+			}
+		}
+	}
+}
+
+### Validate only railway-owned projects, regardless of the last project helper called.
+# ROOT = BUILDER, _valid_provinces array (temp)
+WA_AI_PC_railway_validate_queued_projects = {
+	# Frontier-port creation writes _project_type_id = 14 into the shared temp. Pinning the
+	# generic validator to the railway constant prevents a last partial route from making it
+	# validate/cancel ports while leaving stale railway projects untouched.
+	set_temp_variable = { _strategy_id = constant:wa_ai_pc.type_id.rail }
+	WA_AI_PC_validate_queued_provincial_projects = yes
+}
+
+############################################################################################################
+#	MAIN STRATEGY DISPATCHER
+#	Calls appropriate strategy based on war status and land access
+############################################################################################################
+
+WA_AI_PC_railway_STRATEGIES = { # >>> arr:railway_start_provinces_:railway_end_provinces_:railway_target_levels_:railway_priorities_:railway_enemy_tags_
+
+	set_temp_variable = { WA_AI_PC_railway_STRATEGIES = 0 }
+
+	clear_temp_array = railway_start_provinces_
+	clear_temp_array = railway_end_provinces_
+	clear_temp_array = railway_target_levels_
+	clear_temp_array = railway_priorities_
+	clear_temp_array = railway_port_upgrades_
+	clear_temp_array = railway_enemy_tags_
+	# [rail-spine-tree] per-route kind, parallel to the arrays above: 0 land plain route (no partial
+	# path), 1 trunk (no partial, admitted by value), 2 overseas beachhead (partial path allowed),
+	# 3 land branch started on the spine (as 0, plus the attach-miss count in the core).
+	clear_temp_array = railway_route_kind_
+	clear_temp_array = spine_done_attach_
+	clear_temp_array = spine_done_min_
+	set_temp_variable = { _spine_walk_done_ = 0 }
+	set_temp_variable = { spine_active_ = 0 }
+
+	### Get capital info using VP-based detection
+	WA_AI_MAP_get_capital_vp_province = yes
+	set_temp_variable = { capital_province = capital_vp_province_ }
+	set_temp_variable = { capital_state_id = capital_state_id_ }
+
+	# Get continent from capital state
+	capital_scope = {
+		WA_AI_PC_railway_get_continent = yes
+		set_temp_variable = { capital_continent = continent_id_ }
+	}
+
+	# Get capital landmass for island nation detection
+	set_temp_variable = { capital_landmass = global.WA_AI_MAP_province_landmass^capital_province }
+
+	# Verify map data is loaded - if landmass is 0 for a valid province, data may not be initialized
+	if = {
+		limit = {
+			check_variable = { capital_province > 0 }
+			check_variable = { capital_landmass = 0 }
+		}
+		# Try to use state landmass as fallback
+		set_temp_variable = { capital_landmass = global.WA_AI_MAP_state_landmass^capital_state_id }
+
+		if = { limit = { has_country_flag = WA_AI_construction_logging }
+			log = "[GetYear] [GetMonth] | AI | [Root.GetName] | RAILWAY WARNING: Province landmass=0, using state landmass=[?capital_landmass] - map data may need reload"
+		}
+	}
+
+	### STRATEGY 1: WARTIME - Land access to enemy
+	if = {
+		limit = {
+			has_war = yes
+		}
+		### Pre-filter enemies to reduce iteration count
+		WA_AI_PC_railway_get_relevant_enemies = yes
+		WA_AI_PC_railway_check_land_access_to_enemies = yes
+
+		if = {
+			limit = { check_variable = { has_land_enemy_ = 1 } }
+			WA_AI_PC_railway_STRATEGY_land_war = yes
+		}
+
+		### STRATEGY 2: WARTIME - Overseas enemies (no land access)
+		if = {
+			limit = { check_variable = { has_overseas_enemy_ = 1 } }
+			WA_AI_PC_railway_STRATEGY_overseas_war = yes
+		}
+	}
+
+	### STRATEGY 3: PRE-WAR PREPARATION (justifying, has wargoal, or claims). [rail-spine-tree] ALSO AT WAR
+	### when a CONFIG-declared target exists: a major at war with an overseas enemy prepares its next land
+	### war (the GER->SOV window runs while GER is at war with ENG, so a peace-only gate never ran it). At
+	### war the strategy reads the CONFIG targets alone - the wargoal / justification population stays
+	### peace-only (railway_strategies).
+	if = {
+		limit = {
+			OR = {
+				has_war = no
+				WA_AI_RAILWAY_has_scripted_override = yes
+			}
+		}
+		WA_AI_PC_railway_STRATEGY_prewar_preparation = yes
+	}
+
+	### Set success flag if we have targets
+	if = { limit = { check_variable = { railway_end_provinces_^num > 0 } }
+		set_temp_variable = { WA_AI_PC_railway_STRATEGIES = 1 }
+	}
+}
+
+############################################################################################################
+#	[levant-iraq] ONE corridor, start to finish: select (strategy), pathfind, admit, validate, report.
+#	Extracted verbatim from WA_AI_PC_railway_corridor_pass when the pass gained a second corridor -
+#	the pass above is now the interval gate, the industrial floor and the per-corridor call list.
+#
+#	ROOT = builder country.
+#	<<< _corridor_id_       which corridor (1 = north_africa, 2 = levant_iraq) - passed straight to
+#	                        WA_AI_PC_railway_STRATEGY_theatre_corridor, which owns the id table.
+#	<<< _corridor_type_id_  this corridor's PC tag. Read by WA_AI_PC_start_railway_project and
+#	                        WA_AI_PC_corridor_start_hub for the project tag and the scoped budget,
+#	                        and used here as the stale-path validator's _strategy_id. Per corridor,
+#	                        never shared - see the dispatcher's note above.
+############################################################################################################
+
+WA_AI_PC_railway_corridor_run_one = {
+	# [levant-iraq] the ONE derivation of the corridor's PC tag, done before anything can read it.
+	# Written as equality on the id, never as a `> 0` test on the tag: an UNSET temp reads as a
+	# scope token rather than 0, so a `> 0` guard passes and would tag projects with garbage.
+	# An unknown id therefore lands on corridor 1's tag - harmless, because the strategy's define
+	# ladder gives an unknown id an EMPTY node list and nothing is ever queued under it.
+	set_temp_variable = { _corridor_type_id_ = constant:wa_ai_pc.type_id.corridor }
+	if = {
+		limit = { check_variable = { _corridor_id_ = constant:wa_ai_pc.corridor_id.levant_iraq } }
+		set_temp_variable = { _corridor_type_id_ = constant:wa_ai_pc.type_id.corridor_levant }
+	}
+
+	WA_AI_PC_railway_STRATEGY_theatre_corridor = yes
+
+	if = {
+		limit = { check_variable = { corridor_ran_ = 1 } }
+
+		clear_temp_array = _valid_provinces
+		set_temp_variable = { _corridor_routes_done_ = 0 }
+		set_temp_variable = { _corridor_routes_ok_ = 0 }
+		set_temp_variable = { _corridor_seg_admitted_ = 0 }
+		set_temp_variable = { _corridor_depot_admitted_ = 0 }
+		set_temp_variable = { _corridor_port_admitted_ = 0 }
+		set_temp_variable = { _corridor_port_raised_ = 0 }
+		# [na-corridor] total provinces on the chains actually pathfound this pass. It is the N of the
+		# port-vs-rail arbitration (LOGISTICS_MODEL section 11.7) - the WHOLE chain, not one hop,
+		# because the chain is in series and a point at the far end costs a level on every link.
+		set_temp_variable = { _corridor_chain_len_ = 0 }
+
+		### Routes: consecutive node pairs both ours - full paths only (no frontier ports in the desert)
+		###
+		### [na-corridor] CONNECT PHASE. The binding constraint here is ADMISSION, not funding:
+		### the pass walks the node list west to east and admits until corridor.queue_max is
+		### full, so the rear hops claim the whole budget before the head hops are ever
+		### offered, and a project that is never admitted never gets a price. Pricing a level-0
+		### segment into a connect band was tried on its own and left the queue full of
+		### upgrades to already-railed rear edges while the head hops stayed BREAK.
+		### So the pass runs two phases over ONE set of pathfinds:
+		###   phase 0  pathfind every route, collect its segments and each segment's RAW map level
+		###   phase A  admit ONLY segments at map level 0, target level 1 - connect the chain
+		###   phase B  only if phase A admitted nothing: admit the rest at the sizing target
+		### One admission path, not a second strategy. A segment the controller gate refuses
+		### never counts as admitted, so a permanently blocked hop (a corridor leg across
+		### neutral ground) cannot hold the corridor's upgrades hostage for ever - the failure
+		### mode a naive "no upgrades while any hop is BREAK" rule would have shipped.
+		clear_temp_array = _cseg_a_
+		clear_temp_array = _cseg_b_
+		clear_temp_array = _cseg_tgt_
+		clear_temp_array = _cseg_prio_
+		clear_temp_array = _cseg_state_
+		clear_temp_array = _cseg_lvl_
+
+		set_temp_variable = { _corridor_max_minus_one_ = constant:wa_ai_railway.corridor.max_routes_per_run }
+		subtract_from_temp_variable = { _corridor_max_minus_one_ = 1 }
+		for_each_loop = { array = corridor_route_end_ index = _cr_i_ value = _cr_end_ break = _cr_b_
+			if = {
+				limit = { check_variable = { _corridor_routes_done_ > _corridor_max_minus_one_ } }
+				set_temp_variable = { _cr_b_ = 1 }
+			}
+			else = {
+				set_temp_variable = { _pathfind_prov_start = corridor_route_start_^_cr_i_ }
+				set_temp_variable = { _pathfind_prov_end = _cr_end_ }
+				set_temp_variable = { _pathfind_prov_type = 2 }
+				set_temp_variable = { _pathfind_prov_allow_partial = 0 }
+				WA_AI_PATHFIND_PROV_get_path = yes
+				add_to_temp_variable = { _corridor_routes_done_ = 1 }
+				if = {
+					limit = { check_variable = { pathfind_prov_success_ = 1 } }
+					add_to_temp_variable = { _corridor_routes_ok_ = 1 }
+					# [na-corridor] segments on this route = provinces - 1.
+					add_to_temp_variable = { _corridor_chain_len_ = pathfind_prov_path_^num }
+					subtract_from_temp_variable = { _corridor_chain_len_ = 1 }
+					for_each_loop = { array = pathfind_prov_path_ index = _cp_i_ value = _cp_v_ break = _cp_b_
+						add_to_temp_array = { _valid_provinces = _cp_v_ }
+						set_temp_variable = { _cp_next_ = _cp_i_ }
+						add_to_temp_variable = { _cp_next_ = 1 }
+						if = {
+							limit = { check_variable = { _cp_next_ < pathfind_prov_path_^num } }
+							set_temp_variable = { _cseg_next_prov_ = pathfind_prov_path_^_cp_next_ }
+							set_temp_variable = { _corridor_seg_state_ = global.WA_AI_MAP_province_state_id^_cp_v_ }
+							if = {
+								limit = { check_variable = { _corridor_seg_state_ > 0 } }
+								# RAW map level of this connection - the same global ledger the
+								# helper reads, seeded at startup from the generated map data
+								# and moved only at completion. 0 = there is no railway here.
+								meta_effect = {
+									text = {
+										set_temp_variable = { _cseg_this_lvl_ = global.WA_AI_PC_railway_connection_level_[x]^[y] }
+									}
+									x = "[?_cp_v_]"
+									y = "[?_cseg_next_prov_]"
+								}
+								add_to_temp_array = { _cseg_a_ = _cp_v_ }
+								add_to_temp_array = { _cseg_b_ = _cseg_next_prov_ }
+								add_to_temp_array = { _cseg_tgt_ = corridor_route_level_^_cr_i_ }
+								add_to_temp_array = { _cseg_prio_ = corridor_route_prio_^_cr_i_ }
+								add_to_temp_array = { _cseg_state_ = _corridor_seg_state_ }
+								add_to_temp_array = { _cseg_lvl_ = _cseg_this_lvl_ }
+							}
+						}
+					}
+				}
+			}
+		}
+
+		### Phase A - CONNECT. Every collected segment with no railway at all, target level 1.
+		set_temp_variable = { _corridor_connect_admitted_ = 0 }
+		for_each_loop = { array = _cseg_a_ index = _cs_i_ value = _cs_a_ break = _cs_b_
+			if = {
+				limit = { check_variable = { _cseg_lvl_^_cs_i_ < 1 } }
+				set_temp_variable = { _project_province_id = _cs_a_ }
+				set_temp_variable = { _project_connect_id = _cseg_b_^_cs_i_ }
+				# Target 1, not the sizing target: connect the whole chain first, raise it
+				# afterwards. Without this clamp the same unrailed segment is re-requested
+				# every pass until it reaches the sizing target, so ONE hop can hold several
+				# connect-band projects while the next hop has none.
+				set_temp_variable = { _project_target_level = 1 }
+				set_temp_variable = { _project_priority = _cseg_prio_^_cs_i_ }
+				set_temp_variable = { _corridor_seg_state_ = _cseg_state_^_cs_i_ }
+				set_temp_variable = { _corridor_q_before_ = WA_AI_PC_queue^num }
+				set_temp_variable = { _railway_family_ = 1 }
+				var:_corridor_seg_state_ = { WA_AI_PC_start_railway_project = yes }
+				if = {
+					limit = { check_variable = { WA_AI_PC_queue^num > _corridor_q_before_ } }
+					add_to_temp_variable = { _corridor_seg_admitted_ = 1 }
+					add_to_temp_variable = { _corridor_connect_admitted_ = 1 }
+				}
+			}
+		}
+
+		### Phase B - RAISE. Only when the connect phase found nothing to admit: either the
+		### chain is whole, or every remaining hole was refused by the controller gate and is
+		### not ours to build.
+		if = {
+			limit = { check_variable = { _corridor_connect_admitted_ = 0 } }
+			for_each_loop = { array = _cseg_a_ index = _cs_i_ value = _cs_a_ break = _cs_b_
+				if = {
+					limit = { NOT = { check_variable = { _cseg_lvl_^_cs_i_ < 1 } } }
+					set_temp_variable = { _project_province_id = _cs_a_ }
+					set_temp_variable = { _project_connect_id = _cseg_b_^_cs_i_ }
+					set_temp_variable = { _project_target_level = _cseg_tgt_^_cs_i_ }
+					set_temp_variable = { _project_priority = _cseg_prio_^_cs_i_ }
+					set_temp_variable = { _corridor_seg_state_ = _cseg_state_^_cs_i_ }
+					set_temp_variable = { _corridor_q_before_ = WA_AI_PC_queue^num }
+					set_temp_variable = { _railway_family_ = 1 }
+					var:_corridor_seg_state_ = { WA_AI_PC_start_railway_project = yes }
+					if = {
+						limit = { check_variable = { WA_AI_PC_queue^num > _corridor_q_before_ } }
+						add_to_temp_variable = { _corridor_seg_admitted_ = 1 }
+					}
+				}
+			}
+		}
+		# Belt and braces: the helper latches-and-zeroes this on entry, but a segment call
+		# skipped by the state-mapping guard would leave a 1 behind for the main pass.
+		set_temp_variable = { _railway_family_ = 0 }
+
+		# [na-corridor] the collection arrays are this pass's working set and nothing
+		# downstream reads them. Cleared here as well as on entry so they do not travel
+		# with the rest of the weekly effect chain (editing rule 9).
+		clear_temp_array = _cseg_a_
+		clear_temp_array = _cseg_b_
+		clear_temp_array = _cseg_tgt_
+		clear_temp_array = _cseg_prio_
+		clear_temp_array = _cseg_state_
+		clear_temp_array = _cseg_lvl_
+
+		### Hubs: depots / ports at nodes we hold
+		for_each_loop = { array = corridor_hub_prov_ index = _ch_i_ value = _ch_prov_ break = _ch_b_
+			set_temp_variable = { _hub_prov_ = _ch_prov_ }
+			set_temp_variable = { _hub_kind_ = corridor_hub_kind_^_ch_i_ }
+			set_temp_variable = { _hub_prio_ = corridor_hub_prio_^_ch_i_ }
+			# [na-corridor] the level this hub should reach, read from its OWN slot of the parallel
+			# array the strategy filled. Never inherited: the loop re-sets it every iteration,
+			# so a port with no computed target cannot pick up the previous port's.
+			set_temp_variable = { _hub_target_level_ = corridor_hub_target_^_ch_i_ }
+			if = { limit = { check_variable = { _hub_target_level_ < 1 } }
+				set_temp_variable = { _hub_target_level_ = 1 }
+			}
+			# [na-corridor] - port-vs-rail arbitration (LOGISTICS_MODEL section 11.7). Raising a port
+			# buys 5 supply for a flat constant:wa_ai_pc.cost.naval_base; raising the rail buys 8
+			# for constant:wa_ai_pc.cost.railway PER LINK of the chain. Below the break-even the
+			# rail is both cheaper per point and far faster to deliver (8 segments may be in
+			# flight at once, a port is one per province and one level per completion), so the
+			# port falls back to level 1 = place it if it is missing, nothing more.
+			if = {
+				limit = {
+					check_variable = { _hub_kind_ = 14 }
+					check_variable = { _corridor_chain_len_ < constant:wa_ai_railway.corridor.port_break_even_segments }
+				}
+				set_temp_variable = { _hub_target_level_ = 1 }
+			}
+			add_to_temp_array = { _valid_provinces = _ch_prov_ }
+			WA_AI_PC_corridor_start_hub = yes
+			if = {
+				limit = { check_variable = { corridor_hub_admitted_ = 1 } }
+				if = {
+					limit = { check_variable = { _hub_kind_ = 17 } }
+					add_to_temp_variable = { _corridor_depot_admitted_ = 1 }
+				}
+				else = {
+					add_to_temp_variable = { _corridor_port_admitted_ = 1 }
+					# [na-corridor] a RAISE is a port admitted at a target above 1, i.e. one that
+					# existed already. Kept apart from _port_admitted_ so the probe can tell
+					# "the new lever fired" from "the old place-if-missing branch fired".
+					if = { limit = { check_variable = { _hub_target_level_ > 1 } }
+						add_to_temp_variable = { _corridor_port_raised_ = 1 }
+					}
+				}
+			}
+		}
+
+		# [levant-iraq] ALL WA_TLM WRITES OF THIS PASS ARE CORRIDOR 1 (north_africa) ONLY.
+		# Every one of these names - the r95/r103 counters as much as the r103/r107 gauges - is read by
+		# the docs and by past campaign scoring as a North Africa reading. Letting a second corridor sum
+		# into a counter or overwrite a gauge would RETARGET the metric rather than extend it: a metric
+		# means one thing for the life of its name (WA_TLM doc).
+		# Corridor 2 therefore emits NO telemetry, deliberately - its outcome is directly save-readable
+		# (a supply_node at its depot node, rail levels on its edges), so a gauge would only add a second
+		# source of truth for what the map already answers. A corridor that needs one takes its OWN
+		# metric names, never these.
+		if = {
+			limit = { check_variable = { _corridor_id_ = constant:wa_ai_pc.corridor_id.north_africa } }
+			# tlm r95_corridor_*: counters, one per project the corridor pass ADMITTED (the queue
+			# grew across WA_AI_PC_start_project - never per request: queue_max, the
+			# province-duplicate guard and the controller test all refuse silently), split rail
+			# segments / depots / ports, with first_t / last_t stamps. "Built" is NOT this counter -
+			# read the map (railway connection level, supply_node / naval_base at the node).
+			if = {
+				limit = {
+					OR = {
+						check_variable = { _corridor_seg_admitted_ > 0 }
+						check_variable = { _corridor_depot_admitted_ > 0 }
+						check_variable = { _corridor_port_admitted_ > 0 }
+					}
+				}
+				add_to_variable = { WA_TLM_r95_corridor_seg_n = _corridor_seg_admitted_ }
+				add_to_variable = { WA_TLM_r95_corridor_depot_n = _corridor_depot_admitted_ }
+				add_to_variable = { WA_TLM_r95_corridor_port_n = _corridor_port_admitted_ }
+				if = { limit = { check_variable = { WA_TLM_r95_corridor_first_t = 0 } }
+					set_variable = { WA_TLM_r95_corridor_first_t = global.WA_TLM_clock }
+				}
+				set_variable = { WA_TLM_r95_corridor_last_t = global.WA_TLM_clock }
+			}
+
+			# tlm r103_corridor_*: did splitting PERMISSION from PAYMENT change what this builder
+			# can reach, and did that turn into admitted rail?
+			#   _reach   GAUGE, resampled every pass: hops requestable only because both ends are
+			#            ours and exactly one is our charge. Sampled state, so a gauge - a counter
+			#            here would be a code-path count.
+			#   _orphan  GAUGE: hops both ends ours and NEITHER our charge - both ends are then held
+			#            by partners that CAN fund, so a transient reading is normal and means "this
+			#            hop belongs to someone else". The signal is _orphan high WHILE the hop stays
+			#            unbuilt on the map: a defect of the owner's pass, not of ours.
+			#   _seg_n   counter, VERIFIED EFFECT: rail segments actually admitted (queue grew) on a
+			#            pass the widening contributed to. Never per request.
+				set_variable = { WA_TLM_r103_corridor_reach = corridor_reach_ }
+				set_variable = { WA_TLM_r103_corridor_orphan = corridor_orphan_ }
+			if = {
+				limit = {
+					check_variable = { corridor_reach_ > 0 }
+					check_variable = { _corridor_seg_admitted_ > 0 }
+				}
+				add_to_variable = { WA_TLM_r103_corridor_seg_n = _corridor_seg_admitted_ }
+				if = { limit = { check_variable = { WA_TLM_r103_corridor_first_t = 0 } }
+					set_variable = { WA_TLM_r103_corridor_first_t = global.WA_TLM_clock }
+				}
+				set_variable = { WA_TLM_r103_corridor_last_t = global.WA_TLM_clock }
+			}
+
+			# tlm r107_sizing_* [na-corridor]: what did the sizing model SEE and DECIDE this pass?
+			#   _presence  GAUGE: the demand proxy over our side's divisions in the corridor states.
+			#              NOT a division count - a bucket ladder that over-reads a dispersed army
+			#              (WA_AI_PC_corridor_compute_sizing header).
+			#   _demand    GAUGE: _presence x supply_per_division x target_ratio, in supply points.
+			#   _inject    GAUGE: what our corridor ports can put in, in supply points.
+			#              **-1 = the cap was deliberately NOT applied** (we hold no corridor port,
+			#              or ROOT's capital sits on the corridor and it is fed overland). 0 would
+			#              conflate that with "our ports inject nothing", which is a different fact.
+			#   _rail_tgt  GAUGE: the level every hop was asked for this pass, after floor and cap.
+			#              The MAP validates this one - `rail.py --corridor` reads the built minimum
+			#              and the two must converge within a few build durations; diverging is the
+			#              signal that the model asked and nothing was delivered.
+			#   _chain     GAUGE: provinces on the chains pathfound this pass = the N of the
+			#              port-vs-rail arbitration. Not derivable from the four above, and the only
+			#              way to read WHY the port lever did or did not fire.
+			#   _raise_n   counter, VERIFIED EFFECT: ports admitted at a target ABOVE 1, i.e. a real
+			#              raise of an existing port. Counts only where the queue grew.
+				set_variable = { WA_TLM_r107_sizing_presence = corridor_presence_ }
+				set_variable = { WA_TLM_r107_sizing_demand = corridor_demand_ }
+				set_variable = { WA_TLM_r107_sizing_inject = corridor_inject_ }
+				set_variable = { WA_TLM_r107_sizing_rail_tgt = corridor_rail_tgt_ }
+				set_variable = { WA_TLM_r107_sizing_chain = _corridor_chain_len_ }
+				if = { limit = { check_variable = { WA_TLM_r107_sizing_first_t = 0 } }
+					set_variable = { WA_TLM_r107_sizing_first_t = global.WA_TLM_clock }
+				}
+				set_variable = { WA_TLM_r107_sizing_last_t = global.WA_TLM_clock }
+			if = {
+				limit = { check_variable = { _corridor_port_raised_ > 0 } }
+				add_to_variable = { WA_TLM_r107_port_raise_n = _corridor_port_raised_ }
+			}
+		}
+
+		### Stale-path validation, pinned to the corridor tag.
+		# Only when the cancel set is COMPLETE: every requested route was pathfound this pass
+		# (a route cap smaller than the list cancels the in-progress segments of the routes it
+		# skipped - hence corridor.max_routes_per_run = the whole list) AND at least one
+		# succeeded, or none was requested (the hub-only / nodes-lost case, where the hub
+		# provinces are the valid set and every rail is legitimately stale).
+		if = {
+			limit = {
+				check_variable = { _corridor_routes_done_ = corridor_route_end_^num }
+				OR = {
+					check_variable = { _corridor_routes_done_ = 0 }
+					check_variable = { _corridor_routes_ok_ > 0 }
+				}
+			}
+			# [levant-iraq] THIS corridor's tag, never a shared one: the validator cancels every
+			# queued project carrying _strategy_id whose target province is not in _valid_provinces,
+			# and _valid_provinces holds only the routes and hubs of the corridor just processed.
+			set_temp_variable = { _strategy_id = _corridor_type_id_ }
+			WA_AI_PC_validate_queued_provincial_projects = yes
+		}
+		else = {
+			clear_temp_array = _valid_provinces
+		}
+
+		# The last start call above may have been a hub (14/17); put the shared project temps
+		# back on the rail family so nothing downstream reads a hub's type.
+		# _project_queue_max / _project_priority are deliberately NOT restored: they stay
+		# corridor-valued for the rest of this weekly chain, and every downstream PC caller
+		# sets its own before start_project - inheriting them is never relied upon.
+		set_temp_variable = { _project_building_type = constant:wa_ai_pc.type_id.rail }
+		set_temp_variable = { _project_type_id = constant:wa_ai_pc.type_id.rail }
+
+		if = { limit = { has_country_flag = WA_AI_construction_logging }
+			log = "[GetYear] [GetMonth] | AI | [Root.GetName] | RAILWAY CORRIDOR: routes ok=[?_corridor_routes_ok_] done=[?_corridor_routes_done_] requested=[?corridor_route_end_^num] hubs=[?corridor_hub_prov_^num], admitted seg=[?_corridor_seg_admitted_] connect=[?_corridor_connect_admitted_] depot=[?_corridor_depot_admitted_] port=[?_corridor_port_admitted_]"
+		}
+	}
+}

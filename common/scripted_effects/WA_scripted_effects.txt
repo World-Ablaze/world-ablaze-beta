@@ -267,27 +267,27 @@ SOV_execute_infiltration_effects_for_PREV = {
 				division_names_group = SOV_GAR_01
 
 				regiments = {
-					infantry = { x = 0 y = 0 }
-					infantry = { x = 0 y = 1 }
-					infantry = { x = 0 y = 2 }
+					infantry_light_horse_battalion_line = { x = 0 y = 0 }
+					infantry_light_horse_battalion_line = { x = 0 y = 1 }
+					infantry_light_horse_battalion_line = { x = 0 y = 2 }
 
-					infantry = { x = 1 y = 0 }
-					infantry = { x = 1 y = 1 }
-					infantry = { x = 1 y = 2 }
+					infantry_light_horse_battalion_line = { x = 1 y = 0 }
+					infantry_light_horse_battalion_line = { x = 1 y = 1 }
+					infantry_light_horse_battalion_line = { x = 1 y = 2 }
 
-					infantry = { x = 2 y = 0 }
-					infantry = { x = 2 y = 1 }
-					infantry = { x = 2 y = 2 }
+					infantry_light_horse_battalion_line = { x = 2 y = 0 }
+					infantry_light_horse_battalion_line = { x = 2 y = 1 }
+					infantry_light_horse_battalion_line = { x = 2 y = 2 }
 
-					infantry = { x = 3 y = 0 }
-					infantry = { x = 3 y = 1 }
-					infantry = { x = 3 y = 2 }
+					infantry_light_horse_battalion_line = { x = 3 y = 0 }
+					infantry_light_horse_battalion_line = { x = 3 y = 1 }
+					infantry_light_horse_battalion_line = { x = 3 y = 2 }
 				}
 				support = {
-					engineer = { x = 0 y = 0 }
-					horse_logistics_company = { x = 0 y = 1 }
+					engineer_mot_battalion_divisional = { x = 0 y = 0 }
+					logistics_horse_company_divisional = { x = 0 y = 1 }
 
-					recon = { x = 1 y = 0 }
+					recon_horse_company_divisional = { x = 1 y = 0 }
 				}
 			}
 		}
@@ -335,34 +335,34 @@ SOV_execute_infiltration_effects_for_PREV = {
 				division_names_group = SOV_INF_01
 
 				regiments = {
-					heavy_infantry = { x = 0 y = 0 }
-					heavy_infantry = { x = 0 y = 1 }
-					heavy_infantry = { x = 0 y = 2 }
+					infantry_heavy_horse_battalion_line = { x = 0 y = 0 }
+					infantry_heavy_horse_battalion_line = { x = 0 y = 1 }
+					infantry_heavy_horse_battalion_line = { x = 0 y = 2 }
 
-					heavy_infantry = { x = 1 y = 0 }
-					heavy_infantry = { x = 1 y = 1 }
-					heavy_infantry = { x = 1 y = 2 }
-					heavy_infantry = { x = 1 y = 3 }
+					infantry_heavy_horse_battalion_line = { x = 1 y = 0 }
+					infantry_heavy_horse_battalion_line = { x = 1 y = 1 }
+					infantry_heavy_horse_battalion_line = { x = 1 y = 2 }
+					infantry_heavy_horse_battalion_line = { x = 1 y = 3 }
 
-					heavy_infantry = { x = 2 y = 0 }
-					heavy_infantry = { x = 2 y = 1 }
-					heavy_infantry = { x = 2 y = 2 }
+					infantry_heavy_horse_battalion_line = { x = 2 y = 0 }
+					infantry_heavy_horse_battalion_line = { x = 2 y = 1 }
+					infantry_heavy_horse_battalion_line = { x = 2 y = 2 }
 
-					artillery_brigade = { x = 3 y = 0 }
-					artillery_brigade = { x = 3 y = 1 }
-					artillery_brigade = { x = 3 y = 2 }
-					anti_tank_brigade = { x = 3 y = 3 }
-					anti_tank_brigade = { x = 3 y = 4 }
+					artillery_horse_battalion_line = { x = 3 y = 0 }
+					artillery_horse_battalion_line = { x = 3 y = 1 }
+					artillery_horse_battalion_line = { x = 3 y = 2 }
+					anti_tank_horse_battalion_line = { x = 3 y = 3 }
+					anti_tank_horse_battalion_line = { x = 3 y = 4 }
 				}
 				support = {
-					engineer = { x = 0 y = 0 }
-					heavy_artillery = { x = 0 y = 1 }
-					motorized_logistics_company = { x = 0 y = 2 }
-					signal_company = { x = 0 y = 3 }
+					engineer_mot_battalion_divisional = { x = 0 y = 0 }
+					heavy_artillery_mot_company_divisional = { x = 0 y = 1 }
+					logistics_mot_company_divisional = { x = 0 y = 2 }
+					signal_mot_company_divisional = { x = 0 y = 3 }
 
-					recon = { x = 1 y = 0 }
-					field_hospital = { x = 1 y = 1 }
-					anti_air = { x = 1 y = 2 }
+					recon_horse_company_divisional = { x = 1 y = 0 }
+					field_hospital_mot_company_divisional = { x = 1 y = 1 }
+					anti_air_horse_company_divisional = { x = 1 y = 2 }
 				}
 			}
 		}
@@ -7188,9 +7188,22 @@ manage_alu_mills = {
 					check_variable = { tempCoal < 0 }
 				}
 			}
+			# [refineries] pre-charge the PLAIN aluminium_refinery cost (bauxite 32 / coal 20) and let
+			# each hydro branch patch itself (+3 bauxite, -20 coal => hydro's true 35 / 0), the way
+			# manage_steel_mills does. It used to pre-charge bauxite 35 - hydro's cost - while the
+			# first branch closes a plain mill, over-crediting 3 bauxite per closure.
+			#
+			# WHY PRE-CHARGE AT ALL, rather than charging the exact cost inside each branch: the
+			# pre-charge is this loop's TERMINATION GUARANTEE. The outer if only checks that a
+			# refinery exists once, before the loop. Once the last mill is closed no branch can fire,
+			# and if the temp variables were only advanced inside the branches they would stop
+			# moving while the loop condition (tempBauxite < 0 or tempCoal < 0) stayed true - an
+			# infinite loop. Advancing them unconditionally here means every iteration makes
+			# progress whether or not anything was actually closed. Do not 'simplify' this by moving
+			# the charge into the branches without adding an explicit exit.
 			add_to_temp_variable = {
 				var = tempBauxite
-				value = 35
+				value = 32
 			}
 			add_to_temp_variable = {
 				var = tempCoal
@@ -7236,9 +7249,15 @@ manage_alu_mills = {
 					}
 					disable_hydro_aluminium_mill = yes
 				}
+				# [refineries] hydro_aluminium_refinery frees bauxite 35 and NO coal. Correct the plain
+				# pre-charge: +3 bauxite, and take back all 20 coal (was -15, which netted +5).
+				add_to_temp_variable = {
+					var = tempBauxite
+					value = 3
+				}
 				subtract_from_temp_variable = {
 					var = tempCoal
-					value = 15
+					value = 20
 				}
 				subtract_from_variable = {
 					current_alu_mills = 1
@@ -7275,9 +7294,15 @@ manage_alu_mills = {
 					}
 					disable_hydro_aluminium_mill = yes
 				}
+				# [refineries] hydro_aluminium_refinery frees bauxite 35 and NO coal. Correct the plain
+				# pre-charge: +3 bauxite, and take back all 20 coal (was -15, which netted +5).
+				add_to_temp_variable = {
+					var = tempBauxite
+					value = 3
+				}
 				subtract_from_temp_variable = {
 					var = tempCoal
-					value = 15
+					value = 20
 				}
 				subtract_from_variable = {
 					current_alu_mills = 1
@@ -7348,6 +7373,11 @@ manage_alu_mills = {
 					}
 					enable_aluminium_mill = yes
 				}
+				# [refineries] the loop pre-debits bauxite 35 (hydro's cost); a plain mill costs 32.
+				add_to_temp_variable = {
+					var = tempBauxite
+					value = 3
+				}
 				subtract_from_temp_variable = {
 					var = tempCoal
 					value = 20
@@ -7386,6 +7416,11 @@ manage_alu_mills = {
 						aluminium_refinery_inactive > 0
 					}
 					enable_aluminium_mill = yes
+				}
+				# [refineries] the loop pre-debits bauxite 35 (hydro's cost); a plain mill costs 32.
+				add_to_temp_variable = {
+					var = tempBauxite
+					value = 3
 				}
 				subtract_from_temp_variable = {
 					var = tempCoal
@@ -7703,7 +7738,7 @@ calculate_resource_deficite = {
 		# need_iron = (open_steel_mill_target - current_steel_mills) * 25
 		set_temp_variable = { tempIron = open_steel_mill_target }
 		subtract_from_temp_variable = { tempIron = current_steel_mills }
-		set_variable = { tempCoal = tempIron }
+		set_temp_variable = { tempCoal = tempIron }
 		multiply_temp_variable = { tempIron = 25 }
 		multiply_temp_variable = { tempCoal = 20 }
 		set_variable = { need_iron = tempIron }
@@ -7723,7 +7758,7 @@ calculate_resource_deficite = {
 		}
 		set_temp_variable = { tempBauxite = open_alu_mill_target }
 		subtract_from_temp_variable = { tempBauxite = current_alu_mills }
-		set_variable = { tempCoal = tempBauxite }
+		set_temp_variable = { tempCoal = tempBauxite }
 		multiply_temp_variable = { tempBauxite = 35 }
 		multiply_temp_variable = { tempCoal = 20 }
 		set_variable = { need_bauxite = tempBauxite }
@@ -7745,16 +7780,25 @@ calculate_resource_deficite = {
 		subtract_from_temp_variable = { tempCoal = current_synth }
 		multiply_temp_variable = { tempCoal = 60 }
 		add_to_variable = { need_coal = tempCoal }
-		subtract_from_variable = { need_coal = current_coal }
-		clamp_variable = {
-			var = need_coal
-			min = 0
-		}
+	}
+
+	# [refineries] Coal is the only input three families bid for, so the stock is netted off
+	# ONCE here, after all three branches have added their gross demand - iron and bauxite each
+	# net inside their own branch because only one family buys them. Netting coal inside the
+	# synthetic branch instead would report gross coal whenever only steel or aluminium is short.
+	subtract_from_variable = { need_coal = current_coal }
+	clamp_variable = {
+		var = need_coal
+		min = 0
 	}
 }
 
 civilian_factories_trade_percentage = {
-	clear_variable = civilian_factories_used_for_trade
+	# Fix (audit 2026-08-11): this used to clear civilian_factories_used_for_trade,
+	# a variable that exists nowhere else in the repo, so the real accumulator below
+	# was never reset and the displayed trade percentage drifted upward on every
+	# weekly recalculation.
+	clear_variable = civilian_factories_trade_percentage
 
 	set_temp_variable = { tmp_civ = resource_imported@oil }
 	divide_temp_variable = { tmp_civ = 20 } # 20 oil / civ
@@ -7801,7 +7845,19 @@ civilian_factories_trade_percentage = {
 	round_temp_variable = tmp_civ
 	add_to_variable = { civilian_factories_trade_percentage = tmp_civ }
 
-	divide_variable = { civilian_factories_trade_percentage = num_of_civilian_factories }
+	if = {
+		limit = { num_of_civilian_factories > 0 }
+		divide_variable = { civilian_factories_trade_percentage = num_of_civilian_factories }
+		if = {
+			limit = {
+				has_allied_free_trade_zone = yes
+			}
+			multiply_variable = { civilian_factories_trade_percentage = 0.75 }
+		}
+	}
+	else = {
+		set_variable = { civilian_factories_trade_percentage = 0 }
+	}
 }
 
 remove_mills_effect_30 = {
@@ -12799,107 +12855,6 @@ WA_add_mastery_strike_50 = {
 	}
 }
 
-WA_add_mastery_strike_75 = {
-	if = {
-		limit = {
-			NOT = { has_completed_track = tier_0_strike }
-		}
-		if = {
-			limit = {
-				has_subdoctrine_in_track = tier_0_strike
-			}
-			add_mastery = {
-				amount = 75
-				track = tier_0_strike
-			}
-		}
-		else = {
-			custom_override_tooltip = {
-				tooltip = {
-					localization_key = no_subdoctrine_selected_tt
-					track = tier_0_strike
-					mastery = 75
-				}
-			}
-			air_experience = 75
-		}
-	}
-	else_if = {
-		limit = {
-			NOT = { has_completed_track = tier_1_strike }
-		}
-		if = {
-			limit = {
-				has_subdoctrine_in_track = tier_1_strike
-			}
-			add_mastery = {
-				amount = 75
-				track = tier_1_strike
-			}
-		}
-		else = {
-			custom_override_tooltip = {
-				tooltip = {
-					localization_key = no_subdoctrine_selected_tt
-					track = tier_1_strike
-					mastery = 75
-				}
-			}
-			air_experience = 75
-		}
-	}
-	else_if = {
-		limit = {
-			NOT = { has_completed_track = tier_2_strike }
-		}
-		if = {
-			limit = {
-				has_subdoctrine_in_track = tier_2_strike
-			}
-			add_mastery = {
-				amount = 75
-				track = tier_2_strike
-			}
-		}
-		else = {
-			custom_override_tooltip = {
-				tooltip = {
-					localization_key = no_subdoctrine_selected_tt
-					track = tier_2_strike
-					mastery = 75
-				}
-			}
-			air_experience = 75
-		}
-	}
-	else_if = {
-		limit = {
-			NOT = { has_completed_track = tier_3_strike }
-		}
-		if = {
-			limit = {
-				has_subdoctrine_in_track = tier_3_strike
-			}
-			add_mastery = {
-				amount = 75
-				track = tier_3_strike
-			}
-		}
-		else = {
-			custom_override_tooltip = {
-				tooltip = {
-					localization_key = no_subdoctrine_selected_tt
-					track = tier_3_strike
-					mastery = 75
-				}
-			}
-			air_experience = 75
-		}
-	}
-	else = {
-		air_experience = 75
-	}
-}
 WA_add_mastery_strike_75 = {
 	if = {
 		limit = {

@@ -1,0 +1,174 @@
+# [sov-hub-defense] Read-only. ROOT = THIS = SOV. Fire from another country.
+WA_TEST_sov_hubs = {
+	log = "=========================================================================================="
+	log = "[GetYear].[GetMonth].[GetDay] | SOV HUBS | [Root.GetName]"
+	# CONTEXT HEADER - printed FIRST, harness-contract: v1
+	log = "  who   : THIS = [This.GetName]   ROOT = [Root.GetName]   FROM = [From.GetName]"
+	set_temp_variable = { _sh_test_e1 = 0 }
+	set_temp_variable = { _sh_test_e2 = 0 }
+	set_temp_variable = { _sh_test_e3 = 0 }
+	set_temp_variable = { _sh_test_e4 = 0 }
+	set_temp_variable = { _sh_test_e5 = 0 }
+	if = { limit = { always = yes } set_temp_variable = { _sh_test_e1 = 1 } }
+	if = { limit = { tag = ROOT } set_temp_variable = { _sh_test_e2 = 1 } }
+	if = { limit = { tag = THIS } set_temp_variable = { _sh_test_e3 = 1 } }
+	if = { limit = { ROOT = { always = yes } } set_temp_variable = { _sh_test_e4 = 1 } }
+	if = { limit = { NOT = { always = yes } } set_temp_variable = { _sh_test_e5 = 1 } }
+	log = "  scope : always=[?_sh_test_e1|.0]  I-am-ROOT=[?_sh_test_e2|.0]  I-am-THIS=[?_sh_test_e3|.0]  ROOT-scope-usable=[?_sh_test_e4|.0]  control-false=[?_sh_test_e5|.0]"
+	log = "  STOP unless 1 1 1 1 0. Keep SOV under AI control."
+	set_temp_variable = { _sh_test_ai = 0 }
+	set_temp_variable = { _sh_test_date = 0 }
+	set_temp_variable = { _sh_test_major = 0 }
+	set_temp_variable = { _sh_test_progress = 0 }
+	set_temp_variable = { _sh_test_gate = 0 }
+	if = { limit = { tag = SOV is_ai = yes } set_temp_variable = { _sh_test_ai = 1 } }
+	if = { limit = { WA_AI_CONFIG_before_global_war_begins = yes } set_temp_variable = { _sh_test_date = 1 } }
+	if = { limit = { any_enemy_country = { is_major = yes } } set_temp_variable = { _sh_test_major = 1 } }
+	if = { limit = { surrender_progress > constant:wa_ai_theatre.sov_hubs.surrender } set_temp_variable = { _sh_test_progress = 1 } }
+	if = { limit = { WA_AI_MILITARY_should_defend_sov_hubs = yes } set_temp_variable = { _sh_test_gate = 1 } }
+	# Report script eligibility separately from the divisions assigned by the engine.
+	set_temp_variable = { _sht_city_gate = 0 }
+	set_temp_variable = { _sht_hub_217 = 0 }
+	if = {
+		limit = { WA_AI_MILITARY_should_sov_defense_of_stalingrad = yes }
+		set_temp_variable = { _sht_city_gate = 1 }
+		if = {
+			limit = { check_variable = { _sh_test_gate = 1 } }
+			log = "  CHECK Stalingrad city reserve enabled during hub defence"
+		}
+	}
+	if = {
+		limit = { 217 = { WA_AI_MILITARY_should_replace_sov_reserve = yes } }
+		set_temp_variable = { _sht_hub_217 = 1 }
+	}
+	log = "  Stalingrad city_gate=[?_sht_city_gate|.0] hub_217_eligible=[?_sht_hub_217|.0]"
+	set_temp_variable = { _sh_test_threshold = constant:wa_ai_theatre.sov_hubs.surrender }
+	log = "  SOV-AI=[?_sh_test_ai|.0] before1942=[?_sh_test_date|.0] major=[?_sh_test_major|.0] surrender=[?surrender_progress|.5] threshold=[?_sh_test_threshold|.5] above_threshold=[?_sh_test_progress|.0] gate=[?_sh_test_gate|.0] army=[?num_divisions|.0]"
+
+	# Independent reverse walk. Each pass finds controlled states touching the previous ring.
+	clear_temp_array = _sht_seen
+	clear_temp_array = _sht_prev
+	set_temp_variable = { _sht_depth = 0 }
+	set_temp_variable = { _sht_stop = 0 }
+	set_temp_variable = { _sht_selected = 0 }
+	set_temp_variable = { _sht_share = constant:wa_ai_theatre.sov_hubs.per_hub_permille }
+	set_temp_variable = { _sht_budget = constant:wa_ai_theatre.sov_hubs.budget_permille }
+	while_loop_effect = {
+		break = _sht_stop
+		limit = { NOT = { check_variable = { _sht_depth > constant:wa_ai_theatre.sov_hubs.rear_depth } } }
+		clear_temp_array = _sht_now
+		every_controlled_state = {
+			limit = {
+				impassable = no
+				WA_AI_MILITARY_is_barbarossa_hub_state = yes
+				NOT = { is_in_array = { _sht_seen = THIS.id } }
+				OR = {
+					AND = {
+						check_variable = { _sht_depth = 0 }
+						any_neighbor_state = { impassable = no CONTROLLER = { has_war_with = ROOT } }
+					}
+					any_neighbor_state = { is_in_array = { _sht_prev = THIS.id } }
+				}
+			}
+			add_to_temp_array = { _sht_now = THIS.id }
+			add_to_temp_array = { _sht_seen = THIS.id }
+			if = {
+				limit = { supply_node > 0 }
+				set_temp_variable = { _sht_nodes = 0 }
+				set_temp_variable = { _sht_prov_stop = 0 }
+				for_each_loop = {
+					array = global.WA_AI_MAP_state_province_ids@THIS
+					value = _sht_p
+					break = _sht_prov_stop
+					if = {
+						limit = {
+							ROOT = { controls_province = var:_sht_p }
+							meta_trigger = {
+								text = { any_province_building_level = { province = { id = [p] } building = supply_node level > 0 } }
+								p = "[?_sht_p]"
+							}
+						}
+						add_to_temp_variable = { _sht_nodes = 1 }
+						log = "    [This.GetName] held node province=[?_sht_p|.0]"
+					}
+				}
+				set_temp_variable = { _sht_funded = 0 }
+				if = {
+					limit = { has_variable = WA_AI_sov_hub_count }
+					set_temp_variable = { _sht_funded = WA_AI_sov_hub_count }
+					add_to_temp_variable = { _sht_selected = 1 }
+					if = {
+						limit = { check_variable = { _sht_funded > _sht_nodes } }
+						log = "  CHECK more funded than held in [This.GetName]"
+					}
+					if = {
+						limit = { check_variable = { _sht_funded > constant:wa_ai_theatre.sov_hubs.max_hubs_per_state } }
+						log = "  CHECK funded above max_hubs_per_state in [This.GetName], no order matches"
+					}
+				}
+				if = {
+					limit = {
+						check_variable = { _sh_test_gate = 1 }
+						check_variable = { _sht_funded < _sht_nodes }
+						check_variable = { _sht_funded < constant:wa_ai_theatre.sov_hubs.max_hubs_per_state }
+					}
+					# False positive possible when the front moved since the weekly tick.
+					log = "  CHECK eligible hub left unfunded in [This.GetName]"
+				}
+				set_temp_variable = { _sht_rate = _sht_funded }
+				multiply_temp_variable = { _sht_rate = _sht_share }
+				set_temp_variable = { _sht_present = 0 }
+				every_state_division = {
+					limit = { OWNER = { tag = ROOT } }
+					add_to_temp_variable = { _sht_present = 1 }
+				}
+				log = "  [This.GetName] depth=[?_sht_depth|.0] held=[?_sht_nodes|.0] funded=[?_sht_funded|.0] plan_per_1000=[?_sht_rate|.0] all_SOV_divisions_in_state=[?_sht_present|.0]"
+			}
+		}
+		clear_temp_array = _sht_prev
+		set_temp_variable = { _sht_copy_stop = 0 }
+		for_each_scope_loop = {
+			array = _sht_now
+			break = _sht_copy_stop
+			add_to_temp_array = { _sht_prev = THIS.id }
+		}
+		add_to_temp_variable = { _sht_depth = 1 }
+	}
+	set_temp_variable = { _sht_hubs = 0 }
+	set_temp_variable = { _sht_marked = 0 }
+	set_temp_variable = { _sht_live = 0 }
+	every_state = {
+		limit = { has_variable = WA_AI_sov_hub_count }
+		add_to_temp_variable = { _sht_hubs = WA_AI_sov_hub_count }
+		add_to_temp_variable = { _sht_marked = 1 }
+		if = {
+			limit = { WA_AI_MILITARY_should_replace_sov_reserve = yes }
+			add_to_temp_variable = { _sht_live = 1 }
+		}
+		if = {
+			limit = { WA_AI_MILITARY_is_barbarossa_hub_state = no }
+			log = "  CHECK outside Barbarossa [This.GetName]"
+		}
+		# A state lost since the last weekly tick keeps its marker; the live gate turns its order off.
+		else_if = {
+			limit = { NOT = { is_controlled_by = ROOT } }
+			log = "  stale marker, lost since last tick, order off: [This.GetName]"
+		}
+		else_if = {
+			limit = { NOT = { is_in_array = { _sht_seen = THIS.id } } }
+			log = "  CHECK outside current rings [This.GetName]"
+		}
+	}
+	log = "  marked_with_live_order=[?_sht_live|.0]"
+	set_temp_variable = { _sht_total = _sht_hubs }
+	multiply_temp_variable = { _sht_total = _sht_share }
+	if = {
+		limit = { check_variable = { _sht_total > _sht_budget } }
+		log = "  CHECK hub budget exceeded"
+	}
+	log = "  selected_in_range=[?_sht_selected|.0] marked=[?_sht_marked|.0] cleanup_list=[?WA_AI_sov_hub_states^num|.0] funded_hubs=[?_sht_hubs|.0] per_hub_per_1000=[?_sht_share|.0] requested_per_1000=[?_sht_total|.0]"
+	log = "=========================================================================================="
+	clear_temp_array = _sht_seen
+	clear_temp_array = _sht_prev
+	clear_temp_array = _sht_now
+}

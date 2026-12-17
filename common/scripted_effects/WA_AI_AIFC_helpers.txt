@@ -1,0 +1,918 @@
+############################################################################################################
+#	World Ablaze AI mod - AI Force Concentration (AIFC) - Helpers Module
+#	Candidate collection, scoring, sector construction, and armour steering (front_armor_score emission)
+############################################################################################################
+#	System overview and value bands: common/ai_strategy/WA_AI_MILITARY_DEFAULT_FRONT_aifc.txt
+#	Lifecycle and cadence:           common/scripted_effects/WA_AI_AIFC_core.txt
+#	Behavioural switches:            common/scripted_triggers/WA_AI_AIFC_triggers.txt
+#
+#	SELECTION MODEL
+#	---------------
+#	One sector per country. Chosen once a week, at most, and only when the previous one went stale.
+#
+#		1. Collect every enemy-held state that touches territory we control. These are the only places a
+#		   ground offensive can actually begin, which keeps the candidate set naturally small.
+#		1c. Measure each candidate's launching pad - our own divisions in the friendly states next to it.
+#		1d. Elect the MAIN ENEMY: the enemy whose floor-eligible candidates carry the largest SUM of
+#		   pad bands ([aifc-traction]). A schwerpunkt follows our mass; a thin seam on a front we are
+#		   not actually on is not a schwerpunkt (same front-local lesson as the posture calculus), and
+#		   one strong token contact cannot outvote the distributed front the army actually stands on.
+#		2. Score each candidate ON THAT FRONT on how good a breakthrough point it is - terrain, how
+#		   thinly it is held, what is behind it worth taking - plus its own launching pad. Candidates
+#		   without a real pad (> constant:wa_ai_aifc.selection.min_pad) are not anchor-eligible
+#		   ([aifc-traction]); if none qualifies, no sector is selected.
+#		3. The winner becomes the anchor. The corridor is the anchor plus its enemy-held neighbours,
+#		   capped at constant:wa_ai_aifc.sector.max_states.
+#		4. Objectives are the anchor plus the best-scoring state in the corridor - the depth target the
+#		   push aims for rather than merely the point it enters at.
+#
+#	Deliberately NOT modelled in this version, to keep the weekly cost bounded:
+#		- distance weighting (every candidate is adjacent to us by construction, so it adds little)
+#		- multi-hop pathing into the enemy rear (WA_AI_PATHFIND_get_path exists if this is ever wanted)
+#		- coordinating sectors between faction members
+#
+#	DEPENDENCY
+#	----------
+#	Reuses WA_AI_PC_get_state_id from WA_AI_CONSTRUCTION_PRIORITY_railway_primitives.txt. It is a generic
+#	state-scope -> numeric-ID primitive despite the railway prefix; do not duplicate it here.
+############################################################################################################
+
+### Constants: constant:wa_ai_aifc.sector.max_states (corridor cap - every entry costs on each Layer 4
+### is_in_array lookup) lives in common/script_constants/wa_ai_aifc.txt since 2026-08-16.
+
+# [aifc-traction] launching-pad band thresholds - ROOT divisions in ONE adjacent friendly state:
+# above T3 = 3 bands, above T2 = 2, above T1 = 1, summed per candidate. Single declaration read by
+# the 1b prepass AND the 1c pad walk (a re-typed copy is how two sites drift). File-scoped on
+# purpose: only this file computes pads - the harness (WA_TEST_aifc.txt) re-types them DELIBERATELY
+# as an independent instrument (harness contract rule 4).
+@AIFC_PAD_T3 = 9
+@AIFC_PAD_T2 = 4
+@AIFC_PAD_T1 = 0
+
+############################################################################################################
+#	Select one sector for ROOT
+#	ROOT = country scope
+#	Writes: WA_AI_AIFC_sector_states, WA_AI_AIFC_sector_objectives,
+#	        WA_AI_AIFC_sector_anchor, WA_AI_AIFC_sector_age
+############################################################################################################
+
+WA_AI_AIFC_select_sector = {
+
+	WA_AI_AIFC_clear_sector = yes
+
+	clear_temp_array = _aifc_cand
+
+	############################################################
+	# 1. Candidate collection - enemy-held states in contact
+	############################################################
+
+	every_controlled_state = {
+		every_neighbor_state = {
+			limit = {
+				CONTROLLER = { has_war_with = ROOT }
+			}
+
+			WA_AI_PC_get_state_id = yes
+			set_temp_variable = { _aifc_sid = state_id_ }
+
+			if = {
+				limit = { NOT = { is_in_array = { _aifc_cand = _aifc_sid } } }
+				add_to_temp_array = { _aifc_cand = _aifc_sid }
+			}
+		}
+	}
+
+	############################################################
+	# 1b. Expeditionary merge - the native front has no real army
+	############################################################
+	# [offensive-posture] every_controlled_state cannot see allied-controlled soil, so an expeditionary power
+	# fighting entirely from a faction member's territory (USA in liberated France) never found an
+	# anchor and never got a sector. Same scope trap as railway [railway-pathfinding] (puppets/controllers).
+	# Fallback: enemy states in contact with faction-member or subject-relation territory where ROOT
+	# itself has a meaningful ground presence.
+
+	# [aifc-traction] the gate is CAPABILITY-based: the walk runs unless some native candidate's pad
+	# clears constant:wa_ai_aifc.selection.exp_gate_pad. It protects the FIX-56 concern (the
+	# every_country ally walk is the expensive part of selection) and assumes a native pad >= 3
+	# proves an army worth anchoring on natively. Its count-based predecessor (`< 3` candidates,
+	# itself relaxed from `= 0` after campaign 5709c8b9's token-island case) still starved ENG
+	# through FIVE token desert contacts while its real army stood on allied Tunisia and post-D-Day
+	# Normandy (fork 1944.6.20, wa_aifc harness) - candidates are counted, armies are weighed. An
+	# empty native set reads best pad 0, so the old empty/token cases stay covered. Cost honestly
+	# stated: a country passing eligibility (12+ div, at war) whose native pads are all weak pays
+	# the ally walk EVERY week - bounded by its allies' controlled-state count, and it is exactly
+	# the country the merge exists for; countries with a real native front (measured GER/SOV/JAP/
+	# CHI/PRC pads 6-9) skip it.
+
+	# FIX 65 (2026-08-14, campaign f9321934): the ally filter used to carry `has_capitulated = no`,
+	# which is the one country in the faction whose soil an expeditionary army is MOST likely to be
+	# standing on. `has_capitulated` answers "did this government fall", NOT "does this country still
+	# exist" and NOT "is this territory usable": a capitulated tag keeps its faction membership, keeps
+	# owning and controlling territory, and REGAINS CONTROL OF LIBERATED HOME SOIL while still
+	# reporting capitulated = yes. So the liberator fights its whole campaign on ground the filter
+	# throws away.
+	#
+	# Measured: ENG held NO sector from 1944.5 to 1946.7 - ~118 consecutive weeks, 116-143 divisions,
+	# standing execute orders vs GER - because it controlled zero continental states of its own (its
+	# only land contact, Italian North Africa, had been ANNEXED, and Italy had changed sides) while
+	# every large concentration it had sat on FRA-controlled soil: 735 French Alpes, then 15 Lower
+	# Normandy (15-17 divisions) and 1 Corsica. FRA read capitulated = yes in EVERY save of that
+	# campaign while owning 60 states and controlling 50. Empty candidate array -> _aifc_best_id = 0 ->
+	# clear_sector, every week, for the entire Western campaign.
+	#
+	# The term was never load-bearing. The real guard is the divisions_in_state test below: ROOT must
+	# have > @AIFC_PAD_T2 of its OWN divisions standing on that ground, which excludes a capitulated ally's
+	# territory we are not actually on. `exists = yes` replaces it to keep dead tags out of the walk -
+	# that is the check the old term was reaching for. The launching-pad measurement in section 1c
+	# below was written in the SAME commit as this block (4ffb8e442, [offensive-posture]) and already omits the
+	# capitulation test, which is the tell that it was an incidental paste of the "usable ally" idiom.
+	#
+	# Keep in lockstep with the [offensive-posture] validity mirror in WA_AI_AIFC_core.txt - if selection may
+	# anchor on a capitulated ally's front, validity must accept the same one, or the sector is
+	# invalidated the week after it is chosen and the country churns forever.
+	#
+	# NOT a fix for any front. AIFC issues no attack orders and Layers 1-2 are not sector-gated, so
+	# this restores a scripted AXIS, not concentration itself. Do not expect front movement from it.
+
+	# Prepass: best NATIVE pad, same @AIFC_PAD_* thresholds as the 1c walk. Native sets are small
+	# (5-20 states); 1c recomputes pads for the merged set - the price of keeping 1c single-pass.
+	set_temp_variable = { _aifc_native_best_pad = 0 }
+	for_each_loop = { array = _aifc_cand value = _aifc_gc
+
+		set_temp_variable = { _aifc_gpad = 0 }
+		var:_aifc_gc = {
+			every_neighbor_state = {
+				limit = {
+					OR = {
+						is_controlled_by = ROOT
+						CONTROLLER = {
+							OR = {
+								is_in_faction_with = ROOT
+								is_subject_of = ROOT
+								ROOT = { is_subject_of = PREV }
+							}
+						}
+					}
+				}
+				if = {
+					limit = { ROOT = { divisions_in_state = { state = PREV size > @AIFC_PAD_T3 } } }
+					add_to_temp_variable = { _aifc_gpad = 3 }
+				}
+				else_if = {
+					limit = { ROOT = { divisions_in_state = { state = PREV size > @AIFC_PAD_T2 } } }
+					add_to_temp_variable = { _aifc_gpad = 2 }
+				}
+				else_if = {
+					limit = { ROOT = { divisions_in_state = { state = PREV size > @AIFC_PAD_T1 } } }
+					add_to_temp_variable = { _aifc_gpad = 1 }
+				}
+			}
+		}
+
+		if = {
+			limit = { check_variable = { _aifc_gpad > _aifc_native_best_pad } }
+			set_temp_variable = { _aifc_native_best_pad = _aifc_gpad }
+		}
+	}
+
+	if = {
+		limit = { NOT = { check_variable = { _aifc_native_best_pad > constant:wa_ai_aifc.selection.exp_gate_pad } } }
+
+		every_country = {
+			limit = {
+				NOT = { tag = ROOT }
+				exists = yes
+				OR = {
+					is_in_faction_with = ROOT
+					is_subject_of = ROOT
+					ROOT = { is_subject_of = PREV }
+				}
+			}
+
+			every_controlled_state = {
+				limit = {
+					# [aifc-traction] the ally state must BY ITSELF be a band-2 launching pad
+					# (> @AIFC_PAD_T2 of ROOT's own divisions): at "> 2" a 4-division ferry
+					# stop qualified and won a sector its owner left the next month. The
+					# validity mirror (core, expeditionary arm) keeps its weaker any-neighbor
+					# bar on purpose - keep-while-valid hysteresis.
+					ROOT = { divisions_in_state = { state = PREV size > @AIFC_PAD_T2 } }
+				}
+
+				every_neighbor_state = {
+					limit = {
+						CONTROLLER = { has_war_with = ROOT }
+					}
+
+					WA_AI_PC_get_state_id = yes
+					set_temp_variable = { _aifc_sid = state_id_ }
+
+					if = {
+						limit = { NOT = { is_in_array = { _aifc_cand = _aifc_sid } } }
+						add_to_temp_array = { _aifc_cand = _aifc_sid }
+					}
+				}
+			}
+		}
+	}
+
+	############################################################
+	# 1c. Launching pads
+	############################################################
+	# Per candidate: band-count ROOT's own divisions in the adjacent friendly states (own or, for
+	# expeditionary powers, faction/subject-relation controlled - mirrors the [offensive-posture] scopes).
+	# _aifc_pad_arr and _aifc_ctrl_arr are index-aligned with _aifc_cand. The controller id is
+	# written by ONE route only (CONTROLLER -> PREV.id through the ROOT hop, scope-encoded); the
+	# 1d election and the section-2 filter compare these entries against each other, so never mix
+	# in an id from any other route - a plain map-data id would compare silently false.
+
+	clear_temp_array = _aifc_pad_arr
+	clear_temp_array = _aifc_ctrl_arr
+
+	for_each_loop = { array = _aifc_cand value = _aifc_c
+
+		set_temp_variable = { _aifc_pad = 0 }
+		set_temp_variable = { _aifc_ctrl = 0 }
+
+		var:_aifc_c = {
+			every_neighbor_state = {
+				limit = {
+					OR = {
+						is_controlled_by = ROOT
+						CONTROLLER = {
+							OR = {
+								is_in_faction_with = ROOT
+								is_subject_of = ROOT
+								ROOT = { is_subject_of = PREV }
+							}
+						}
+					}
+				}
+
+				if = {
+					limit = { ROOT = { divisions_in_state = { state = PREV size > @AIFC_PAD_T3 } } }
+					add_to_temp_variable = { _aifc_pad = 3 }
+				}
+				else_if = {
+					limit = { ROOT = { divisions_in_state = { state = PREV size > @AIFC_PAD_T2 } } }
+					add_to_temp_variable = { _aifc_pad = 2 }
+				}
+				else_if = {
+					limit = { ROOT = { divisions_in_state = { state = PREV size > @AIFC_PAD_T1 } } }
+					add_to_temp_variable = { _aifc_pad = 1 }
+				}
+			}
+
+			CONTROLLER = {
+				ROOT = { set_temp_variable = { _aifc_ctrl = PREV.id } }
+			}
+		}
+
+		add_to_temp_array = { _aifc_pad_arr = _aifc_pad }
+		add_to_temp_array = { _aifc_ctrl_arr = _aifc_ctrl }
+	}
+
+	############################################################
+	# 1d. Main-enemy election - the front carrying our mass
+	############################################################
+	# [aifc-traction] elected by PER-ENEMY SUM of pad bands over floor-eligible candidates
+	# (pad > selection.min_pad). Two behaviours protected here:
+	#   (1) the schwerpunkt follows OUR mass, never the globally thinnest seam - pure
+	#       defender-side election aimed schwerpunkte at empty theatres the army was not in;
+	#   (2) one strong token pad cannot outvote a distributed real front - the previous
+	#       strict-max election (first-seen wins ties, natives enumerate first) let a single
+	#       band-2 contact elect a stale enemy against an army whose whole mass faced another
+	#       one. Candidates are counted, armies are weighed.
+	# Floor-ineligible candidates do not vote, so a 1-division contact chain elects nobody;
+	# no eligible candidate anywhere leaves _aifc_main_enemy = 0 and section 2 selects no
+	# anchor. The sum counts a friendly pad state once PER ADJACENT candidate: it measures
+	# border geometry x mass, not mass alone (accepted; the strict-max election lost the same
+	# information to band saturation). Ties between equal sums: first enemy encountered in
+	# candidate order wins - rare at sum level. Assumes the @AIFC_PAD_* banding of 1c.
+
+	clear_temp_array = _aifc_enemy_ids
+	clear_temp_array = _aifc_enemy_sums
+	set_temp_variable = { _aifc_main_enemy = 0 }
+
+	for_each_loop = { array = _aifc_cand index = _aifc_i value = _aifc_c
+
+		if = {
+			limit = { check_variable = { _aifc_pad_arr^_aifc_i > constant:wa_ai_aifc.selection.min_pad } }
+
+			set_temp_variable = { _aifc_vpad = _aifc_pad_arr^_aifc_i }
+			set_temp_variable = { _aifc_vctrl = _aifc_ctrl_arr^_aifc_i }
+
+			# Find-or-append the controller in the enemy books (railway
+			# score_and_sort_by_enemy_threat idiom).
+			set_temp_variable = { _aifc_efound = 0 }
+			set_temp_variable = { _aifc_eb_ = 0 }
+			for_each_loop = { array = _aifc_enemy_ids index = _aifc_j value = _aifc_eid break = _aifc_eb_
+				if = {
+					limit = { check_variable = { _aifc_eid = _aifc_vctrl } }
+					set_temp_variable = { _aifc_newsum = _aifc_enemy_sums^_aifc_j }
+					add_to_temp_variable = { _aifc_newsum = _aifc_vpad }
+					set_temp_variable = { _aifc_enemy_sums^_aifc_j = _aifc_newsum }
+					set_temp_variable = { _aifc_efound = 1 }
+					set_temp_variable = { _aifc_eb_ = 1 }
+				}
+			}
+			if = {
+				limit = { check_variable = { _aifc_efound < 1 } }
+				add_to_temp_array = { _aifc_enemy_ids = _aifc_vctrl }
+				add_to_temp_array = { _aifc_enemy_sums = _aifc_vpad }
+			}
+		}
+	}
+
+	set_temp_variable = { _aifc_best_sum = 0 }
+	for_each_loop = { array = _aifc_enemy_sums index = _aifc_j value = _aifc_esum
+		if = {
+			limit = { check_variable = { _aifc_esum > _aifc_best_sum } }
+			set_temp_variable = { _aifc_best_sum = _aifc_esum }
+			set_temp_variable = { _aifc_main_enemy = _aifc_enemy_ids^_aifc_j }
+		}
+	}
+
+	############################################################
+	# 2. Score the main enemy's candidates, keep the single best
+	############################################################
+	# [aifc-traction] feasibility floor: every scoring term except the pad bonus is DEFENDER-side
+	# (thin garrison +40, desert +20, non-core +20), so without a floor the global maximum is empty
+	# ground precisely BECAUSE nobody is there - ENG held a byte-identical Western Desert corridor
+	# for 24 months at 0/71 provinces (campaign 24933fb9). An anchor now needs a real launching pad
+	# (pad > selection.min_pad); when no candidate has one, NO sector is selected - Layer 4 goes
+	# inert and the engine falls back to its own target scoring, which the core header documents as
+	# the safe path. The old "_aifc_main_enemy = 0 -> score everything rather than selecting
+	# nothing" fallback arm was REMOVED with the floor (not left dead): main_enemy = 0 now means
+	# no candidate cleared the floor in the 1d election, and the floor here rejects the same set.
+	# Assumes the @AIFC_PAD_* banding of section 1c.
+
+	set_temp_variable = { _aifc_best_id = 0 }
+	set_temp_variable = { _aifc_best_score = -9999 }
+
+	for_each_loop = { array = _aifc_cand index = _aifc_i value = _aifc_c
+
+		if = {
+			limit = {
+				check_variable = { _aifc_pad_arr^_aifc_i > constant:wa_ai_aifc.selection.min_pad }
+				check_variable = { _aifc_ctrl_arr^_aifc_i = _aifc_main_enemy }
+			}
+
+			set_temp_variable = { _aifc_target = _aifc_c }
+			WA_AI_AIFC_score_state = yes		# >>> _aifc_score
+
+			# Launching-pad bonus: among this front's entry points, prefer the ones our divisions can
+			# actually pour through. 5 per band step, capped at 60.
+			set_temp_variable = { _aifc_pad_bonus = _aifc_pad_arr^_aifc_i }
+			multiply_temp_variable = { _aifc_pad_bonus = 5 }
+			if = {
+				limit = { check_variable = { _aifc_pad_bonus > 60 } }
+				set_temp_variable = { _aifc_pad_bonus = 60 }
+			}
+			add_to_temp_variable = { _aifc_score = _aifc_pad_bonus }
+
+			if = {
+				limit = { check_variable = { _aifc_score > _aifc_best_score } }
+				set_temp_variable = { _aifc_best_score = _aifc_score }
+				set_temp_variable = { _aifc_best_id = _aifc_c }
+			}
+		}
+	}
+
+	############################################################
+	# 3 + 4. Build the corridor and pick the depth objective
+	############################################################
+
+	if = {
+		limit = { check_variable = { _aifc_best_id > 0 } }
+
+		set_variable = { WA_AI_AIFC_sector_anchor = _aifc_best_id }
+		# Age starts at 1, not 0: a variable stored at 0 fails has_variable/check_variable > 0 guards,
+		# which made the weekly ageing in WA_AI_AIFC_core.txt treat a fresh sector as "no sector" and
+		# re-select every week. 1..MAX_AGE = live sector; 0/absent = no sector.
+		set_variable = { WA_AI_AIFC_sector_age = 1 }
+
+		# Publish who the sector is against: the anchor's controller, stored as a country id on ROOT
+		# and marked with a per-owner flag on the enemy. The flag is what ai_strategy country_trigger
+		# blocks can read cheaply (armor-follows-schwerpunkt in WA_AI_MILITARY_DEFAULT_FRONT_aifc.txt);
+		# clearing happens in WA_AI_AIFC_clear_sector, which runs at the head of every re-selection.
+		var:_aifc_best_id = {
+			CONTROLLER = {
+				ROOT = { set_variable = { WA_AI_AIFC_sector_enemy = PREV.id } }
+			}
+		}
+		var:WA_AI_AIFC_sector_enemy = {
+			set_country_flag = WA_AI_AIFC_sector_enemy_of_@PREV
+		}
+
+		add_to_array = { WA_AI_AIFC_sector_states = _aifc_best_id }
+		add_to_array = { WA_AI_AIFC_sector_objectives = _aifc_best_id }
+		# [aifc] engine-encoded twins for the Layer 4 state_triggers. Their is_in_array
+		# compares against THIS.id of a state, which is the engine-encoded scope reference,
+		# not the plain map-data id (live-confirmed: anchor=228 vs scoped=-10737.41596) - so
+		# Layer 4 needs arrays stored in the SAME encoding. PREV.id through a ROOT hop stores
+		# exactly that encoding. Kept in lockstep with the plain arrays; cleared together in
+		# WA_AI_AIFC_clear_sector.
+		var:_aifc_best_id = {
+			ROOT = {
+				add_to_array = { WA_AI_AIFC_sector_states_ref = PREV.id }
+				add_to_array = { WA_AI_AIFC_sector_objectives_ref = PREV.id }
+			}
+		}
+
+		# Corridor: enemy-held neighbours of the anchor.
+		set_temp_variable = { _aifc_depth_id = 0 }
+		set_temp_variable = { _aifc_depth_score = -9999 }
+
+		var:_aifc_best_id = {
+			every_neighbor_state = {
+				limit = {
+					CONTROLLER = { has_war_with = ROOT }
+				}
+
+				WA_AI_PC_get_state_id = yes
+				set_temp_variable = { _aifc_nid = state_id_ }
+
+				if = {
+					limit = {
+						check_variable = { ROOT.WA_AI_AIFC_sector_states^num < constant:wa_ai_aifc.sector.max_states }
+						NOT = { is_in_array = { ROOT.WA_AI_AIFC_sector_states = _aifc_nid } }
+					}
+
+					ROOT = {
+						add_to_array = { WA_AI_AIFC_sector_states = _aifc_nid }
+						# [aifc] encoded twin (PREV = the neighbour state) - see anchor site
+						add_to_array = { WA_AI_AIFC_sector_states_ref = PREV.id }
+					}
+
+					# Track the most valuable corridor state as the depth objective.
+					set_temp_variable = { _aifc_target = _aifc_nid }
+					ROOT = { WA_AI_AIFC_score_state = yes }
+
+					if = {
+						limit = { check_variable = { _aifc_score > _aifc_depth_score } }
+						set_temp_variable = { _aifc_depth_score = _aifc_score }
+						set_temp_variable = { _aifc_depth_id = _aifc_nid }
+					}
+				}
+			}
+		}
+
+		if = {
+			limit = { check_variable = { _aifc_depth_id > 0 } }
+			add_to_array = { WA_AI_AIFC_sector_objectives = _aifc_depth_id }
+			# [aifc] encoded twin - see anchor site
+			var:_aifc_depth_id = {
+				ROOT = { add_to_array = { WA_AI_AIFC_sector_objectives_ref = PREV.id } }
+			}
+		}
+	}
+	else = {
+		# No anchor: either no land contact with any enemy (amphibious or air war only), or
+		# [aifc-traction] no candidate cleared the feasibility floor (no real launching pad
+		# anywhere). Leave the sector empty so Layer 4 stays inert rather than suppressing
+		# targets the engine could otherwise use.
+		WA_AI_AIFC_clear_sector = yes
+	}
+
+	clear_temp_array = _aifc_cand
+	clear_temp_array = _aifc_pad_arr
+	clear_temp_array = _aifc_ctrl_arr
+	clear_temp_array = _aifc_enemy_ids
+	clear_temp_array = _aifc_enemy_sums
+}
+
+
+############################################################################################################
+#	Score one enemy state as a breakthrough point
+#	ROOT = country scope, _aifc_target = state ID  >>> _aifc_score
+#
+#	Baseline 100, adjusted by three questions:
+#		Can armour move through it?   terrain, from precomputed province data
+#		Is it thinly held?            division density - the point of a schwerpunkt is to hit a weak seam
+#		Is it worth taking?           industry, and whether it is occupied territory rather than core
+#
+#	All terrain data is read from globals in country scope, so only the density and industry checks pay
+#	for a scope change.
+############################################################################################################
+
+WA_AI_AIFC_score_state = {
+
+	set_temp_variable = { _aifc_score = 100 }
+
+	############################################################
+	# Terrain of the state's main settlement - can we exploit here?
+	############################################################
+
+	set_temp_variable = { _aifc_vp_prov = global.WA_AI_MAP_state_vp_province^_aifc_target }
+	set_temp_variable = { _aifc_terrain = global.WA_AI_MAP_province_terrain_type^_aifc_vp_prov }
+
+	if = { limit = { check_variable = { _aifc_terrain = global.WA_AI_MAP_PROV_TYPE_plains } }   add_to_temp_variable = { _aifc_score = 30 } }
+	if = { limit = { check_variable = { _aifc_terrain = global.WA_AI_MAP_PROV_TYPE_desert } }   add_to_temp_variable = { _aifc_score = 20 } }
+	if = { limit = { check_variable = { _aifc_terrain = global.WA_AI_MAP_PROV_TYPE_hills } }    subtract_from_temp_variable = { _aifc_score = 10 } }
+	if = { limit = { check_variable = { _aifc_terrain = global.WA_AI_MAP_PROV_TYPE_forest } }   subtract_from_temp_variable = { _aifc_score = 15 } }
+	if = { limit = { check_variable = { _aifc_terrain = global.WA_AI_MAP_PROV_TYPE_urban } }    subtract_from_temp_variable = { _aifc_score = 20 } }
+	if = { limit = { check_variable = { _aifc_terrain = global.WA_AI_MAP_PROV_TYPE_jungle } }   subtract_from_temp_variable = { _aifc_score = 35 } }
+	if = { limit = { check_variable = { _aifc_terrain = global.WA_AI_MAP_PROV_TYPE_marsh } }    subtract_from_temp_variable = { _aifc_score = 40 } }
+	if = { limit = { check_variable = { _aifc_terrain = global.WA_AI_MAP_PROV_TYPE_mountain } } subtract_from_temp_variable = { _aifc_score = 50 } }
+
+	############################################################
+	# Garrison density and strategic value
+	############################################################
+
+	var:_aifc_target = {
+
+		# A thin seam is the whole point. A heavily stacked state is where a concentrated push dies.
+		if = {
+			limit = { CONTROLLER = { divisions_in_state = { state = PREV size < 3 } } }
+			ROOT = { add_to_temp_variable = { _aifc_score = 40 } }
+		}
+		else_if = {
+			limit = { CONTROLLER = { divisions_in_state = { state = PREV size > 7 } } }
+			ROOT = { subtract_from_temp_variable = { _aifc_score = 40 } }
+		}
+
+		# Industry behind the line is worth reaching.
+		if = {
+			limit = { arms_factory > 0 }
+			ROOT = { add_to_temp_variable = { _aifc_score = 15 } }
+		}
+		if = {
+			limit = { industrial_complex > 1 }
+			ROOT = { add_to_temp_variable = { _aifc_score = 15 } }
+		}
+
+		# Occupied territory resists less than the defender's own core.
+		if = {
+			limit = { NOT = { is_core_of = CONTROLLER } }
+			ROOT = { add_to_temp_variable = { _aifc_score = 20 } }
+		}
+	}
+}
+
+
+############################################################################################################
+#	ARMOR-FOLLOWS-SCHWERPUNKT - scripted front_armor_score steering
+############################################################################################################
+#	Pulls ROOT's armour toward the sector enemy (+400) and eases it off every other war enemy's front
+#	(-150), tag-free, for any country in any world state. Switch: WA_AI_AIFC_armor_steering_enabled in
+#	WA_AI_AIFC_triggers.txt.
+#
+#	WHY SCRIPT AND NOT AN ai_strategy FILE
+#	--------------------------------------
+#	front_armor_score is id-keyed only - it accepts id = "TAG" and none of the generic targeting fields
+#	(the country_trigger version in WA_AI_MILITARY_DEFAULT_FRONT_aifc.txt never parsed:
+#	"Unexpected token: country_trigger"). A dynamic target therefore needs add_ai_strategy with a tag
+#	that is only known at runtime, which is what the meta_effect emitters below do: [?var.GetTag]
+#	renders the country id in WA_AI_AIFC_sector_enemy as its literal tag inside the compiled effect
+#	(same idiom as ASG_scripted_effects.txt tag curves and the railway [?state_id_] array access).
+#
+#	RECONCILIATION MODEL
+#	--------------------
+#	There is no remove_ai_strategy, and front_armor_score entries are additive per id - so an entry is
+#	"retired" by adding its exact negation, and the books must track what is currently applied:
+#
+#		WA_AI_AIFC_armor_boost           country id currently holding the +400 entry (absent = none)
+#		WA_AI_AIFC_armor_suppressed      array of country ids currently holding a -150 entry
+#		WA_AI_AIFC_armor_pending_boost   ids owed a -400 cancel that could not be emitted (tag dead)
+#		WA_AI_AIFC_armor_pending_supp    ids owed a +150 cancel that could not be emitted (tag dead)
+#
+#	WA_AI_AIFC_armor_reconcile runs every weekly tick (end of WA_AI_AIFC_update_sector) and diffs the
+#	books against the desired state. Unchanged entries are NOT touched - a stable sector against a
+#	stable enemy set reconciles to zero work. Entries churn only when the sector enemy changes, a new
+#	enemy joins the war, an enemy leaves it, or the steering switch flips.
+#
+#	ENTRY ACCUMULATION - MEASURED, AND LARGER THAN THIS HEADER USED TO CLAIM
+#	------------------------------------------------------------------------
+#	Every churn leaves a +X/-X pair of strategy instances on the country, serialized in the save as
+#	`persistent_strategy={ type=83 id=<country index> value=<+-150|+-400> }`. There is no remove
+#	effect, so nothing ever leaves that list.
+#
+#	This block used to read "the enemy only changes on a subset of re-selections, so a full campaign
+#	accumulates at most a few hundred inert paired entries per major". That was an adjective without a
+#	table and it is FALSE. Measured on campaign 7c7803a8 (observer run, 123 monthly saves):
+#
+#		tag   1942.6   1943.6   1943.11   1944.6      distinct (id,value) pairs at 1944.6
+#		USA        0      240       339      517      64, every one of them 8-9x over
+#		ITA        -        -         -      357      106
+#		GER        -        -         -      219       97
+#		ENG       77       84        84       84       59   <- the healthy shape
+#		JAP        -        -         -       38       38 (max repeat 1)
+#		FRA        -        -         -       18       18 (max repeat 1)
+#
+#	THE CHURN IS NOT "the enemy changed". It is the WHOLE BOOK being retired and reinstalled:
+#	WA_AI_AIFC_select_sector calls WA_AI_AIFC_clear_sector at its head (this file, section head) and
+#	AGAIN on its no-anchor exit, both of which clear WA_AI_AIFC_sector_enemy. The reconcile below then
+#	runs in the same weekly tick with _aifc_want = 0, and its section-2 first arm retires EVERY entry
+#	in the book (+150 x N) plus the boost (-400). The next week a selection succeeds and section 3
+#	reinstalls all of it (-150 x N, +400). With N = 28 tracked enemies that is ~56 entries per
+#	TRANSIENT selection failure. USA's ledger reads -150 = 257 / +150 = 229, difference exactly 28 =
+#	one installed book, i.e. 9 install episodes against 8 retire episodes. At 1943.6 the save caught it
+#	mid-lapse: +150 = -150 = 113 and the book absent.
+#
+#	WHAT IS AND IS NOT HARMED. The NET per country is correct - each suppressed tag nets -150, the
+#	boost target nets +400 - so the AI's armour scoring is NOT mis-steered, and nothing is being
+#	silently dropped by the engine at 517 entries. The cost is list length: the engine sums the list on
+#	every front armour evaluation, and it grows ~250 entries/year on a tag whose selection is unstable.
+#	Save weight is negligible (~500 lines in a ~4.4M-line save).
+#
+#	A grace period on the retirement arm is the candidate fix, but N cannot be picked from these
+#	numbers: each episode emits exactly one retire + one reinstall regardless of how long it lasts, so
+#	517 cannot distinguish 8 short lapses from 8 long ones, and monthly saves cannot resolve a weekly
+#	cadence. That is what the WA_TLM_r67_aifc_arm_* counters below are for - mean episode length is
+#	lapse_wk / retire_n. Do not ship a grace window before reading them (checklist R67).
+#
+#	[aifc-revived-tag-residue] a tracked country that ceases to exist (annexed) cannot receive the
+#	negation entry (ASSUMED: GetTag toward a dead country id is unverified - the exists gate on every
+#	emission stays), so its cancel is OWED, not skipped: the id waits in the pending books and the
+#	negation is emitted on the first weekly tick where the tag exists again (sweep at the head of the
+#	reconcile). Without the pending books a revived tag carried the stale bias permanently. Pending
+#	ids are VERBATIM copies of the book entries (engine-encoded country refs) - never re-derive one
+#	from another route, or var: resolution and GetTag break. Script cannot read the engine's
+#	persistent_strategy list, so residue accrued on saves from builds BEFORE the pending books is
+#	unrecoverable - only fresh deaths are tracked. A tag that never revives parks its id forever;
+#	the arrays hold a handful of ids and the sweep over them is ~free.
+#
+#	VALUES are literals inside the meta_effect text blocks (runtime-compiled text does not see
+#	file-scoped @constants). BOOST = 400, SUPPRESS = -150 - the same band the removed ai_strategy
+#	version used: below the explicit faction/country steering entries (+500 GER etc.), which add on
+#	top where both apply, so the schwerpunkt bias never overrides an explicit historical rule.
+############################################################################################################
+
+############################################################
+# Entry emitters
+# ROOT = country scope, _aifc_armor_id = target country id
+# Each adds ONE front_armor_score instance on ROOT. Callers
+# own the bookkeeping; these just emit.
+############################################################
+
+WA_AI_AIFC_armor_add_boost = {
+	# tlm: WA_TLM_r67_aifc_arm_entries_n - consumer checklist R67. Counts EMITTER INVOCATIONS, which is
+	# the strongest evidence available: script cannot read back the persistent_strategy list, so there
+	# is no post-hoc confirmation the entry landed (honesty rule 1 met as far as the engine allows).
+	# Second signal that validates it: the save's own type-83 count per major (USA 517 at 1944.6).
+	add_to_variable = { WA_TLM_r67_aifc_arm_entries_n = 1 }
+	meta_effect = {
+		text = {
+			add_ai_strategy = { type = front_armor_score id = [ETAG] value = 400 }
+		}
+		ETAG = "[?_aifc_armor_id.GetTag]"
+	}
+}
+
+WA_AI_AIFC_armor_cancel_boost = {
+	# tlm: WA_TLM_r67_aifc_arm_entries_n - see WA_AI_AIFC_armor_add_boost
+	add_to_variable = { WA_TLM_r67_aifc_arm_entries_n = 1 }
+	meta_effect = {
+		text = {
+			add_ai_strategy = { type = front_armor_score id = [ETAG] value = -400 }
+		}
+		ETAG = "[?_aifc_armor_id.GetTag]"
+	}
+}
+
+WA_AI_AIFC_armor_add_suppress = {
+	# tlm: WA_TLM_r67_aifc_arm_entries_n - see WA_AI_AIFC_armor_add_boost
+	add_to_variable = { WA_TLM_r67_aifc_arm_entries_n = 1 }
+	meta_effect = {
+		text = {
+			add_ai_strategy = { type = front_armor_score id = [ETAG] value = -150 }
+		}
+		ETAG = "[?_aifc_armor_id.GetTag]"
+	}
+}
+
+WA_AI_AIFC_armor_cancel_suppress = {
+	# tlm: WA_TLM_r67_aifc_arm_entries_n - see WA_AI_AIFC_armor_add_boost
+	add_to_variable = { WA_TLM_r67_aifc_arm_entries_n = 1 }
+	meta_effect = {
+		text = {
+			add_ai_strategy = { type = front_armor_score id = [ETAG] value = 150 }
+		}
+		ETAG = "[?_aifc_armor_id.GetTag]"
+	}
+}
+
+
+############################################################################################################
+#	Reconcile applied armour steering against the current sector
+#	ROOT = country scope
+#	Reads:  WA_AI_AIFC_sector_enemy (absent = no sector), WA_AI_AIFC_armor_steering_enabled
+#	Writes: WA_AI_AIFC_armor_boost, WA_AI_AIFC_armor_suppressed, WA_AI_AIFC_armor_pending_boost,
+#	        WA_AI_AIFC_armor_pending_supp, and front_armor_score entries on ROOT
+############################################################################################################
+
+WA_AI_AIFC_armor_reconcile = {
+
+	# Desired boost target: the sector enemy, if steering applies at all. 0 = steer nothing, which
+	# retires everything below - covering sector loss, war end, armour loss, and the master switch.
+	set_temp_variable = { _aifc_want = 0 }
+	if = {
+		limit = {
+			WA_AI_AIFC_armor_steering_enabled = yes
+			has_variable = WA_AI_AIFC_sector_enemy
+		}
+		set_temp_variable = { _aifc_want = WA_AI_AIFC_sector_enemy }
+	}
+
+	set_temp_variable = { _aifc_cur = 0 }
+	if = {
+		limit = { has_variable = WA_AI_AIFC_armor_boost }
+		set_temp_variable = { _aifc_cur = WA_AI_AIFC_armor_boost }
+	}
+
+	############################################################
+	# 0. Telemetry - book churn (WRITE-ONLY, read by nothing)
+	############################################################
+	# tlm: WA_TLM_r67_aifc_arm_{lapse_wk,retire_n,install_n} - consumer checklist R67.
+	# Written HERE and not by WA_TLM_monthly_sample because the churn is WEEKLY: an episode that opens
+	# and closes between two monthly saves is invisible to a monthly snapshot, and that is exactly the
+	# quantity the fix needs (see the ENTRY ACCUMULATION header above).
+	#	lapse_wk  weeks entered with no sector enemy at all       -> numerator of episode LENGTH
+	#	retire_n  weeks that arrive lapsed with a NON-EMPTY book  -> episode COUNT (the book is wiped
+	#	          by section 2 below on exactly these weeks, once per episode - a second lapsed week
+	#	          finds the book already empty and emits nothing)
+	#	install_n weeks the book went from empty to non-empty     -> episode CLOSE
+	# mean episode length = lapse_wk / retire_n. That number, and nothing in the save's entry count,
+	# is what a retirement grace window would have to be sized against.
+	set_temp_variable = { _aifc_tlm_book0 = WA_AI_AIFC_armor_suppressed^num }
+	set_temp_variable = { _aifc_tlm_ent0 = WA_TLM_r67_aifc_arm_entries_n }
+	if = {
+		limit = { check_variable = { _aifc_want < 1 } }
+		add_to_variable = { WA_TLM_r67_aifc_arm_lapse_wk = 1 }
+		if = {
+			limit = { check_variable = { _aifc_tlm_book0 > 0 } }
+			add_to_variable = { WA_TLM_r67_aifc_arm_retire_n = 1 }
+		}
+	}
+
+	############################################################
+	# 0b. Pending cancels - negations owed to tags that were dead
+	#     when their retirement was due
+	############################################################
+	# [aifc-revived-tag-residue] emission requires a live tag (GetTag), so a cancel skipped at
+	# retirement is a DEBT, not a no-op: the engine still carries the entry. Swept BEFORE section 1
+	# so a revived tag is clean in the same tick a fresh entry may be installed on it. Rebuild
+	# idiom, same reason as section 2. Both arrays are empty for virtually every country.
+
+	clear_temp_array = _aifc_pend_old
+	for_each_loop = { array = WA_AI_AIFC_armor_pending_boost value = _aifc_pid_v
+		add_to_temp_array = { _aifc_pend_old = _aifc_pid_v }
+	}
+	clear_array = WA_AI_AIFC_armor_pending_boost
+	for_each_loop = { array = _aifc_pend_old value = _aifc_pid_v
+		if = {
+			limit = { var:_aifc_pid_v = { exists = yes } }
+			set_temp_variable = { _aifc_armor_id = _aifc_pid_v }
+			WA_AI_AIFC_armor_cancel_boost = yes
+		}
+		else = {
+			add_to_array = { WA_AI_AIFC_armor_pending_boost = _aifc_pid_v }
+		}
+	}
+
+	clear_temp_array = _aifc_pend_old
+	for_each_loop = { array = WA_AI_AIFC_armor_pending_supp value = _aifc_pid_v
+		add_to_temp_array = { _aifc_pend_old = _aifc_pid_v }
+	}
+	clear_array = WA_AI_AIFC_armor_pending_supp
+	for_each_loop = { array = _aifc_pend_old value = _aifc_pid_v
+		if = {
+			limit = { var:_aifc_pid_v = { exists = yes } }
+			set_temp_variable = { _aifc_armor_id = _aifc_pid_v }
+			WA_AI_AIFC_armor_cancel_suppress = yes
+		}
+		else = {
+			add_to_array = { WA_AI_AIFC_armor_pending_supp = _aifc_pid_v }
+		}
+	}
+	clear_temp_array = _aifc_pend_old
+
+	############################################################
+	# 1. Boost target changed - retire the old, install the new
+	############################################################
+
+	if = {
+		limit = { NOT = { check_variable = { _aifc_want = _aifc_cur } } }
+		if = {
+			limit = { check_variable = { _aifc_cur > 0 } }
+			set_temp_variable = { _aifc_armor_id = _aifc_cur }
+			if = {
+				limit = { var:_aifc_armor_id = { exists = yes } }
+				WA_AI_AIFC_armor_cancel_boost = yes
+			}
+			else = {
+				# [aifc-revived-tag-residue] dead tag: the -400 is owed, park it for the sweep
+				add_to_array = { WA_AI_AIFC_armor_pending_boost = _aifc_cur }
+			}
+			clear_variable = WA_AI_AIFC_armor_boost
+		}
+
+		if = {
+			limit = { check_variable = { _aifc_want > 0 } }
+			set_temp_variable = { _aifc_armor_id = _aifc_want }
+			WA_AI_AIFC_armor_add_boost = yes
+			set_variable = { WA_AI_AIFC_armor_boost = _aifc_want }
+			# If the new target was under suppression (yesterday's secondary front is today's
+			# schwerpunkt), the rebuild loop below retires that -150 - the "id == want" arm - so
+			# the target's net lands at exactly +400.
+		}
+	}
+
+	############################################################
+	# 2. Retire suppressions that no longer apply
+	#    (enemy left the war, became the boost target, or
+	#     steering itself turned off)
+	############################################################
+	# Rebuild rather than remove-in-place: copy the books to a temp array, clear them, and re-add
+	# only the entries that survive. Avoids remove_from_array's value form, which has no usage
+	# precedent in this mod - if it ever failed silently, a stale id would be re-cancelled +150 on
+	# every weekly tick, an unbounded positive drift on that enemy's armour score.
+
+	clear_temp_array = _aifc_supp_old
+	for_each_loop = { array = WA_AI_AIFC_armor_suppressed value = _aifc_sid_v
+		add_to_temp_array = { _aifc_supp_old = _aifc_sid_v }
+	}
+	clear_array = WA_AI_AIFC_armor_suppressed
+
+	for_each_loop = { array = _aifc_supp_old value = _aifc_sid_v
+		if = {
+			limit = {
+				OR = {
+					check_variable = { _aifc_want < 1 }
+					check_variable = { _aifc_sid_v = _aifc_want }
+					NOT = {
+						var:_aifc_sid_v = {
+							exists = yes
+							has_war_with = ROOT
+						}
+					}
+				}
+			}
+			# Retire: emit the negation and do not re-add to the books. A dead tag cannot
+			# receive it - park the debt for the revival sweep ([aifc-revived-tag-residue]).
+			set_temp_variable = { _aifc_armor_id = _aifc_sid_v }
+			if = {
+				limit = { var:_aifc_sid_v = { exists = yes } }
+				WA_AI_AIFC_armor_cancel_suppress = yes
+			}
+			else = {
+				add_to_array = { WA_AI_AIFC_armor_pending_supp = _aifc_sid_v }
+			}
+		}
+		else = {
+			# Keep: entry still valid, back into the books untouched.
+			add_to_array = { WA_AI_AIFC_armor_suppressed = _aifc_sid_v }
+		}
+	}
+
+	############################################################
+	# 3. Suppress war enemies not yet tracked
+	#    Only while a boost is installed - suppression without a
+	#    boost is exactly the unpaired case the header forbids.
+	############################################################
+
+	if = {
+		limit = { check_variable = { _aifc_want > 0 } }
+		every_enemy_country = {
+			set_temp_variable = { _aifc_eid = THIS.id }
+			if = {
+				limit = {
+					NOT = { check_variable = { _aifc_eid = _aifc_want } }
+					NOT = { is_in_array = { ROOT.WA_AI_AIFC_armor_suppressed = _aifc_eid } }
+				}
+				set_temp_variable = { _aifc_armor_id = _aifc_eid }
+				ROOT = {
+					WA_AI_AIFC_armor_add_suppress = yes
+					add_to_array = { WA_AI_AIFC_armor_suppressed = _aifc_eid }
+				}
+			}
+		}
+	}
+
+	clear_temp_array = _aifc_supp_old
+
+	############################################################
+	# 4. Telemetry - close out the tick (WRITE-ONLY)
+	############################################################
+	# tlm: WA_TLM_r67_aifc_arm_{install_n,first_t,last_t} - consumer checklist R67.
+	# install_n is booked on the VERIFIED transition (book was empty at entry, is not now), not on
+	# reaching section 3. The stamps mark weeks that actually EMITTED, so a frozen _last_t beside a
+	# climbing entries_n cannot happen, and _last_t frozen while the country is at war means the
+	# reconcile went quiet - which for a healthy tag (ENG) is the expected reading, not an alarm.
+	if = {
+		limit = {
+			check_variable = { _aifc_tlm_book0 < 1 }
+			check_variable = { WA_AI_AIFC_armor_suppressed^num > 0 }
+		}
+		add_to_variable = { WA_TLM_r67_aifc_arm_install_n = 1 }
+	}
+	if = {
+		limit = { check_variable = { WA_TLM_r67_aifc_arm_entries_n > _aifc_tlm_ent0 } }
+		set_variable = { WA_TLM_r67_aifc_arm_last_t = global.WA_TLM_clock }
+		if = {
+			limit = { check_variable = { WA_TLM_r67_aifc_arm_first_t = 0 } }
+			set_variable = { WA_TLM_r67_aifc_arm_first_t = global.WA_TLM_clock }
+		}
+	}
+}

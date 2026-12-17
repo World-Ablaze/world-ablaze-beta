@@ -1,0 +1,254 @@
+# ============================================================================
+# ARMY COMPOSITION TRIGGERS by Aigle2
+# ============================================================================
+# These triggers are used to determine army composition (role_ratio).
+# Each trigger checks if the AI should use a specific division type.
+# Triggers reference TEMPLATES triggers to maintain the flow:
+# CONFIG → TEMPLATES → ARMY_COMPOSITION
+# ============================================================================
+
+# ============================================================================
+# MASTER SWITCH
+# ============================================================================
+
+WA_AI_PRODUCTION_army_composition_is_enabled = {
+	WA_AI_CONFIG_uses_default_army_composition = yes
+}
+
+# ============================================================================
+# ARMOR COMPOSITION TRIGGERS
+# ============================================================================
+
+# [armor-role-budget] The four *_armor triggers below ARE the budget's slot definition: each answers
+# "is this tank role open for this country", and the budget is split evenly between the open ones
+# (common/scripted_effects/WA_AI_PRODUCTION_armor_budget.txt). They no longer gate an ai_strategy
+# block. Assumes each slot maps to exactly one role_ratio id - light_armor covers BOTH light
+# templates because WA_light_support_armor_role declares role = light_armor.
+
+WA_AI_PRODUCTION_build_army_light_armor = {
+	# [light-support-conversion] Historical SOV funds its carried park through conversion until
+	# 1942, independently of the mission. Converted targets still belong to the light role.
+	WA_AI_PRODUCTION_army_composition_is_enabled = yes
+	OR = {
+		AND = {
+			WA_AI_DIFFICULTY_is_historical = yes
+			WA_AI_CONFIG_pursues_historical_tank_park = yes
+			WA_AI_CONFIG_before_global_war_begins = yes
+			NOT = { has_country_flag = WA_AI_TEMPLATES_light_support_park_retired }
+			has_country_flag = WA_LIGHT_SUPPORT_ARMOR_TEMPLATE
+		}
+		AND = {
+			NOT = {
+				AND = {
+					WA_AI_DIFFICULTY_is_historical = yes
+					WA_AI_CONFIG_pursues_historical_tank_park = yes
+				}
+			}
+			NOT = { WA_AI_CONFIG_early_game_army_expansion_override = yes }
+			OR = {
+				WA_AI_TEMPLATES_use_light_armor_templates = yes
+				WA_AI_TEMPLATES_use_light_support_armor_templates = yes
+			}
+		}
+	}
+}
+
+# The transition path is the second way into the medium slot: a country past the light-to-medium
+# switch builds medium templates even before it passes WA_AI_CONFIG_TEMPLATES_admits_medium_armor.
+# It used to be a SECOND static block, which double-counted medium (ENG read 40 against 10 for every
+# other role); inside the budget it is one slot either way.
+WA_AI_PRODUCTION_build_army_medium_armor = {
+	NOT = { WA_AI_CONFIG_early_game_army_expansion_override = yes }
+	WA_AI_PRODUCTION_army_composition_is_enabled = yes
+	OR = {
+		WA_AI_TEMPLATES_use_medium_armor_templates = yes
+		# [light-support-conversion] Not for the park country: its switch also opens on the KV-1,
+		# and a medium slot funded before the T-34 admits a medium template is a share for nothing.
+		AND = {
+			NOT = { WA_AI_CONFIG_pursues_historical_tank_park = yes }
+			WA_AI_TEMPLATES_switch_from_light_to_medium_armor = yes
+		}
+	}
+}
+
+WA_AI_PRODUCTION_build_army_heavy_armor = {
+	NOT = { WA_AI_CONFIG_early_game_army_expansion_override = yes }
+	WA_AI_PRODUCTION_army_composition_is_enabled = yes
+	WA_AI_TEMPLATES_use_heavy_armor_templates = yes
+}
+
+# [modern-chassis-tier] WA_AI_PRODUCTION_build_army_modern_armor removed 2026-08-28 with the
+# modern_armor ROLE. The modern chassis is the last generation of the medium class, so its share of
+# the army is the medium share; WA_AI_PRODUCTION_build_army_medium_armor is the only reader the
+# armour budget needs. The production LINE still has its own trigger
+# (WA_AI_PRODUCTION_build_modern_armor, WA_AI_PRODUCTION_tanks.txt) - line and role are separate.
+
+# ============================================================================
+# MOBILE COMPOSITION TRIGGERS
+# ============================================================================
+
+WA_AI_PRODUCTION_build_army_motorized = {
+	NOT = { WA_AI_CONFIG_early_game_army_expansion_override = yes }
+	WA_AI_PRODUCTION_army_composition_is_enabled = yes
+	WA_AI_TEMPLATES_use_motorized_templates = yes
+}
+
+# [mech-divisions-usa-only] Owner rule 2026-08-28: mechanized DIVISIONS are for the expeditionary
+# mechanized major and nobody else. Reads the narrow template trigger, so the role_ratio share and
+# the target template open and close together - a share with no target is wasted, a target with no
+# share gets its divisions decommissioned. Mechanized inside TANK divisions is untouched: that runs
+# off WA_AI_TEMPLATES_use_mechanized_templates, which stays open for everyone.
+WA_AI_PRODUCTION_build_army_mechanized = {
+	NOT = { WA_AI_CONFIG_early_game_army_expansion_override = yes }
+	WA_AI_PRODUCTION_army_composition_is_enabled = yes
+	WA_AI_TEMPLATES_use_mechanized_division_templates = yes
+}
+
+# Expeditionary mechanized majors (currently only the USA, per
+# WA_AI_CONFIG_DIVISIONS_is_expeditionary_mechanized_major: huge fuel and industry,
+# no threatened land border) fight overseas, not at home. Their late-war army
+# should be mostly mobile - infantry capped around 30% of the role_ratio total.
+# Fires in historical games unconditionally; in non-historical games only after
+# 1942 and only while no enemy actually sits on the border.
+WA_AI_PRODUCTION_build_army_expeditionary_mechanization = {
+	NOT = { WA_AI_CONFIG_early_game_army_expansion_override = yes }
+	WA_AI_PRODUCTION_army_composition_is_enabled = yes
+	# Requires the mechanized role to be active, so the extra ratio is never
+	# assigned to a role the country cannot design or build yet.
+	WA_AI_PRODUCTION_build_army_mechanized = yes
+	WA_AI_CONFIG_DIVISIONS_is_expeditionary_mechanized_major = yes
+	OR = {
+		WA_AI_DIFFICULTY_is_historical = yes
+		AND = {
+			WA_AI_CONFIG_after_global_war_begins = yes
+			NOT = { any_neighbor_country = { has_war_with = ROOT } }
+		}
+	}
+}
+
+# [historical-tank-park] The one read of the mission state. Every consumer - the run-state and
+# force gates here, the corps target enables and the conversion window in the template
+# system - names this trigger, so the mission id lives on one line.
+WA_AI_PRODUCTION_historical_tank_park_mission_is_active = {
+	has_active_mission = SOV_the_greatest_tank_army
+}
+
+# [historical-tank-park] The live run state, deliberately independent of templates: templates
+# consume it to decide whether the normal light-to-medium handoff may close the light role.
+WA_AI_PRODUCTION_should_continue_historical_tank_park = {
+	# [sov-light-support-retire] The run is over once the park is retired, whatever the mission says.
+	NOT = { has_country_flag = WA_AI_TEMPLATES_light_support_park_retired }
+	WA_AI_DIFFICULTY_is_historical = yes
+	WA_AI_CONFIG_pursues_historical_tank_park = yes
+	NOT = { any_enemy_country = { is_major = yes } }
+	OR = {
+		NOT = { WA_AI_PRODUCTION_light_support_armor_at_fielded_cap = yes }
+		NOT = { WA_AI_PRODUCTION_light_armor_at_fielded_cap = yes }
+	}
+	WA_AI_PRODUCTION_historical_tank_park_mission_is_active = yes
+}
+
+# [historical-tank-park] Force-build the mission for its entire live run. Template selection is
+# independent state and must not withdraw the mission's 500 light-role desire mid-run. Payload is
+# WA_AI_PRODUCTION_DEFAULT_historical_tank_park.
+WA_AI_PRODUCTION_should_build_historical_tank_park = {
+	WA_AI_PRODUCTION_army_composition_is_enabled = yes
+	WA_AI_PRODUCTION_should_continue_historical_tank_park = yes
+}
+
+# [historical-tank-park] The 500 light-role force lasts for the live mission, not merely until
+# either chassis bar is full. Keep the existing major-war exit: this is a pre-war historical push.
+WA_AI_PRODUCTION_should_force_historical_tank_park = {
+	WA_AI_PRODUCTION_army_composition_is_enabled = yes
+	WA_AI_DIFFICULTY_is_historical = yes
+	WA_AI_CONFIG_pursues_historical_tank_park = yes
+	NOT = { any_enemy_country = { is_major = yes } }
+	WA_AI_PRODUCTION_historical_tank_park_mission_is_active = yes
+}
+
+# [light-support-conversion] Hold the converted park at a fixed wanted count from the mission's end
+# until the T-34 / KV-1 opens its destination class: the ordinary role_ratio share funds far fewer
+# divisions than the park fields. Payload is WA_AI_PRODUCTION_DEFAULT_historical_tank_park_hold.
+# Assumes the value of build_army reads as a wanted division count (panel: value 100 -> wanted 100).
+WA_AI_PRODUCTION_should_hold_historical_tank_park = {
+	WA_AI_PRODUCTION_army_composition_is_enabled = yes
+	WA_AI_DIFFICULTY_is_historical = yes
+	WA_AI_CONFIG_pursues_historical_tank_park = yes
+	NOT = { WA_AI_PRODUCTION_trains_no_divisions = yes }
+	NOT = { any_enemy_country = { is_major = yes } }
+	NOT = { has_country_flag = WA_AI_TEMPLATES_light_support_park_retired }
+	has_country_flag = WA_AI_TEMPLATES_sov_light_support_temporary_latched
+	NOT = { WA_AI_PRODUCTION_historical_tank_park_mission_is_active = yes }
+	NOT = { WA_AI_CONFIG_switch_from_light_to_medium_armor = yes }
+}
+
+# [light-support-conversion] Gate of the armor-budget light floor (WA_AI_ARMOR_BUDGET_reconcile
+# section 2b). It shares the force-build run state so the fielded cap or major-war exit removes
+# both the +500 force and the light-role floor.
+WA_AI_PRODUCTION_should_floor_tank_park_budget = {
+	WA_AI_PRODUCTION_army_composition_is_enabled = yes
+	WA_AI_PRODUCTION_should_continue_historical_tank_park = yes
+	WA_AI_TEMPLATES_use_light_support_armor_templates = yes
+}
+
+# ============================================================================
+# SPECIAL FORCES COMPOSITION TRIGGERS
+# ============================================================================
+
+WA_AI_PRODUCTION_build_army_marines = {
+	NOT = { WA_AI_CONFIG_early_game_army_expansion_override = yes }
+	WA_AI_PRODUCTION_army_composition_is_enabled = yes
+	WA_AI_TEMPLATES_use_marines = yes
+}
+
+WA_AI_PRODUCTION_build_army_mountaineers = {
+	NOT = { WA_AI_CONFIG_early_game_army_expansion_override = yes }
+	WA_AI_PRODUCTION_army_composition_is_enabled = yes
+	WA_AI_TEMPLATES_use_mountaineers = yes
+}
+
+# ============================================================================
+# SUPPORT COMPOSITION TRIGGERS
+# ============================================================================
+
+# ============================================================================
+# ARMY SIZE TRIGGERS
+# ============================================================================
+
+# [division-target-scaling] One question: does this country need a bigger theoretical army than the
+# global division-target weights give it, in the run-up to the war it starts. Tester report
+# 2026-08-28: GER and ITA under-build until mid-1940. Payload is
+# WA_AI_PRODUCTION_DEFAULT_early_war_army_target_boost. The window closes at 1940.7.1 because after
+# the fall of France the war itself drives the target (threat and war factors multiply it) and the
+# boost would compound with them.
+WA_AI_PRODUCTION_early_war_army_target_boost = {
+	WA_AI_CONFIG_MILITARY_is_axis_european_major = yes
+	date < 1940.7.1
+}
+
+# ============================================================================
+# NO-NEW-DIVISIONS TRIGGER
+# ============================================================================
+
+# One question: must this country train no new divisions at all? Payload lives in
+# WA_AI_PRODUCTION_DEFAULT_trains_no_divisions (ai_strategy/..._army_composition.txt).
+# Reichskommissariat branch: ITS never passes WA_AI_CONFIG_is_reichskommissariat.
+# Micro-industry branch: has_civil_war exemption per the SCW ruling that brakes
+# must not decide a civil war. The 5 stays while the fitness floor moved to > 10
+# (owner 2026-08-27): 5-9 factories = trains freely at home, not sent abroad
+# (registry group expeditionary_fitness_mil_factory_floor, advisory).
+WA_AI_PRODUCTION_trains_no_divisions = {
+	OR = {
+		WA_AI_CONFIG_is_reichskommissariat = yes
+		AND = {
+			num_of_military_factories < 5
+			num_divisions > 4
+			has_civil_war = no
+		}
+	}
+}
+
+# ============================================================================
+# MEDIUM-ARMOUR PARK
+# ============================================================================
+

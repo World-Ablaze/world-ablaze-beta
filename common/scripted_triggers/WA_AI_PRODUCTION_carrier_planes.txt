@@ -1,0 +1,189 @@
+# Observation: the country actually owns carrier decks. Counts by fleet type (light carriers
+# included), which is what the cv-plane production and research weights want.
+WA_AI_PRODUCTION_needs_cv_planes = {
+	has_navy_size = { type = carrier size > 0 }
+}
+
+WA_AI_PRODUCTION_production_carrier_planes_base_ratios = {
+	WA_AI_PRODUCTION_needs_cv_planes = yes
+}
+
+# Carrier major: a deck FLEET the base floor cannot feed - ten hulls and up, the USA / JAP shape;
+# a navy with a handful of old decks (the 1936 Royal Navy) stays on the base floor.
+WA_AI_PRODUCTION_carrier_planes_major = {
+	WA_AI_PRODUCTION_production_carrier_planes_base_ratios = yes
+	has_navy_size = { size > 9 unit = carrier }
+}
+
+# ============================================================================
+# [equipment-selection] - carrier-plane saturation brake
+# ============================================================================
+# WHY THIS EXISTS. Carrier-plane output was set ENTIRELY by the
+# equipment_production_min_factories floors in WA_AI_PRODUCTION_DEFAULT_cv_plane.txt,
+# and those floors were deck-blind (since [air-budget] they are line-gated minimums: 1 per role,
+# 1 + 4 for a fleet of ten decks and more). Measured on campaign f9321934 at 1944.6 AND 1946.8:
+# every carrier-fighter and carrier-naval-bomber line of ENG, JAP and USA ran at
+# requested = active = EXACTLY 8 factories - the additive sum of the floors of the day
+# (base 2 + carrier-major 6) - at both dates. Six independent cells, one number: the floor
+# is the volume, the engine's deck demand never bound. The pair is 1 + 4 today.
+# Meanwhile USA's carrier fleet grew 4 -> 47 hulls and JAP's froze at 20. Same
+# production, opposite absorption:
+#
+#   1946.8   on deck   on land   land:deck   cv share of the whole air force
+#   JAP       1 380     8 619      6.25          75%   (92% of the land pile has NO mission)
+#   ENG         969     2 026      2.09          52%   (94% no mission)
+#   USA       4 040     1 800      0.45          36%
+#
+# The engine ALREADY sizes carrier-plane demand from deck capacity
+# (00_defines.lua:2796, WANTED_CARRIER_PLANES_PER_CARRIER_CAPACITY_FACTOR = 1.5,
+# minus the carrier planes already sitting in airwings - which includes the ones
+# parked on land). So a saturated country's engine demand is already ZERO and the
+# floor is the only thing still building. This brake removes the floor once carrier
+# aviation has clearly outgrown the decks.
+#
+# It deliberately does NOT touch unit_ratio. Per common/ai_strategy/documentation.info
+# (### UNIT RATIOS, AIR) land-based and carrier plane types are pooled COMPLETELY
+# SEPARATELY (doc-sourced, ASSUMED - not measured in any campaign), and unit_ratio only
+# splits an already-computed pool total between the cv roles - it cannot raise the total
+# and therefore cannot over-build. [air-budget] the split is now emitted monthly by
+# WA_AI_AIR_BUDGET_reconcile from cv_weight_fighter 50 / cv_weight_cas 30 /
+# cv_weight_naval_bomber 50 while each type is funded (deck held x line open).
+#
+# PER-ROLE ON PURPOSE. ENG's surplus is naval bombers (1 799 of its 2 026 land pile)
+# while its carrier fighters are genuinely scarce (227); a combined test would brake
+# the wrong half. Each role's floor is gated on that role's own saturation.
+#
+# THE BARS. Deck capacity in this mod measures 57-86 planes per hull (f9321934
+# 1946.8: JAP 1380/20, ENG 969/17, USA 4040/47 - all three have a land surplus, so
+# their decks are full and on-deck == capacity). The bars were derived from ~75/hull
+# and the old 150:100 split (~45 fighter / ~30 naval-bomber slots per hull) at 2x =
+# 90 fighter / 60 naval-bomber per hull. Under the [air-budget] weights a role's share
+# is 50/100 with the two usual types funded (38 slots per hull each) and at least
+# 50/130 if a carrier-CAS nation is ever named (29): the unchanged bars sit at 2x to 3x
+# the deck slots, so the brake trips LATER than before - the conservative direction.
+# Retune the bars if a cv weight rises above 60. Banded on hull count using each band's
+# UPPER bound, which biases every band towards NOT braking. Only upper bounds are
+# needed: every smaller band also applies to a small fleet, so the OR naturally
+# selects the tightest applicable bar.
+#
+# [air-budget] The bars were derived while the 1 + 4 ladder was the ONLY floor and while a
+# park cap could take it away. Both still hold: the ladder stays cap-gated, and what a cap closure
+# leaves behind is one factory, also behind these bars. What the bars do NOT do is bound a capped
+# fleet - for 20 hulls and up the bar sits above the park cap, so between cap and bar the ONLY
+# brake is the size of the maintained floor. The headroom, stated as a number rather than as "the
+# brake removes it": fighters cap 2000 vs bar 3510 (20-39 hulls) = 1510 planes, vs bar 5400 (40+
+# hulls) = 3400; naval bombers cap 1800 vs bar 2340 = 540, vs bar 3600 = 1800. At the 1 + 4 ladder
+# a capped fleet covers the 40-hull fighter band in about 7 years (DERIVED: 5 factories x 2.5 IC/day
+# / 24 IC a plane = 190 planes a year) - the rest of the campaign. At the one factory this floor
+# grants it covers 114 planes in three years and never reaches any bar. That is why it is 1.
+#
+# Against the measured data the bars brake exactly the right things:
+#   JAP (20 hulls, bars 3510/2340): fighters 4 159 TRIP, naval bombers 5 840 TRIP
+#   ENG (17 hulls, bars 1710/1140): fighters   727 keep, naval bombers 2 268 TRIP
+#   USA (47 hulls, bars 5400/3600): fighters 2 430 keep, naval bombers 3 310 keep
+# - which is the required shape: the one navy that is getting it right is untouched.
+#
+# FAILURE MODE IS SAFE BY CONSTRUCTION. If num_deployed_planes_with_type@ does not
+# resolve for these archetypes it reads 0 (the v4 nav_screens failure mode), 0 never
+# exceeds a bar, no clause fires, the brake never trips, and behaviour is EXACTLY
+# what it is today. It cannot empty a deck. The token is not a guess - the same
+# spelling on the same archetype is already live at common/decisions/ITA.txt:957 -
+# but it is not proven either, and WA_TLM_nav_cv_f / _n / _hulls exist to tell
+# "token read 0" apart from "brake worked". See checklist R43.
+#
+# has_navy_size uses `type = carrier` (the engine aggregate, as
+# WA_AI_PRODUCTION_needs_cv_planes does) rather than `unit = carrier`, so light carriers
+# count towards the hull band where the aggregate includes them. That is the
+# conservative choice: more hulls = a higher bar = less braking. None of the three
+# measured countries changes verdict either way.
+# ============================================================================
+
+WA_AI_PRODUCTION_carrier_planes_saturated_fighter = {
+	OR = {
+		AND = {
+			NOT = { has_navy_size = { size > 4 type = carrier } }
+			check_variable = { num_deployed_planes_with_type@cv_small_fighter_airframe > 360 }
+		}
+		AND = {
+			NOT = { has_navy_size = { size > 9 type = carrier } }
+			check_variable = { num_deployed_planes_with_type@cv_small_fighter_airframe > 810 }
+		}
+		AND = {
+			NOT = { has_navy_size = { size > 19 type = carrier } }
+			check_variable = { num_deployed_planes_with_type@cv_small_fighter_airframe > 1710 }
+		}
+		AND = {
+			NOT = { has_navy_size = { size > 39 type = carrier } }
+			check_variable = { num_deployed_planes_with_type@cv_small_fighter_airframe > 3510 }
+		}
+		check_variable = { num_deployed_planes_with_type@cv_small_fighter_airframe > 5400 }
+	}
+}
+
+WA_AI_PRODUCTION_carrier_planes_saturated_nav_bomber = {
+	OR = {
+		AND = {
+			NOT = { has_navy_size = { size > 4 type = carrier } }
+			check_variable = { num_deployed_planes_with_type@cv_small_naval_bomber_airframe > 240 }
+		}
+		AND = {
+			NOT = { has_navy_size = { size > 9 type = carrier } }
+			check_variable = { num_deployed_planes_with_type@cv_small_naval_bomber_airframe > 540 }
+		}
+		AND = {
+			NOT = { has_navy_size = { size > 19 type = carrier } }
+			check_variable = { num_deployed_planes_with_type@cv_small_naval_bomber_airframe > 1140 }
+		}
+		AND = {
+			NOT = { has_navy_size = { size > 39 type = carrier } }
+			check_variable = { num_deployed_planes_with_type@cv_small_naval_bomber_airframe > 2340 }
+		}
+		check_variable = { num_deployed_planes_with_type@cv_small_naval_bomber_airframe > 3600 }
+	}
+}
+
+# The four floor gates consumed by WA_AI_PRODUCTION_DEFAULT_cv_plane.txt.
+# Base = "has a deck at all"; major = "has a deck fleet the base floor cannot feed".
+# [air-budget] A floor is a VOLUME lever and follows the same decision as the line, the weight
+# and the CANCEL (deck held x line OPEN x tech worthwhile x park below cap): a floor on a role
+# whose line the AI judged not worth a factory forces a model it would never fund. Assumes the
+# should_fund_cv_*_type gates are the only line decision; gone when a carrier line opens or
+# closes anywhere but in WA_AI_PRODUCTION_air.txt.
+# [air-budget] This ladder stays OPEN-gated on purpose. A cap closure hands the role to the
+# one-factory maintenance floor below instead - 1 + 4 need-blind factories walking a fleet from
+# its cap up to the far higher saturation bar is exactly the over-production the brake above
+# exists to remove.
+WA_AI_PRODUCTION_carrier_planes_floor_fighter = {
+	WA_AI_PRODUCTION_should_fund_cv_fighter_type = yes
+	WA_AI_PRODUCTION_carrier_planes_saturated_fighter = no
+}
+
+WA_AI_PRODUCTION_carrier_planes_floor_nav_bomber = {
+	WA_AI_PRODUCTION_should_fund_cv_naval_bomber_type = yes
+	WA_AI_PRODUCTION_carrier_planes_saturated_nav_bomber = no
+}
+
+WA_AI_PRODUCTION_carrier_planes_major_fighter = {
+	WA_AI_PRODUCTION_carrier_planes_major = yes
+	WA_AI_PRODUCTION_should_fund_cv_fighter_type = yes
+	WA_AI_PRODUCTION_carrier_planes_saturated_fighter = no
+}
+
+WA_AI_PRODUCTION_carrier_planes_major_nav_bomber = {
+	WA_AI_PRODUCTION_carrier_planes_major = yes
+	WA_AI_PRODUCTION_should_fund_cv_naval_bomber_type = yes
+	WA_AI_PRODUCTION_carrier_planes_saturated_nav_bomber = no
+}
+
+# [air-budget] The carrier maintenance floor: ONE factory for a role whose park reached its
+# cap, so a deck fleet still modernises without the need-blind 1 + 4 ladder above walking it up to
+# the saturation bar. Still behind the brake - a fleet already drowning in aircraft gets nothing.
+WA_AI_PRODUCTION_should_maintain_cv_fighter_floor = {
+	WA_AI_PRODUCTION_should_maintain_cv_fighter_type = yes
+	WA_AI_PRODUCTION_carrier_planes_saturated_fighter = no
+}
+
+WA_AI_PRODUCTION_should_maintain_cv_nav_bomber_floor = {
+	WA_AI_PRODUCTION_should_maintain_cv_naval_bomber_type = yes
+	WA_AI_PRODUCTION_carrier_planes_saturated_nav_bomber = no
+}

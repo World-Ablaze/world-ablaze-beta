@@ -1,0 +1,452 @@
+############################################################################################################
+# WA Reserve System Triggers
+#
+# This module handles eligibility checks for the reserve system.
+# Provides reusable triggers for recruitment and deployment decisions.
+############################################################################################################
+
+# [reserve-undersized-army] Field-army manpower a continental war needs; below it the bank
+# is spent. File-scoped on purpose - WA_reserves_should_deploy_undersized_army is its only reader.
+@RESERVES_UNDERSIZED_ARMY_MANPOWER = 2250000
+# [eng-reserve-partner] field-army size (men) under which a materiel-limited country's bank opens
+# after 1941 (owner order 2026-09-04: "taille armee inferieure a 1 million apres 1941"). Single
+# reader in this file: WA_reserves_is_materiel_limit_relieved.
+@RESERVES_MATERIEL_LIMITED_SMALL_ARMY = 1000000
+# [fra-reserve-war-dump] reserve spawn equipment (ROOT.reserves_equipment) at or above which the
+# war-dumper archetype spends its whole bank at war (owner order: "tout deployer si les reserves
+# sont equipees a 75%"). Single reader in this file: WA_reserves_should_deploy_at_war.
+@RESERVES_WAR_DUMP_MIN_EQUIPMENT = 0.75
+
+############################################################################################################
+# MAIN ELIGIBILITY TRIGGERS
+############################################################################################################
+
+# Check if country can use the reserve system at all
+WA_reserves_country_can_have_reserves = {
+	# Any country can have reserves - no tag restrictions
+	# Individual countries can be blocked via ideas or flags
+	NOT = { has_country_flag = WA_reserves_disabled }
+}
+
+# Check if country can recruit more reserves
+WA_reserves_can_recruit = {
+	WA_reserves_country_can_have_reserves = yes
+	has_war = no
+	custom_trigger_tooltip = {
+		tooltip = reserves_max_tt
+		check_variable = { ROOT.reserves < 100 }
+	}
+	# Block recruitment during certain conditions
+	WA_reserves_recruitment_not_blocked = yes
+	# Must meet army size/equipment requirements for current reserve level
+	WA_reserves_meets_recruitment_threshold = yes
+}
+
+# Check if country can deploy reserves
+WA_reserves_can_deploy = {
+	WA_reserves_country_can_have_reserves = yes
+	check_variable = { ROOT.reserves > 0 }
+	OR = {
+		has_war = yes
+		has_country_flag = early_reserve_mobilization_flag
+	}
+	has_manpower > 150499
+	WA_reserves_deployment_not_blocked = yes
+	NOT = { surrender_progress > 0.8 }
+	num_of_controlled_states > 0
+	# Must be fighting a significant enemy or have early mobilization
+	OR = {
+		any_enemy_country = {
+			OR = {
+				ic_ratio = {
+					tag = ROOT
+					ratio > 0.25
+				}
+				is_major = yes
+			}
+		}
+		has_country_flag = early_reserve_mobilization_flag
+	}
+}
+
+# Check if early mobilization is available
+WA_reserves_can_early_mobilize = {
+	WA_reserves_country_can_have_reserves = yes
+	check_variable = { ROOT.reserves > 0 }
+	has_war = no
+	NOT = { has_country_flag = early_reserve_mobilization_flag }
+	threat > 0.39
+	# Must not be strictly neutral
+	WA_reserves_not_strictly_neutral = yes
+}
+
+############################################################################################################
+# BLOCKING CONDITIONS
+############################################################################################################
+
+# Conditions that block recruitment
+WA_reserves_recruitment_not_blocked = {
+	# Spain military disloyalty
+	if = {
+		limit = {
+			has_idea = SPR_military_disloyalty
+		}
+		NOT = { has_idea = SPR_military_disloyalty }
+	}
+	# Disarmed nation (USA can bypass with certain flags)
+	if = {
+		limit = {
+			has_idea = disarmed_nation
+			NOT = {
+				OR = {
+					has_country_flag = USA_selective_service_act_flag
+					has_country_flag = USA_265_plan_flag
+				}
+			}
+		}
+		NOT = { has_idea = disarmed_nation }
+	}
+}
+
+# Conditions that block deployment
+WA_reserves_deployment_not_blocked = {
+	# No civil war
+	custom_trigger_tooltip = {
+		tooltip = SOV_has_civil_war_no_tt
+		has_civil_war = no
+		# France civil war check
+		OR = {
+			NOT = { original_tag = FRA }
+			NOT = { has_war_with = VIC }
+		}
+		# Italy civil war check
+		OR = {
+			NOT = { original_tag = ITA }
+			NOT = { has_war_with = RIT }
+		}
+		# Soviet civil war check
+		OR = {
+			NOT = { original_tag = SOV }
+			NOT = { has_war_with = STA }
+		}
+	}
+	# German opposition path check
+	if = {
+		limit = {
+			has_completed_focus = GER_prepare_the_opposition
+		}
+		has_global_flag = GER_civil_war_end
+	}
+	# Soviet Stavka requirement for player
+	if = {
+		limit = {
+			original_tag = SOV
+			is_ai = no
+			NOT = { has_completed_focus = SOV_beaten_but_not_defeated }
+		}
+		has_completed_focus = SOV_form_the_stavka
+	}
+}
+
+# Check if country is not strictly neutral
+WA_reserves_not_strictly_neutral = {
+	if = {
+		limit = {
+			original_tag = HOL
+		}
+		NOT = { has_idea = HOL_aloof_neutrality }
+	}
+	else = {
+		NOT = { has_country_flag = neutral_flag }
+	}
+}
+
+############################################################################################################
+# RECRUITMENT THRESHOLD TRIGGERS
+# These determine if a country has enough army size to recruit more reserves
+# Thresholds increase as reserves increase (10, 20, 30... 90)
+############################################################################################################
+
+# Main threshold check - uses meta_trigger for dynamic thresholds
+# Formulas:
+#   Standard: manpower = 199999 + (level * 20000), equipment = 15000 + (level * 1000)
+#   SOV:      manpower = 99999 + (level * 10000),  equipment = 10000 + (level * 500)
+# USA bypass: levels 0-20 both flags, levels 30-40 only 265_plan, levels 50+ no bypass
+WA_reserves_meets_recruitment_threshold = {
+	# Calculate reserve level (floor to nearest 10)
+	set_temp_variable = { _reserves_level = ROOT.reserves }
+	clamp_temp_variable = { var = _reserves_level min = 0 max = 90 }
+	divide_temp_variable = { _reserves_level = 10 }
+	set_temp_variable = { _level_remainder = _reserves_level }
+	modulo_temp_variable = { _level_remainder = 1 }
+	subtract_from_temp_variable = { _reserves_level = _level_remainder }
+	multiply_temp_variable = { _reserves_level = 10 }
+
+	# Calculate standard thresholds: 199999 + (level * 20000)
+	set_temp_variable = { _std_manpower = _reserves_level }
+	multiply_temp_variable = { _std_manpower = 20000 }
+	add_to_temp_variable = { _std_manpower = 199999 }
+
+	# Standard equipment: 15000 + (level * 1000)
+	set_temp_variable = { _std_equipment = _reserves_level }
+	multiply_temp_variable = { _std_equipment = 1000 }
+	add_to_temp_variable = { _std_equipment = 15000 }
+
+	# Calculate SOV thresholds: 99999 + (level * 10000)
+	set_temp_variable = { _sov_manpower = _reserves_level }
+	multiply_temp_variable = { _sov_manpower = 10000 }
+	add_to_temp_variable = { _sov_manpower = 99999 }
+
+	# SOV equipment: 10000 + (level * 500)
+	set_temp_variable = { _sov_equipment = _reserves_level }
+	multiply_temp_variable = { _sov_equipment = 500 }
+	add_to_temp_variable = { _sov_equipment = 10000 }
+
+	# Check any path passes
+	OR = {
+		WA_reserves_has_usa_bypass = yes
+		WA_reserves_meets_sov_threshold = yes
+		WA_reserves_meets_standard_threshold = yes
+	}
+}
+
+# USA bypass check - varies by reserve level
+# Levels 0-20: accept both flags, Levels 30-40: only 265_plan, Levels 50+: no bypass
+WA_reserves_has_usa_bypass = {
+	original_tag = USA
+	check_variable = { _reserves_level < 50 }
+	OR = {
+		# Levels 0-20: accept both flags
+		AND = {
+			check_variable = { _reserves_level < 30 }
+			OR = {
+				has_country_flag = USA_selective_service_act_flag
+				has_country_flag = USA_265_plan_flag
+			}
+		}
+		# Levels 30-40: only 265_plan flag
+		AND = {
+			check_variable = { _reserves_level > 19 }
+			has_country_flag = USA_265_plan_flag
+		}
+	}
+}
+
+# SOV reduced requirements - uses meta_trigger for variable thresholds
+WA_reserves_meets_sov_threshold = {
+	has_completed_focus = SOV_reserve_armies_administration
+	meta_trigger = {
+		text = {
+			has_army_manpower = { size > [MP] }
+		}
+		MP = "[?_sov_manpower|.0]"
+	}
+	meta_trigger = {
+		text = {
+			check_variable = { num_equipment_in_armies@infantry_equipment > [EQ] }
+		}
+		EQ = "[?_sov_equipment|.0]"
+	}
+}
+
+# Standard requirements - uses meta_trigger for variable thresholds
+WA_reserves_meets_standard_threshold = {
+	meta_trigger = {
+		text = {
+			has_army_manpower = { size > [MP] }
+		}
+		MP = "[?_std_manpower|.0]"
+	}
+	meta_trigger = {
+		text = {
+			check_variable = { num_equipment_in_armies@infantry_equipment > [EQ] }
+		}
+		EQ = "[?_std_equipment|.0]"
+	}
+}
+
+############################################################################################################
+# UTILITY TRIGGERS
+############################################################################################################
+
+# Check if country has reserves available
+WA_reserves_has_reserves = {
+	check_variable = { ROOT.reserves > 0 }
+}
+
+# Check if country has max reserves
+WA_reserves_at_max = {
+	check_variable = { ROOT.reserves > 99 }
+}
+
+# Check if deployment is complete (both waves done)
+WA_reserves_deployment_complete = {
+	OR = {
+		NOT = { check_variable = { ROOT.reserves > 0 } }
+		has_country_flag = reserves_finished_1
+	}
+}
+
+############################################################################################################
+# UNDERSIZED ARMY OVERRIDE
+############################################################################################################
+
+# [reserve-undersized-army] COUNTRY scope; sole reader: the two deploy_reserves_infantry vetoes
+# (common/decisions/_reserves.txt) - it is the ONLY way out of both. The bank is a strategic
+# reserve for the continental war: held while the field army is big enough to fight it, spent
+# once it is not. Assumes the archetype's industry can equip what the dump fields.
+WA_reserves_should_deploy_undersized_army = {
+	WA_AI_CONFIG_is_reserve_undersized_dumper = yes
+	WA_AI_CONFIG_after_barbarossa_buildup_begins = yes
+	has_army_manpower = { size < @RESERVES_UNDERSIZED_ARMY_MANPOWER }
+}
+
+# [fra-reserve-war-dump] COUNTRY scope; sole reader: the three deploy_reserves_infantry vetoes
+# (common/decisions/_reserves.txt). At war, with reserves spawning at >= 75% equipment, this
+# archetype's bank is spent whatever its size or industry; below that, or at peace, every veto
+# holds. How to tell it is wrong: most of a wave is gone within a month of spawning (the
+# eng-reserve-wave shape), or its field eq ratio falls well under its pre-war value.
+WA_reserves_should_deploy_at_war = {
+	WA_AI_CONFIG_is_reserve_war_dumper = yes
+	has_war = yes
+	NOT = { check_variable = { ROOT.reserves_equipment < @RESERVES_WAR_DUMP_MIN_EQUIPMENT } }
+}
+
+############################################################################################################
+# EXPEDITIONARY HOLD
+############################################################################################################
+
+# [eng-reserve-partner] COUNTRY scope; sole reader: WA_reserves_is_expeditionary_only. The
+# materiel-limited archetype's bank opens once a materiel partner sits in its faction, OR once its
+# field army is small after 1941 (the generic fallback when no partner ever joins). Assumes the
+# partner's land output covers the dump; how to tell it is gone: the deployed reserve wave dead
+# within a month with fielded equipment under 0.85 (the eng-reserve-wave shape, campaign 1ac7e4ea).
+WA_reserves_is_materiel_limit_relieved = {
+	OR = {
+		any_allied_country = { WA_AI_CONFIG_is_reserve_materiel_partner = yes }
+		AND = {
+			WA_AI_CONFIG_after_1941 = yes
+			has_army_manpower = { size < @RESERVES_MATERIEL_LIMITED_SMALL_ARMY }
+		}
+	}
+}
+
+# [reserve-quality] COUNTRY scope; single reader: deploy_reserves_infantry ai_will_do
+# (common/decisions/_reserves.txt). The bank bootstraps a small army into a training snowball;
+# it stays shut while the war is far away AND materiel is the limit (the archetype).
+# Load-bearing: has_war (else the pre-war early_reserve_mobilization path is vetoed too).
+# The MIL-tier hold is in WA_reserves_is_over_capacity so a neighbour war cannot switch it off.
+WA_reserves_is_expeditionary_only = {
+	has_war = yes
+	NOT = { surrender_progress > 0 }
+	NOT = {
+		any_home_area_neighbor_country = {
+			has_war_with = ROOT
+		}
+	}
+	# land-equipment output committed to air/sea - a dump would field empty rifles -
+	# unless the limit is relieved ([eng-reserve-partner]: partner in faction, or a
+	# small field army after 1941)
+	WA_AI_CONFIG_is_reserve_materiel_limited = yes
+	NOT = { WA_reserves_is_materiel_limit_relieved = yes }
+}
+
+############################################################################################################
+# CAPACITY HOLD
+############################################################################################################
+
+# [reserve-capacity] COUNTRY scope; single reader: deploy_reserves_infantry ai_will_do. Below
+# the tier's MIL count, an army past the listed size is already more than industry equips, so a
+# dump would field 30%-equipped divisions; 100+ MILs is never size-vetoed. Independent of war
+# state and of who the enemy is: a neighbour war changes the manpower case, not the equipment
+# case. How to tell the assumption is gone: a tier-vetoed country fielding at eq ratio > 0.9.
+# Overridden at war by WA_reserves_should_deploy_at_war ([fra-reserve-war-dump]).
+WA_reserves_is_over_capacity = {
+	OR = {
+		AND = {
+			NOT = { num_of_military_factories > 24 }
+			num_divisions > 20
+		}
+		AND = {
+			NOT = { num_of_military_factories > 49 }
+			num_divisions > 40
+		}
+		AND = {
+			NOT = { num_of_military_factories > 99 }
+			num_divisions > 80
+		}
+	}
+}
+
+############################################################################################################
+# EQUIPMENT FAMILY
+############################################################################################################
+
+# [reserve-equipment-family] COUNTRY scope, read by WA_reserves_create_units. Which national
+# small-arms line this country actually holds a rung of. POL, HUN, SWE and FIN share ONE folder
+# (minor_infantry_folder, common/technology_tags/00_technology.txt), so WA_AI_TECHTREE_has_<folder>
+# cannot tell them apart; a held rung can. It is also the question force_equipment_variants needs -
+# the engine drops a variant the country never researched, which is the hole this system closes.
+# How to tell the assumption is gone: a minor spawning reserves on gen_inf_0 with its own line researched.
+WA_reserves_uses_pol_equipment = {
+	OR = {
+		has_tech = pol_infantry_weapons_1
+		has_tech = pol_infantry_weapons_2
+		has_tech = pol_infantry_weapons_3
+		has_tech = pol_infantry_weapons_4
+	}
+}
+
+WA_reserves_uses_hun_equipment = {
+	OR = {
+		has_tech = hun_infantry_weapons_1
+		has_tech = hun_infantry_weapons_2
+		has_tech = hun_infantry_weapons_3
+		has_tech = hun_infantry_weapons_4
+		has_tech = hun_infantry_weapons_5
+		has_tech = hun_infantry_weapons_6
+		has_tech = hun_infantry_weapons_7
+	}
+}
+
+WA_reserves_uses_swe_equipment = {
+	OR = {
+		has_tech = swe_infantry_weapons_1
+		has_tech = swe_infantry_weapons_2
+		has_tech = swe_infantry_weapons_3
+		has_tech = swe_infantry_weapons_4
+		has_tech = swe_infantry_weapons_5
+		has_tech = swe_infantry_weapons_6
+	}
+}
+
+WA_reserves_uses_fin_equipment = {
+	OR = {
+		has_tech = fin_infantry_weapons_1
+		has_tech = fin_infantry_weapons_2
+		has_tech = fin_infantry_weapons_3
+		has_tech = fin_infantry_weapons_4
+		has_tech = fin_infantry_weapons_5
+		has_tech = fin_infantry_weapons_6
+		has_tech = fin_infantry_weapons_7
+	}
+}
+
+############################################################################################################
+# SUPPORT COMPANIES
+############################################################################################################
+
+# [reserve-support-template] COUNTRY scope, read by WA_reserves_create_heavy_infantry_template.
+# The seven generic support techs the full-support reserve templates place. Not a tech-tree
+# capability (no folder carries it - these rungs are the same for every tree), so it lives with
+# the system that asks it. AND on purpose: the name says *all*, and an OR here builds a template
+# whose companies the country cannot man.
+WA_reserves_has_all_support_companies = {
+	has_tech = tech_engineers
+	has_tech = tech_recon
+	has_tech = tech_maintenance_company
+	has_tech = tech_military_police
+	has_tech = tech_logistics_company
+	has_tech = tech_field_hospital
+	has_tech = tech_signal_company
+}

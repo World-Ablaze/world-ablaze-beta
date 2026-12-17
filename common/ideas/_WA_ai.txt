@@ -2,6 +2,132 @@ ideas = {
 
 	hidden_ideas = {
 
+		# [ai-cheat-hp-swap] Endurance des operations IA, posee en idee timee par la decision qui
+		# ouvre l'operation : remplace les targeted_modifier attack_bonus_against d'avant. Aucun
+		# modificateur de HP n'est ciblable, donc l'effet est global et borne par sa duree seule.
+		# Assume que army_strength_factor ne met pas le need en equipement a l'echelle ; s'il le
+		# faisait, les pertes ne baisseraient pas et les trois idees seraient inertes sans signal.
+		WA_AI_operation_resilience_low = {
+			allowed = {
+				always = no
+			}
+
+			allowed_civil_war = {
+				always = yes
+			}
+
+			cancel = {
+				is_ai = no
+			}
+
+			removal_cost = -1
+
+			modifier = {
+				army_strength_factor = 0.20
+			}
+		}
+
+		WA_AI_operation_resilience_medium = {
+			allowed = {
+				always = no
+			}
+
+			allowed_civil_war = {
+				always = yes
+			}
+
+			cancel = {
+				is_ai = no
+			}
+
+			removal_cost = -1
+
+			modifier = {
+				army_strength_factor = 0.40
+			}
+		}
+
+		WA_AI_operation_resilience_high = {
+			allowed = {
+				always = no
+			}
+
+			allowed_civil_war = {
+				always = yes
+			}
+
+			cancel = {
+				is_ai = no
+			}
+
+			removal_cost = -1
+
+			modifier = {
+				army_strength_factor = 0.70
+			}
+		}
+
+		# Applied by ita_armor.917 while the opening Ethiopian war is AI-vs-AI with vanilla Historical
+		# AI Focuses enabled: its outcome changes the WW2 setup. The target payload keeps the bonus ETH-only.
+		WA_AI_ITA_ethiopia_cheat = {
+			allowed = {
+				always = no
+			}
+
+			cancel = {
+				OR = {
+					is_ai = no
+					is_historical_focus_on = no
+					NOT = { WA_AI_MILITARY_italy_ethiopian_war_active = yes }
+					ETH = { is_ai = no }
+				}
+			}
+
+			allowed_civil_war = {
+				always = yes
+			}
+
+			removal_cost = -1
+
+			modifier = {
+				attrition = -0.4
+				out_of_supply_factor = -0.4
+				supply_consumption_factor = -0.4
+			}
+
+			targeted_modifier = {
+				tag = ETH
+				attack_bonus_against = 0.2
+			}
+		}
+
+		WA_AI_peace_attrition_cheat = {
+			allowed = {
+				always = no
+			}
+
+			cancel = {
+				is_ai = no
+			}
+
+			allowed_civil_war = {
+				always = yes
+			}
+
+			removal_cost = -1
+
+			modifier = {
+				attrition = -1.0
+				truck_attrition_factor = -1.0
+				winter_attrition_factor = -1.0
+				heat_attrition_factor = -1.0
+				army_fuel_consumption_factor = -1.0
+				air_fuel_consumption_factor = -1.0
+				navy_fuel_consumption_factor = -1.0
+				experience_gain_army_unit_factor = 5.0
+			}
+		}
+
 		WA_AI_Capital_Ship_cost = {
 			allowed = {
 				always = no
@@ -10,7 +136,19 @@ ideas = {
 			removal_cost = -1
 
 			modifier = {
-				industrial_capacity_dockyard = -0.50 # If you change this, you must also change WA_AI_Capital_Ship_effects.txt: divide_temp_variable = { _days_idea = 0.5 }
+				industrial_capacity_dockyard = -0.50 # Mirrored in constant:wa_ai_capital_ship.dockyard.output_modifier.
+			}
+		}
+
+		WA_AI_scripted_invasion_fix = {
+			allowed = {
+				always = no
+			}
+
+			removal_cost = -1
+
+			modifier = {
+				land_reinforce_rate = 1.0
 			}
 		}
 
@@ -100,7 +238,7 @@ ideas = {
 		hard_ai = {
 
 			allowed = {
-				difficulty > 2 #Hard and above Difficulty
+				WA_AI_DIFFICULTY_has_cheats_enabled = yes # the two Hard buttons (scripted assists) - [difficulty-mapping]
 				is_ai = yes
 				OR = {
 					is_major = yes
@@ -140,24 +278,10 @@ ideas = {
 			}
 		}
 
-		major_ai = {
+		base_ai = {
 
 			allowed = {
 				is_ai = yes
-				OR = {
-					is_major = yes
-					tag = CHI
-					tag = PRC
-					tag = RAJ
-					tag = ROM
-					tag = HUN
-					tag = FIN
-					tag = TUR
-					tag = GRE
-				}
-				NOT = {
-					tag = GER
-				}
 			}
 
 			cancel = {
@@ -171,405 +295,21 @@ ideas = {
 			removal_cost = -1
 
 			modifier = {
-				political_power_gain = 1.5 #Always out of pp even with spawns
-				dig_in_speed_factor = 1.0 #Shuffling
-				experience_loss_factor = -0.25 #Battleplanning
+				political_power_gain = 0.3 #Because of some cases where we didn't optimize PP spending yet
+				dig_in_speed_factor = 0.5 #Shuffling
+				experience_loss_factor = -0.3 #Battleplanning + ai loses exp in converts (doesn't retrain)
 				invasion_preparation = -0.75 #Shuffling
-				#naval_invasion_penalty = -1.0 #Uses Normal infantry divisions for invasions
-				#production_speed_rail_way_factor = 100.0 #AI does not insert random
-				production_speed_naval_base_factor = 100.0 #Inserts random naval bases at the top
-				repair_speed_naval_base_factor = -100.0
-				air_mission_xp_gain_factor = 0.1 #Doesnt grind airwings
 				air_untrained_pilots_penalty_factor = -1.0 #Doesnt train airwings
 				promote_cost_factor = 20.0 #Stop it from promoting random officers
 				army_leader_cost_factor = 20.0 #Stop it from promoting random officers
 				navy_leader_cost_factor = 20.0
-				attrition = -0.75 #AI doesnt care about supply
-				industry_free_repair_factor = 0.25 #AI isnt good at prioritizing repairs
-				convoy_retreat_speed = 0.5 #AI doesnt escort convoys properly
-				#air_mission_efficiency = 0.1 #AI doesn care about airzone coverage which results in bad efficiency
-			}
-		}
-
-		usa_ai = {
-
-			allowed = {
-				is_ai = yes
-				tag = USA
-			}
-
-			cancel = {
-				is_ai = no
-			}
-
-			allowed_civil_war = {
-				always = yes
-			}
-
-			removal_cost = -1
-
-			modifier = {
-				convoy_escort_efficiency = 0.5 #AI doesnt escort convoys properly
-				air_fuel_consumption_factor = -0.2 #B29
-				training_time_army_factor = -0.2 #Need to replace losses from dumb encirclements
-				navy_submarine_detection_factor = 0.4 #AI doesnt escort convoys properly
-			}
-		}
-
-		usa_ai_2 = {
-
-			allowed = {
-				is_ai = yes
-				tag = USA
-			}
-
-			cancel = {
-				is_ai = no
-			}
-
-			allowed_civil_war = {
-				always = yes
-			}
-
-			removal_cost = -1
-
-			modifier = {
-				convoy_escort_efficiency = 0.5
-				air_fuel_consumption_factor = -0.2
-				training_time_army_factor = -0.6
-				navy_submarine_detection_factor = 0.4
-			}
-		}
-
-		british_ai = {
-
-			allowed = {
-				is_ai = yes
-				tag = ENG
-			}
-
-			cancel = {
-				is_ai = no
-			}
-
-			allowed_civil_war = {
-				always = yes
-			}
-
-			removal_cost = -1
-
-			modifier = {
-				convoy_escort_efficiency = 0.25 #AI doesnt escort convoys properly
-				#mines_planting_by_fleets_factor = 100.0 #Duh
-				navy_submarine_detection_factor = 0.4 #AI doesnt escort convoys properly
-			}
-		}
-
-		soviet_ai = {
-
-			allowed = {
-				is_ai = yes
-				tag = SOV
-				NOT = {
-					difficulty > 2 #Hard and above Difficulty
-				}
-			}
-
-			cancel = {
-				is_ai = no
-			}
-
-			allowed_civil_war = {
-				always = yes
-			}
-
-			removal_cost = -1
-
-			modifier = {
-				air_fuel_consumption_factor = -0.2
-			}
-		}
-
-		soviet_ai_2 = {
-
-			allowed = {
-				is_ai = yes
-				tag = SOV
-				NOT = {
-					difficulty > 2 #Hard and above Difficulty
-				}
-			}
-
-			cancel = {
-				is_ai = no
-			}
-
-			allowed_civil_war = {
-				always = yes
-			}
-
-			removal_cost = -1
-
-			modifier = {
-				air_fuel_consumption_factor = -0.2
-				training_time_army_factor = -0.35 ###Soviet AI suffers mass encirclements from a player
-				surrender_limit	= 0.2 ###Dont want it capping at Kazan
-			}
-		}
-
-		soviet_ai_3 = { #endsieg
-
-			allowed = {
-				is_ai = yes
-				tag = SOV
-				NOT = {
-					difficulty > 2 #Hard and above Difficulty
-				}
-			}
-
-			cancel = {
-				is_ai = no
-			}
-
-			allowed_civil_war = {
-				always = yes
-			}
-
-			removal_cost = -1
-
-			modifier = {
-				air_fuel_consumption_factor = -0.2
-				training_time_army_factor = -0.45 ###needs to account for scraping the barrel +20%
-				surrender_limit	= 0.2
-			}
-		}
-
-		soviet_ai_hard = {
-
-			allowed = {
-				is_ai = yes
-				tag = SOV
-				difficulty > 2 #Hard and above Difficulty
-			}
-
-			cancel = {
-				is_ai = no
-			}
-
-			allowed_civil_war = {
-				always = yes
-			}
-
-			removal_cost = -1
-
-			modifier = {
-				air_fuel_consumption_factor = -0.2
-				#air_mission_efficiency = 0.25 #AI doesn care about airzone coverage which results in bad efficiency
-			}
-		}
-
-		soviet_ai_hard_2 = {
-
-			allowed = {
-				is_ai = yes
-				tag = SOV
-				difficulty > 2 #Hard and above Difficulty
-			}
-
-			cancel = {
-				is_ai = no
-			}
-
-			allowed_civil_war = {
-				always = yes
-			}
-
-			removal_cost = -1
-
-			modifier = {
-				air_fuel_consumption_factor = -0.2
-				experience_loss_factor = -0.25 ###Soviet ai will never get very experienced units against a player otherwise
-				training_time_army_factor = -0.65 ###Soviet AI suffers mass encirclements from a player
-				surrender_limit	= 0.2 ###Dont want it capping at Kazan
-				#air_mission_efficiency = 0.25 #AI doesn care about airzone coverage which results in bad efficiency
-			}
-		}
-
-		soviet_ai_hard_3 = { #endsieg
-
-			allowed = {
-				is_ai = yes
-				tag = SOV
-				difficulty > 2 #Hard and above Difficulty
-			}
-
-			cancel = {
-				is_ai = no
-			}
-
-			allowed_civil_war = {
-				always = yes
-			}
-
-			removal_cost = -1
-
-			modifier = {
-				air_fuel_consumption_factor = -0.2
-				experience_loss_factor = -0.25 ###Soviet ai will never get very experienced units against a player otherwise
-				training_time_army_factor = -0.85 ###needs to account for scraping the barrel +20%
-				surrender_limit	= 0.2
-				#air_mission_efficiency = 0.25
-			}
-		}
-
-		soviet_ai_air = {
-
-			allowed = {
-				is_ai = yes
-				tag = SOV
-			}
-
-			cancel = {
-				is_ai = no
-			}
-
-			allowed_civil_war = {
-				always = yes
-			}
-
-			removal_cost = -1
-
-			equipment_bonus = {
-				small_fighter_airframe = {
-					build_cost_ic = -0.2
-					instant = yes
-				}
-				small_fighter_multirole_airframe = {
-					build_cost_ic = -0.2
-					instant = yes
-				}
-				small_fighter_interceptor_airframe = {
-					build_cost_ic = -0.2
-					instant = yes
-				}
-				small_bomber_airframe = {
-					build_cost_ic = -0.2
-					instant = yes
-				}
-			}
-		}
-
-		german_ai = {
-
-			allowed = {
-				is_ai = yes
-				tag = GER
-			}
-
-			cancel = {
-				is_ai = no
-			}
-
-			allowed_civil_war = {
-				always = yes
-			}
-
-			removal_cost = -1
-
-			modifier = {
-				###################################same as major ai
-				dig_in_speed_factor = 1.0
-				experience_loss_factor = -0.25
-				invasion_preparation = -0.75
-				#naval_invasion_penalty = -0.25
-				#production_speed_rail_way_factor = 100.0
-				production_speed_naval_base_factor = 100.0
-				repair_speed_naval_base_factor = -100.0
-				air_mission_xp_gain_factor = 0.1
-				air_untrained_pilots_penalty_factor = -1.0
-				promote_cost_factor = 20.0
-				army_leader_cost_factor = 20.0
-				attrition = -0.85
-				industry_free_repair_factor = 0.25
-				############################################additional
-				training_time_army_factor = -0.25
-				mobilization_speed = 0.15
-				fuel_gain_factor_from_states = 3.5
-				fuel_gain_factor = 3.5
-			}
-		}
-
-		japan_ai = {
-
-			allowed = {
-				is_ai = yes
-				tag = JAP
-			}
-
-			cancel = {
-				is_ai = no
-			}
-
-			allowed_civil_war = {
-				always = yes
-			}
-
-			removal_cost = -1
-
-			modifier = {
-				fuel_gain_factor = 5 #Runs out of fuel
-				attrition = -0.1 #China
-			}
-		}
-
-		barbarossa_ai = { ####German ai vs soviet ai
-
-			allowed = {
-				is_ai = yes
-				tag = GER
-				SOV = {
-					is_ai = yes
-				}
-			}
-
-			cancel = {
-				is_ai = no
-			}
-
-			allowed_civil_war = {
-				always = yes
-			}
-
-			removal_cost = -1
-
-			modifier = {
-				supply_consumption_factor = -0.5
-			}
-			targeted_modifier = {
-				tag = SOV
-				defense_bonus_against = 0.4
-			}
-		}
-
-		africa_ai = { ####German ai vs soviet ai
-
-			allowed = {
-				tag = ITA
-				is_ai = yes
-			}
-
-			cancel = {
-				is_ai = no
-			}
-
-			allowed_civil_war = {
-				always = yes
-			}
-
-			removal_cost = -1
-
-			modifier = {
-				supply_consumption_factor = -0.5
+				attrition = -0.4 #AI doesnt care about supply
+				industry_free_repair_factor = 0.2 #AI isnt good at prioritizing repairs
+				# Tank mastery bonuses since AI doesn't use tanks as much/as well as player
+				tier_0_armour_track_mastery_gain_factor = 0.2
+				tier_1_armour_track_mastery_gain_factor = 0.2
+				tier_2_armour_track_mastery_gain_factor = 0.2
+				tier_3_armour_track_mastery_gain_factor = 0.2
 			}
 		}
 
@@ -607,276 +347,6 @@ ideas = {
 
 			modifier = {
 				war_support_weekly = 0.003 ##Prevent minor civil wars
-			}
-		}
-
-		production_efficiency_fix = {
-
-			allowed = {
-				is_ai = yes
-			}
-
-			cancel = {
-				is_ai = no
-				if = {
-					limit = {
-						difficulty < 2
-					}
-					date > 1939.1.1
-				}
-			}
-
-			allowed_civil_war = {
-				always = yes
-			}
-
-			removal_cost = -1
-
-			modifier = {
-				production_factory_start_efficiency_factor = 0.09
-			}
-		}
-
-		production_efficiency_fix_2 = {
-
-			allowed = {
-				is_ai = yes
-			}
-
-			cancel = {
-				is_ai = no
-				if = {
-					limit = {
-						difficulty < 2
-					}
-					date > 1939.1.1
-				}
-			}
-
-			allowed_civil_war = {
-				always = yes
-			}
-
-			removal_cost = -1
-
-			modifier = {
-				production_factory_start_efficiency_factor = 0.14
-			}
-		}
-
-		production_efficiency_fix_3 = {
-
-			allowed = {
-				is_ai = yes
-			}
-
-			cancel = {
-				is_ai = no
-				if = {
-					limit = {
-						difficulty < 2
-					}
-					date > 1939.1.1
-				}
-			}
-
-			allowed_civil_war = {
-				always = yes
-			}
-
-			removal_cost = -1
-
-			modifier = {
-				production_factory_start_efficiency_factor = 0.19
-			}
-		}
-
-		production_efficiency_fix_4 = {
-
-			allowed = {
-				is_ai = yes
-			}
-
-			cancel = {
-				is_ai = no
-				if = {
-					limit = {
-						difficulty < 2
-					}
-					date > 1939.1.1
-				}
-			}
-
-			allowed_civil_war = {
-				always = yes
-			}
-
-			removal_cost = -1
-
-			modifier = {
-				production_factory_start_efficiency_factor = 0.24
-			}
-		}
-
-		production_efficiency_fix_5 = {
-
-			allowed = {
-				is_ai = yes
-			}
-
-			cancel = {
-				is_ai = no
-				if = {
-					limit = {
-						difficulty < 2
-					}
-					date > 1939.1.1
-				}
-			}
-
-			allowed_civil_war = {
-				always = yes
-			}
-
-			removal_cost = -1
-
-			modifier = {
-				production_factory_start_efficiency_factor = 0.29
-			}
-		}
-
-		production_efficiency_fix_6 = {
-
-			allowed = {
-				is_ai = yes
-			}
-
-			cancel = {
-				is_ai = no
-				if = {
-					limit = {
-						difficulty < 2
-					}
-					date > 1939.1.1
-				}
-			}
-
-			allowed_civil_war = {
-				always = yes
-			}
-
-			removal_cost = -1
-
-			modifier = {
-				production_factory_start_efficiency_factor = 0.34
-			}
-		}
-
-		production_efficiency_fix_7 = {
-
-			allowed = {
-				is_ai = yes
-			}
-
-			cancel = {
-				is_ai = no
-				if = {
-					limit = {
-						difficulty < 2
-					}
-					date > 1939.1.1
-				}
-			}
-
-			allowed_civil_war = {
-				always = yes
-			}
-
-			removal_cost = -1
-
-			modifier = {
-				production_factory_start_efficiency_factor = 0.39
-			}
-		}
-
-		production_efficiency_cheat_fix = {
-
-			allowed = {
-				is_ai = yes
-			}
-
-			cancel = {
-				is_ai = no
-				if = {
-					limit = {
-						difficulty < 2
-					}
-					date > 1939.1.1
-				}
-			}
-
-			allowed_civil_war = {
-				always = yes
-			}
-
-			removal_cost = -1
-
-			modifier = {
-				production_factory_start_efficiency_factor = -0.1
-			}
-		}
-
-		production_efficiency_cheat_fix_2 = {
-
-			allowed = {
-				is_ai = yes
-			}
-
-			cancel = {
-				is_ai = no
-				if = {
-					limit = {
-						difficulty < 2
-					}
-					date > 1939.1.1
-				}
-			}
-
-			allowed_civil_war = {
-				always = yes
-			}
-
-			removal_cost = -1
-
-			modifier = {
-				production_factory_start_efficiency_factor = -0.2
-			}
-		}
-
-		production_efficiency_cheat_fix_3 = {
-
-			allowed = {
-				is_ai = yes
-			}
-
-			cancel = {
-				is_ai = no
-				if = {
-					limit = {
-						difficulty < 2
-					}
-					date > 1939.1.1
-				}
-			}
-
-			allowed_civil_war = {
-				always = yes
-			}
-
-			removal_cost = -1
-
-			modifier = {
-				production_factory_start_efficiency_factor = -0.3
 			}
 		}
 	}

@@ -1,0 +1,101 @@
+# ============================================================================
+# CV Plane Production Strategies
+# ============================================================================
+# These strategies are used to control the production of cv planes
+# Due to how AI calculations work in HOI4,
+# unit_roles define also AI CV squadrons compositions.
+#
+# [equipment-selection] the min-factory floors are four per-role blocks so each floor can be
+# braked independently once that role's carrier aviation has outgrown the decks. The rationale,
+# the measurements and the bar derivation live in the header of
+# common/scripted_triggers/WA_AI_PRODUCTION_carrier_planes.txt - read it before touching any
+# number here.
+# ============================================================================
+
+# [air-budget] The carrier pool's unit_ratio (cv_fighter / cv_cas / cv_naval_bomber) is emitted
+# by WA_AI_AIR_BUDGET_reconcile (WA_AI_PRODUCTION_air_budget.txt, monthly) from the open carrier
+# lines - the static 150 / 100 / -1000 block that lived here is gone with it. unit_ratio only
+# splits the deck-derived pool between the cv roles (documentation.info, UNIT RATIOS / AIR); the
+# floors below are the volume lever and stay as they are.
+
+# Those min factories are to force AI to modernize its planes if requirements is met.
+# [equipment-selection] gated per role on that role not being saturated. When the gate closes the
+# floor disappears and the role falls back to the engine's own deck-derived demand,
+# which for a saturated country is already zero - that is the whole point.
+# [air-budget] this ladder is for an OPEN line only. A line closed by its park cap keeps the
+# separate one-factory maintenance floor at the end of this file, never this pair: 1 + 4 need-blind
+# factories would walk a capped fleet all the way to the saturation bar, which for a big fleet sits
+# far above the cap (cv_fighter_cap 2000 vs a 3510 bar at 20-39 hulls).
+# [air-budget] and gated on the role's line being open (deck x tech x cap). Base 1 per role;
+# the carrier-MAJOR floor (+4) needs ten decks, denied to a navy with a handful of decks where
+# that sum would be most of its air industry. The floor IS the volume: every measured big-fleet
+# cell read requested = active = exactly the floor sum, so the engine's deck-derived demand never
+# bound and cutting it would have changed nothing. Assumes that still holds - a cell reading
+# requested > floor means the demand has taken over and the sum below stops being the lever.
+WA_DEFAULT_production_carrier_planes_floor_fighter = {
+    enable = {
+        WA_AI_PRODUCTION_carrier_planes_floor_fighter = yes
+    }
+    abort_when_not_enabled = yes
+
+    ai_strategy = { type = equipment_production_min_factories  id = cv_fighter	value = 1 }
+}
+
+WA_DEFAULT_production_carrier_planes_floor_nav_bomber = {
+    enable = {
+        WA_AI_PRODUCTION_carrier_planes_floor_nav_bomber = yes
+    }
+    abort_when_not_enabled = yes
+
+    ai_strategy = { type = equipment_production_min_factories  id = cv_naval_bomber	value = 1 }
+}
+
+# Carrier majors (ten decks and more) get a higher floor; every other deck holder keeps the
+# 1-factory default above. ADDITIVE with the base floor: 1 + 4 = 5 per role, a third below the
+# 7 the measured big-fleet cells ran on - owner ruling, carrier aviation is a side arm. The
+# carrier line blocks of WA_AI_PRODUCTION_DEFAULT_air.txt carry NO min_factories of their own,
+# so these two files are the whole floor.
+WA_DEFAULT_production_carrier_planes_major_fighter = {
+    enable = {
+        WA_AI_PRODUCTION_carrier_planes_major_fighter = yes
+    }
+    abort_when_not_enabled = yes
+
+    ai_strategy = { type = equipment_production_min_factories  id = cv_fighter	value = 4 }
+}
+
+WA_DEFAULT_production_carrier_planes_major_nav_bomber = {
+    enable = {
+        WA_AI_PRODUCTION_carrier_planes_major_nav_bomber = yes
+    }
+    abort_when_not_enabled = yes
+
+    ai_strategy = { type = equipment_production_min_factories  id = cv_naval_bomber	value = 4 }
+}
+
+
+# [air-budget] Carrier maintenance floor - the role's park is AT its cap, so the ladder above
+# is gone and this single factory is the whole production. It is the carrier answer to the land
+# maintenance floors of WA_AI_PRODUCTION_DEFAULT_air.txt (2 / 5): deliberately smaller, with no
+# carrier-major term, because the engine's own deck demand at this point is already zero and a
+# min-factories floor is need-blind. The saturation brake still applies on top.
+# Carrier CAS is not here: its line block in WA_AI_PRODUCTION_DEFAULT_air.txt already carries
+# `min_factories cv_cas 1` and that block is kept through a cap closure, so its maintained floor
+# is the same 1 by construction.
+WA_DEFAULT_production_carrier_planes_maintenance_fighter = {
+    enable = {
+        WA_AI_PRODUCTION_should_maintain_cv_fighter_floor = yes
+    }
+    abort_when_not_enabled = yes
+
+    ai_strategy = { type = equipment_production_min_factories  id = cv_fighter	value = 1 }
+}
+
+WA_DEFAULT_production_carrier_planes_maintenance_nav_bomber = {
+    enable = {
+        WA_AI_PRODUCTION_should_maintain_cv_nav_bomber_floor = yes
+    }
+    abort_when_not_enabled = yes
+
+    ai_strategy = { type = equipment_production_min_factories  id = cv_naval_bomber	value = 1 }
+}

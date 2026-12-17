@@ -1,0 +1,923 @@
+############################################################################################################
+# WA AI Military V2 - COUNTRY_USA_THEATRE
+############################################################################################################
+# Phase 6 split: every ai_strategy in this file has type ∈ { area_priority, put_unit_buffers, spare_unit_factor, theatre_distribution_demand_increase }.
+# Canonical domain: THEATRE. See documentation/WA_AI_MILITARY_TYPES_REFERENCE.md.
+# [usa-refactor] naming convention WA_AI_MILITARY_COUNTRY_USA_THEATRE_<descriptor>; hard dates
+# replaced by dynamic gates (phase trigger WA_AI_MILITARY_pacific_offensive_ready in
+# WA_AI_MILITARY_triggers.txt); buffer shares resized per state and split one order_id per entry.
+
+
+
+
+# purpose: prioritise North Africa while an enemy holds the Maghreb and the US army can open a
+#          secondary front (replaces the two 1942.9/1942.11 date-gated torch blocks - identical
+#          payloads, merged so the additive value no longer doubles after the landing)
+# range:   +200
+# policy:  Additive per area
+# domain:  THEATRE
+WA_AI_MILITARY_COUNTRY_USA_THEATRE_north_africa_focus = {
+
+	allowed = {
+		tag = USA
+	}
+	enable = {
+		WA_AI_MILITARY_should_usa_north_africa_focus = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = area_priority
+		id = north_africa
+		value = 200 # economy: was 1000
+	}
+}
+
+
+# purpose: while the Pacific offensive is not ready, keep the far-Pacific theatres deprioritised
+#          (Europe first). Mirror of _pacific_offensive below - the two enables flip on the same
+#          trigger with no gap and no overlap. The deleted bad_torpedos_suck twin (born gated
+#          `date < 1943.9`, the torpedo-crisis era - a calendar-only reason) SUMMED with this
+#          block while both armed; that stack is deliberately not preserved: one suppression at
+#          the economy band, the second reason being inexpressible without a date.
+# range:   -200
+# policy:  Additive per area
+# domain:  THEATRE
+WA_AI_MILITARY_COUNTRY_USA_THEATRE_europe_first = {
+
+	allowed = {
+		original_tag = USA
+	}
+	enable = {
+		WA_AI_MILITARY_should_usa_theatre_europe_first = yes
+	}
+
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = area_priority
+		id = oceania
+		value = -200 # economy: was -2000
+	}
+	ai_strategy = {
+		type = area_priority
+		id = australia_new_zealand
+		value = -200 # economy: was -2000
+	}
+}
+
+
+# purpose: once the Pacific offensive is ready, weight the central Pacific up and the south down
+#          (replaces the 1944.8 hard date with the phase trigger)
+# range:   -200 to +200
+# policy:  Additive per area
+# domain:  THEATRE
+WA_AI_MILITARY_COUNTRY_USA_THEATRE_pacific_offensive = {
+
+	allowed = {
+		tag = USA
+	}
+	enable = {
+		WA_AI_MILITARY_should_usa_theatre_pacific_offensive = yes
+	}
+
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = area_priority
+		id = central_pacific
+		value = 200 # economy: was 1000
+	}
+	ai_strategy = {
+		type = area_priority
+		id = south_pacific
+		value = -200 # economy: was -500
+	}
+	ai_strategy = {
+		type = spare_unit_factor
+		value = 50
+	}
+}
+
+############################################################################################################
+# WA Military V2 - USA Country Overlay
+############################################################################################################
+# Phase 2 split: THEATRE domain blocks.
+
+# purpose: garrison the Pacific island line while Japan is a threat. Each island group holds
+#          its own SMALL share of the army (a base garrison, not a field army) - ratios are
+#          per-state need, resized down because the previous shares asked for more divisions
+#          than the whole army held and the unmet demand churned units between oceans. One
+#          order_id per ENTRY: the engine doc gives same-id entries one SHARED ratio, so
+#          differing ratios on a shared id are undefined; order_id never serialises, so the
+#          split's effect on engine arbitration is ASSUMED hygiene (REGION_ITALY rule).
+# range:   ratio 0.03 - 0.15 per state
+# policy:  put_unit_buffers, one order_id per entry
+# domain:  THEATRE
+WA_AI_MILITARY_COUNTRY_USA_THEATRE_buffer_pacific = {
+	allowed = { tag = USA }
+	enable = {
+		WA_AI_MILITARY_should_usa_buffer_pacific = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 9106
+		states = {
+			863
+			646
+			648
+			645
+		}
+		ratio = 0.1 # pool resize: was 0.25
+		area = central_pacific
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = no # pool: dedicated reserve that must not yield to front demand (economy E4; lessons-log put_unit_buffers entry)
+	}
+
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 9107
+		states = { 526 }
+		ratio = 0.05 # pool resize: was 0.25
+		area = central_pacific
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = no # pool: dedicated reserve that must not yield to front demand (economy E4; lessons-log put_unit_buffers entry)
+	}
+
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 9108
+		states = { 629 }
+		ratio = 0.15 # pool resize: was 0.25
+		area = central_pacific
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = no # pool: dedicated reserve that must not yield to front demand (economy E4; lessons-log put_unit_buffers entry)
+	}
+
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 9109
+		states = { 630 }
+		ratio = 0.05 # pool resize: was 0.15
+		area = central_pacific
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = no # pool: dedicated reserve that must not yield to front demand (economy E4; lessons-log put_unit_buffers entry)
+	}
+
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 9110
+		states = { 631 }
+		ratio = 0.05 # pool resize: was 0.2
+		area = central_pacific
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = no # pool: dedicated reserve that must not yield to front demand (economy E4; lessons-log put_unit_buffers entry)
+	}
+
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 9111
+		states = { 632 }
+		ratio = 0.05 # pool resize: was 0.2
+		area = central_pacific
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = no # pool: dedicated reserve that must not yield to front demand (economy E4; lessons-log put_unit_buffers entry)
+	}
+
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 9112
+		states = { 638 }
+		ratio = 0.05 # pool resize: was 0.2
+		area = central_pacific
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = yes
+	}
+
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 9113
+		states = { 633 }
+		ratio = 0.03 # pool resize: was 0.1
+		area = central_pacific
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = no # pool: dedicated reserve that must not yield to front demand (economy E4; lessons-log put_unit_buffers entry)
+	}
+
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 9114
+		states = { 684 }
+		ratio = 0.03 # pool resize: was 0.12
+		area = central_pacific
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = no # pool: dedicated reserve that must not yield to front demand (economy E4; lessons-log put_unit_buffers entry)
+	}
+
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 9115
+		states = { 647 }
+		ratio = 0.03 # pool resize: was 0.1
+		area = central_pacific
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = no # pool: dedicated reserve that must not yield to front demand (economy E4; lessons-log put_unit_buffers entry)
+	}
+
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 9105
+		states = { 685 }
+		ratio = 0.05 # pool resize: was 0.1; own order_id - central_america is a different buffer area
+		area = central_america
+		subtract_invasions_from_need = no
+	}
+}
+
+
+# purpose: with a small army under Pacific threat, hold only the core islands (skeleton line).
+#          Same per-state sizing and one-order_id-per-entry rule as _buffer_pacific.
+# range:   ratio 0.05 - 0.25 per state
+# policy:  put_unit_buffers, one order_id per entry
+# domain:  THEATRE
+WA_AI_MILITARY_COUNTRY_USA_THEATRE_buffer_pacific_low_army = {
+	allowed = { tag = USA }
+	enable = {
+		WA_AI_MILITARY_should_usa_buffer_pacific_low_army = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 9116
+		states = { 629 }
+		ratio = 0.25 # pool resize: was 0.5 - skeleton army holds the core islands only
+		area = central_pacific
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = no # pool: dedicated reserve that must not yield to front demand (economy E4; lessons-log put_unit_buffers entry)
+	}
+
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 9117
+		states = { 630 }
+		ratio = 0.05 # pool resize: was 0.15
+		area = central_pacific
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = no # pool: dedicated reserve that must not yield to front demand (economy E4; lessons-log put_unit_buffers entry)
+	}
+
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 9118
+		states = { 631 }
+		ratio = 0.1 # pool resize: was 0.25
+		area = central_pacific
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = no # pool: dedicated reserve that must not yield to front demand (economy E4; lessons-log put_unit_buffers entry)
+	}
+
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 9119
+		states = { 632 }
+		ratio = 0.1 # pool resize: was 0.2
+		area = central_pacific
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = no # pool: dedicated reserve that must not yield to front demand (economy E4; lessons-log put_unit_buffers entry)
+	}
+}
+
+
+# purpose: [usa-pacific-hoard] the Pacific island line for a LARGE army fighting on two oceans
+#          (owner order 2026-09-04): the same 11 garrisons as _buffer_pacific at roughly half the
+#          ratio, so that with the capped Philippines twin below the family's nominal sum is
+#          0.49 of the army - never above half. Protects the European front's share of the army;
+#          assumes realised share <= nominal (the engine never overfills a buffer - ASSUMED, the
+#          campaign reading was 0.5-0.7 x nominal); how to tell it is gone: a two-ocean save
+#          with buffer / num_divisions > 0.50. Same one-order_id-per-entry and pool rules as
+#          _buffer_pacific; scenario-exclusive with it through the X / NOT X gate pair.
+# range:   ratio 0.02 - 0.08 per state; family nominal sum 0.37 (+0.12 Philippines twin = 0.49)
+# policy:  put_unit_buffers, one order_id per entry (9120-9130)
+# domain:  THEATRE
+WA_AI_MILITARY_COUNTRY_USA_THEATRE_buffer_pacific_capped = {
+	allowed = { tag = USA }
+	enable = {
+		WA_AI_MILITARY_should_usa_buffer_pacific_capped = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 9120
+		states = { 863 646 648 645 }
+		ratio = 0.05 # capped: was 0.1 in the full family
+		area = central_pacific
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = no # pool: dedicated reserve that must not yield to front demand (economy E4; lessons-log put_unit_buffers entry)
+	}
+
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 9121
+		states = { 526 }
+		ratio = 0.03 # capped: was 0.05 in the full family
+		area = central_pacific
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = no # pool: dedicated reserve that must not yield to front demand (economy E4; lessons-log put_unit_buffers entry)
+	}
+
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 9122
+		states = { 629 }
+		ratio = 0.08 # capped: was 0.15 in the full family
+		area = central_pacific
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = no # pool: dedicated reserve that must not yield to front demand (economy E4; lessons-log put_unit_buffers entry)
+	}
+
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 9123
+		states = { 630 }
+		ratio = 0.03 # capped: was 0.05 in the full family
+		area = central_pacific
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = no # pool: dedicated reserve that must not yield to front demand (economy E4; lessons-log put_unit_buffers entry)
+	}
+
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 9124
+		states = { 631 }
+		ratio = 0.03 # capped: was 0.05 in the full family
+		area = central_pacific
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = no # pool: dedicated reserve that must not yield to front demand (economy E4; lessons-log put_unit_buffers entry)
+	}
+
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 9125
+		states = { 632 }
+		ratio = 0.03 # capped: was 0.05 in the full family
+		area = central_pacific
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = no # pool: dedicated reserve that must not yield to front demand (economy E4; lessons-log put_unit_buffers entry)
+	}
+
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 9126
+		states = { 638 }
+		ratio = 0.03 # capped: was 0.05 in the full family
+		area = central_pacific
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = yes
+	}
+
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 9127
+		states = { 633 }
+		ratio = 0.02 # capped: was 0.03 in the full family
+		area = central_pacific
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = no # pool: dedicated reserve that must not yield to front demand (economy E4; lessons-log put_unit_buffers entry)
+	}
+
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 9128
+		states = { 684 }
+		ratio = 0.02 # capped: was 0.03 in the full family
+		area = central_pacific
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = no # pool: dedicated reserve that must not yield to front demand (economy E4; lessons-log put_unit_buffers entry)
+	}
+
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 9129
+		states = { 647 }
+		ratio = 0.02 # capped: was 0.03 in the full family
+		area = central_pacific
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = no # pool: dedicated reserve that must not yield to front demand (economy E4; lessons-log put_unit_buffers entry)
+	}
+
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 9130
+		states = { 685 }
+		ratio = 0.03 # capped: was 0.05 in the full family
+		area = central_america
+		subtract_invasions_from_need = no
+	}
+}
+
+
+# purpose: [usa-pacific-hoard] capped twin of _buffer_philippines for the two-ocean large army:
+#          same islands, same reachable-and-contested terms in its gate, ratio 0.12 instead of
+#          0.25 so the Pacific family stays under half the army.
+# range:   ratio 0.12
+# policy:  put_unit_buffers, own order_id (9131)
+# domain:  THEATRE
+WA_AI_MILITARY_COUNTRY_USA_THEATRE_buffer_philippines_capped = {
+	allowed = { tag = USA }
+	enable = {
+		WA_AI_MILITARY_should_usa_buffer_philippines_capped = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 9131
+		states = { 623 327 624 627 }
+		ratio = 0.12 # capped: was 0.25 in the full family
+		area = philippines
+		subtract_invasions_from_need = no
+	}
+}
+
+
+# purpose: raise the engine theatre distributor's demand for the Hawaii theatre while the
+#          Pacific is high-risk (scripted demand floor under the buffer above)
+# range:   +6
+# policy:  theatre_distribution_demand_increase
+# domain:  THEATRE
+WA_AI_MILITARY_COUNTRY_USA_THEATRE_pacific_demand_boost = {
+	allowed = { tag = USA }
+	enable = {
+		WA_AI_MILITARY_should_usa_pacific_demand_boost = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = theatre_distribution_demand_increase
+		id = 629
+		value = 6
+	}
+}
+
+
+# purpose: stage the US army in south England while Europe is enemy-held, Britain is safe and
+#          Germany is NOT fighting the Soviets (the east is quiet, so the west needs the mass)
+# range:   ratio 0.5
+# policy:  put_unit_buffers; the four _buffer_britain_* variants share order_id 1 deliberately -
+#          same states, same ratio, scenario-exclusive enables = one logical buffer
+# domain:  THEATRE
+WA_AI_MILITARY_COUNTRY_USA_THEATRE_buffer_britain_east_quiet = {
+	allowed = {
+		tag = USA
+	}
+	enable = {
+		WA_AI_MILITARY_should_usa_buffer_britain_east_quiet = yes
+	}
+
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = put_unit_buffers
+
+		order_id = 1
+
+		# south england
+		states = {
+			123
+			127
+			857
+			125
+			860
+			859
+			130
+		}
+
+		ratio = 0.5 # siege: pre-liberation staging of the US army in Britain (was 4)
+
+		area = britain
+
+		subtract_invasions_from_need = no
+	}
+}
+
+
+# purpose: same Britain staging buffer for the variant where Japan is already defeated
+# range:   ratio 0.5
+# policy:  put_unit_buffers; shares order_id 1 with the other _buffer_britain_* variants (one
+#          logical buffer, scenario-exclusive enables)
+# domain:  THEATRE
+WA_AI_MILITARY_COUNTRY_USA_THEATRE_buffer_britain_japan_defeated = {
+	allowed = {
+		tag = USA
+	}
+	enable = {
+		WA_AI_MILITARY_should_usa_buffer_britain_japan_defeated = yes
+	}
+
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = put_unit_buffers
+
+		order_id = 1
+
+		# south england
+		states = {
+			123
+			127
+			857
+			125
+			860
+			859
+			130
+		}
+
+		ratio = 0.5 # siege: pre-liberation staging of the US army in Britain (was 1.25)
+
+		area = britain
+
+		subtract_invasions_from_need = no
+	}
+}
+
+
+# purpose: Britain staging buffer while the invasion posture is defensive. [britain-buffer-release]
+#          released once the enemy is met on the continent - every other term of its gate is also
+#          true after a liberation
+# range:   ratio 0.5
+# policy:  put_unit_buffers; shares order_id 1 with the other _buffer_britain_* variants (one
+#          logical buffer, scenario-exclusive enables)
+# domain:  THEATRE
+WA_AI_MILITARY_COUNTRY_USA_THEATRE_buffer_britain_defensive = {
+	allowed = {
+		tag = USA
+	}
+	enable = {
+		WA_AI_MILITARY_should_usa_buffer_britain_defensive = yes
+	}
+
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = put_unit_buffers
+
+		order_id = 1
+
+		# south england
+		states = {
+			123
+			127
+			857
+			125
+			860
+			859
+			130
+		}
+
+		ratio = 0.5 # siege: pre-liberation staging of the US army in Britain (was 1)
+
+		area = britain
+
+		subtract_invasions_from_need = no
+	}
+}
+
+
+# purpose: Britain staging buffer while the invasion posture is aggressive (pre-liberation)
+# range:   ratio 0.5
+# policy:  put_unit_buffers; shares order_id 1 with the other _buffer_britain_* variants (one
+#          logical buffer, scenario-exclusive enables)
+# domain:  THEATRE
+WA_AI_MILITARY_COUNTRY_USA_THEATRE_buffer_britain_aggressive = {
+	allowed = {
+		tag = USA
+	}
+	enable = {
+		WA_AI_MILITARY_should_usa_buffer_britain_aggressive = yes
+	}
+
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = put_unit_buffers
+
+		order_id = 1
+
+		# south england
+		states = {
+			123
+			127
+			857
+			125
+			860
+			859
+			130
+		}
+
+		ratio = 0.5 # siege: pre-liberation staging of the US army in Britain (was 1.75)
+
+		area = britain
+
+		subtract_invasions_from_need = yes
+		#subtract_fronts_from_need = yes
+	}
+}
+
+
+# purpose: continental last stand - mass the army on the eastern seaboard when Germany dominates
+#          the Atlantic approaches (Iceland + Britain German-held) and no other war competes
+# range:   ratio 1.0 (deliberate: a last stand commits the whole army)
+# policy:  put_unit_buffers, own order_id (the [allied-division-stability] one-id-per-area rule)
+# domain:  THEATRE
+WA_AI_MILITARY_COUNTRY_USA_THEATRE_home_coast_last_stand = {
+	allowed = {
+		tag = USA
+	}
+	enable = {
+		WA_AI_MILITARY_should_usa_home_coast_last_stand = yes
+	}
+
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = put_unit_buffers
+
+		# [allied-division-stability] one order_id per buffer AREA (the REGION_ITALY_THEATRE
+		# rule): sharing an id across antipodal areas with differing ratios is engine-undefined
+		# and shuttled the US army between oceans. The four britain variants above stay on
+		# id 1 - same states, same ratio, one logical buffer.
+		order_id = 9103
+
+		# usa_east
+		states = {
+			366
+			816
+			365
+			364
+			363
+			362
+			361
+			829
+			359
+			861
+			834
+			830
+			840
+			842
+			838
+			839
+		}
+
+		ratio = 1.0 # siege: continental last stand on the eastern seaboard (was 9)
+
+		area = usa_east
+
+		subtract_invasions_from_need = no
+	}
+}
+
+
+# purpose: with the homeland safe, deprioritise every home-continent theatre
+# range:   -200
+# policy:  Additive per area
+# domain:  THEATRE
+WA_AI_MILITARY_COUNTRY_USA_THEATRE_home_land_is_safe = {
+
+	allowed = {
+		original_tag = USA
+	}
+	enable = {
+		WA_AI_MILITARY_should_usa_home_land_is_safe = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = area_priority
+		id = canada
+		value = -200 # economy: was -2000
+	}
+	ai_strategy = {
+		type = area_priority
+		id = usa_east
+		value = -200 # economy: was -2000
+	}
+	ai_strategy = {
+		type = area_priority
+		id = usa_central
+		value = -200 # economy: was -2000
+	}
+	ai_strategy = {
+		type = area_priority
+		id = usa_west
+		value = -200 # economy: was -2000
+	}
+	ai_strategy = {
+		type = area_priority
+		id = central_america
+		value = -200 # economy: was -2000
+	}
+}
+
+
+# purpose: hold a garrison on the Philippines once at war with Japan (formerly gated
+#          date > 1944.1 - the garrison is wanted whenever the islands are reachable and
+#          contested, in any timeline)
+# range:   ratio 0.25
+# policy:  put_unit_buffers, own order_id (was shared with the britain buffer - undefined)
+# domain:  THEATRE
+WA_AI_MILITARY_COUNTRY_USA_THEATRE_buffer_philippines = {
+	allowed = {
+		tag = USA
+	}
+	enable = {
+		WA_AI_MILITARY_should_usa_buffer_philippines = yes
+	}
+
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = put_unit_buffers
+
+		# [allied-division-stability] own order_id (was 1, shared with the britain buffer -
+		# engine behaviour for differing ratios on one id is undefined).
+		order_id = 9104
+
+		# philippines
+		states = {
+			623
+			327
+			624
+			627
+		}
+
+		ratio = 0.25
+
+		area = philippines
+
+		subtract_invasions_from_need = no
+	}
+}
+
+# purpose: the Pacific war is fought over the central/south island chains, not the north (relocated Phase 7c from legacy JAP.txt JAP_USA_we_love_islands, split per country)
+# range:   -500 to +80 (E1 worklist below -200)
+# policy:  Additive per area
+# domain:  THEATRE
+WA_AI_MILITARY_COUNTRY_USA_THEATRE_pacific_islands = {
+	allowed = {
+		tag = USA
+	}
+	enable = {
+		WA_AI_MILITARY_should_usa_pacific_islands = yes
+	}
+
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = area_priority
+		id = north_pacific
+		value = -200 # economy: was -500
+	}
+
+	ai_strategy = {
+		type = area_priority
+		id = central_pacific
+		value = 80
+	}
+
+	ai_strategy = {
+		type = area_priority
+		id = south_pacific
+		value = 80
+	}
+}
+
+# purpose: steer the strategic-bombing focus onto the Axis home areas and off China (relocated Phase 7c verbatim from legacy USA.txt USA_bomb_the_hell_out_of_the_axis)
+# range:   -2000 to +4000 (saturated legacy values, E1 worklist)
+# policy:  Additive per area
+# domain:  THEATRE
+# NOTE: the china/asia suppressions moved to the _japan twin (they were byte-identical in
+#          both blocks and SUMMED to -4000/-2000 in a two-front war; China is only a bombing
+#          theatre when at war with Japan, so the japan block is their one owner).
+# WARNING: coupled to the allied strategic bombing campaign (commit 439c4106d). Do not clamp
+#          these values in the Phase 8 pass without re-testing the air campaign.
+WA_AI_MILITARY_COUNTRY_USA_THEATRE_strategic_bombing_europe = {
+	allowed = {
+		tag = USA
+	}
+	enable = {
+		WA_AI_MILITARY_should_usa_strategic_bombing_europe = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = area_priority
+		id = germany
+		value = 4000 #more focus here
+	}
+
+	ai_strategy = {
+		type = area_priority
+		id = prussia
+		value = 4000 #more focus here
+	}
+
+	ai_strategy = {
+		type = area_priority
+		id = austria
+		value = 4000 #more focus here
+	}
+
+	ai_strategy = {
+		type = area_priority
+		id = north_france
+		value = 1000 #more focus here
+	}
+
+	ai_strategy = {
+		type = area_priority
+		id = france
+		value = 1000 #more focus here
+	}
+
+	ai_strategy = {
+		type = area_priority
+		id = south_france
+		value = 1000 #more focus here
+	}
+
+	ai_strategy = {
+		type = area_priority
+		id = benelux
+		value = 1000 #more focus here
+	}
+
+	ai_strategy = {
+		type = area_priority
+		id = italy
+		value = 1000
+	}
+
+	ai_strategy = {
+		type = area_priority
+		id = south_italy
+		value = 1000
+	}
+
+}
+
+# purpose: steer the strategic-bombing focus onto the Japanese home islands and off China (relocated Phase 7c verbatim from legacy USA.txt USA_bomb_the_hell_out_of_japan)
+# range:   -2000 to +4000 (saturated legacy values, E1 worklist)
+# policy:  Additive per area
+# domain:  THEATRE
+# WARNING: coupled to the allied strategic bombing campaign (commit 439c4106d). Do not clamp
+#          these values in the Phase 8 pass without re-testing the air campaign.
+WA_AI_MILITARY_COUNTRY_USA_THEATRE_strategic_bombing_japan = {
+	allowed = {
+		tag = USA
+	}
+	enable = {
+		WA_AI_MILITARY_should_usa_strategic_bombing_japan = yes
+	}
+
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = area_priority
+		id = japan
+		value = 1000 #more focus here
+	}
+
+	ai_strategy = {
+		type = area_priority
+		id = north_china
+		value = -2000
+	}
+
+	ai_strategy = {
+		type = area_priority
+		id = shanghai_china
+		value = -2000
+	}
+
+	ai_strategy = {
+		type = area_priority
+		id = east_china
+		value = -2000
+	}
+
+	ai_strategy = {
+		type = area_priority
+		id = south_china
+		value = -2000
+	}
+
+	ai_strategy = {
+		type = area_priority
+		id = asia
+		value = -1000
+	}
+}

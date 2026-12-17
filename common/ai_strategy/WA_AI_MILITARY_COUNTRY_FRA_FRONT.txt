@@ -1,0 +1,502 @@
+############################################################################################################
+# WA AI Military V2 - COUNTRY_FRA_FRONT
+############################################################################################################
+# Phase 6 split: every ai_strategy in this file has type ∈ { force_concentration_front_factor, force_concentration_target_weight, front_armor_score, front_control, front_unit_request, garrison }.
+# Canonical domain: FRONT. See documentation/WA_AI_MILITARY_TYPES_REFERENCE.md.
+
+############################################################################################################
+# WA Military V2 - FRA Country Overlay
+############################################################################################################
+# Phase 2 split: FRONT domain blocks.
+# Phase 2 split: FRONT domain blocks.
+
+# Phase 6 split from WA_AI_MILITARY_FRA_pre_fall_rot (FRONT domain)
+WA_AI_MILITARY_FRA_pre_fall_rot_FRONT = {
+
+	allowed = {
+		original_tag = FRA
+	}
+	enable = {
+		WA_AI_MILITARY_should_fra_pre_fall_rot = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = front_unit_request
+
+		strategic_region = 5
+		value = 100
+	}
+	ai_strategy = {
+		type = front_unit_request
+
+		strategic_region = 289
+		value = -100 # economy: was -1000
+	}
+	ai_strategy = {
+		type = front_unit_request
+
+		strategic_region = 216
+		value = -100 # economy: was -1000
+	}
+	ai_strategy = {
+		type = front_unit_request
+
+		area = switzerland
+		value = -100 # economy: was -1000
+	}
+}
+
+
+
+WA_AI_MILITARY_FRA_fall_rot = {
+	allowed = {
+		original_tag = FRA
+	}
+	enable = {
+		WA_AI_MILITARY_should_fra_fall_rot = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = front_unit_request
+
+		area = south_france
+		value = -50
+	}
+	ai_strategy = {
+		type = front_unit_request
+
+		area = italy
+		value = -50
+	}
+	ai_strategy = {
+		type = front_unit_request
+
+		area = germany
+		value = -50
+	}
+
+	ai_strategy = {
+		type = front_unit_request
+
+		area = north_france
+		value = 200 # economy: was 250
+	}
+
+	ai_strategy = {
+		type = front_unit_request
+
+		area = france
+		value = 200
+	}
+
+	ai_strategy = {
+		type = front_unit_request
+
+		strategic_region = 289
+		value = -100 # economy: was -1000
+	}
+
+	ai_strategy = {
+		type = front_unit_request
+
+		strategic_region = 216
+		value = -100 # economy: was -1000
+	}
+
+	ai_strategy = {
+		type = front_unit_request
+
+		strategic_region = 215
+		value = -50
+	}
+
+	ai_strategy = {
+		type = front_unit_request
+
+		area = switzerland
+		value = -100 # economy: was -1000
+	}
+}
+
+
+# purpose: [fra-battle-of-france] the Alpine border guard: while France fights an Italian homeland
+#          power and still stands, the south_france fronts get a positive request. Without it
+#          fall_rot's -50 leaves the Italian border at net -50. +100 nets +50 during fall_rot
+#          (with protect_the_homeland's +50 -> +100 total), a guard-sized weight that never
+#          outbids the +400 on the German axis. Geographic gate, not `tag = ITA`: an "Italy" is
+#          whoever owns and cores Italian soil, and the armistice flip renames the tag.
+# range:   +100 (percent factor, within E2 [-100, +200])
+# policy:  Additive per area
+# domain:  FRONT
+WA_AI_MILITARY_FRA_alpine_front_FRONT = {
+	allowed = {
+		original_tag = FRA
+	}
+	enable = {
+		WA_AI_MILITARY_should_fra_alpine_front = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = front_unit_request
+
+		area = south_france
+		value = 100
+	}
+}
+
+
+
+WA_AI_MILITARY_FRA_dont_put_half_your_army_on_congo = {
+	allowed = {
+		original_tag = FRA
+	}
+
+	enable = {
+		WA_AI_MILITARY_should_fra_not_put_half_your_army_on_congo = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = front_unit_request
+
+		# congo
+		state = 660
+		state = 772
+		state = 549
+		state = 548
+		state = 546
+		state = 771
+		state = 295
+		state = 718
+		state = 768
+		state = 769
+
+		value = -100 # economy: was -500
+	}
+}
+
+
+# purpose: [fra-battle-of-france] the colonial-garrison brake, re-armed from the economy pass's
+#          blanket 0 (was an unconditional -200) and GATED: it only bites while the metropole is
+#          actually threatened, so peacetime and phoney-war colonial policing are untouched, and the
+#          moment France is being overrun the empire stops absorbing divisions.
+# range:   -5000 per garrison id (the repo's negative-garrison release convention, doc section 4/16;
+#          the pre-economy value was -200, aligned to the convention on re-arming)
+# policy:  Additive
+# domain:  FRONT
+WA_AI_MILITARY_FRA_defense_of_the_colonies_FRONT = {
+
+	allowed = {
+		original_tag = FRA
+	}
+	enable = {
+		WA_AI_MILITARY_should_fra_defense_of_the_colonies_front = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = garrison
+		id = "UKE"
+		value = -5000
+	}
+	ai_strategy = {
+		type = garrison
+		id = "UKT"
+		value = -5000
+	}
+	ai_strategy = {
+		type = garrison
+		id = "UKN"
+		value = -5000
+	}
+	ai_strategy = {
+		type = garrison
+		id = "UKM"
+		value = -5000
+	}
+	ai_strategy = {
+		type = garrison
+		id = "UKO"
+		value = -5000
+	}
+	ai_strategy = {
+		type = garrison
+		id = "UKW"
+		value = -5000
+	}
+	ai_strategy = {
+		type = garrison
+		id = "FRC"
+		value = -5000
+	}
+	ai_strategy = {
+		type = garrison
+		id = "FRW"
+		value = -5000
+	}
+	ai_strategy = {
+		type = garrison
+		id = "FRJ"
+		value = -5000
+	}
+	ai_strategy = {
+		type = garrison
+		id = "FRO"
+		value = -5000
+	}
+	ai_strategy = {
+		type = garrison
+		id = "FRI"
+		value = -5000
+	}
+	ai_strategy = {
+		type = garrison
+		id = "FRV"
+		value = -5000
+	}
+	ai_strategy = {
+		type = garrison
+		id = "FRP"
+		value = -5000
+	}
+}
+
+
+
+WA_AI_MILITARY_FRA_saar_offensive = {
+	allowed = {
+		tag = FRA
+	}
+	enable = {
+		WA_AI_MILITARY_should_fra_saar_offensive = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = front_control
+		area = germany
+		ordertype = front
+		execution_type = careful
+		execute_order = yes
+	}
+}
+
+
+
+WA_AI_MILITARY_FRA_no_saar_offensive = {
+	# aifc-tuning: suppresses concentration on the Saar - safety rail against the Maginot-suicide opening; complements the AIFC sector engine.
+	allowed = {
+		tag = FRA
+	}
+	enable = {
+		WA_AI_MILITARY_should_fra_saar_offensive = no
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = force_concentration_front_factor
+		state = 42  # Moselland
+		state = 901  # Baden
+		state = 800  # Saarland
+		state = 51  #
+		state = 799  #
+		state = 55  # Frankfurt
+		state = 50  # Stuttgart
+		#ratio = 0.95  # Only if > 95 % of the front consists of these states. This should make it deactivate if the frontline extends around the maginot
+		value = -100
+	}
+
+	ai_strategy = {
+		type = force_concentration_target_weight
+		state = 42  # Moselland
+		state = 901  # Baden
+		state = 51  #
+		state = 799  #
+		state = 800  # Saarland
+		state = 55  # Frankfurt
+		state = 50  # Stuttgart
+		#ratio = 0.95  # Only if > 95 % of the front consists of these states. This should make it deactivate if the frontline extends around the maginot
+		value = -100
+	}
+
+	ai_strategy = {
+		type = front_control
+		state = 42
+		ordertype = front
+		execute_order = no
+	}
+
+	ai_strategy = {
+		type = front_control
+		state = 800
+		ordertype = front
+		execute_order = no
+	}
+
+	ai_strategy = {
+		type = front_control
+		state = 55
+		ordertype = front
+		execute_order = no
+	}
+
+	ai_strategy = {
+		type = front_control
+		area = germany
+		ordertype = front
+		execution_type = careful
+		execute_order = no
+		manual_attack = no
+	}
+}
+
+
+
+WA_AI_MILITARY_FRA_paris_commune_sit_tight_2 = {
+	allowed = {
+		WA_AI_MILITARY_should_fra_paris_commune_sit_tight_2_allowed = yes
+	}
+
+	enable = {
+		has_civil_war = yes
+	}
+
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = front_control
+		ordertype = front
+		country_trigger = {
+			original_tag = FRA
+		}
+		execution_type = careful
+		execute_order = no
+		manual_attack = no
+	}
+}
+
+
+# Phase 6 split from WA_AI_MILITARY_FRA_protect_the_homeland (FRONT domain)
+WA_AI_MILITARY_FRA_protect_the_homeland_FRONT = {
+
+	allowed = {
+		tag = FRA
+	}
+	enable = {
+		WA_AI_MILITARY_should_fra_protect_the_homeland = yes
+	}
+
+	abort = {
+		OR = {
+			WA_AI_CONFIG_after_global_war_begins = yes
+			FRA = {
+				has_capitulated = yes
+			}
+		}
+
+	}
+
+	ai_strategy = {
+		type = front_unit_request
+
+		area = north_france
+		value = 200
+	}
+	ai_strategy = {
+		type = front_unit_request
+
+		area = france
+		value = 200
+	}
+	ai_strategy = {
+		type = front_unit_request
+
+		area = south_france
+		value = 50
+	}
+}
+
+
+# purpose: [home-war-first] while France is at war with a bordering country that out-industrialises
+#          it, the Norwegian and Polish fronts stop drawing French divisions - the expeditionary
+#          habit (Namsos/Narvik, the Polish guarantee) empties the metropolitan front while the
+#          decisive war is one border away. Gate is generic (neighbour + factory count), never a tag
+#          or a date; only the FRA addressing is French, by owner scope. One region per block, repo
+#          convention. Sizes an EXISTING front only - the landing brake is the INVASION twin.
+# range:   -100 (percent factor; the keep-out floor of E2 [-100, +200])
+# policy:  Additive
+# domain:  FRONT
+WA_AI_MILITARY_FRA_home_war_first_11_FRONT = {
+	allowed = {
+		original_tag = FRA
+	}
+	enable = {
+		WA_AI_MILITARY_should_fra_home_war_first_front = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = front_unit_request
+
+		strategic_region = 11  # Southern Norway
+
+		value = -100
+	}
+}
+
+WA_AI_MILITARY_FRA_home_war_first_297_FRONT = {
+	allowed = {
+		original_tag = FRA
+	}
+	enable = {
+		WA_AI_MILITARY_should_fra_home_war_first_front = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = front_unit_request
+
+		strategic_region = 297  # Central Norway
+
+		value = -100
+	}
+}
+
+WA_AI_MILITARY_FRA_home_war_first_191_FRONT = {
+	allowed = {
+		original_tag = FRA
+	}
+	enable = {
+		WA_AI_MILITARY_should_fra_home_war_first_front = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = front_unit_request
+
+		strategic_region = 191  # Northern Norway
+
+		value = -100
+	}
+}
+
+WA_AI_MILITARY_FRA_home_war_first_296_FRONT = {
+	allowed = {
+		original_tag = FRA
+	}
+	enable = {
+		WA_AI_MILITARY_should_fra_home_war_first_front = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = front_unit_request
+
+		strategic_region = 296  # Poland
+
+		value = -100
+	}
+}

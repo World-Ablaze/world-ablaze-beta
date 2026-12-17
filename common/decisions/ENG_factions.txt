@@ -60,6 +60,11 @@ ENG_internal_factions = {
 					has_idea = low_economic_mobilisation
 				}
 			}
+
+			modifier = {
+				factor = 0
+				NOT = { WA_AI_DECISIONS_can_spend_on_repeatable = yes }
+			}
 		}
 	}
 
@@ -114,6 +119,11 @@ ENG_internal_factions = {
 
 		ai_will_do = {
 			factor = 1
+
+			modifier = {
+				factor = 0
+				NOT = { WA_AI_DECISIONS_can_spend_on_repeatable = yes }
+			}
 		}
 	}
 
@@ -176,6 +186,10 @@ ENG_internal_factions = {
 				factor = 0
 				num_divisions > 149
 			}
+			modifier = {
+				factor = 0
+				NOT = { WA_AI_DECISIONS_can_spend_on_repeatable = yes }
+			}
 		}
 	}
 
@@ -228,7 +242,7 @@ ENG_internal_factions = {
 		}
 
 		ai_will_do = {
-			factor = 1
+			factor = 4000
 		}
 	}
 
@@ -343,36 +357,37 @@ ENG_internal_factions = {
 					division_names_group = ENG_MEC_01
 					template_counter = 148
 					regiments = {
-						mechanized = { x = 0 y = 0 }
-						mechanized = { x = 0 y = 1 }
-						mechanized = { x = 0 y = 2 }
+						infantry_heavy_mechanized_battalion_line = { x = 0 y = 0 }
+						infantry_heavy_mechanized_battalion_line = { x = 0 y = 1 }
+						infantry_heavy_mechanized_battalion_line = { x = 0 y = 2 }
 
-						mechanized = { x = 1 y = 0 }
-						mechanized = { x = 1 y = 1 }
-						mechanized = { x = 1 y = 2 }
+						infantry_heavy_mechanized_battalion_line = { x = 1 y = 0 }
+						infantry_heavy_mechanized_battalion_line = { x = 1 y = 1 }
+						infantry_heavy_mechanized_battalion_line = { x = 1 y = 2 }
 
-						mechanized = { x = 2 y = 0 }
-						mechanized = { x = 2 y = 1 }
-						mechanized = { x = 2 y = 2 }
+						infantry_heavy_mechanized_battalion_line = { x = 2 y = 0 }
+						infantry_heavy_mechanized_battalion_line = { x = 2 y = 1 }
+						infantry_heavy_mechanized_battalion_line = { x = 2 y = 2 }
 
-						mechanized = { x = 3 y = 0 }
-						mechanized = { x = 3 y = 1 }
+						infantry_heavy_mechanized_battalion_line = { x = 3 y = 0 }
+						infantry_heavy_mechanized_battalion_line = { x = 3 y = 1 }
 
-						motorized_artillery_brigade = { x = 4 y = 0 }
-						motorized_artillery_brigade = { x = 4 y = 1 }
-						motorized_anti_tank_brigade = { x = 4 y = 2 }
-						motorized_anti_air_brigade = { x = 4 y = 3 }
+						artillery_mot_battalion_line = { x = 4 y = 0 }
+						artillery_mot_battalion_line = { x = 4 y = 1 }
+						anti_tank_mot_battalion_line = { x = 4 y = 2 }
+						anti_tank_mot_battalion_line = { x = 4 y = 3 }
 					}
 
 					support = {
-						engineer = { x = 0 y = 0 }
-						heavy_artillery = { x = 0 y = 1 }
-						motorized_logistics_company = { x = 0 y = 2 }
-						signal_company = { x = 0 y = 3 }
+						engineer_mot_battalion_divisional = { x = 0 y = 0 }
+						heavy_artillery_mot_company_divisional = { x = 0 y = 1 }
+						logistics_mot_company_divisional = { x = 0 y = 2 }
+						signal_mot_company_divisional = { x = 0 y = 3 }
 
-						recon = { x = 1 y = 0 }
-						field_hospital = { x = 1 y = 1 }
-						maintenance_company = { x = 1 y = 2 }
+						recon_mot_company_divisional = { x = 1 y = 0 }
+						field_hospital_mot_company_divisional = { x = 1 y = 1 }
+						maintenance_mot_company_divisional = { x = 1 y = 2 }
+						anti_air_mot_company_divisional = { x = 1 y = 3 }
 					}
 				}
 
@@ -707,6 +722,10 @@ ENG_internal_factions = {
 
 		ai_will_do = {
 			factor = 1
+			modifier = {
+				factor = 0
+				NOT = { WA_AI_DECISIONS_can_spend_on_repeatable = yes }
+			}
 		}
 	}
 
@@ -834,6 +853,10 @@ ENG_internal_factions = {
 
 		ai_will_do = {
 			factor = 1
+			modifier = {
+				factor = 0
+				NOT = { WA_AI_DECISIONS_can_spend_on_repeatable = yes }
+			}
 		}
 	}
 
@@ -1391,9 +1414,20 @@ equipment_missions = {
 		}
 
 		available = {
-			custom_trigger_tooltip = {
-				tooltip = ENG_creation_of_the_armoured_core_tt
-				check_variable = { creation_of_the_armoured_corps_tanks > 749 }
+			if = {
+				limit = {
+					is_ai = yes
+				}
+				custom_trigger_tooltip = {
+					tooltip = ENG_creation_of_the_armoured_core_tt
+					check_variable = { creation_of_the_armoured_corps_tanks > 449 }
+				}
+			}
+			else = {
+				custom_trigger_tooltip = {
+					tooltip = ENG_creation_of_the_armoured_core_tt
+					check_variable = { creation_of_the_armoured_corps_tanks > 749 }
+				}
 			}
 			has_army_size = {
 				size > 2
@@ -1502,6 +1536,39 @@ equipment_missions = {
 				clear_variable = eng_cur_ht
 				clear_variable = eng_cur_mt
 				clear_variable = eng_cur_hts
+			}
+			# [lettered-template-sweep] the AI field upgrade moves "Tank Brigade" divisions onto
+			# "Light Tank template <letter>" copies; deleting the OOB name alone leaves them fielded.
+			if = {
+				limit = { is_ai = yes }
+				hidden_effect = {
+					if = {
+						limit = { has_template = "Tank Brigade" }
+						delete_unit_template_and_units = {
+							division_template = "Tank Brigade"
+							disband = yes
+						}
+					}
+					WA_AI_TEMPLATES_delete_light_tank_lettered_templates = yes
+				}
+			}
+		}
+
+		timeout_effect = {
+			# [lettered-template-sweep] the AI field upgrade moves "Tank Brigade" divisions onto
+			# "Light Tank template <letter>" copies; deleting the OOB name alone leaves them fielded.
+			if = {
+				limit = { is_ai = yes }
+				hidden_effect = {
+					if = {
+						limit = { has_template = "Tank Brigade" }
+						delete_unit_template_and_units = {
+							division_template = "Tank Brigade"
+							disband = yes
+						}
+					}
+					WA_AI_TEMPLATES_delete_light_tank_lettered_templates = yes
+				}
 			}
 		}
 
@@ -1623,9 +1690,20 @@ equipment_missions = {
 					type = fighter
 				}
 			}
-			custom_trigger_tooltip = {
-				tooltip = ENG_modernization_of_the_royal_airforce_tt_2
-				check_variable = { ENG_modernization_of_the_royal_airforce_bombers > 499 }
+			if = {
+				limit = {
+					is_ai = yes
+				}
+				custom_trigger_tooltip = {
+					tooltip = ENG_modernization_of_the_royal_airforce_tt_2
+					check_variable = { ENG_modernization_of_the_royal_airforce_bombers > 399 }
+				}
+			}
+			else = {
+				custom_trigger_tooltip = {
+					tooltip = ENG_modernization_of_the_royal_airforce_tt_2
+					check_variable = { ENG_modernization_of_the_royal_airforce_bombers > 499 }
+				}
 			}
 		}
 
@@ -1764,45 +1842,63 @@ equipment_missions = {
 		available = {
 			custom_trigger_tooltip = {
 				tooltip = ENG_rejuvenate_the_royal_navy_bb_tt
-				has_navy_size = {
-					size > 16
-					archetype = ship_hull_heavy_battleship
+				OR = {
+					has_navy_size = {
+						size > 16
+						archetype = ship_hull_heavy_battleship
+					}
+					has_country_flag = ENG_royal_navy_battleships_done
 				}
 			}
 			custom_trigger_tooltip = {
 				tooltip = ENG_rejuvenate_the_royal_navy_cv_tt
-				has_navy_size = {
-					size > 8
-					archetype = ship_hull_carrier
+				OR = {
+					has_navy_size = {
+						size > 8
+						archetype = ship_hull_carrier
+					}
+					has_country_flag = ENG_royal_navy_carriers_done
 				}
 			}
 			custom_trigger_tooltip = {
 				tooltip = ENG_rejuvenate_the_royal_navy_cl_tt
-				has_navy_size = {
-					size > 51
-					archetype = ship_hull_cruiser
+				OR = {
+					has_navy_size = {
+						size > 51
+						archetype = ship_hull_cruiser
+					}
+					has_country_flag = ENG_royal_navy_light_cruisers_done
 				}
 			}
 			custom_trigger_tooltip = {
 				tooltip = ENG_rejuvenate_the_royal_navy_dd_tt
-				has_navy_size = {
-					size > 194
-					archetype = ship_hull_light
+				OR = {
+					has_navy_size = {
+						size > 194
+						archetype = ship_hull_light
+					}
+					has_country_flag = ENG_royal_navy_light_destroyers_done
 				}
 			}
 			OR = {
 				custom_trigger_tooltip = {
 					tooltip = ENG_rejuvenate_the_royal_navy_sa_tt
-					has_navy_size = {
-						size > 29
-						archetype = sub_hull_cruiser_submarine
+					OR = {
+						has_navy_size = {
+							size > 29
+							archetype = sub_hull_cruiser_submarine
+						}
+						has_country_flag = ENG_royal_navy_submarines_done
 					}
 				}
 				custom_trigger_tooltip = {
 					tooltip = ENG_rejuvenate_the_royal_navy_ss_tt
-					has_navy_size = {
-						size > 29
-						archetype = ship_hull_submarine
+					OR = {
+						has_navy_size = {
+							size > 29
+							archetype = ship_hull_submarine
+						}
+						has_country_flag = ENG_royal_navy_submarines_done
 					}
 				}
 			}

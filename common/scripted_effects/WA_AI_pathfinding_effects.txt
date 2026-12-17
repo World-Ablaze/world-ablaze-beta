@@ -1,0 +1,816 @@
+############################################################################################################
+#	World Ablaze AI mod - scripted AI effects - PATHFINDING
+#	Updated for World Ablaze with provincial pathfinding for railway building
+#
+#	Two pathfinders live here:
+#	- State-level A* (WA_AI_PATHFIND_*): used by the supply-line strategies
+#	  (WA_AI_build_supply_line in WA_AI_CONSTRUCTION_PRIORITY_strategies.txt - sole caller).
+#	  Type 1 walks ROOT + subject + faction controlled states ([railway-landwar]).
+#	  Type 3 ([lend-lease-relief]) walks recipient(ROOT) + donor(var:_llr_donor) + subjects of either +
+#	  faction/co-belligerents of ROOT - the lend-lease relief land-access test
+#	  (WA_AI_LEND_LEASE_relief_land_access, WA_AI_lend_lease_effects.txt).
+#	- Province-level A* (WA_AI_PATHFIND_PROV_*): used by the railway system.
+#	  Types 0/1/2 all walk ROOT + allied + subject controlled provinces (since 9aef32f41).
+#
+#	[railway-landwar] (R9, campaign 66d6b53c): the state-level type-1 neighbor filter was ROOT-only since
+#	the original supply system (bd11fde6b) and was never included in the 9aef32f41 puppet fix,
+#	which only touched the provincial pathfinder. Both North Africa corridor anchors are
+#	subject-owned (Cairo 446 = UKE, Tripoli 448 = ITL), so the A* died at iteration 1 for
+#	ENG/ITA. Type 1 now matches the provincial traversal semantics. [railway-landwar] also gave both
+#	state-level loops explicit break variables: they used the shared `break` temp variable,
+#	which (a) other queue/scoring effects leave set within the same pulse, aborting the A*
+#	instantly, and (b) leaked `break = 1` back to the caller on success, aborting the caller's
+#	own path walk.
+############################################################################################################
+
+###########################################
+#	State-level pathfinding (supply lines)
+###########################################
+
+WA_AI_PATHFIND_get_path = { # _pathfind_start, _pathfind_target, _pathfind_type >>> pathfind_success, pathfind_path_
+
+	# Same hygiene, for the A* iteration counter, and it is not cosmetic: the counter was only
+	# zeroed at the END of this effect, so the FIRST call in any effect execution entered
+	# `while_loop_effect ... check_variable = { its < 75 }` with it never set. An unset temp does
+	# not read as 0 - boot probe wa_test.301 (2026-08-19) printed `iterations = 10792.02889` on
+	# entry, the same magnitude family as the state references beside it, i.e. >= 75 - so the loop
+	# exited before its first iteration and the call returned "no path" without ever looking at the
+	# map. That is why campaign 07270b64 has llr_donor_selected_n = llr_path_refused_n on all 94
+	# recipients and WA_AI_supply_line_dbg_pf_ok = 0 against 1,814 calls: two unrelated consumers,
+	# zero successes. Renamed off the bare `its` at the same time - the temp pool is shared across
+	# scopes for the whole execution (probe: 4242), so a generic name here is a collision waiting.
+	set_temp_variable = { _pathfind_its = 0 }
+
+	if = { limit = { ROOT = { has_country_flag = WA_AI_pathfind_logging } } log = "[GetYear] [GetMonth] | AI | [Root.GetName] | PATHFIND: START - [?_pathfind_start.GetName] -> [?_pathfind_target.GetName] - type [?_pathfind_type] - counter after init = [?_pathfind_its] (must be 0)" }
+
+	if = { limit = { ROOT = { has_country_flag = WA_AI_pathfind_detailed_logging } } every_state = { set_variable = { WA_AI_debug_value = 0 } } }
+
+	# [railway-landwar] break hygiene: neutralize `break` pollution left by earlier effects in the same
+	# pulse - every default-break loop below (neighbor scan, open-list scan, path reversal)
+	# would otherwise abort before its first iteration. This pathfinder's own loops use
+	# explicit break variables and never set `break` themselves.
+	set_temp_variable = { break = 0 }
+	set_temp_variable = { pathfind_success = 0 }
+
+
+	var:_pathfind_start = {
+		clear_variable = WA_AI_PATHFIND_g_score
+		clear_variable = WA_AI_PATHFIND_f_score
+	}
+
+	add_to_temp_array = { open_list = _pathfind_start }
+
+	set_temp_variable = { _pathfind_break = 0 }
+	while_loop_effect = { break = _pathfind_break limit = { check_variable = { _pathfind_its < 75 } check_variable = { open_list^num > 0 } }
+
+		WA_AI_PATHFIND_get_lowest_from_open_list = yes
+
+		# Why this is logged: on 2026-08-19 the SAME pair (Bucharest -> E. Berlin, type 3) found
+		# its path in 16 iterations on one save and exited after 1 on another, with the counter
+		# correctly initialised in both. One iteration means the open list emptied without a
+		# single neighbour being added, i.e. either `current` was never set (the picker's
+		# `WA_AI_PATHFIND_f_score < lowest_f_score` never passed, so `var:current` is scope 0) or
+		# the neighbour filter matched nothing. These two lines separate the two - do not theorise
+		# about it from the code, read them.
+		if = { limit = { ROOT = { has_country_flag = WA_AI_pathfind_logging } } log = "[GetYear] [GetMonth] | AI | [Root.GetName] | PATHFIND: it [?_pathfind_its] - picked current=[?current] lowest_f=[?lowest_f_score] open_list=[?open_list^num]" }
+
+		WA_AI_PATHFIND_check_success_conditions = yes
+
+		if = { limit = { check_variable = { found_path = 1 } }
+
+			if = { limit = { ROOT = { has_country_flag = WA_AI_pathfind_logging } } log = "[GetYear] [GetMonth] | AI | [Root.GetName] | PATHFIND: found path, end = [?current.GetName]" }
+
+			WA_AI_PATHFIND_build_path = yes
+
+			set_temp_variable = { _pathfind_break = 1 }
+		}
+		else = {
+
+			var:current = {
+
+				if = { limit = { ROOT = { has_country_flag = WA_AI_pathfind_detailed_logging } } log = "[GetYear] [GetMonth] | AI | [Root.GetName] | PATHFIND: checking current = [?current.GetName]" set_variable = { WA_AI_debug_value = -500 } }
+
+				add_to_temp_array = { closed_list = THIS.id }
+
+				WA_AI_PATHFIND_get_neighbors = yes
+
+				if = { limit = { ROOT = { has_country_flag = WA_AI_pathfind_logging } } log = "[GetYear] [GetMonth] | AI | [Root.GetName] | PATHFIND: it [?_pathfind_its] - [This.GetName] yielded [?neighbors^num] neighbours" }
+
+				for_each_scope_loop = { array = neighbors
+
+					if = { limit = { NOT = { is_in_array = { closed_list = THIS.id } } }
+
+						if = { limit = { ROOT = { has_country_flag = WA_AI_pathfind_detailed_logging } } log = "[GetYear] [GetMonth] | AI | [Root.GetName] | PATHFIND: checking neighbor = [This.GetName]" set_variable = { WA_AI_debug_value = 500 } }
+
+						set_temp_variable = { pathfind_g_score = PREV.WA_AI_PATHFIND_g_score }
+						add_to_temp_variable = { pathfind_g_score = distance_to@PREV }
+						WA_AI_PATHFIND_apply_g_score_modifier = yes
+
+						var:_pathfind_target = { set_temp_variable = { pathfind_h_score = distance_to@PREV } }
+						multiply_temp_variable = { pathfind_h_score = 1.1 }
+
+						set_temp_variable = { pathfind_f_score = pathfind_g_score }
+						add_to_temp_variable = { pathfind_f_score = pathfind_h_score }
+
+						if = {
+							limit = {
+								if = { limit = { NOT = { is_in_array = { open_list = THIS.id } } }
+
+									always = yes
+								}
+								else = {
+
+									check_variable = { pathfind_f_score < WA_AI_PATHFIND_f_score }
+								}
+							}
+
+							set_variable = { WA_AI_PATHFIND_came_from = PREV.id }
+							set_variable = { WA_AI_PATHFIND_g_score = pathfind_g_score }
+							set_variable = { WA_AI_PATHFIND_f_score = pathfind_f_score }
+
+							add_to_temp_array = { open_list = THIS.id }
+						}
+					}
+				}
+			}
+		}
+
+		add_to_temp_variable = { _pathfind_its = 1 }
+	}
+
+	if = { limit = { ROOT = { has_country_flag = WA_AI_pathfind_logging } } log = "[GetYear] [GetMonth] | AI | [Root.GetName] | PATHFIND: END - iterations = [?_pathfind_its]" }
+
+	if = { limit = { ROOT = { has_country_flag = WA_AI_pathfind_detailed_logging } } force_update_map_mode = { limit = { always = yes } mapmode = debug_map_mode } }
+
+	clear_temp_array = open_list
+	clear_temp_array = closed_list
+	set_temp_variable = { _pathfind_type = 0 }
+	set_temp_variable = { _pathfind_its = 0 }
+}
+
+WA_AI_PATHFIND_apply_g_score_modifier = {
+
+	# supply line - prefer high infrastructure states
+	if = { limit = { check_variable = { _pathfind_type = 1 } }
+
+		set_temp_variable = { infra = building_level@infrastructure }
+		multiply_temp_variable = { infra = -0.1 }
+		add_to_temp_variable = { infra = 1 }
+		multiply_temp_variable = { pathfind_g_score = infra }
+	}
+}
+
+WA_AI_PATHFIND_get_neighbors = {
+
+	clear_temp_array = neighbors
+
+	# supply line - walks ROOT + subject + faction controlled states.
+	# [railway-landwar] was `is_controlled_by = ROOT` since the original supply system - never updated
+	# when the provincial pathfinder gained subject traversal (9aef32f41). With subject-owned
+	# corridor anchors (Cairo 446 = UKE, Tripoli 448 = ITL) the A* died at iteration 1.
+	if = { limit = { check_variable = { _pathfind_type = 1 } }
+
+		every_neighbor_state = {
+			limit = {
+				impassable = no
+				CONTROLLER = {
+					OR = {
+						tag = ROOT
+						is_subject_of = ROOT
+						is_in_faction_with = ROOT
+					}
+				}
+			}
+
+			add_to_temp_array = { neighbors = THIS.id }
+		}
+	}
+
+	# [lend-lease-relief] (lend-lease surplus relief land access, WA_AI_lend_lease_effects.txt): ROOT = the
+	# RECIPIENT (pull scope), var:_llr_donor = the picked donor. Walks states controlled by the
+	# recipient, the donor, a subject of either, or a faction member / co-belligerent of the
+	# recipient - "an overland truck convoy through friendly ground". Additive: types 0/1/2 are
+	# untouched. Requires _llr_donor to be set by the caller (it is, in the same effect).
+	else_if = { limit = { check_variable = { _pathfind_type = 3 } }
+
+		# Same CONTROLLER = { } shape as type 1 above, for consistency across the three branches -
+		# NOT because the previous `is_controlled_by = ROOT` was wrong. It was suspected of it and
+		# cleared: with a correct run context both forms measure TRUE on the same state in the same
+		# breath (probe 2026-08-19: `ctrl.tag=ROOT 1 is_controlled_by=ROOT 1 ctrl.tag=ROM-literal 1`,
+		# and get_neighbors returns 1 neighbour on type 3 and on type 1). The runs where every
+		# predicate read false were harness artefacts - the event had been fired with a different
+		# country in scope, so ROOT was not the recipient. Any reading from wa_test.302 without its
+		# PF HEADER line beside it means nothing.
+		every_neighbor_state = {
+			limit = {
+				impassable = no
+				CONTROLLER = {
+					OR = {
+						tag = ROOT
+						tag = var:_llr_donor
+						is_subject_of = ROOT
+						is_subject_of = var:_llr_donor
+						is_in_faction_with = ROOT
+						has_war_together_with = ROOT
+					}
+				}
+			}
+
+			add_to_temp_array = { neighbors = THIS.id }
+		}
+	}
+
+	# Allied states
+	else_if = { limit = { check_variable = { _pathfind_type = 2 } }
+
+		every_neighbor_state = {
+			limit = {
+				impassable = no
+				CONTROLLER = {
+					OR = {
+						tag = ROOT
+						is_in_faction_with = ROOT
+						is_puppet_of = ROOT
+						ROOT = { is_puppet_of = PREV }
+					}
+				}
+			}
+
+			add_to_temp_array = { neighbors = THIS.id }
+		}
+	}
+
+	# default
+	else = {
+
+		every_neighbor_state = {
+			limit = {
+				impassable = no
+				is_controlled_by = ROOT
+			}
+
+			add_to_temp_array = { neighbors = THIS.id }
+		}
+	}
+}
+
+WA_AI_PATHFIND_check_success_conditions = {
+
+	set_temp_variable = { found_path = 0 }
+
+	if = {
+		limit = {
+
+			OR = {
+				check_variable = { current = _pathfind_target }
+
+				# supply line - reached enemy front line
+				if = { limit = { check_variable = { _pathfind_type = 1 } }
+
+					var:_pathfind_target = {
+
+						CONTROLLER = {
+
+							set_temp_variable = { pathfind_target_controller = THIS.id }
+						}
+					}
+
+					var:current = {
+
+						any_neighbor_state = {
+
+							CONTROLLER = {
+
+								NOT = { tag = ROOT }
+
+								OR = {
+									tag = var:pathfind_target_controller
+								}
+							}
+						}
+					}
+				}
+				else = { always = no }
+			}
+		}
+
+		set_temp_variable = { found_path = 1 }
+	}
+}
+
+WA_AI_PATHFIND_build_path = {
+
+	set_temp_variable = { pathfind_success = 0 }
+	clear_temp_array = pathfind_path_reversed
+	clear_temp_array = pathfind_path_
+
+	set_temp_variable = { its2 = 0 }
+	# [railway-landwar] explicit break variable - the shared `break` leaked to the caller and killed its
+	# subsequent default-break loops (the supply-line path walk never ran even on success).
+	set_temp_variable = { _pf_build_break = 0 }
+	while_loop_effect = { break = _pf_build_break limit = { check_variable = { its2 < 50 } }
+
+		if = { limit = { check_variable = { current = _pathfind_start } }
+
+			set_temp_variable = { pathfind_success = 1 }
+			set_temp_variable = { _pf_build_break = 1 }
+		}
+
+		var:current = {
+			add_to_temp_array = { pathfind_path_reversed = THIS.id }
+			set_temp_variable = { current = WA_AI_PATHFIND_came_from }
+		}
+
+		add_to_temp_variable = { its2 = 1 }
+	}
+
+	set_temp_variable = { last_index = pathfind_path_reversed^num }
+	subtract_from_temp_variable = { last_index = 1 }
+
+	for_each_loop = { array = pathfind_path_reversed
+
+		set_temp_variable = { rev_index = last_index }
+		subtract_from_temp_variable = { rev_index = i }
+		add_to_temp_array = { array = pathfind_path_ value = pathfind_path_reversed^rev_index }
+	}
+}
+
+WA_AI_PATHFIND_get_lowest_from_open_list = {
+
+	set_temp_variable = { current = 0 }
+	set_temp_variable = { lowest_f_score = 99999 }
+
+	for_each_loop = { array = open_list
+
+		var:v = {
+			if = { limit = { check_variable = { WA_AI_PATHFIND_f_score < lowest_f_score } }
+				set_temp_variable = { lowest_f_score = WA_AI_PATHFIND_f_score }
+				set_temp_variable = { remove_index = i }
+				set_temp_variable = { current = THIS.id }
+			}
+		}
+	}
+
+	remove_from_temp_array = { array = open_list index = remove_index }
+}
+
+###########################################
+#	Provincial pathfinding (for railways)
+###########################################
+
+# [rail-spine-tree] A* iteration cap of a DEEP search (_pathfind_prov_deep_ = 1); the default is the literal 100 below.
+@WA_AI_PATHFIND_PROV_DEEP_ITS = 300
+
+WA_AI_PATHFIND_PROV_get_path = { # var:_pathfind_prov_start, var:_pathfind_prov_end, var:_pathfind_prov_type >>> var:pathfind_prov_success_ arr:pathfind_prov_path_
+
+	if = { limit = { ROOT = { has_country_flag = WA_AI_pathfind_logging } }
+		set_temp_variable = { _log_pf_start_state = global.WA_AI_MAP_province_state_id^_pathfind_prov_start }
+		set_temp_variable = { _log_pf_end_state = global.WA_AI_MAP_province_state_id^_pathfind_prov_end }
+		var:_log_pf_start_state = {
+			var:_log_pf_end_state = {
+				ROOT = { log = "[GetYear] [GetMonth] | AI | [Root.GetName] | PATHFIND PROV: [?_pathfind_prov_start] ([Prev.Prev.GetName]) -> [?_pathfind_prov_end] ([Prev.GetName]) type=[?_pathfind_prov_type]" }
+			}
+		}
+	}
+
+	# Trivial case: start equals end - already at destination
+	# Note: Use subtraction to compare temp variables reliably (direct comparison has quirks)
+	set_temp_variable = { _trivial_diff = _pathfind_prov_start }
+	subtract_from_temp_variable = { _trivial_diff = _pathfind_prov_end }
+	if = {
+		limit = { check_variable = { _trivial_diff = 0 } }
+		set_temp_variable = { pathfind_prov_success_ = 1 }
+		clear_temp_array = pathfind_prov_path_
+		add_to_temp_array = { pathfind_prov_path_ = _pathfind_prov_start }
+	}
+	else = {
+
+	clear_temp_array = closed_list_id
+	clear_temp_array = open_list_id
+
+	add_to_temp_array = { open_list_id = _pathfind_prov_start }
+
+	set_temp_variable = { _pf_max_its = 100 }
+	# [rail-spine-tree] a caller may switch the DEEP budget on for one search - the spine's trunk route,
+	# 30+ hops with no partial fallback, where the default cap was measured exhausted on 50-65-hop
+	# searches. Tested by EQUALITY, never by `> 0`: an unset temp reads as a scope token, and a `> 0`
+	# guard would pass on it for the first caller of every pulse. The caller zeroes it after its call.
+	if = {
+		limit = { check_variable = { _pathfind_prov_deep_ = 1 } }
+		set_temp_variable = { _pf_max_its = @WA_AI_PATHFIND_PROV_DEEP_ITS }
+	}
+	set_temp_variable = { _pf_its = 0 }
+	set_temp_variable = { pathfind_prov_success_ = 0 }
+
+	while_loop_effect = { break = pathfind_prov_success_
+		limit = {
+			check_variable = { open_list_id^num > 0 }
+			check_variable = { _pf_its < _pf_max_its }
+		}
+
+		add_to_temp_variable = { _pf_its = 1 }
+
+		# Get lowest F
+		set_temp_variable = { first_val = 1 }
+		set_temp_variable = { lowest_f = 0 }
+		for_each_loop = { array = open_list_id value = prov_id
+
+			if = { limit = { OR = { check_variable = { first_val = 1 } check_variable = { prov_f^prov_id < lowest_f } } }
+
+				set_temp_variable = { first_val = 0 }
+				set_temp_variable = { lowest_id = prov_id }
+				set_temp_variable = { lowest_f = prov_f^prov_id }
+			}
+		}
+		set_temp_variable = { cur_id = lowest_id }
+		set_temp_variable = { cur_f = prov_f^cur_id }
+		set_temp_variable = { cur_g = prov_g^cur_id }
+
+		remove_from_temp_array = { array = open_list_id value = cur_id }
+
+		# Draw visited
+		if = { limit = { ROOT = { has_country_flag = WA_AI_pathfind_draw_visited } }
+
+			var:global.WA_AI_MAP_province_state_id^cur_id = {
+				meta_effect = {
+					text = {
+						add_building_construction = {
+							type = bunker
+							level = 1
+							instant_build = no
+							province = {
+								id = [x]
+							}
+						}
+					}
+					x = "[?cur_id]"
+				}
+			}
+		}
+
+		# if = { limit = { ROOT = { has_country_flag = WA_AI_pathfind_detailed_logging } } log = "PATHFIND: cur_id=[?cur_id]" }
+
+		# Success
+		if = { limit = { check_variable = { cur_id = _pathfind_prov_end } }
+
+			if = { limit = { ROOT = { has_country_flag = WA_AI_pathfind_logging } }
+				set_temp_variable = { _log_end_state = global.WA_AI_MAP_province_state_id^cur_id }
+				var:_log_end_state = {
+					ROOT = { log = "PATHFIND: found path to [?cur_id] ([Prev.GetName]) its=[?_pf_its]" }
+				}
+			}
+
+			set_temp_variable = { pathfind_prov_success_ = 1 }
+
+			set_temp_variable = { build_path_cur_id = cur_id }
+			clear_temp_array = pathfind_prov_path_reversed
+			while_loop_effect = { limit = { NOT = { check_variable = { build_path_cur_id = _pathfind_prov_start } } }
+
+				add_to_temp_array = { pathfind_prov_path_reversed = build_path_cur_id }
+				set_temp_variable = { build_path_cur_id = came_from_id^build_path_cur_id }
+			}
+			add_to_temp_array = { pathfind_prov_path_reversed = _pathfind_prov_start }
+
+			clear_temp_array = pathfind_prov_path_
+			for_each_loop = { array = pathfind_prov_path_reversed
+
+				set_temp_variable = { rev_idx = pathfind_prov_path_reversed^num }
+				subtract_from_temp_variable = { rev_idx = 1 }
+				subtract_from_temp_variable = { rev_idx = i }
+				add_to_temp_array = { pathfind_prov_path_ = pathfind_prov_path_reversed^rev_idx }
+
+				# Draw path
+				if = { limit = { ROOT = { has_country_flag = WA_AI_pathfind_draw_path } }
+
+					var:global.WA_AI_MAP_province_state_id^v = {
+						meta_effect = {
+							text = {
+								add_building_construction = {
+									type = bunker
+									level = 10
+									instant_build = no
+									province = {
+										id = [x]
+									}
+								}
+							}
+							x = "[?v]"
+						}
+					}
+				}
+			}
+		}
+
+		# Explore
+		else = {
+			add_to_temp_array = { closed_list_id = cur_id }
+
+			WA_AI_PATHFIND_PROV_get_neighbors = yes
+			for_each_loop = { array = pathfind_prov_neighbors value = neighbor_id
+
+				if = { limit = { NOT = { is_in_array = { closed_list_id = neighbor_id } } }
+
+					WA_AI_PATHFIND_PROV_g_cost = yes
+					WA_AI_PATHFIND_PROV_h_cost = yes
+					set_temp_variable = { neighbor_f = neighbor_g_ }
+					add_to_temp_variable = { neighbor_f = neighbor_h_ }
+
+					# if = { limit = { ROOT = { has_country_flag = WA_AI_pathfind_detailed_logging } } log = "PATHFIND: neighbor_id=[?neighbor_id] neighbor_g_=[?neighbor_g_] neighbor_h_=[?neighbor_h_] neighbor_f=[?neighbor_f]" }
+
+					if = {
+						limit = {
+							OR = {
+								NOT = { is_in_array = { open_list_id = neighbor_id } }
+								check_variable = { neighbor_f < prov_f^neighbor_id }
+							}
+						}
+
+						set_temp_variable = { came_from_id^neighbor_id = cur_id }
+						set_temp_variable = { prov_g^neighbor_id = neighbor_g_ }
+						set_temp_variable = { prov_f^neighbor_id = neighbor_f }
+						add_to_temp_array = { open_list_id = neighbor_id }
+					}
+				}
+			}
+		}
+
+	}
+
+	if = { limit = { check_variable = { pathfind_prov_success_ = 0 } }
+		if = { limit = { ROOT = { has_country_flag = WA_AI_pathfind_logging } }
+			set_temp_variable = { _log_target_state = global.WA_AI_MAP_province_state_id^_pathfind_prov_end }
+			var:_log_target_state = {
+				ROOT = { log = "PATHFIND FAIL: target [?_pathfind_prov_end] ([Prev.GetName]) its=[?_pf_its] closed=[?closed_list_id^num]" }
+			}
+		}
+
+		### Partial path fallback: build to the closed province nearest the target
+		if = {
+			limit = {
+				check_variable = { _pathfind_prov_allow_partial = 1 }
+				check_variable = { closed_list_id^num > 1 }  # Need at least start + 1 other
+			}
+
+			# [rail-spine-tree] the frontier is the closed province NEAREST THE TARGET (lowest raw
+			# heuristic), not the one with the highest cumulative cost: g grows with detours and with
+			# unrailed ground, so "highest g" picked the most EXPENSIVE closed node - a stub away from
+			# the target - whenever the search wandered before the iteration cap. Tell it is gone: a
+			# partial route whose frontier lies farther from the target than its start.
+			set_temp_variable = { best_frontier_id = 0 }
+			set_temp_variable = { best_frontier_h = -1 }
+
+			for_each_loop = { array = closed_list_id value = _check_id
+				# Skip start province
+				if = { limit = { NOT = { check_variable = { _check_id = _pathfind_prov_start } } }
+					set_temp_variable = { _h_check_id = _check_id }
+					set_temp_variable = { _h_target_id = _pathfind_prov_end }
+					WA_AI_PATHFIND_PROV_calculate_h = yes
+					if = {
+						limit = {
+							OR = {
+								check_variable = { best_frontier_h < 0 }
+								check_variable = { _calc_h_result < best_frontier_h }
+							}
+						}
+						set_temp_variable = { best_frontier_h = _calc_h_result }
+						set_temp_variable = { best_frontier_id = _check_id }
+					}
+				}
+			}
+
+			# If we found a valid frontier, build path to it
+			if = { limit = { check_variable = { best_frontier_id > 0 } }
+				if = { limit = { ROOT = { has_country_flag = WA_AI_pathfind_logging } }
+					set_temp_variable = { _log_frontier_state = global.WA_AI_MAP_province_state_id^best_frontier_id }
+					var:_log_frontier_state = {
+						ROOT = { log = "PATHFIND PARTIAL: building to frontier [?best_frontier_id] ([Prev.GetName]) h=[?best_frontier_h]" }
+					}
+				}
+
+				# Build path from start to frontier using came_from
+				set_temp_variable = { pathfind_prov_success_ = 2 }  # 2 = partial success
+				set_temp_variable = { build_path_cur_id = best_frontier_id }
+				clear_temp_array = pathfind_prov_path_reversed
+
+				while_loop_effect = { limit = { NOT = { check_variable = { build_path_cur_id = _pathfind_prov_start } } }
+					add_to_temp_array = { pathfind_prov_path_reversed = build_path_cur_id }
+					set_temp_variable = { build_path_cur_id = came_from_id^build_path_cur_id }
+				}
+				add_to_temp_array = { pathfind_prov_path_reversed = _pathfind_prov_start }
+
+				# Reverse to get correct order
+				clear_temp_array = pathfind_prov_path_
+				for_each_loop = { array = pathfind_prov_path_reversed
+					set_temp_variable = { rev_idx = pathfind_prov_path_reversed^num }
+					subtract_from_temp_variable = { rev_idx = 1 }
+					subtract_from_temp_variable = { rev_idx = i }
+					add_to_temp_array = { pathfind_prov_path_ = pathfind_prov_path_reversed^rev_idx }
+				}
+
+				if = { limit = { ROOT = { has_country_flag = WA_AI_pathfind_logging } }
+					log = "PATHFIND PARTIAL: path length=[?pathfind_prov_path_^num]"
+				}
+			}
+		}
+	}
+	} # end else (non-trivial pathfinding)
+}
+
+WA_AI_PATHFIND_PROV_get_neighbors = {
+
+	set_temp_variable = { _get_province_id_neighbors = cur_id }
+	WA_AI_MAP_get_province_neighbors = yes
+
+	clear_temp_array = pathfind_prov_neighbors
+	for_each_loop = { array = province_neighbors_ value = neighbor_id
+
+		### Check province control using meta_trigger for proper variable substitution
+		set_temp_variable = { _neighbor_passes_control = 0 }
+
+		### Type 0 & 1: Allow ROOT or allied or subject controlled provinces
+		if = {
+			limit = {
+				OR = {
+					check_variable = { _pathfind_prov_type = 0 }
+					check_variable = { _pathfind_prov_type = 1 }
+				}
+				ROOT = {
+					meta_trigger = {
+						text = {
+							OR = {
+								controls_province = [prov]
+								any_allied_country = {
+									controls_province = [prov]
+								}
+								any_country = {
+									is_subject_of = ROOT
+									controls_province = [prov]
+								}
+							}
+						}
+						prov = "[?neighbor_id]"
+					}
+				}
+			}
+			set_temp_variable = { _neighbor_passes_control = 1 }
+		}
+
+		### Type 2: ROOT or allied or subject controlled provinces (for rail networks)
+		if = {
+			limit = {
+				check_variable = { _pathfind_prov_type = 2 }
+				ROOT = {
+					meta_trigger = {
+						text = {
+							OR = {
+								controls_province = [prov]
+								any_allied_country = {
+									controls_province = [prov]
+								}
+								any_country = {
+									is_subject_of = ROOT
+									controls_province = [prov]
+								}
+							}
+						}
+						prov = "[?neighbor_id]"
+					}
+				}
+			}
+			set_temp_variable = { _neighbor_passes_control = 1 }
+		}
+
+		### [impassable-rail-guard] A province of an impassable state is never a valid step: the
+		### engine refuses build_railway there and land units cannot enter it either, so the filter
+		### is unconditional across _pathfind_prov_type rather than rail-only. The generated
+		### adjacency deliberately still CONTAINS these provinces - it is the input of the offline
+		### landmass flood fill (tools/gen/map_generators/landmass.py), which must keep them.
+		if = {
+			limit = { check_variable = { global.WA_AI_MAP_province_impassable^neighbor_id = 1 } }
+			set_temp_variable = { _neighbor_passes_control = 0 }
+		}
+
+		### Add to valid neighbors if control check passed
+		if = {
+			limit = { check_variable = { _neighbor_passes_control = 1 } }
+			add_to_temp_array = { pathfind_prov_neighbors = neighbor_id }
+		}
+	}
+
+}
+
+WA_AI_PATHFIND_PROV_g_cost = {
+
+	### Path through friendly provinces
+
+		if = { limit = { check_variable = { _pathfind_prov_type = 0 } }
+
+			set_temp_variable = { _province_id_a = cur_id }
+			set_temp_variable = { _province_id_b = neighbor_id }
+			WA_AI_MATH_get_distance_between_provinces_a_b = yes # _province_id_a, _province_id_b, distance_
+			set_temp_variable = { neighbor_g_ = distance_ }
+		}
+
+	### Path through defensible provinces
+
+		if = { limit = { check_variable = { _pathfind_prov_type = 1 } }
+
+			set_temp_variable = { _province_id_a = cur_id }
+			set_temp_variable = { _province_id_b = neighbor_id }
+			WA_AI_MATH_get_distance_between_provinces_a_b = yes # _province_id_a, _province_id_b, distance_
+			set_temp_variable = { neighbor_g_ = distance_ }
+
+			if = { limit = { check_variable = { global.WA_AI_MAP_province_terrain_type^neighbor_id = global.WA_AI_MAP_PROV_TYPE_plains } } multiply_temp_variable = { neighbor_g_ = 3.0 } }
+			if = { limit = { check_variable = { global.WA_AI_MAP_province_terrain_type^neighbor_id = global.WA_AI_MAP_PROV_TYPE_desert } } multiply_temp_variable = { neighbor_g_ = 3.0 } }
+			if = { limit = { check_variable = { global.WA_AI_MAP_province_terrain_type^neighbor_id = global.WA_AI_MAP_PROV_TYPE_marsh } } multiply_temp_variable = { neighbor_g_ = 3.0 } }
+			if = { limit = { check_variable = { global.WA_AI_MAP_province_terrain_type^neighbor_id = global.WA_AI_MAP_PROV_TYPE_jungle } } multiply_temp_variable = { neighbor_g_ = 1.5 } }
+			if = { limit = { check_variable = { global.WA_AI_MAP_province_terrain_type^neighbor_id = global.WA_AI_MAP_PROV_TYPE_forest } } multiply_temp_variable = { neighbor_g_ = 1.5 } }
+			if = { limit = { check_variable = { global.WA_AI_MAP_province_terrain_type^neighbor_id = global.WA_AI_MAP_PROV_TYPE_urban } } multiply_temp_variable = { neighbor_g_ = 1.25 } }
+			if = { limit = { check_variable = { global.WA_AI_MAP_province_terrain_type^neighbor_id = global.WA_AI_MAP_PROV_TYPE_hills } } multiply_temp_variable = { neighbor_g_ = 1.25 } }
+			if = { limit = { check_variable = { global.WA_AI_MAP_province_terrain_type^neighbor_id = global.WA_AI_MAP_PROV_TYPE_mountain } } multiply_temp_variable = { neighbor_g_ = 1.0 } }
+		}
+
+	### Rail networks
+
+		if = { limit = { check_variable = { _pathfind_prov_type = 2 } }
+
+			set_temp_variable = { neighbor_g_ = 1 }
+
+			if = {
+				limit = { # Optimization: reduce meta effects
+					check_variable = { global.WA_AI_PC_railway_connections^cur_id = 1 }
+					check_variable = { global.WA_AI_PC_railway_connections^neighbor_id = 1 }
+				}
+				meta_effect = {
+					text = {
+						set_temp_variable = { _has_railway_connection_^neighbor_id = global.WA_AI_PC_railway_connection_level_[a]^[b] }
+					}
+					a = "[?cur_id]"
+					b = "[?neighbor_id]"
+				}
+			}
+
+			if = { limit = { check_variable = { _has_railway_connection_^neighbor_id > 0 } }
+				set_temp_variable = { divisor = _has_railway_connection_^neighbor_id }
+				add_to_temp_variable = { divisor = 1 }
+				divide_temp_variable = { neighbor_g_ = divisor }
+			}
+			if = { limit = { check_variable = { _designated_railway_network_^neighbor_id = 1 } } multiply_temp_variable = { neighbor_g_ = 0.5 } }
+		}
+
+	###
+
+	add_to_temp_variable = { neighbor_g_ = cur_g }
+}
+
+WA_AI_PATHFIND_PROV_h_cost = {
+
+	### Path through friendly provinces
+
+		if = { limit = { check_variable = { _pathfind_prov_type = 0 } }
+
+			set_temp_variable = { _province_id_a = neighbor_id }
+			set_temp_variable = { _province_id_b = _pathfind_prov_end }
+			WA_AI_MATH_get_distance_between_provinces_a_b = yes # _province_id_a, _province_id_b, distance_
+			set_temp_variable = { neighbor_h_ = distance_ }
+
+			multiply_temp_variable = { neighbor_h_ = 1.1 }
+		}
+
+	### Path through defensible provinces
+
+		if = { limit = { check_variable = { _pathfind_prov_type = 1 } }
+
+			set_temp_variable = { _province_id_a = neighbor_id }
+			set_temp_variable = { _province_id_b = _pathfind_prov_end }
+			WA_AI_MATH_get_distance_between_provinces_a_b = yes # _province_id_a, _province_id_b, distance_
+			set_temp_variable = { neighbor_h_ = distance_ }
+
+			multiply_temp_variable = { neighbor_h_ = 1.1 }
+		}
+
+	### Rail networks
+
+		if = { limit = { check_variable = { _pathfind_prov_type = 2 } }
+
+			set_temp_variable = { _province_id_a = neighbor_id }
+			set_temp_variable = { _province_id_b = _pathfind_prov_end }
+			WA_AI_MATH_get_distance_between_provinces_a_b = yes # _province_id_a, _province_id_b, distance_
+			set_temp_variable = { neighbor_h_ = distance_ }
+
+			if = { limit = { check_variable = { _designated_railway_network_^neighbor_id = 1 } } multiply_temp_variable = { neighbor_h_ = 0.5 } }
+			if = { limit = { check_variable = { _has_railway_connection_^neighbor_id > 0 } } multiply_temp_variable = { neighbor_h_ = 0.5 } }
+		}
+
+	###
+}
+
+### Calculate h (heuristic distance) between two arbitrary provinces
+# Input: _h_check_id, _h_target_id
+# Output: _calc_h_result
+WA_AI_PATHFIND_PROV_calculate_h = {
+	set_temp_variable = { _province_id_a = _h_check_id }
+	set_temp_variable = { _province_id_b = _h_target_id }
+	WA_AI_MATH_get_distance_between_provinces_a_b = yes
+	set_temp_variable = { _calc_h_result = distance_ }
+}

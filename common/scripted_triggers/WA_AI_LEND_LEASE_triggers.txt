@@ -1,0 +1,934 @@
+######################################################
+#	World Ablaze AI mod - scripted lendlease AI triggers
+######################################################
+
+# ROOT = LEASER, THIS = TARGET
+# conditions for a country to be lend-leased
+WA_AI_lend_lease = {
+
+	has_global_flag = WA_AI_lend_lease
+
+	#####################################################################################################
+	#	LEASER
+	#####################################################################################################
+
+	ROOT = {
+		has_capitulated = no
+
+		# (a WA_AI_supports_@<target> escape-hatch flag used to sit in this OR; it was never
+		# set anywhere in the mod, so the branch was dead - removed)
+		OR = {
+			AND = {
+				WA_AI_special_lend_lease_rules_SENDER = yes
+
+				NOT = { surrender_progress > 0.05 }
+			}
+		}
+
+		### neutral countries ll to neighbors only
+
+		if = { limit = { WA_AI_neutral_country = yes }
+
+			is_neighbor_of = PREV
+			has_opinion = { target = PREV value > 25 }
+		}
+
+		### limits just any country from using lend-lease, such as random minors in south america
+
+		if = {
+			limit = {
+				NOT = {
+					WA_AI_CONFIG_is_industrial_power = yes
+					is_major = yes
+					is_in_faction = yes
+					has_war = yes
+				}
+			}
+
+			OR = {
+				AND = {
+					is_neighbor_of = PREV
+					has_opinion = { target = PREV value > 50 }
+				}
+
+				### SPECIAL RULES
+
+				AND = {
+					has_government = fascism
+					PREV = { original_tag = SPR WA_AI_fascist_nation = yes has_civil_war = yes }
+				}
+			}
+		}
+
+		### rules for subjects
+
+		if = { limit = { is_subject = yes }
+
+			OR = {
+				is_subject_of = PREV # is subject of the target
+				PREV = { any_enemy_country = { has_war_with = ROOT } } # common enemy
+			}
+		}
+
+		### when should it lend lease a country depending on ideology
+
+		# democratic countries
+
+		if = {
+			limit = {
+				if = { limit = { is_in_faction = no }
+					WA_AI_democratic_nation = yes
+				}
+				else = { # behave according to the faction leader's ideology
+					OR = {
+						AND = {
+							is_faction_leader = yes
+							WA_AI_democratic_nation = yes
+						}
+						var:faction_leader = {
+							WA_AI_democratic_nation = yes
+						}
+					}
+				}
+			}
+
+			PREV = {
+				OR = {
+					AND = {
+						WA_AI_democratic_nation = yes
+
+						# Non-intervention: democracies stay out of other countries' civil wars
+						# unless the enemy side is itself fascist- or communist-aligned. This is
+						# the Spanish Civil War case - the Republic's enemy rules as neutrality,
+						# so ENG/FRA/USA no longer drip-feed the Republicans while the
+						# Non-Intervention Committee is supposedly in force. A democratic side
+						# fighting openly fascist or communist rebels still gets aid.
+						OR = {
+							has_civil_war = no
+
+							any_enemy_country = {
+								OR = {
+									WA_AI_fascist_nation = yes
+									WA_AI_communist_nation = yes
+								}
+							}
+						}
+					}
+
+					AND = {
+						WA_AI_communist_nation = yes
+
+						has_offensive_war = no
+					}
+
+					AND = {
+						WA_AI_nonaligned_nation = yes
+
+						has_offensive_war = no
+					}
+
+					is_in_faction_with = ROOT
+
+					has_war_together_with = ROOT
+				}
+			}
+		}
+
+		# communist countries
+
+		else_if = {
+			limit = {
+				if = { limit = { is_in_faction = no }
+					WA_AI_communist_nation = yes
+				}
+				else = { # behave according to the faction leader's ideology
+					OR = {
+						AND = {
+							is_faction_leader = yes
+							WA_AI_communist_nation = yes
+						}
+						var:faction_leader = {
+							WA_AI_communist_nation = yes
+						}
+					}
+				}
+			}
+
+			PREV = {
+				OR = {
+					WA_AI_communist_nation = yes
+
+					AND = {
+						WA_AI_democratic_nation = yes
+
+						any_country = {
+							OR = { tag = PREV is_in_faction_with = PREV is_subject_of = PREV has_war_together_with = PREV }
+							any_neighbor_country = { OR = { tag = ROOT is_in_faction_with = ROOT is_subject_of = ROOT has_war_together_with = ROOT } }
+						}
+					}
+
+					AND = {
+						WA_AI_nonaligned_nation = yes
+
+						any_country = {
+							OR = { tag = PREV is_in_faction_with = PREV is_subject_of = PREV has_war_together_with = PREV }
+							any_neighbor_country = { OR = { tag = ROOT is_in_faction_with = ROOT is_subject_of = ROOT has_war_together_with = ROOT } }
+						}
+					}
+
+					is_in_faction_with = ROOT
+
+					has_war_together_with = ROOT
+				}
+			}
+		}
+
+		# fascist countries
+
+		else_if = {
+			limit = {
+				if = { limit = { is_in_faction = no }
+					WA_AI_fascist_nation = yes
+				}
+				else = { # behave according to the faction leader's ideology
+					OR = {
+						AND = {
+							is_faction_leader = yes
+							WA_AI_fascist_nation = yes
+						}
+						var:faction_leader = {
+							WA_AI_fascist_nation = yes
+						}
+					}
+				}
+			}
+
+			PREV = {
+				OR = {
+					WA_AI_fascist_nation = yes
+
+					AND = {
+						WA_AI_nonaligned_nation = yes
+
+						any_country = {
+							OR = { tag = PREV is_in_faction_with = PREV is_subject_of = PREV has_war_together_with = PREV }
+							any_neighbor_country = { OR = { tag = ROOT is_in_faction_with = ROOT is_subject_of = ROOT has_war_together_with = ROOT } }
+						}
+					}
+
+					# Fascist sponsors back the anti-leftist side of a civil war (Spanish Civil
+					# War pattern: Nationalist Spain rules as neutrality, so the fascist-target
+					# leg above never matches it). Purely dynamic gate - any nonaligned civil-war
+					# belligerent whose enemy is democratic- or communist-aligned qualifies, in
+					# any timeline.
+					AND = {
+						WA_AI_nonaligned_nation = yes
+						has_civil_war = yes
+
+						any_enemy_country = {
+							OR = {
+								WA_AI_democratic_nation = yes
+								WA_AI_communist_nation = yes
+							}
+						}
+					}
+
+					is_in_faction_with = ROOT
+
+					has_war_together_with = ROOT
+				}
+			}
+		}
+
+		# nonaligned countries
+
+		else_if = {
+			limit = {
+				if = { limit = { is_in_faction = no }
+					WA_AI_nonaligned_nation = yes
+				}
+				else = { # behave according to the faction leader's ideology
+					OR = {
+						AND = {
+							is_faction_leader = yes
+							WA_AI_nonaligned_nation = yes
+						}
+						var:faction_leader = {
+							WA_AI_nonaligned_nation = yes
+						}
+					}
+				}
+			}
+
+			PREV = {
+				OR = {
+					AND = { WA_AI_democratic_nation = yes
+						has_offensive_war = no
+						any_country = {
+							OR = { tag = PREV is_in_faction_with = PREV is_subject_of = PREV has_war_together_with = PREV }
+							any_neighbor_country = { OR = { tag = ROOT is_in_faction_with = ROOT is_subject_of = ROOT has_war_together_with = ROOT } }
+						}
+					}
+
+					AND = { WA_AI_fascist_nation = yes
+						has_offensive_war = no
+						any_country = {
+							OR = { tag = PREV is_in_faction_with = PREV is_subject_of = PREV has_war_together_with = PREV }
+							any_neighbor_country = { OR = { tag = ROOT is_in_faction_with = ROOT is_subject_of = ROOT has_war_together_with = ROOT } }
+						}
+					}
+
+					AND = { WA_AI_communist_nation = yes
+						has_offensive_war = no
+						any_country = {
+							OR = { tag = PREV is_in_faction_with = PREV is_subject_of = PREV has_war_together_with = PREV }
+							any_neighbor_country = { OR = { tag = ROOT is_in_faction_with = ROOT is_subject_of = ROOT has_war_together_with = ROOT } }
+						}
+					}
+
+					AND = { WA_AI_nonaligned_nation = yes
+						has_offensive_war = no
+						any_country = {
+							OR = { tag = PREV is_in_faction_with = PREV is_subject_of = PREV has_war_together_with = PREV }
+							any_neighbor_country = { OR = { tag = ROOT is_in_faction_with = ROOT is_subject_of = ROOT has_war_together_with = ROOT } }
+						}
+					}
+
+					is_in_faction_with = ROOT
+
+					has_war_together_with = ROOT
+				}
+			}
+		}
+	}
+
+	#####################################################################################################
+	#	TARGET
+	#####################################################################################################
+
+	THIS = {
+		NOT = { tag = ROOT }
+
+		has_war = yes NOT = { has_war_with = ROOT }
+
+		# [minor-expeditionary-fitness] the other recipient path - vanilla-style targeting, THIS is the
+		# candidate target. Gated identically to the WA relief pull so the two cannot disagree.
+		WA_AI_LEND_LEASE_recipient_is_worth_equipping = yes
+
+		set_temp_variable = { t1 = THIS.id }
+
+		# (a WA_AI_receives_support_@<target> escape-hatch flag used to sit in this OR; it was
+		# never set anywhere in the mod, so the branch was dead - removed)
+		OR = {
+			AND = {
+				WA_AI_special_lend_lease_rules_TARGET = yes
+
+				### why should it receive lend lease
+
+				OR = {
+					any_enemy_country = { has_war_with = ROOT } # enemy of my enemy is my friend
+
+					ROOT = { has_opinion = { target = PREV value > 25 } } # friendly countries
+
+					is_in_faction_with = ROOT
+
+					has_war_together_with = ROOT
+
+					### support wars against other ideologies
+
+					AND = {
+						any_enemy_country = { WA_AI_fascist_nation = yes }
+						ROOT = { NOT = { WA_AI_fascist_nation = yes } }
+					}
+					AND = {
+						any_enemy_country = { WA_AI_communist_nation = yes }
+						ROOT = { NOT = { WA_AI_communist_nation = yes } }
+					}
+					AND = {
+						any_enemy_country = { WA_AI_democratic_nation = yes }
+						ROOT = { NOT = { WA_AI_democratic_nation = yes } }
+					}
+
+					### shared ideology
+
+					ROOT = {
+						NOT = { has_government = neutrality }
+						WA_AI_PREV_has_same_ideology_with_THIS = yes
+					}
+				}
+
+				###
+
+				if = { limit = { has_capitulated = yes }
+
+					has_army_manpower = { size > 100000 }
+					has_manpower > 100000
+				}
+
+				### why should it NOT lend lease
+
+				NOT = {
+					AND = { # the enemy of this country has a NAP with ROOT or faction member
+						NOT = { any_enemy_country = { has_war_with = ROOT } }
+
+						any_enemy_country = {
+							OR = {
+								has_non_aggression_pact_with = ROOT
+
+								any_country = { OR = { is_subject_of = ROOT ROOT = { is_subject_of = PREV } is_in_faction_with = ROOT } has_non_aggression_pact_with = PREV }
+							}
+						}
+					}
+				}
+			}
+		}
+
+		### if a land route isnt available, check that the target has convoys
+
+		if = {
+			limit = {
+				NOT = { has_country_flag = WA_AI_lend_lease_from_@ROOT } # only check when starting lend-lease
+
+				NOT = {
+					any_home_area_neighbor_country = {
+						NOT = { has_war_with = ROOT has_war_with = var:ROOT.t1 tag = var:ROOT.t1 }
+
+						OR = {
+							tag = ROOT
+							any_home_area_neighbor_country = {
+								NOT = { has_war_with = ROOT has_war_with = var:ROOT.t1 tag = var:ROOT.t1 }
+
+								OR = {
+									tag = ROOT
+									any_home_area_neighbor_country = { tag = ROOT }
+								}
+							}
+						}
+					}
+				}
+			}
+
+			stockpile_ratio = { archetype = convoy ratio > 50 }
+		}
+	}
+}
+
+WA_AI_special_lend_lease_rules_SENDER = {
+
+	# GER should focus on stockpiling for itself - UNLESS it is sitting on a clear exportable
+	# surplus. Without the escape this gate held for the whole war (SOV alive, communist, not
+	# allied) while GER hoarded 330k rifles next to allies running an equipment debt.
+	if = {
+		limit = {
+			original_tag = GER
+			has_war = yes
+		}
+
+		OR = {
+			WA_AI_LEND_LEASE_has_exportable_surplus = yes
+			SOV = { has_capitulated = yes }
+			SOV = { exists = no }
+			SOV = { is_subject = yes }
+			is_in_faction_with = SOV
+			SOV = { NOT = { has_government = communism } }
+		}
+	}
+
+	if = { # build up its army first
+		limit = {
+			original_tag = GER
+			has_war = no
+		}
+
+		has_army_manpower = { size > 550000 }
+	}
+
+	# SOV should focus on stockpiling for itself - same surplus escape as GER above
+	if = {
+		limit = {
+			original_tag = SOV
+			has_war = yes
+		}
+
+		OR = {
+			WA_AI_LEND_LEASE_has_exportable_surplus = yes
+			GER = { has_capitulated = yes }
+			GER = { exists = no }
+			GER = { is_subject = yes }
+			is_in_faction_with = GER
+			GER = { NOT = { has_government = fascism } }
+		}
+	}
+
+	if = { limit = { original_tag = JAP }
+		WA_AI_CONFIG_after_1938 = yes
+	}
+
+	if = { limit = { original_tag = CHI }
+		has_equipment = { infantry_equipment > 50000 }
+	}
+}
+
+WA_AI_special_lend_lease_rules_TARGET = {
+
+	# axis shouldn't lend lease japan
+	if = {
+		limit = {
+			ROOT = {
+				is_in_faction_with = GER
+				has_war = yes
+				capital_scope = { NOT = { is_on_continent = asia is_on_continent = oceania } }
+			}
+		}
+
+		capital_scope = { NOT = { is_on_continent = asia is_on_continent = oceania } } # dont ll to asia
+	}
+
+	# japan shouldn't lend lease europe
+	if = {
+		limit = {
+			ROOT = {
+				OR = { original_tag = JAP is_subject_of = JAP is_in_faction_with = JAP }
+				capital_scope = { OR = { is_on_continent = asia is_on_continent = oceania } }
+			}
+		}
+
+		OR = {
+			capital_scope = { OR = { is_on_continent = asia is_on_continent = oceania } }
+			is_neighbor_of = ROOT # land border
+		}
+	}
+
+	# make things easer for AI GER vs SOV
+	if = {
+		limit = {
+			THIS = { original_tag = SOV }
+			GER = { is_ai = yes }
+		}
+
+		OR = {
+			surrender_progress > 0.0
+			ROOT = { has_government = communism }
+		}
+	}
+
+	# SOV should focus on stockpiling for itself - same surplus escape as the SENDER side
+	if = {
+		limit = {
+			ROOT = { original_tag = SOV }
+			THIS = { NOT = { original_tag = SPR original_tag = CHI } }
+			NOT = { THIS = { has_war_together_with = ROOT } }
+		}
+
+		OR = {
+			ROOT = { WA_AI_LEND_LEASE_has_exportable_surplus = yes }
+			GER = { has_capitulated = yes }
+			GER = { exists = no }
+			GER = { is_subject = yes }
+			is_in_faction_with = GER
+			GER = { NOT = { has_government = fascism } }
+		}
+	}
+
+	# make things easier for AI JAP vs CHI
+	if = {
+		limit = {
+			THIS = { has_war_with = JAP OR = { original_tag = CHI original_tag = GUC original_tag = GXC original_tag = YUN original_tag = SIC original_tag = XIK original_tag = TUG original_tag = XSM original_tag = SHA original_tag = HPC original_tag = SHX original_tag = PRC original_tag = NEA } }
+			JAP = { is_ai = yes }
+			NOT = { THIS = { has_war_together_with = ROOT } }
+		}
+
+		#date < 1940.1.1
+
+		OR = {
+			AND = { ROOT = { tag = USA } CHI = { surrender_progress > 0.5 } }
+			AND = { ROOT = { is_in_faction_with = SOV } CHI = { surrender_progress > 0.0 } }
+			CHI = { surrender_progress > 0.75 }
+			CHI = { is_subject = yes }
+		}
+	}
+
+	# make things easier for AI GER vs POL
+	if = {
+		limit = {
+			THIS = { original_tag = POL }
+			GER = { is_ai = yes }
+		}
+
+		OR = {
+			NOT = { is_in_faction_with = ENG }
+			WA_AI_CONFIG_after_1941 = yes
+		}
+	}
+
+	# USA doesnt need lend-lease
+	if = {
+		limit = {
+			THIS = { original_tag = USA }
+		}
+
+		is_major = no
+	}
+
+	if = {
+		limit = {
+			THIS = { is_in_faction_with = ENG }
+			ROOT = { is_in_faction_with = ENG }
+		}
+
+		OR = {
+			NOT = { any_enemy_country = { has_navy_size = { size > 40 unit = submarine } } }
+			AND = {
+				THIS = { tag = ENG }
+				ROOT = { tag = USA }
+			}
+		}
+	}
+}
+######################################################
+#	LEND-LEASE SURPLUS RELIEF - CAPABILITY TRIGGERS ([lend-lease-relief], 2026-08-16)
+#	Capability questions, not tag questions: any country in any timeline qualifies purely
+#	on its stockpile, war state and geography.
+#
+#	One trigger PAIR per equipment archetype, generated from one shape - the numbers live in
+#	common/script_constants/wa_ai_lend_lease.txt (constant:wa_ai_lend_lease.<row>.*), the
+#	archetype token is the only literal. Archetypes are COMPLEMENTARY (a WA division needs
+#	rifles AND heavy infantry equipment AND support ...), so no trigger ever sums two of them
+#	and a country short of one gets that one (modder ruling 2026-08-16, campaign a232d96c /
+#	checklist R7b: the old rifle-only gate could not see GER's heavy-infantry surplus).
+#	Reads `num_equipment@<archetype>` = the FREE stockpile (same quantity has_equipment reads),
+#	through check_variable so the bars can be script constants (validated context).
+#
+#	Per-archetype split history: support tracks only 5-25% of infantry (campaign c9ab1062),
+#	so a single "inf AND sup" gate never passed; the infantry donor bar was lowered 60k -> 35k
+#	after 9be92c89 (no Axis donor ever crossed 60k while four allies ran zero-rifle stockpiles);
+#	the support starving line was raised 2k -> 4k after 9be92c89 (the 1200/week drip parked
+#	HUN/ROM/BUL/ITA in the 2-4k band). Those numbers are unchanged in the constants file.
+######################################################
+# THIS = potential donor. Surplus of infantry_equipment above its floor.
+WA_AI_LEND_LEASE_has_exportable_surplus_infantry = {
+	has_capitulated = no
+	check_variable = { num_equipment@infantry_equipment > constant:wa_ai_lend_lease.infantry.donor_floor }
+}
+
+# THIS = potential recipient. Starving of infantry_equipment: at war and below the line.
+WA_AI_LEND_LEASE_is_starving_infantry = {
+	has_war = yes
+	check_variable = { num_equipment@infantry_equipment < constant:wa_ai_lend_lease.infantry.starve }
+}
+# THIS = potential donor. Surplus of heavy_infantry_equipment above its floor.
+WA_AI_LEND_LEASE_has_exportable_surplus_heavy_infantry = {
+	has_capitulated = no
+	check_variable = { num_equipment@heavy_infantry_equipment > constant:wa_ai_lend_lease.heavy_infantry.donor_floor }
+}
+
+# THIS = potential recipient. Starving of heavy_infantry_equipment: at war and below the line.
+WA_AI_LEND_LEASE_is_starving_heavy_infantry = {
+	has_war = yes
+	check_variable = { num_equipment@heavy_infantry_equipment < constant:wa_ai_lend_lease.heavy_infantry.starve }
+}
+# THIS = potential donor. Surplus of support_equipment above its floor.
+WA_AI_LEND_LEASE_has_exportable_surplus_support = {
+	has_capitulated = no
+	check_variable = { num_equipment@support_equipment > constant:wa_ai_lend_lease.support.donor_floor }
+}
+
+# THIS = potential recipient. Starving of support_equipment: at war and below the line.
+WA_AI_LEND_LEASE_is_starving_support = {
+	has_war = yes
+	check_variable = { num_equipment@support_equipment < constant:wa_ai_lend_lease.support.starve }
+}
+# THIS = potential donor. Surplus of artillery_equipment above its floor.
+WA_AI_LEND_LEASE_has_exportable_surplus_artillery = {
+	has_capitulated = no
+	check_variable = { num_equipment@artillery_equipment > constant:wa_ai_lend_lease.artillery.donor_floor }
+}
+
+# THIS = potential recipient. Starving of artillery_equipment: at war and below the line.
+WA_AI_LEND_LEASE_is_starving_artillery = {
+	has_war = yes
+	check_variable = { num_equipment@artillery_equipment < constant:wa_ai_lend_lease.artillery.starve }
+}
+# THIS = potential donor. Surplus of heavy_artillery_equipment above its floor.
+WA_AI_LEND_LEASE_has_exportable_surplus_heavy_artillery = {
+	has_capitulated = no
+	check_variable = { num_equipment@heavy_artillery_equipment > constant:wa_ai_lend_lease.heavy_artillery.donor_floor }
+}
+
+# THIS = potential recipient. Starving of heavy_artillery_equipment: at war and below the line.
+WA_AI_LEND_LEASE_is_starving_heavy_artillery = {
+	has_war = yes
+	check_variable = { num_equipment@heavy_artillery_equipment < constant:wa_ai_lend_lease.heavy_artillery.starve }
+}
+# THIS = potential donor. Surplus of anti_tank_equipment above its floor.
+WA_AI_LEND_LEASE_has_exportable_surplus_anti_tank = {
+	has_capitulated = no
+	check_variable = { num_equipment@anti_tank_equipment > constant:wa_ai_lend_lease.anti_tank.donor_floor }
+}
+
+# THIS = potential recipient. Starving of anti_tank_equipment: at war and below the line.
+WA_AI_LEND_LEASE_is_starving_anti_tank = {
+	has_war = yes
+	check_variable = { num_equipment@anti_tank_equipment < constant:wa_ai_lend_lease.anti_tank.starve }
+}
+# THIS = potential donor. Surplus of anti_air_equipment above its floor.
+WA_AI_LEND_LEASE_has_exportable_surplus_anti_air = {
+	has_capitulated = no
+	check_variable = { num_equipment@anti_air_equipment > constant:wa_ai_lend_lease.anti_air.donor_floor }
+}
+
+# THIS = potential recipient. Starving of anti_air_equipment: at war and below the line.
+WA_AI_LEND_LEASE_is_starving_anti_air = {
+	has_war = yes
+	check_variable = { num_equipment@anti_air_equipment < constant:wa_ai_lend_lease.anti_air.starve }
+}
+# THIS = potential donor. Surplus of motorized_equipment above its floor.
+WA_AI_LEND_LEASE_has_exportable_surplus_motorized = {
+	has_capitulated = no
+	check_variable = { num_equipment@motorized_equipment > constant:wa_ai_lend_lease.motorized.donor_floor }
+}
+
+# THIS = potential recipient. Starving of motorized_equipment: at war and below the line.
+WA_AI_LEND_LEASE_is_starving_motorized = {
+	has_war = yes
+	check_variable = { num_equipment@motorized_equipment < constant:wa_ai_lend_lease.motorized.starve }
+}
+# THIS = potential donor. Surplus of train_equipment above its floor.
+WA_AI_LEND_LEASE_has_exportable_surplus_train = {
+	has_capitulated = no
+	check_variable = { num_equipment@train_equipment > constant:wa_ai_lend_lease.train.donor_floor }
+}
+
+# THIS = potential recipient. Starving of train_equipment: at war and below the line.
+WA_AI_LEND_LEASE_is_starving_train = {
+	has_war = yes
+	check_variable = { num_equipment@train_equipment < constant:wa_ai_lend_lease.train.starve }
+}
+
+# Maritime convoy relief. Capacity and need are dynamic: 200 spare convoys is adequate for a
+# <=20-dockyard recipient, not for a 100-dockyard oceanic power. These four mutually-exclusive
+# bands are shared by recipients, donors and the production trigger.
+WA_AI_LEND_LEASE_convoy_scale_small = {
+	NOT = { num_of_naval_factories > constant:wa_ai_lend_lease.convoy.dockyards_small }
+}
+WA_AI_LEND_LEASE_convoy_scale_medium = {
+	num_of_naval_factories > constant:wa_ai_lend_lease.convoy.dockyards_small
+	NOT = { num_of_naval_factories > constant:wa_ai_lend_lease.convoy.dockyards_medium }
+}
+WA_AI_LEND_LEASE_convoy_scale_large = {
+	num_of_naval_factories > constant:wa_ai_lend_lease.convoy.dockyards_medium
+	NOT = { num_of_naval_factories > constant:wa_ai_lend_lease.convoy.dockyards_large }
+}
+WA_AI_LEND_LEASE_convoy_scale_huge = {
+	num_of_naval_factories > constant:wa_ai_lend_lease.convoy.dockyards_large
+}
+
+# A country with a coast can consume convoy hulls even if it currently owns no dockyard.
+WA_AI_LEND_LEASE_can_use_convoys = {
+	OR = {
+		num_of_naval_factories > 0
+		any_owned_state = { is_coastal = yes }
+	}
+}
+
+WA_AI_LEND_LEASE_is_starving_convoys = {
+	is_ai = yes
+	has_war = yes
+	WA_AI_LEND_LEASE_can_use_convoys = yes
+	OR = {
+		# A major's worldwide army and lend-lease network can be large despite a small
+		# domestic dockyard base. This is max(dockyard band, major floor), not a tag rule.
+		AND = {
+			is_major = yes
+			check_variable = { num_equipment@convoy < constant:wa_ai_lend_lease.convoy.reserve_major_floor }
+		}
+		AND = {
+			WA_AI_LEND_LEASE_convoy_scale_small = yes
+			check_variable = { num_equipment@convoy < constant:wa_ai_lend_lease.convoy.reserve_small }
+		}
+		AND = {
+			WA_AI_LEND_LEASE_convoy_scale_medium = yes
+			check_variable = { num_equipment@convoy < constant:wa_ai_lend_lease.convoy.reserve_medium }
+		}
+		AND = {
+			WA_AI_LEND_LEASE_convoy_scale_large = yes
+			check_variable = { num_equipment@convoy < constant:wa_ai_lend_lease.convoy.reserve_large }
+		}
+		AND = {
+			WA_AI_LEND_LEASE_convoy_scale_huge = yes
+			check_variable = { num_equipment@convoy < constant:wa_ai_lend_lease.convoy.reserve_huge }
+		}
+	}
+}
+
+WA_AI_LEND_LEASE_has_exportable_surplus_convoys = {
+	is_ai = yes
+	has_capitulated = no
+	WA_AI_LEND_LEASE_can_use_convoys = yes
+	OR = {
+		AND = {
+			WA_AI_LEND_LEASE_convoy_scale_small = yes
+			check_variable = { num_equipment@convoy > constant:wa_ai_lend_lease.convoy.donor_floor_small }
+		}
+		AND = {
+			WA_AI_LEND_LEASE_convoy_scale_medium = yes
+			check_variable = { num_equipment@convoy > constant:wa_ai_lend_lease.convoy.donor_floor_medium }
+		}
+		AND = {
+			WA_AI_LEND_LEASE_convoy_scale_large = yes
+			check_variable = { num_equipment@convoy > constant:wa_ai_lend_lease.convoy.donor_floor_large }
+		}
+		AND = {
+			WA_AI_LEND_LEASE_convoy_scale_huge = yes
+			check_variable = { num_equipment@convoy > constant:wa_ai_lend_lease.convoy.donor_floor_huge }
+		}
+	}
+}
+
+# THIS = convoy recipient, PREV = donor. Unlike the nine overland legs, this branch is
+# deliberately maritime and never pathfinds. Same faction, a common enemy, or the existing
+# explicit lend-lease target flag is enough; both sides must be living AIs with maritime use.
+WA_AI_LEND_LEASE_convoy_pair_is_valid = {
+	exists = yes
+	is_ai = yes
+	NOT = { tag = PREV }
+	has_capitulated = no
+	WA_AI_LEND_LEASE_can_use_convoys = yes
+	PREV = {
+		exists = yes
+		is_ai = yes
+		has_capitulated = no
+		WA_AI_LEND_LEASE_can_use_convoys = yes
+	}
+	OR = {
+		is_in_faction_with = PREV
+		has_war_together_with = PREV
+		has_country_flag = WA_AI_lend_lease_from_@PREV
+	}
+}
+# THIS = candidate recipient / target. Answers "is equipment sent here going to be used".
+# TRUE either because the country can equip a real infantry division (same threshold as the front
+# brake, read from it so the number has ONE definition), or because it is defending its own ground -
+# an invaded country's divisions fight whatever its factory count, and refusing it rifles is how a
+# minor is starved out of its own homeland.
+# [minor-expeditionary-fitness] owner rule 2026-08-25, hatch added the same day on owner reversal.
+# The two terms are deliberately the SAME predicates the Faction pulls use, which makes the aid and
+# the front brake move together: while home is safe the pulls are fitness-gated and so is the aid;
+# the moment home is threatened the pulls switch OFF (the country stays home) and the aid switches
+# ON. One event governs both, so they can never disagree about where an unfit army should be.
+# home_threatened carries six tag branches (EGY/MAL/UKE in ENG's faction, ROM/HUN/FIN vs SOV); a tag
+# under the factory floor (10 since 2026-08-27) makes that branch the deciding term - intended: an
+# invaded country gets aid whatever its factory count.
+# Residual, unbounded and stated: home_threatened needs surrender_progress > 0.05, so aid resumes
+# only once the invader has actually taken ground - there is a lag between the first enemy division
+# on home soil and the hatch opening. Narrowing it means a new "enemy holds one of my states"
+# predicate, which cannot reuse ROOT/PREV here (ROOT is the DONOR on the TARGET path and the
+# RECIPIENT on the relief path).
+WA_AI_LEND_LEASE_recipient_is_worth_equipping = {
+	OR = {
+		WA_AI_MILITARY_is_fit_for_expeditionary_front = yes
+		WA_AI_MILITARY_home_threatened = yes
+	}
+}
+
+# THIS = candidate recipient. Any archetype short - the cheap pre-gate of the weekly pull
+# (the pull itself re-tests per archetype in the donor's scope).
+WA_AI_LEND_LEASE_is_starving_any = {
+	has_war = yes
+	OR = {
+		WA_AI_LEND_LEASE_is_starving_infantry = yes
+		WA_AI_LEND_LEASE_is_starving_heavy_infantry = yes
+		WA_AI_LEND_LEASE_is_starving_support = yes
+		WA_AI_LEND_LEASE_is_starving_artillery = yes
+		WA_AI_LEND_LEASE_is_starving_heavy_artillery = yes
+		WA_AI_LEND_LEASE_is_starving_anti_tank = yes
+		WA_AI_LEND_LEASE_is_starving_anti_air = yes
+		WA_AI_LEND_LEASE_is_starving_motorized = yes
+		WA_AI_LEND_LEASE_is_starving_train = yes
+	}
+}
+
+# Convenience OR for the SENDER/TARGET policy gates above in this file, which only ask
+# "is this hoarder allowed to export at all". Rifles, heavy infantry equipment or support -
+# heavy infantry added with [lend-lease-relief] (GER's line small-arm is that archetype).
+WA_AI_LEND_LEASE_has_exportable_surplus = {
+	OR = {
+		WA_AI_LEND_LEASE_has_exportable_surplus_infantry = yes
+		WA_AI_LEND_LEASE_has_exportable_surplus_heavy_infantry = yes
+		WA_AI_LEND_LEASE_has_exportable_surplus_support = yes
+	}
+}
+
+# THIS = candidate recipient, PREV = potential donor. TRUE when the donor can serve at least
+# one archetype the recipient is short of - the `limit` of the weekly random_other_country
+# pick. Deliberately does NOT contain the land-access path (an A* per candidate would be
+# run for every country every week); the path is tested once, on the picked donor, in the
+# effect. If the pick fails the path, that recipient gets nothing this week and
+# WA_TLM_llr_path_refused_n says so.
+WA_AI_LEND_LEASE_donor_can_serve = {
+	OR = {
+		AND = {
+			WA_AI_LEND_LEASE_is_starving_infantry = yes
+			PREV = { WA_AI_LEND_LEASE_has_exportable_surplus_infantry = yes }
+		}
+		AND = {
+			WA_AI_LEND_LEASE_is_starving_heavy_infantry = yes
+			PREV = { WA_AI_LEND_LEASE_has_exportable_surplus_heavy_infantry = yes }
+		}
+		AND = {
+			WA_AI_LEND_LEASE_is_starving_support = yes
+			PREV = { WA_AI_LEND_LEASE_has_exportable_surplus_support = yes }
+		}
+		AND = {
+			WA_AI_LEND_LEASE_is_starving_artillery = yes
+			PREV = { WA_AI_LEND_LEASE_has_exportable_surplus_artillery = yes }
+		}
+		AND = {
+			WA_AI_LEND_LEASE_is_starving_heavy_artillery = yes
+			PREV = { WA_AI_LEND_LEASE_has_exportable_surplus_heavy_artillery = yes }
+		}
+		AND = {
+			WA_AI_LEND_LEASE_is_starving_anti_tank = yes
+			PREV = { WA_AI_LEND_LEASE_has_exportable_surplus_anti_tank = yes }
+		}
+		AND = {
+			WA_AI_LEND_LEASE_is_starving_anti_air = yes
+			PREV = { WA_AI_LEND_LEASE_has_exportable_surplus_anti_air = yes }
+		}
+		AND = {
+			WA_AI_LEND_LEASE_is_starving_motorized = yes
+			PREV = { WA_AI_LEND_LEASE_has_exportable_surplus_motorized = yes }
+		}
+		AND = {
+			WA_AI_LEND_LEASE_is_starving_train = yes
+			PREV = { WA_AI_LEND_LEASE_has_exportable_surplus_train = yes }
+		}
+	}
+}
+
+# THIS = candidate recipient, PREV = potential donor.
+# PREV = { is_ai = yes } is load-bearing: under the pull model the donor scope is not
+# behind any is_ai gate, and an AI must never strip a human player's stockpile.
+# The WA_AI_lend_lease_from_@ flag path reuses the pair the ordinary lend-lease
+# targeting system already chose (USA->ENG 1940-41 style, pre-faction).
+# LAND ACCESS ([lend-lease-relief]) is NOT here - it is a state A* run once per picked donor in
+# WA_AI_LEND_LEASE_request_surplus_relief; this trigger is the cheap half of the pair test.
+WA_AI_LEND_LEASE_relief_pair_is_valid = {
+	NOT = { tag = PREV }
+	has_capitulated = no
+	# [minor-expeditionary-fitness] THIS is the candidate RECIPIENT here - an unfit army that is not
+	# defending its own ground is not worth equipping. Placed on the pair rather than on
+	# is_starving_any so the telemetry still counts the country as starving; only the pairing is
+	# refused, which keeps WA_TLM_llr_starving_n honest about who was short.
+	WA_AI_LEND_LEASE_recipient_is_worth_equipping = yes
+	PREV = {
+		is_ai = yes
+		has_capitulated = no
+	}
+	OR = {
+		# A common enemy suffices - requiring same-faction excluded co-belligerents
+		# (FIN starved beside a GER surplus, CHI beside SOV's 101k, campaign 9be92c89)
+		has_war_together_with = PREV
+		has_country_flag = WA_AI_lend_lease_from_@PREV
+	}
+}

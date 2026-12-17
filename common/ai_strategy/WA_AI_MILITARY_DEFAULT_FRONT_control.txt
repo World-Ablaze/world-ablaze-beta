@@ -1,0 +1,73 @@
+############################################################################################################
+# WA AI Military V2 - DEFAULT_FRONT_control
+############################################################################################################
+# Phase 6 split: every ai_strategy in this file has type ∈ { force_concentration_front_factor, force_concentration_target_weight, front_armor_score, front_control, front_unit_request, garrison }.
+# Canonical domain: FRONT. See documentation/WA_AI_MILITARY_TYPES_REFERENCE.md.
+
+############################################################################################################
+# WA Military V2 - Generic Front Execution Profiles
+############################################################################################################
+
+# WA_AI_MILITARY_EXEC_default_wartime_balanced = {
+# 	enable = {
+# 		has_war = yes
+# 		NOT = { WA_AI_MILITARY_home_threatened = yes }
+# 		check_variable = { WA_AI_fielded_eq_ratio > 0.9 }
+# 	}
+# 	abort_when_not_enabled = yes
+
+# 	ai_strategy = {
+# 		type = front_control
+# 		country_trigger = { has_war_with = ROOT }
+# 		ratio = 0.5
+# 		priority = 1
+# 		ordertype = front
+# 		execution_type = balanced
+# 	}
+# }
+
+WA_AI_MILITARY_EXEC_no_stockpiles_stop = {
+	enable = {
+		WA_AI_MILITARY_should_exec_no_stockpiles_stop = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = front_control
+		country_trigger = { has_war_with = ROOT }
+		ratio = 0
+		priority = 10000
+		ordertype = front
+		execution_type = careful
+		execute_order = no
+		manual_attack = no
+	}
+}
+
+
+# purpose: emergency stop - a country flagged critically low on fielded equipment stops executing
+#          attack orders on every front until it recovers. Consumer of the long-orphaned
+#          WA_AI_defensive_front_strategy flag (WA_AI_misc_effects.txt: set below 0.6 fielded
+#          equipment, cleared above 0.9), which logged "stopping attacks" since 1936 but did nothing.
+#          Civil-war belligerents bypass the flag and use a direct equipment floor instead (Fix S1).
+# range:   n/a (front_control)
+# policy:  Exclusive per front - priority 500 outranks the posture family (340/350) in
+#          WA_AI_MILITARY_DEFAULT_FRONT_posture.txt, and yields to no_stockpiles_stop above (10000).
+# domain:  FRONT
+WA_AI_MILITARY_EXEC_low_equipment_hold = {
+	enable = {
+		WA_AI_MILITARY_should_exec_low_equipment_hold = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = front_control
+		country_trigger = { has_war_with = ROOT }
+		ratio = 0
+		priority = 500
+		ordertype = front
+		execution_type = careful
+		execute_order = no
+		manual_attack = no
+	}
+}

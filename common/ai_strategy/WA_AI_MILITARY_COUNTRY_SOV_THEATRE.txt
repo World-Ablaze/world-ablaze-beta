@@ -1,0 +1,1037 @@
+############################################################################################################
+# WA AI Military V2 - COUNTRY_SOV_THEATRE
+############################################################################################################
+# Phase 6 split: every ai_strategy in this file has type ∈ { area_priority, put_unit_buffers, spare_unit_factor, theatre_distribution_demand_increase }.
+# Canonical domain: THEATRE. See documentation/WA_AI_MILITARY_TYPES_REFERENCE.md.
+
+
+# [sov-finland-prewar-staging]
+# purpose: stage a Soviet reserve on the southern Finnish border (Leningrad / Olonetsky) before war
+# range:   0 to 0.08 of the Soviet army
+# policy:  Additive per order (9630 is distinct from 9631 and existing Soviet buffers)
+# domain:  THEATRE
+WA_AI_MILITARY_COUNTRY_SOV_THEATRE_stage_finland_border = {
+	allowed = { tag = SOV }
+	enable = { WA_AI_MILITARY_should_sov_stage_finland_border = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 9630
+		states = { 195 216 }
+		area = north_russia
+		ratio = 0.08
+		subtract_fronts_from_need = no # pool: north_russia includes Baltic region 37, so yielding lets Baltic fronts drain 195/216; disarms on war entry
+	}
+}
+
+# [sov-finland-prewar-staging]
+# purpose: stage a Soviet reserve on the northern Finnish border (Belomorsky / Monchegorsk / Murmansk) before war
+# range:   0 to 0.08 of the Soviet army
+# policy:  Additive per order (9631 is distinct from 9630; karelia = {274 288} is FIN-only so real FIN fronts absorb it)
+# domain:  THEATRE
+WA_AI_MILITARY_COUNTRY_SOV_THEATRE_stage_finland_north_border = {
+	allowed = { tag = SOV }
+	enable = { WA_AI_MILITARY_should_sov_stage_finland_border = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 9631
+		states = { 215 1047 213 }
+		area = karelia
+		ratio = 0.08
+		subtract_fronts_from_need = yes
+	}
+}
+
+# [sov-finland-prewar-staging]
+# purpose: lift pre-war area priority across Finland, Karelia/Kola, and North Russia before war starts
+# range:   +200 (north_russia) to +1000 (narrow areas finland, karelia)
+# policy:  Additive per area (disjoint from wartime winter_war_THEATRE on has_war_with = FIN)
+# domain:  THEATRE
+WA_AI_MILITARY_COUNTRY_SOV_THEATRE_prepare_war_with_finland = {
+	allowed = { tag = SOV }
+	enable = { WA_AI_MILITARY_should_sov_prepare_war_with_finland = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = area_priority
+		id = finland
+		value = 1000
+	}
+	ai_strategy = {
+		type = area_priority
+		id = karelia
+		value = 1000
+	}
+	ai_strategy = {
+		type = area_priority
+		id = north_russia
+		value = 200
+	}
+}
+
+# [sov-finland-prewar-staging]
+# purpose: keep a light Soviet screen on the northern Finnish border (Belomorsky / Monchegorsk / Murmansk) before Barbarossa / Continuation War without weakening the German front
+# range:   0 to 0.03 of the Soviet army + area_priority +200 on karelia
+# policy:  Additive per order / area (9632 is distinct from 9630/9631; disjoint from Winter War prep; karelia = {274 288} is FIN-only so real FIN fronts absorb it)
+# domain:  THEATRE
+WA_AI_MILITARY_COUNTRY_SOV_THEATRE_screen_finland_north_pre_barbarossa = {
+	allowed = { tag = SOV }
+	enable = { WA_AI_MILITARY_should_sov_screen_finland_north_pre_barbarossa = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 9632
+		states = { 215 1047 213 }
+		area = karelia
+		ratio = 0.03
+		subtract_fronts_from_need = yes
+	}
+	ai_strategy = {
+		type = area_priority
+		id = karelia
+		value = 200
+	}
+}
+
+# Phase 6 split from WA_AI_MILITARY_SOV_winter_war (THEATRE domain)
+WA_AI_MILITARY_SOV_winter_war_THEATRE = {
+
+	allowed = {
+		tag = SOV
+	}
+	enable = {
+		WA_AI_MILITARY_should_sov_winter_war = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = area_priority
+		id = finland
+		value = 1000 #more focus here
+	}
+	ai_strategy = {
+		type = area_priority
+		id = karelia
+		value = 1000
+	}
+	ai_strategy = {
+		type = area_priority
+		id = north_russia
+		value = 200 # economy: was 1000
+	}
+}
+
+
+# Phase 6 split from WA_AI_MILITARY_SOV_winter_war_invasion_time (THEATRE domain)
+WA_AI_MILITARY_SOV_winter_war_invasion_time_THEATRE = {
+
+	allowed = {
+		tag = SOV
+	}
+	enable = {
+		WA_AI_MILITARY_should_sov_winter_war_invasion_time = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = area_priority
+		id = finland
+		value = 1000 #more focus here
+	}
+	ai_strategy = {
+		type = area_priority
+		id = karelia
+		value = 1000
+	}
+	ai_strategy = {
+		type = area_priority
+		id = north_russia
+		value = 200 # economy: was 1000
+	}
+}
+
+
+# Phase 6 split from WA_AI_MILITARY_SOV_defense_of_sevastapol (THEATRE domain)
+WA_AI_MILITARY_SOV_defense_of_sevastapol_THEATRE = {
+
+	allowed = {
+		original_tag = SOV
+	}
+	enable = {
+		WA_AI_MILITARY_should_sov_defense_of_sevastapol = yes
+		NOT = { 137 = { WA_AI_MILITARY_should_replace_sov_reserve = yes } }
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = put_unit_buffers
+
+		order_id = 7
+
+		# south_russia
+		states = {
+			137
+		}
+
+		ratio = 0.12
+
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = yes
+	}
+}
+
+############################################################################################################
+# WA Military V2 - SOV Country Overlay
+############################################################################################################
+# Phase 2 split: THEATRE domain blocks.
+# Phase 2 split: THEATRE domain blocks.
+
+WA_AI_MILITARY_SOV_theatre_boost_finland = {
+	allowed = { tag = SOV }
+	enable = {
+		WA_AI_MILITARY_should_sov_theatre_boost_finland = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = theatre_distribution_demand_increase
+		id = 146
+		value = 10
+	}
+}
+
+
+# Phase 6 split from WA_AI_MILITARY_SOV_war_with_germany (THEATRE domain)
+WA_AI_MILITARY_SOV_war_with_germany_THEATRE = {
+
+	allowed = {
+		tag = SOV
+	}
+	enable = {
+		WA_AI_MILITARY_should_sov_war_with_germany_theatre = yes
+	}
+	abort_when_not_enabled = yes
+
+	#ai_strategy = {
+	#	type = front_unit_request
+	#
+	#	area = karelia
+	#	value = 35
+	#}
+
+	ai_strategy = {
+		type = area_priority
+		id = north_russia
+		value = 200 # economy: was 2000
+	}
+	ai_strategy = {
+		type = area_priority
+		id = west_russia
+		value = 200 # economy: was 2000
+	}
+	ai_strategy = {
+		type = area_priority
+		id = south_russia
+		value = 200 # economy: was 2000
+	}
+	ai_strategy = {
+		type = area_priority
+		id = caucasus
+		value = 1000 # economy: was 2000
+	}
+	ai_strategy = {
+		type = area_priority
+		id = germany
+		value = 200 # economy: was 2000
+	}
+	ai_strategy = {
+		type = area_priority
+		id = east_europe
+		value = 200 # economy: was 2000
+	}
+	ai_strategy = {
+		type = area_priority
+		id = north_balkans
+		value = 1000 #more focus here
+	}
+	ai_strategy = {
+		type = area_priority
+		id = south_balkans
+		value = 1000 #more focus here
+	}
+	ai_strategy = {
+		type = area_priority
+		id = central_balkans
+		value = 1000 #more focus here
+	}
+	ai_strategy = {
+		type = area_priority
+		id = east_russia
+		value = -200 # economy: was -500
+	}
+	ai_strategy = {
+		type = area_priority
+		id = asia
+		value = -200 # economy: was -500
+	}
+	ai_strategy = {
+		type = area_priority
+		id = north_china
+		value = -200 # economy: was -2000
+	}
+	ai_strategy = {
+		type = area_priority
+		id = shanghai_china
+		value = -200 # economy: was -2000
+	}
+	ai_strategy = {
+		type = area_priority
+		id = east_china
+		value = -200 # economy: was -2000
+	}
+	ai_strategy = {
+		type = area_priority
+		id = south_china
+		value = -200 # economy: was -2000
+	}
+}
+
+
+
+# [sov-hub-defense] This city reserve yields for the entire national window. Hub 217 stays eligible.
+WA_AI_MILITARY_SOV_defense_of_stalingrad = {
+	allowed = {
+		original_tag = SOV
+	}
+	enable = {
+		WA_AI_MILITARY_should_sov_defense_of_stalingrad = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = put_unit_buffers
+
+		order_id = 2
+
+		# north_russia
+		states = {
+			217
+		}
+
+		ratio = 0.14
+
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = yes
+	}
+}
+
+
+
+# [sov-hub-defense] Other reserves yield only selected states. Remainder orders keep unselected partners.
+WA_AI_MILITARY_SOV_defense_of_kiev = {
+	allowed = {
+		original_tag = SOV
+	}
+	enable = {
+		WA_AI_MILITARY_should_sov_defense_of_kiev = yes
+		NOT = { 202 = { WA_AI_MILITARY_should_replace_sov_reserve = yes } }
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = put_unit_buffers
+
+		order_id = 4
+
+		# north_russia
+		states = {
+			202
+		}
+
+		ratio = 0.12
+
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = yes
+	}
+}
+
+
+
+WA_AI_MILITARY_SOV_defense_of_minsk = {
+	allowed = {
+		original_tag = SOV
+	}
+	enable = {
+		WA_AI_MILITARY_should_sov_defense_of_minsk = yes
+		NOT = { 206 = { WA_AI_MILITARY_should_replace_sov_reserve = yes } }
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = put_unit_buffers
+
+		order_id = 5
+
+		# north_russia
+		states = {
+			206
+		}
+
+		ratio = 0.1
+
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = yes
+	}
+}
+
+
+
+WA_AI_MILITARY_SOV_defense_of_leningrad = {
+	allowed = {
+		original_tag = SOV
+	}
+	enable = {
+		WA_AI_MILITARY_should_sov_defense_of_leningrad = yes
+		NOT = { 195 = { WA_AI_MILITARY_should_replace_sov_reserve = yes } }
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = put_unit_buffers
+
+		order_id = 6
+
+		# north_russia
+		states = {
+			195
+		}
+
+		ratio = 0.12
+
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = yes
+	}
+}
+
+
+
+WA_AI_MILITARY_SOV_defense_of_rostov = {
+	allowed = {
+		original_tag = SOV
+	}
+	enable = {
+		WA_AI_MILITARY_should_sov_defense_of_rostov = yes
+		NOT = { 218 = { WA_AI_MILITARY_should_replace_sov_reserve = yes } }
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = put_unit_buffers
+
+		order_id = 8
+
+		# south_russia
+		states = {
+			218
+		}
+
+		ratio = 0.1
+
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = yes
+	}
+}
+
+
+
+WA_AI_MILITARY_SOV_defense_of_smolensk = {
+	allowed = {
+		original_tag = SOV
+	}
+	enable = {
+		WA_AI_MILITARY_should_sov_defense_of_smolensk = yes
+		NOT = { 242 = { WA_AI_MILITARY_should_replace_sov_reserve = yes } }
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = put_unit_buffers
+
+		order_id = 14
+
+		# north_russia
+		states = {
+			242
+		}
+
+		ratio = 0.025
+
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = yes
+	}
+}
+
+
+
+WA_AI_MILITARY_SOV_defense_of_moscow = {
+	allowed = {
+		original_tag = SOV
+	}
+	enable = {
+		WA_AI_MILITARY_should_sov_defense_of_moscow = yes
+		NOT = { 219 = { WA_AI_MILITARY_should_replace_sov_reserve = yes } }
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = put_unit_buffers
+
+		order_id = 17
+
+		# west russia
+		states = {
+			219
+		}
+
+		ratio = 0.12
+
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = yes
+	}
+}
+
+
+
+WA_AI_MILITARY_SOV_defense_of_stalin_line = {
+	allowed = { original_tag = SOV }
+	enable = {
+		WA_AI_MILITARY_should_sov_defense_of_stalin_line = yes
+		NOT = { 11 = { WA_AI_MILITARY_should_replace_sov_reserve = yes } }
+		NOT = { 784 = { WA_AI_MILITARY_should_replace_sov_reserve = yes } }
+	}
+	abort_when_not_enabled = yes
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 18
+		states = { 11 784 }
+		ratio = 0.1
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = yes
+	}
+}
+
+
+
+WA_AI_MILITARY_SOV_defense_of_stalin_line_2 = {
+	allowed = { original_tag = SOV }
+	enable = {
+		WA_AI_MILITARY_should_sov_defense_of_stalin_line_2 = yes
+		NOT = { 199 = { WA_AI_MILITARY_should_replace_sov_reserve = yes } }
+	}
+	abort_when_not_enabled = yes
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 19
+		states = { 199 }
+		ratio = 0.1
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = yes
+	}
+}
+
+
+
+WA_AI_MILITARY_SOV_defense_of_stalin_line_3 = {
+	allowed = { original_tag = SOV }
+	enable = {
+		WA_AI_MILITARY_should_sov_defense_of_stalin_line_3 = yes
+		NOT = { 194 = { WA_AI_MILITARY_should_replace_sov_reserve = yes } }
+	}
+	abort_when_not_enabled = yes
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 20
+		states = { 194 }
+		ratio = 0.05
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = yes
+	}
+}
+
+
+
+WA_AI_MILITARY_SOV_defense_of_stalin_line_4 = {
+	allowed = { original_tag = SOV }
+	enable = {
+		WA_AI_MILITARY_should_sov_defense_of_stalin_line_4 = yes
+		NOT = { 94 = { WA_AI_MILITARY_should_replace_sov_reserve = yes } }
+	}
+	abort_when_not_enabled = yes
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 21
+		states = { 94 }
+		ratio = 0.1
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = yes
+	}
+}
+
+
+
+WA_AI_MILITARY_SOV_defense_of_stalin_line_5 = {
+	allowed = { original_tag = SOV }
+	enable = {
+		WA_AI_MILITARY_should_sov_defense_of_stalin_line_5 = yes
+		NOT = { 204 = { WA_AI_MILITARY_should_replace_sov_reserve = yes } }
+	}
+	abort_when_not_enabled = yes
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 23
+		states = { 204 }
+		ratio = 0.1
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = yes
+	}
+}
+
+
+
+WA_AI_MILITARY_SOV_defense_of_stalin_line_6 = {
+	allowed = { original_tag = SOV }
+	enable = {
+		WA_AI_MILITARY_should_sov_defense_of_stalin_line_6 = yes
+		NOT = { 967 = { WA_AI_MILITARY_should_replace_sov_reserve = yes } }
+		NOT = { 966 = { WA_AI_MILITARY_should_replace_sov_reserve = yes } }
+	}
+	abort_when_not_enabled = yes
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 24
+		states = { 967 966 }
+		ratio = 0.1
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = yes
+	}
+}
+
+
+
+WA_AI_MILITARY_SOV_defense_of_stalin_line_7 = {
+	allowed = { original_tag = SOV }
+	enable = {
+		WA_AI_MILITARY_should_sov_defense_of_stalin_line_7 = yes
+		NOT = { 93 = { WA_AI_MILITARY_should_replace_sov_reserve = yes } }
+	}
+	abort_when_not_enabled = yes
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 25
+		states = { 93 }
+		ratio = 0.1
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = yes
+	}
+}
+
+
+
+WA_AI_MILITARY_SOV_defense_of_stalin_line_8 = {
+	allowed = { original_tag = SOV }
+	enable = {
+		WA_AI_MILITARY_should_sov_defense_of_stalin_line_8 = yes
+		NOT = { 95 = { WA_AI_MILITARY_should_replace_sov_reserve = yes } }
+	}
+	abort_when_not_enabled = yes
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 26
+		states = { 95 }
+		ratio = 0.1
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = yes
+	}
+}
+
+
+
+WA_AI_MILITARY_SOV_defense_of_stalin_line_9 = {
+	allowed = { original_tag = SOV }
+	enable = {
+		WA_AI_MILITARY_should_sov_defense_of_stalin_line_9 = yes
+		NOT = { 96 = { WA_AI_MILITARY_should_replace_sov_reserve = yes } }
+	}
+	abort_when_not_enabled = yes
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 27
+		states = { 96 }
+		ratio = 0.1
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = yes
+	}
+}
+
+
+
+WA_AI_MILITARY_SOV_defense_of_stalin_line_10 = {
+	allowed = { original_tag = SOV }
+	enable = {
+		WA_AI_MILITARY_should_sov_defense_of_stalin_line_10 = yes
+		NOT = { 203 = { WA_AI_MILITARY_should_replace_sov_reserve = yes } }
+	}
+	abort_when_not_enabled = yes
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 28
+		states = { 203 }
+		ratio = 0.1
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = yes
+	}
+}
+
+
+
+WA_AI_MILITARY_SOV_defense_of_stalin_line_11 = {
+	allowed = { original_tag = SOV }
+	enable = {
+		WA_AI_MILITARY_should_sov_defense_of_stalin_line_11 = yes
+		NOT = { 12 = { WA_AI_MILITARY_should_replace_sov_reserve = yes } }
+	}
+	abort_when_not_enabled = yes
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 29
+		states = { 12 }
+		ratio = 0.1
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = yes
+	}
+}
+
+
+
+WA_AI_MILITARY_SOV_defense_of_stalin_line_12 = {
+	allowed = { original_tag = SOV }
+	enable = {
+		WA_AI_MILITARY_should_sov_defense_of_stalin_line_12 = yes
+		NOT = { 198 = { WA_AI_MILITARY_should_replace_sov_reserve = yes } }
+	}
+	abort_when_not_enabled = yes
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 30
+		states = { 198 }
+		ratio = 0.1
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = yes
+	}
+}
+
+
+
+WA_AI_MILITARY_SOV_defense_of_stalin_line_13 = {
+	allowed = { original_tag = SOV }
+	enable = {
+		WA_AI_MILITARY_should_sov_defense_of_stalin_line_13 = yes
+		NOT = { 965 = { WA_AI_MILITARY_should_replace_sov_reserve = yes } }
+	}
+	abort_when_not_enabled = yes
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 31
+		states = { 965 }
+		ratio = 0.1
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = yes
+	}
+}
+
+
+
+WA_AI_MILITARY_SOV_defense_of_stalin_line_14 = {
+	allowed = { original_tag = SOV }
+	enable = {
+		WA_AI_MILITARY_should_sov_defense_of_stalin_line_14 = yes
+		NOT = { 201 = { WA_AI_MILITARY_should_replace_sov_reserve = yes } }
+	}
+	abort_when_not_enabled = yes
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 32
+		states = { 201 }
+		ratio = 0.1
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = yes
+	}
+}
+
+
+
+WA_AI_MILITARY_SOV_defense_of_stalin_line_15 = {
+	allowed = { original_tag = SOV }
+	enable = {
+		WA_AI_MILITARY_should_sov_defense_of_stalin_line_15 = yes
+		NOT = { 197 = { WA_AI_MILITARY_should_replace_sov_reserve = yes } }
+	}
+	abort_when_not_enabled = yes
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 33
+		states = { 197 }
+		ratio = 0.1
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = yes
+	}
+}
+
+
+
+WA_AI_MILITARY_SOV_defense_of_stalin_line_16 = {
+	allowed = { original_tag = SOV }
+	enable = {
+		WA_AI_MILITARY_should_sov_defense_of_stalin_line_16 = yes
+		NOT = { 207 = { WA_AI_MILITARY_should_replace_sov_reserve = yes } }
+	}
+	abort_when_not_enabled = yes
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 34
+		states = { 207 }
+		ratio = 0.1
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = yes
+	}
+}
+
+
+
+WA_AI_MILITARY_SOV_defense_of_stalin_line_17 = {
+	allowed = { original_tag = SOV }
+	enable = {
+		WA_AI_MILITARY_should_sov_defense_of_stalin_line_17 = yes
+		NOT = { 210 = { WA_AI_MILITARY_should_replace_sov_reserve = yes } }
+	}
+	abort_when_not_enabled = yes
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 35
+		states = { 210 }
+		ratio = 0.1
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = yes
+	}
+}
+
+
+
+WA_AI_MILITARY_SOV_defense_of_stalin_line_18 = {
+	allowed = { original_tag = SOV }
+	enable = {
+		WA_AI_MILITARY_should_sov_defense_of_stalin_line_18 = yes
+		NOT = { 208 = { WA_AI_MILITARY_should_replace_sov_reserve = yes } }
+	}
+	abort_when_not_enabled = yes
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 36
+		states = { 208 }
+		ratio = 0.1
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = yes
+	}
+}
+
+
+
+WA_AI_MILITARY_SOV_defense_of_stalin_line_19 = {
+	allowed = { original_tag = SOV }
+	enable = {
+		WA_AI_MILITARY_should_sov_defense_of_stalin_line_19 = yes
+		NOT = { 241 = { WA_AI_MILITARY_should_replace_sov_reserve = yes } }
+	}
+	abort_when_not_enabled = yes
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 37
+		states = { 241 }
+		ratio = 0.1
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = yes
+	}
+}
+
+
+
+WA_AI_MILITARY_SOV_defense_of_stalin_line_20 = {
+	allowed = { original_tag = SOV }
+	enable = {
+		WA_AI_MILITARY_should_sov_defense_of_stalin_line_20 = yes
+		NOT = { 193 = { WA_AI_MILITARY_should_replace_sov_reserve = yes } }
+	}
+	abort_when_not_enabled = yes
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 38
+		states = { 193 }
+		ratio = 0.1
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = yes
+	}
+}
+
+
+
+WA_AI_MILITARY_SOV_defense_of_stalin_line_21 = {
+	allowed = { original_tag = SOV }
+	enable = {
+		WA_AI_MILITARY_should_sov_defense_of_stalin_line_21 = yes
+		NOT = { 259 = { WA_AI_MILITARY_should_replace_sov_reserve = yes } }
+	}
+	abort_when_not_enabled = yes
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 39
+		states = { 259 }
+		ratio = 0.1
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = yes
+	}
+}
+
+
+
+WA_AI_MILITARY_SOV_defense_of_stalin_line_22 = {
+	allowed = { original_tag = SOV }
+	enable = {
+		WA_AI_MILITARY_should_sov_defense_of_stalin_line_22 = yes
+		NOT = { 226 = { WA_AI_MILITARY_should_replace_sov_reserve = yes } }
+	}
+	abort_when_not_enabled = yes
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 40
+		states = { 226 }
+		ratio = 0.1
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = yes
+	}
+}
+
+
+
+WA_AI_MILITARY_SOV_defense_of_stalin_line_23 = {
+	allowed = { original_tag = SOV }
+	enable = {
+		WA_AI_MILITARY_should_sov_defense_of_stalin_line_23 = yes
+		NOT = { 200 = { WA_AI_MILITARY_should_replace_sov_reserve = yes } }
+	}
+	abort_when_not_enabled = yes
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 41
+		states = { 200 }
+		ratio = 0.1
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = yes
+	}
+}
+
+
+
+WA_AI_MILITARY_SOV_defense_of_stalin_line_24 = {
+	allowed = { original_tag = SOV }
+	enable = {
+		WA_AI_MILITARY_should_sov_defense_of_stalin_line_24 = yes
+		NOT = { 227 = { WA_AI_MILITARY_should_replace_sov_reserve = yes } }
+	}
+	abort_when_not_enabled = yes
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 42
+		states = { 227 }
+		ratio = 0.1
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = yes
+	}
+}
+
+
+
+WA_AI_MILITARY_SOV_defense_of_odessa = {
+	allowed = { original_tag = SOV }
+	enable = {
+		WA_AI_MILITARY_should_sov_defense_of_odessa = yes
+		NOT = { 192 = { WA_AI_MILITARY_should_replace_sov_reserve = yes } }
+	}
+	abort_when_not_enabled = yes
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 22
+		states = { 192 }
+		ratio = 0.1
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = yes
+	}
+}
+
+
+
+WA_AI_MILITARY_SOV_defense_of_south_ukraine = {
+	allowed = { original_tag = SOV }
+	enable = {
+		WA_AI_MILITARY_should_sov_defense_of_south_ukraine = yes
+		NOT = { 234 = { WA_AI_MILITARY_should_replace_sov_reserve = yes } }
+	}
+	abort_when_not_enabled = yes
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 43
+		states = { 234 }
+		ratio = 0.05
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = yes
+	}
+}
+
+# purpose: face west when Germany prepares Barbarossa - full weight on the western districts, nothing east (relocated Phase 7c from legacy SOV.txt SOV_prepare_for_war_with_germany)
+# range:   -2000 to +2000 (saturated legacy values, E1 worklist)
+# policy:  Additive per area
+# domain:  THEATRE
+WA_AI_MILITARY_SOV_barbarossa_preparation_THEATRE = {
+	allowed = {
+		tag = SOV
+	}
+	enable = {
+		WA_AI_MILITARY_should_sov_barbarossa_preparation_theatre = yes
+	}
+	abort = {
+		OR = {
+			has_war_with = JAP
+			has_war_with = CHI
+		}
+	}
+
+	ai_strategy = { type = area_priority id = north_russia value = 1000 }
+	ai_strategy = { type = area_priority id = west_russia value = 2000 }
+	ai_strategy = { type = area_priority id = south_russia value = 2000 }
+	ai_strategy = { type = area_priority id = east_russia value = 2000 }
+	ai_strategy = { type = area_priority id = caucasus value = 2000 }
+	ai_strategy = { type = area_priority id = germany value = 2000 }
+	ai_strategy = { type = area_priority id = east_europe value = 2000 }
+	ai_strategy = { type = area_priority id = north_balkans value = 1000 }
+	ai_strategy = { type = area_priority id = south_balkans value = 1000 }
+	ai_strategy = { type = area_priority id = central_balkans value = 1000 }
+	ai_strategy = { type = area_priority id = central_asia value = -500 }
+	ai_strategy = { type = area_priority id = asia value = -500 }
+	ai_strategy = { type = area_priority id = north_china value = -2000 }
+	ai_strategy = { type = area_priority id = shanghai_china value = -2000 }
+	ai_strategy = { type = area_priority id = east_china value = -2000 }
+	ai_strategy = { type = area_priority id = south_china value = -2000 }
+}

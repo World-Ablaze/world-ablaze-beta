@@ -1,0 +1,134 @@
+############################################################################################################
+# WA AI Military V2 - COUNTRY_CAN_FRONT
+############################################################################################################
+# Phase 6 split: every ai_strategy in this file has type ∈ { force_concentration_front_factor, force_concentration_target_weight, front_armor_score, front_control, front_unit_request, garrison }.
+# Canonical domain: FRONT. See documentation/WA_AI_MILITARY_TYPES_REFERENCE.md.
+
+############################################################################################################
+# WA Military V2 - CAN Country Overlay
+############################################################################################################
+# Phase 2 split: FRONT domain blocks.
+# Phase 2 split: FRONT domain blocks.
+
+# [allied-total-commitment] CAN_focus_on_europe and CAN_sync_invasions_on_europe deleted (historical
+# flag/date gates); the generic Europe pull is the Faction europe_first + committed_minor pair.
+
+
+# purpose: support Canada's assigned British-isles guard without also pulling it toward Africa.
+# range:   front_unit_request +200
+# policy:  Additive per area; gate-exclusive with WA_AI_MILITARY_COUNTRY_CAN_FRONT_sealion
+# domain:  FRONT
+WA_AI_MILITARY_COUNTRY_CAN_FRONT_support_britain = {
+	allowed = {
+		WA_AI_CONFIG_MILITARY_is_commonwealth_uk_guard = yes
+	}
+	enable = {
+		WA_AI_MILITARY_CAN_uk_guard_available = yes
+		NOT = { WA_AI_MILITARY_ENG_britain_invaded = yes }
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = front_unit_request
+		area = britain
+		value = 200
+	}
+}
+
+
+# purpose: replace Canada's normal British request with the emergency tier while an enemy controls UK soil.
+# range:   front_unit_request +200
+# policy:  Additive per area; gate-exclusive with WA_AI_MILITARY_COUNTRY_CAN_FRONT_support_britain
+# domain:  FRONT
+WA_AI_MILITARY_COUNTRY_CAN_FRONT_sealion = {
+
+	allowed = {
+		WA_AI_CONFIG_MILITARY_is_commonwealth_uk_guard = yes
+	}
+
+	enable = {
+		WA_AI_MILITARY_CAN_uk_guard_available = yes
+		WA_AI_MILITARY_ENG_britain_invaded = yes
+	}
+
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = front_unit_request
+		area = britain
+		value = 200
+	}
+}
+
+
+# [allied-total-commitment] CAN_FRONT_release_home_garrison deleted (its division bar never armed on
+# Canada's real army); the release is the Default ARCHETYPE_committed_minor_releases_home.
+
+
+# purpose: keep Canada's front-control mode ready without using it to size the home army.
+# range:   front_control execute_order yes
+# policy:  Exclusive per area; Country writer
+# domain:  FRONT
+WA_AI_MILITARY_COUNTRY_CAN_FRONT_protect_home_control = {
+	# always-on: a static execution mode is harmless without a Canadian front; the two request blocks below size it dynamically.
+	allowed = {
+		WA_AI_CONFIG_MILITARY_is_commonwealth_uk_guard = yes
+	}
+	enable = {
+		always = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = front_control
+		area = canada
+		ordertype = front
+		execute_order = yes
+	}
+}
+
+
+# purpose: leave only a minimal explicit Canadian home request while no homeland or border threat exists.
+# range:   front_unit_request +10
+# policy:  Additive per area; mutually exclusive with the threatened tier
+# domain:  FRONT
+WA_AI_MILITARY_COUNTRY_CAN_FRONT_protect_home_floor = {
+	allowed = {
+		WA_AI_CONFIG_MILITARY_is_commonwealth_uk_guard = yes
+	}
+	enable = {
+		NOT = { WA_AI_MILITARY_CAN_home_defense_required = yes }
+		# [allied-total-commitment] a committed Canada keeps NO home floor - the threatened
+		# tier (+200) still re-arms on its own gate the day home defense is required.
+		NOT = { WA_AI_MILITARY_total_commitment_active = yes }
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = front_unit_request
+		area = canada
+		value = 10
+	}
+}
+
+
+# purpose: restore the full Canadian home request when an enemy reaches its core, a hostile border
+#          presses it, or Canada fights the USA.
+# range:   front_unit_request +200
+# policy:  Additive per area; mutually exclusive with the safe floor
+# domain:  FRONT
+WA_AI_MILITARY_COUNTRY_CAN_FRONT_protect_home_threatened = {
+	allowed = {
+		WA_AI_CONFIG_MILITARY_is_commonwealth_uk_guard = yes
+	}
+	enable = {
+		WA_AI_MILITARY_CAN_home_defense_required = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = front_unit_request
+		area = canada
+		value = 200
+	}
+}

@@ -1,0 +1,297 @@
+############################################################################################################
+# WA AI Military V2 - COUNTRY_USA_DIPLOMACY
+############################################################################################################
+# Phase 6 split: every ai_strategy in this file has type ∈ { antagonize, conquer, contain, declare_war, diplo_action_acceptance, diplo_action_desire, dont_defend_ally_borders, force_defend_ally_borders, ignore, ignore_claim, protect }.
+# Canonical domain: DIPLOMACY. See documentation/WA_AI_MILITARY_TYPES_REFERENCE.md.
+# [usa-refactor] abandon_turkey RETIRED (2026-08-27): ALLIES_avoid_turkey_overstack owns the TUR
+# key (dont_defend_ally_borders is Exclusive - two writers, no ownership slug; and a TUR that
+# is not an ally has no border to garrison, so the faction gate loses nothing).
+# [usa-refactor] naming convention WA_AI_MILITARY_COUNTRY_USA_DIPLOMACY_<descriptor>; hard dates
+# replaced by dynamic gates.
+
+
+# purpose: stop defending the Raj's borders once it is collapsing or its sea line is cut (the
+#          _defend_the_raj twin covers the viable window - keep the two conditions complementary)
+# range:   +1000
+# policy:  dont_defend_ally_borders per ally
+# domain:  DIPLOMACY
+WA_AI_MILITARY_COUNTRY_USA_DIPLOMACY_abandon_the_raj = {
+	allowed = {
+		tag = USA
+	}
+	enable = {
+		WA_AI_MILITARY_should_usa_abandon_the_raj = yes
+	}
+
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = dont_defend_ally_borders
+		id = "RAJ"
+		value = 1000
+	}
+}
+
+
+# purpose: commit to the European and African fronts whenever the anti-German war is on
+#          (formerly also gated date > 1940.6.6 - the war condition is the real gate)
+# range:   +50 to +100
+# policy:  force_defend_ally_borders per area
+# domain:  DIPLOMACY
+WA_AI_MILITARY_COUNTRY_USA_DIPLOMACY_commit_to_europe = {
+	allowed = {
+		tag = USA
+	}
+	enable = {
+		WA_AI_MILITARY_should_usa_commit_to_europe = yes
+	}
+	abort = {
+		AND = {
+			NOT = {
+				has_war_with = GER
+			}
+			NOT = {
+				ENG = { has_war_with = GER }
+			}
+		}
+	}
+
+	# help fronts in europe & africa
+	ai_strategy = {
+		type = force_defend_ally_borders
+		value = 100
+		target = north_france
+	}
+	ai_strategy = {
+		type = force_defend_ally_borders
+		value = 100
+		target = france
+	}
+	ai_strategy = {
+		type = force_defend_ally_borders
+		value = 100
+		target = south_france
+	}
+	ai_strategy = {
+		type = force_defend_ally_borders
+		value = 100
+		target = benelux
+	}
+	ai_strategy = {
+		type = force_defend_ally_borders
+		value = 100
+		target = germany
+	}
+	ai_strategy = {
+		type = force_defend_ally_borders
+		value = 50
+		target = south_italy
+	}
+	ai_strategy = {
+		type = force_defend_ally_borders
+		value = 50
+		target = italy
+	}
+	ai_strategy = {
+		type = force_defend_ally_borders
+		value = 100
+		target = north_africa
+	}
+}
+
+
+# purpose: while Italy holds East Africa or the Maghreb is contested, mark Italy for conquest
+#          and containment and stand by France
+# range:   +100 to +2000
+# policy:  conquer/contain/protect per target
+# domain:  DIPLOMACY
+WA_AI_MILITARY_COUNTRY_USA_DIPLOMACY_war_against_ITA = {
+
+	allowed = {
+		tag = USA
+	}
+	enable = {
+		WA_AI_MILITARY_should_usa_war_against_ita = yes
+	}
+
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = conquer
+		id = "ITA"
+		value = 2000
+	}
+	ai_strategy = {
+		type = contain
+		id = "ITA"
+		value = 200
+	}
+	ai_strategy = {
+		type = force_defend_ally_borders
+		id = "FRA"
+		value = 100
+	}
+	ai_strategy = {
+		type = protect
+		id = "FRA"
+		value = 200
+	}
+}
+
+
+
+
+# purpose: stay out of the Balkans while the Soviets are not in the war (twin of the FRONT
+#          suppression)
+# range:   +1000
+# policy:  dont_defend_ally_borders per ally
+# domain:  DIPLOMACY
+WA_AI_MILITARY_COUNTRY_USA_DIPLOMACY_avoid_balkans_until_sov_war = {
+
+	allowed = { tag = USA }
+	enable = {
+		WA_AI_MILITARY_should_usa_avoid_balkans_until_sov_war = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = dont_defend_ally_borders
+		id = YUG
+		value = 1000
+	}
+}
+
+
+# purpose: defend the Raj's borders while it wobbles but its sea line of communication holds
+# range:   +100
+# policy:  force_defend_ally_borders per ally
+# domain:  DIPLOMACY
+WA_AI_MILITARY_COUNTRY_USA_DIPLOMACY_defend_the_raj = {
+
+	allowed = {
+		tag = USA
+	}
+	enable = {
+		WA_AI_MILITARY_should_usa_defend_the_raj = yes
+	}
+
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = force_defend_ally_borders
+		id = "RAJ"
+		value = 100
+	}
+}
+
+
+# purpose: while an enemy stands on British soil, defend Britain and England hard (formerly
+#          also capped date < 1945.1)
+# range:   +1000
+# policy:  force_defend_ally_borders per area/ally
+# domain:  DIPLOMACY
+WA_AI_MILITARY_COUNTRY_USA_DIPLOMACY_defend_britain_invaded = {
+
+	allowed = {
+		tag = USA
+	}
+	enable = {
+		WA_AI_MILITARY_should_usa_defend_britain_invaded = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = force_defend_ally_borders
+		value = 1000
+		target = britain
+	}
+	ai_strategy = {
+		type = force_defend_ally_borders
+		id = "ENG"
+		value = 1000
+	}
+}
+
+
+# purpose: mark Vichy for conquest while Torch is on (replaces the two 1942.9/1942.11
+#          date-gated blocks; both armed together from 1942.11 so their values summed -
+#          the merge deliberately halves that back to the single-block magnitude)
+# range:   +200
+# policy:  conquer per target
+# domain:  DIPLOMACY
+WA_AI_MILITARY_COUNTRY_USA_DIPLOMACY_torch_conquer_vichy = {
+
+	allowed = {
+		tag = USA
+	}
+	enable = {
+		WA_AI_MILITARY_should_usa_torch_conquer_vichy = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = conquer
+		id = "VIC"
+		value = 200
+	}
+}
+
+
+# purpose: while the Pacific offensive is not ready, do not garrison the Dutch East Indies or
+#          Australia for their owners (Europe first; mirror of _pacific_offensive below).
+#          The deleted bad_torpedos_suck twin summed with this block; the stack is
+#          deliberately not preserved - see the THEATRE twin's header.
+# range:   +1000
+# policy:  dont_defend_ally_borders per ally
+# domain:  DIPLOMACY
+WA_AI_MILITARY_COUNTRY_USA_DIPLOMACY_europe_first = {
+
+	allowed = {
+		original_tag = USA
+	}
+	enable = {
+		WA_AI_MILITARY_should_usa_europe_first = yes
+	}
+
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = dont_defend_ally_borders
+		id = "INS"
+		value = 1000
+	}
+	ai_strategy = {
+		type = dont_defend_ally_borders
+		id = "AST"
+		value = 1000
+	}
+}
+
+
+# purpose: once the Pacific offensive is ready, mark Japan for conquest and stand by the
+#          Philippines (formerly the 1944.8 hard date)
+# range:   +100 to +500
+# policy:  conquer / force_defend_ally_borders per target
+# domain:  DIPLOMACY
+WA_AI_MILITARY_COUNTRY_USA_DIPLOMACY_pacific_offensive = {
+
+	allowed = {
+		tag = USA
+	}
+	enable = {
+		WA_AI_MILITARY_should_usa_pacific_offensive = yes
+	}
+
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = conquer
+		id = "JAP"
+		value = 500
+	}
+	ai_strategy = {
+		type = force_defend_ally_borders
+		id = "PHI"
+		value = 100
+	}
+}

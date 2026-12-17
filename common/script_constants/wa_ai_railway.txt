@@ -1,0 +1,276 @@
+####################################################################################################
+#	World Ablaze AI - RAILWAY priority-construction constants (the railway 'control panel').
+#	Read from script with `constant:wa_ai_railway.<group>.<key>` (HOI4 1.18 script constants). One
+#	declaration visible from railway_core / helpers / strategies AND from WA_AI_CONSTRUCTION_triggers.txt
+#	(eligibility filter, per-enemy route budget) - the file-scoped `@` copies that had to be kept in
+#	sync by hand are gone (2026-08-16). Bands and the type id are PC-wide: constant:wa_ai_pc.prio.rail_war
+#	/ .rail_prewar / constant:wa_ai_pc.type_id.rail (wa_ai_pc.txt). Cost mirrors of 00_buildings.txt are
+#	tracked by tools/constants_registry.json - run `python tools/check_constants.py` after editing.
+#	Full restart (not `reload`) when tuning: the game reloads this database separately from the scripts.
+#	System doc: documentation/WA_AI_RAILWAY_SYSTEM.md.
+####################################################################################################
+
+wa_ai_railway = {
+	schema = {
+		any_key = yes
+		data = {
+			{
+				any_key = yes
+				data = fixed_point
+			}
+		}
+	}
+
+	# WA_AI_PC_railway run interval, in weeks (the counter is decremented by the weekly pulse).
+	interval = {
+		peace_weeks = 12	# ~6 months during peace
+		              # was @WA_AI_PC_railway_INTERVAL_PEACE
+		war_weeks   = 6	# ~6 weeks during war. Owner ruling: at 8 the rail queue sat idle 5 weeks in 8 once the
+		              # ledger ran at the engine's speed (a 12-hop lot is built in ~3 weeks); admission cadence,
+		              # not factories, was the bound. Assumes: the override timer (21 days, railway_core) stays
+		              # SHORTER than this interval, or the x0.6 pool becomes permanent.
+		              # was @WA_AI_PC_railway_INTERVAL_WAR
+	}
+
+	# Which countries run the railway system - WA_AI_PC_country_can_run_railway_system (triggers file, on_weekly)
+	# and the civ floor inside WA_AI_PC_railway (railway_core). [aifc] escape hatch = recovery_min_states.
+	eligibility = {
+		min_civs            = 50	# base civ minimum inside the run, peacetime side of the run's own floor
+		                      # was @WA_AI_PC_railway_MIN_CIVS
+		min_civs_war        = 30	# wartime side of the same floor. [na-corridor] was min_civs x war_civs_factor
+		                      # (0.6) computed at each call site. It is an absolute now because a scripted
+		                      # TRIGGER cannot multiply, and WA_AI_PC_country_can_fund_own_logistics must
+		                      # read the SAME floor the run applies - a hand-synced second copy is exactly
+		                      # what script constants exist to prevent.
+		                      # The 0.6 ratio is NOT a rule any more and nothing enforces one: the registry
+		                      # only checks equality groups, so a ratio contract here would be prose
+		                      # pretending to be a mechanism. The one invariant a human must hold is
+		                      # min_civs_war <= min_civs - a wartime floor above the peacetime floor would
+		                      # mean a country qualifies in peace and stops qualifying when the war it was
+		                      # preparing for starts.
+		min_civs_peace      = 75	# higher threshold during peace
+		                      # was @WA_AI_PC_railway_MIN_CIVS_PEACE
+		min_states          = 5	# minimum controlled states to run
+		                      # was @WA_AI_PC_railway_MIN_STATES
+		max_surrender       = 0.3	# skip above this surrender progress...
+		                      # was @WA_AI_PC_railway_MAX_SURRENDER
+		recovery_min_states = 20	# ...unless civs > min_civs_peace and states > this (war economy intact, [aifc])
+		                      # was @WA_AI_PC_railway_RECOVERY_MIN_STATES
+		minor_civ_threshold = 50	# minor nations bypass the state gate above this many civs
+		                      # was @WA_AI_PC_railway_MINOR_CIV_THRESHOLD
+	}
+
+	# Route caps per execution and queue sizing. queue_full is BOTH the recalculation-skip threshold
+	# (railway_core, [railway-landwar] live type-13 projects only) AND the [pc-queue] admission cap on queued segments
+	# (railway_helpers) - they were two @ names 'equal BY DESIGN'; one key makes the design structural.
+	routes = {
+		max_total                    = 16	# max routes pathfound per run. [rail-admission-churn] a route past this cap is
+		                               # not pathfound, so its in-flight segments are off _valid_provinces and exposed
+		                               # to the stale test (kept only if paid past alloc.stale_keep_paid_fraction).
+		                               # Sized to the realistic list: max_per_enemy x bordered enemies + overseas.
+		                               # railway_core logs a WARNING when the list exceeds it.
+		                               # was @WA_AI_PC_railway_MAX_ROUTES_TOTAL (8)
+		max_per_enemy                = 4	# max routes per enemy country (enforced by WA_AI_PC_railway_land_frontline_candidate)
+		                               # was @WA_AI_PC_railway_MAX_ROUTES_PER_ENEMY
+		queue_full                   = 12	# 'a full queue is 12' - the FLOOR of the family cap: skip recalculation at/above, and never admit past it ([pc-queue])
+		                               # was @WA_AI_PC_railway_QUEUE_SKIP_THRESHOLD, @WA_AI_PC_railway_MAX_QUEUED
+		rails_per_slot               = 5	# [rail-spine-tree] the family cap grows with the builder's pool: cap = max(queue_full,
+		                               # WA_AI_PC_alloc_pool / wa_ai_pc.alloc.max_civs_per_project x this), fractional, read by the
+		                               # skip gate and the admission (railway_core, railway_helpers). Protects: a major whose pool
+		                               # funds 3-4 rails at once (a 73-civ pool) was admitted 8 segments per war interval and its
+		                               # rail lane sat idle - one 20-civ slot finishes an 800-cost segment in ~1.2 weeks at
+		                               # 4.7 per civ-day, ~5 per interval = this. Assumes: cost.railway 800, interval.war_weeks 6;
+		                               # refill_slots below covers the pool moving between passes. Fact is gone when: RAILWAY
+		                               # ADMISSION reads head+trunk+rest = cap while PC_ASSIGN still lists funded rails.
+		refill_slots                 = 1	# [rail-spine-tree] MOMENTUM: the pass runs early (countdown preserved) when the live
+		                               # rails fall below this many times the funded slots (WA_AI_PC_alloc_pool /
+		                               # max_civs_per_project) and the last pass admitted work (WA_AI_PC_railway_refill_on).
+		                               # 0 switches the refill off. Protects: a lot of ~cap segments is built in ~4 weeks of a
+		                               # 6-week interval and the lane then sits empty. Assumes: a pass costs little enough to
+		                               # run up to weekly (deep pathfinds included). Fact is gone when: RAILWAY REFILL lines
+		                               # appear on consecutive weeks with ADMISSION head+trunk+rest = 0 (a pass that admits
+		                               # nothing must switch itself off). Read by WA_AI_PC_railway (railway_core).
+		partial_path_priority_factor = 0.7	# partial paths (dead-ends) get 70% priority
+		                               # was @WA_AI_PC_railway_PARTIAL_PATH_PRIORITY_FACTOR
+		theatre_separation_distance  = 10	# helpers: distance beyond which two targets are separate theatres
+		                               # was @WA_AI_PC_railway_THEATRE_SEPARATION_DISTANCE
+	}
+
+	# [na-corridor] - THEATRE CORRIDORS (WA_AI_PC_railway_corridor_pass in railway_core, strategy
+	# WA_AI_PC_railway_STRATEGY_theatre_corridor in railway_strategies, node data in
+	# WA_AI_CONSTRUCTION_PRIORITY_corridor_data.txt). A corridor is an ordered list of named
+	# province nodes; whoever holds two consecutive nodes (ROOT / subject / Fix-74 partner soil)
+	# queues the rail between them plus the node's missing depot/port. Runs on its OWN interval,
+	# independent of interval.war_weeks: one type-13 project = one level on one hop and the
+	# province-duplicate guard admits one project per province per pass, so at 8-week cadence a
+	# 20-hop route to level 1 took 24 weeks - the pass cadence, not the civ pool, was the bound.
+	corridor = {
+		interval_weeks     = 4	# corridor pass cadence (weeks); the counter ticks on the weekly pulse
+		# [na-corridor] rail_level (a flat TARGET of 2) became a floor/cap PAIR around a computed target.
+		# Protects against: sizing with no reference to demand. Campaign 9d83084c measured every
+		# corridor hop at exactly 2 on all 121 saves, 1940.12 to 1946.2 - the system was not blocked,
+		# it had finished, and 4 + 8x2 = 20 supply was the ceiling by construction.
+		# Assumes: the engine railway flow ladder 4 + 8xlevel (supply.railway_* below, registered).
+		# Fact is gone when: that ladder is retuned - then both numbers below mean a different flow.
+		rail_level_floor   = 2	# never size BELOW this. Keeps the change monotone: a corridor with no divisions
+		                    	# on it still gets the pre-Fix-107 level, so a peacetime corridor cannot regress.
+		rail_level_cap     = 4	# never size ABOVE this. Railways cannot be downgraded (LOGISTICS_MODEL section 10
+		                    	# rule 3: overbuilding is permanent, underbuilding is recoverable), so the cap is the
+		                    	# irreversibility budget. 4 = 36 supply. User ruling 2026-08-18, against the campaign
+		                    	# target "Allied victory in North Africa in early 1943".
+		# Demand model (LOGISTICS_MODEL section 11.4). Both are CALIBRATION KNOBS, not measurements.
+		# Protects against: nothing yet - they are the first demand estimate this codebase has.
+		# Assumes: supply_per_division is an average need per division, and that the presence index
+		# WA_AI_PC_corridor_compute_sizing builds is a usable proxy for a division count (it is NOT a
+		# count - it over-reads a dispersed army; see that effect's header).
+		# Fact is gone when: a campaign shows rail targets systematically above or below what the
+		# front actually needed - retune here, not in the effect.
+		supply_per_division = 2.5	# average supply need per division. SUPPOSE, placeholder of 2026-08-17.
+		target_ratio        = 0.5	# share of the estimated need the rail is sized for ([rail-sizing-demand]).
+		                     	# Protects: an AI that is meant to ADVANCE, not merely sit above the
+		                     	# no-attrition floor (SUPPLY_THRESHOLD_FOR_ARMY_ATTRITION, 05_defines.lua) -
+		                     	# combat and speed penalties still scale below 1.0. Assumes: rails never
+		                     	# downgrade, so a ratio near 1.0 would overbuild permanently. Shared by the
+		                     	# corridor family and the land-war family (one demand model): the North
+		                     	# Africa hops reach their own cap 4 sooner under it - accepted.
+		# Port-vs-rail cost arbitration (LOGISTICS_MODEL section 11.7). DERIVED from the prices PC
+		# ACTUALLY CHARGES, which are not the engine's:
+		#   port  = constant:wa_ai_pc.cost.naval_base (10000) FLAT per level / supply.port_per_level (5)  = 2000 per point
+		#   rail  = constant:wa_ai_pc.cost.railway (800) per province connection x N / railway_per_level (8) = 100 x N
+		# N is the WHOLE chain from the entry port to the far node, not one hop: the chain is in SERIES,
+		# so a point at the far end costs a level on EVERY connection (LOGISTICS_MODEL section 10 rule 3).
+		# Break-even: 100 x N = 2000 -> N = 20.
+		# DEVIATION from LOGISTICS_MODEL section 11.7, recorded: that section derived 10-14 from the ENGINE
+		# price with its -556/level taper (constant:wa_ai_railway.cost.naval_base_per_level). PC is a shadow
+		# system - it never pays the engine price, it pays cost.naval_base FLAT (see that key's header, [pc-queue]),
+		# so the port is dearer than section 11.7 assumed and the break-even moves out.
+		# Protects against: defaulting to one lever. Below 20 the rail is cheaper per point AND ~12x faster
+		# to deliver (800/F days per segment against 10000/F for one port level, and 8 rail segments may be
+		# in flight at once against 1 port per province).
+		# Fact is gone when: cost.naval_base, cost.railway, port_per_level or railway_per_level changes -
+		# RE-DERIVE BY HAND, nothing checks it (noted on cost_naval_base in tools/constants_registry.json).
+		port_break_even_segments = 20	# at or above this many provinces on the chain, raise the PORT; below, the RAIL
+		queue_max          = 8	# concurrent corridor projects per builder PER BUILDING TYPE (WA_AI_PC_start_project filters
+		                    	# building_type before the type_id budget) AND [levant-iraq] PER CORRIDOR TAG, since each
+		                    	# corridor carries its own constant:wa_ai_pc.type_id.*: 8 rails + 8 depots + 8 ports per
+		                    	# corridor, so the ceiling is 8 x building types x CORRIDORS in flight, not 8 x building types.
+		                    	# What this key does NOT separate is the country's FACTORY ALLOCATION: two corridors at the
+		                    	# same band bid into one priority-sorted queue. [equipment-selection] scoped
+		max_routes_per_run = 20	# pathfinds PER CORRIDOR per pass ([levant-iraq]; the counter is reset inside
+		                    	# WA_AI_PC_railway_corridor_run_one, so the cost of a pass is this x corridors) = the
+		                    	# whole node-pair list of the largest corridor (21 nodes ->
+		                    	# 20 pairs, North Africa: the western arm Oran..Tunis from [na-corridor], plus the inland
+		                    	# junction 13481 between Tobruk and 5078 from [commonwealth-handoff]). NOT a rotating
+		                    	# window: the pass validates every corridor project against the routes it pathfound, so a
+		                    	# window smaller than the list would cancel the in-progress segments of the routes it
+		                    	# skipped. RAISE THIS WITH ANY NODE YOU ADD - a corridor longer than this number of pairs
+		                    	# does not merely build slower, it destroys paid-for progress every pass.
+		                    	# Hops are 1-5 provinces (A* cap 100), so this is cheap.
+	}
+
+	# [na-corridor] (2026-08-21) - the LAND-WAR / OVERSEAS route family, sized by the same helper as the
+	# corridor (WA_AI_PC_rail_size_route, railway_helpers). Before this it had no sizing at all:
+	# WA_AI_PC_railway_STRATEGY_land_war set a flat `default_route_level = 5` and
+	# WA_AI_PC_railway_land_consider_frontline then recomputed `_max_route_level_ + 1`, a ratchet that
+	# climbs to 5 on its own whatever the theatre needs or the entry port can carry.
+	# Protects against: exactly what the corridor's floor/cap pair protects against, one family later.
+	# MEASURED on campaign 8c0fea4c: Libya went from 6 BREAK hops at level 0-1 (1940.6) to level 5
+	# across Tripoli-Derna (1941.5) while the entry port Tripoli stood at naval_base 5 = 25 supply,
+	# against the 44 a level-5 rail carries. The port-derived target for that chain is 2.
+	# Assumes: the same two engine ladders as `supply` below.
+	# Fact is gone when: those ladders are retuned - then both numbers mean a different flow.
+	#
+	# Kept as its OWN pair rather than reusing corridor.*: a corridor is a named theatre spine that WA
+	# commits to, a land-war route is any frontline the allocator happens to reach, and the two should
+	# be retunable apart. They are equal today by choice, not by contract - nothing checks it.
+	land_war = {
+		rail_level_floor = 2	# never size BELOW this. Keeps the change monotone against the pre-Fix-135
+		                    	# behaviour of a route whose front is empty. [rail-admission-churn] ALSO the
+		                    	# HEAD threshold of the main pass: segments below it are admitted first.
+		rail_level_cap   = 4	# never size ABOVE this on a PORT-FED route (entry mode 1, and the different-
+		                    	# landmass done-test in WA_AI_PC_railway_land_consider_frontline). 4 = 36 supply.
+		                    	# Railways cannot be downgraded, so the cap is the irreversibility budget
+		                    	# (LOGISTICS_MODEL section 10 rule 3). Also the port-upgrade threshold of the
+		                    	# land-war/overseas strategies and the "done" level of the overseas-war and
+		                    	# prewar strategies (`_check_railway_level`).
+		rail_level_cap_overland = 5	# [rail-admission-churn] cap on a CAPITAL-FED route (entry mode 2) = the engine
+		                    	# maximum, 5 = 44 supply: the port cap exists because a port bottlenecks the
+		                    	# chain, a capital does not (owner ruling, WORK.md rail-admission-churn).
+		                    	# ALSO the land-war strategy's "done" level (`_check_railway_level` at its
+		                    	# entry), so a capital-fed frontline at 4 keeps attracting routes; overseas
+		                    	# frontlines read done at rail_level_cap inside consider_frontline instead.
+		                    	# Assumes: CAPITAL_SUPPLY_BASE + per-factory supply (05_defines.lua) out-feeds
+		                    	# a level-5 rail for any major. Gone when: that define drops below ~44.
+	}
+
+	# Supply-throughput model used to size ports against railways (railway_helpers).
+	supply = {
+		railway_base              = 4	# railway throughput = base + per_level x level
+		                            # was @WA_AI_PC_SUPPLY_RAILWAY_BASE
+		railway_per_level         = 8	# L1=12, L2=20, L3=28, L4=36, L5=44
+		                            # was @WA_AI_PC_SUPPLY_RAILWAY_PER_LEVEL
+		port_per_level            = 5	# port throughput = level x 5
+		                            # was @WA_AI_PC_SUPPLY_PORT_PER_LEVEL
+		port_max_useful_level     = 9	# L5 railway = 44 supply, L9 port = 45
+		                            # was @WA_AI_PC_PORT_MAX_USEFUL_LEVEL
+		home_port_search_distance = 5	# max BFS distance from capital
+		                            # was @WA_AI_PC_HOME_PORT_SEARCH_DISTANCE
+		home_port_target_supply   = 44	# target supply capacity (L5 railway)
+		                            # was @WA_AI_PC_HOME_PORT_TARGET_SUPPLY
+	}
+
+	# Route SCORING costs (railway_helpers). The base prices are the PC-wide shadow prices
+	# constant:wa_ai_pc.cost.railway / .naval_base (one key for scoring AND charging - [pc-queue] made them agree,
+	# 2026-08-16 made them one declaration); only the naval-base per-level taper and the segment estimate
+	# live here. MUST MATCH common/buildings/00_buildings.txt - registered (cost_naval_base_per_level).
+	cost = {
+		naval_base_per_level       = -556	# naval_base.per_level_extra_cost (negative taper)
+		                             # was @WA_AI_PC_NAVAL_BASE_PER_LEVEL_COST
+		railway_segments_per_state = 3	# estimated railway segments per state
+		                             # was @WA_AI_PC_RAILWAY_SEGMENTS_PER_STATE
+	}
+
+	# [rail-spine-tree] THE RAILWAY SPINE (WA_AI_PC_railway_spine_select in railway_strategies, the trunk
+	# walk in railway_helpers, the value ordering in railway_core; documentation/WA_AI_RAILWAY_SPINE_SPEC.md).
+	# Against an enemy worth it, a land power builds ONE trunk from the level-5 network around its
+	# capital to a railhead at the centre of that front, then short branches from the trunk to every
+	# frontline hub. Protects against: two half-trunks (the route pathfound first each pass decided the
+	# line), a budget spent where every route overlaps and never on the branches, and dead-end stubs from
+	# exhausted searches. Assumes: a hub's supply = the MINIMUM level along its path (engine ruling), so
+	# one level-5 trunk plus branches suffices. Fact is gone when: a trunk segment's supply-map tooltip
+	# reads used = capacity while the hubs read below their last hop - shared trunk capacity would then be
+	# the binding model and a second parallel trunk (max_second_railheads) the answer.
+	spine = {
+		trunk_level          = 5	# rail level from which an edge belongs to the trunk set T = the engine maximum =
+		                       	# land_war.rail_level_cap_overland, the level the trunk route targets. Registered
+		                       	# as one group (engine_rail_max_level): if they drift, a finished trunk never
+		                       	# joins T. Read by the trunk walk (railway_helpers).
+		max_walk             = 400	# provinces the trunk walk may visit - a cost bound, not a design number. Read
+		                       	# by the trunk walk (railway_helpers).
+		hysteresis           = 0.2	# the previous railhead is kept unless a candidate scores better by more than
+		                       	# this share (relative). Read by the railhead select (railway_strategies).
+		capital_weight       = 0.25	# weight of the capital distance in the railhead score against the summed hub
+		                       	# distances. Read by the railhead select.
+		in_trunk_bonus       = 0.25	# score bonus for a candidate already in T, in units of the candidate's MEAN hub
+		                       	# distance (relative, so it needs no retuning per theatre). Read by the railhead select.
+		                       	# Protects: with the 20 % hysteresis on top, a full unit froze the railhead on the
+		                       	# first hub state that reached 5 for a year while the front moved 300 km.
+		trunk_starts         = 3	# [rail-spine-tree] the trunk route is pathfound from this many elements of S, nearest
+		                       	# first (straight line), and the candidate cheapest in LEVELS TO RAISE (sum over its
+		                       	# hops of cap_overland - level) is kept. Protects: the straight-line pick alone sent
+		                       	# a trunk through the Pripyat marshes (83 vs 92 map units) past a level-4 line one
+		                       	# state north. Cost: up to this many DEEP searches per railhead. Read by the trunk
+		                       	# route (railway_strategies).
+		trunk_share          = 0.34	# [rail-spine-tree] share of the pass's FREE admissions held back from the branch
+		                       	# heads (phase A) for the trunk hops (phase T), never more than there are trunk hops
+		                       	# to raise. Protects: heads first ate 7 of 8 admissions and the trunk moved one hop
+		                       	# per pass. Read by the admission (railway_core).
+		min_hubs             = 4	# frontline hubs (counted BEFORE routes.max_per_enemy) an enemy needs for a trunk;
+		                       	# fewer keep today's direct routes. Owner ruling. Read by the gate (railway_strategies).
+		min_enemy_divisions  = 40	# ...or, for a non-major, this many divisions. The one number here without a
+		                       	# measurement behind it - tune after the first campaign. Read by the gate.
+		max_second_railheads = 1	# at most this many second railheads per enemy (0 switches the two-centre split
+		                       	# off). Read by the railhead select.
+	}
+
+}

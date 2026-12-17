@@ -1,0 +1,408 @@
+####################################################################################################
+#	World Ablaze AI - army-composition production constants.
+#	Read with `constant:wa_ai_production.<group>.<key>` (HOI4 1.18 script constants) from the
+#	production systems: the role_ratio emitter WA_AI_PRODUCTION_armor_budget.txt, the maintenance
+#	and tank triggers, and the armour-template latches. Full restart, not `reload`, when tuning the
+#	emitter: it reconciles against a stored book, it does not re-derive from the file.
+####################################################################################################
+
+wa_ai_production = {
+	schema = {
+		any_key = yes
+		data = {
+			{
+				any_key = yes
+				data = fixed_point
+			}
+		}
+	}
+
+	# [armor-role-budget] The share of the role_ratio total that ALL tank roles together get, whatever
+	# the number of tank roles the country has open. A role's share is its summed role_ratio value
+	# divided by the sum over all roles - NORMALISED, base 0. It reads as a percent only because WA
+	# keeps that sum at 100 (base infantry 100, every modifier a matched -X/+X pair). Do not restate
+	# ai_strategy/documentation.info's "base of 100 plus the value" here: at base 100 per role the
+	# GER 1939 panel would read 35/26/23 of 84, and it reads 55/21/8 - the normalised model.
+	# It is split between the open roles by the WEIGHTS below, and infantry pays exactly this much
+	# once - never once per tank role.
+	# Assumes infantry keeps the residual after mechanized (up to 30) and special forces (10 each);
+	# raising any of these above ~50 can drive that residual to zero and stop infantry training.
+	#
+	# [armor-budget-ramp] The budget is a CALENDAR RAMP, not one number. A flat terminal share meant
+	# the armour want jumped to its 1942 size the month a country unlocked its first chassis, and
+	# infantry paid for it from 1936 on. The reconcile picks the row for the current year; a year
+	# with no row keeps the one below it. Keyed on the DATE and deliberately NOT on armour tech,
+	# because the tech unlock is the event that produced the jump - a tech-keyed ramp would hand the
+	# tech leader the same early spike. Setup-agnostic: same rows for every country, every start.
+	# Assumes the reconcile is the only reader; a second reader must take the same ladder or the
+	# two disagree silently.
+	army_composition = {
+		armor_budget_start = 5		# campaign start .. 1938.12.31
+		armor_budget_1939  = 10
+		armor_budget_1940  = 15
+		armor_budget_1941  = 20
+		armor_budget_total = 25		# from 1942.1.1 onward - TERMINAL, the ramp stops here
+
+		# [armor-role-budget] Per-role WEIGHTS inside that budget. A role's share is
+		# budget x its weight / the sum of the open weights, so only the RATIO between these two
+		# numbers matters, never their size. Heavy armour is worth half a standard role because a
+		# heavy division costs about twice as much to field - an equal share would buy the country
+		# half an army of them. Owner rule 2026-08-28, stated as: budget 9 with medium and heavy open
+		# gives 6 medium and 3 heavy.
+		# Assumes the cost gap is the heavy one; modern armour is on the standard weight, which is the
+		# owner rule as given and NOT a claim that modern is cheap.
+		# [heavy-in-support] These weights price DIVISIONS. A country that mounts heavies as a
+		# divisional support company has no heavy role at all - its heavy chassis draw (12 per medium
+		# division) is inside the MEDIUM share and invisible here, so the medium slot buys fewer
+		# divisions than its weight suggests. Tell it is gone: WA_TEST_armor_budget prints
+		# hvysup=1 with heavy=0 while the medium role is open.
+		armor_weight_standard = 2	# light, medium, modern
+		armor_weight_heavy    = 1	# heavy
+
+		# [armor-role-budget] Light-support armour is a finite RUN, not a permanent role: the country
+		# builds it until this many chassis are FIELDED (num_equipment_in_armies, strict >), then the
+		# template retires. Assumes light_tank_support_chassis is the only archetype the battalion
+		# needs (common/units/armor_support.txt: need = 25 per battalion; pure shape 9 per division
+		# = 225, cap ~44 divisions; MIXED shape 7 per division = 175, cap ~57 divisions). Losses
+		# move the count DOWN and can reopen the run - the hard end is the 1942 date in
+		# WA_AI_TEMPLATES_use_light_support_armor_templates.
+		light_support_armor_fielded_cap = 10000
+
+		# [historical-tank-park] The companion plain-light requirement of the Soviet mission.
+		# It shares the same fielded, strict-greater-than measurement as support armour.
+		light_armor_fielded_cap = 5000
+
+		# [light-support-conversion] Floor on the LIGHT slot of the armor budget while the park run
+		# is open (WA_AI_ARMOR_BUDGET_reconcile section 2b). The fielded bars are training-bound, so
+		# the divisions must exist before the run closes - without the floor the early rungs (5/10)
+		# and the mid-run dilution when medium/heavy open hold the light want under the park's size.
+		# 15 is an INDEPENDENT value calibrated to the park (~59 divisions inside the run window);
+		# it happens to equal today's armor_budget_1940 and is NOT derived from it - retune apart.
+		tank_park_light_floor = 15
+
+		# [light-support-conversion] Monthly pulses the PONT bridge (44w corps -> 30w MIX) stays
+		# armed before the type-14 calculator drops it for the MIX alone. It bounds the ARROW, not
+		# the divisions: a chain that is going to fire does so within one 7-day pass, and the MIX
+		# stays the sole target afterwards for whatever has not moved yet; past that the armed
+		# source only re-selects itself by priority and walks the moved divisions back. The
+		# CONVERT rung needs no such bound - its source shape has a trigger (a template containing
+		# a support battalion). Read by the calculator and re-typed by WA_TEST_armor_budget.
+		light_support_phase_pulses = 2
+
+		# [tank-brigade-swap] Stranded tank brigades traded per monthly pulse (owner rule: 2). Each
+		# trade destroys a fielded brigade with its equipment, so this is also the monthly loss rate.
+		# Read by WA_AI_TEMPLATES_swap_tank_brigades (WA_AI_TEMPLATES_effects.txt) and WA_TEST_templates.txt.
+		tank_brigade_swaps_per_month = 2
+
+		# [modern-chassis-tier] Existence bar of the variant-component seed (WA_AI_TEMPLATES_use_<class>_
+		# <component>_armor): a component counts as EXISTING once more than this many chassis sit in the
+		# stockpile or in the armies. Owner rule 2026-09-04: 100, not 0 - captured stock or a trickle line
+		# must not keep the component mounted once the affordability seed has gone. Assumes 100 is below
+		# one battalion set (25 per battalion, 6-12 per company: a single division holds 12-150).
+		variant_component_seed_stock = 100
+	}
+
+
+	# [train-variant-choice] Free train stockpile (num_equipment@train_equipment, strict >) above which
+	# the AI is allowed to run its train lines on the Armored Train; below it the lines stay on the
+	# Simplified / War Austerity variants. The bar is the owner's number. Assumes the four train
+	# variants share the train_equipment archetype (common/units/equipment/trains.txt).
+	trains = {
+		armored_reserve = 10000
+
+		# [barbarossa-train-push] Free train stockpile (num_equipment@train_equipment, strict >) at
+		# which the eastern-offensive train floor releases. Same bar as armored_reserve by the owner's
+		# numbers, kept as its own key because the two answer different questions: one picks a VARIANT,
+		# this one ends a 40-factory ALLOCATION floor. Assumes trains are barely consumed in peace, so
+		# a single bar with no release hysteresis will not oscillate the 40 factories.
+		barbarossa_floor_stock = 10000
+	}
+
+	# [truck-floor-ladder] The truck floor's stock bars, read as `has_equipment motorized_equipment
+	# < ...` (the FREE pool). Three bars, strictly ordered deep < arm < release:
+	#   deep_starve_stock  750  - the deep tier arms and the shallow tier's hold ends here
+	#   (arm)             1500  - wa_ai_lend_lease.motorized.starve, the shallow tier's arm bar
+	#   release_stock     3000  - the shallow tier's HOLD bar, the Schmitt partner of the arm bar
+	# A floor that armed and released on one bar would drop 30-45 factories the month it crosses
+	# it, drain, and re-arm; the release bar makes re-arming cost a real 1500-truck drain.
+	#
+	# The bars are ABSOLUTE, not the num_target_equipment_in_armies_k ratio the [maintenance-floor]
+	# doctrine below makes the rule, and deliberately so: supply-hub motorization costs 500 trucks
+	# per hub (SUPPLY_HUB_FULL_MOTORIZATION_TRUCK_COST) and NO division establishment counts it, so
+	# a ratio against what the armies require would delete the hub demand entirely. Do not "correct"
+	# these into a ratio without a second term for the hubs. Assumes the ordering above - a deep bar
+	# at or above the arm bar makes the shallow band unreachable.
+	trucks = {
+		deep_starve_stock = 750
+		release_stock     = 3000
+
+		# The ladder itself. floor_* is the band floor, deep_add_* the emergency tier that SUMS on
+		# top of it (totals 15 / 24 / 37 / 45). Monotone by construction: read them in order, and a
+		# band that owes less than the band below it is the bug this group exists to prevent.
+		# Mirrored by hand into the ai_strategy payloads (`value =` cannot resolve `constant:`) and
+		# held equal by tools/constants_registry.json. Assumes the motorized archetype's
+		# max_military_factories (75) stays above the deepest total.
+		floor_small      = 3
+		floor_medium     = 6
+		floor_large      = 10
+		floor_major      = 16
+		floor_supermajor = 22
+		floor_superpower = 30
+		deep_add_large   = 5
+		deep_add_major   = 8
+		deep_add_top     = 15
+	}
+
+	# [air-park-caps] Force caps of the air production decisions (WA_AI_PRODUCTION_air.txt): the
+	# deployed park size above which a line closes, so a cap is a SATURATION bar, never an industry
+	# reading - the mil-factory bands are the `industry` group above. A cap named `_mass` is the
+	# ladder of WA_AI_CONFIG_AIRFORCE_is_mass_producer, `_carrier_*` the carrier strike power's
+	# own cv-tech rungs.
+	# Assumes the engine reads a constant in `has_deployed_air_force_size = { size < ... }`: the
+	# block-plus-`<` form is shipped elsewhere (has_equipment, has_manpower, surrender_progress) but
+	# THIS trigger was probed only with `size >` (wa-constants-registry, 2026-08-16). If the fact is
+	# gone the game says "Malformed token" for this file at launch - check error.log on the first
+	# boot after any change here, and re-probe before adding a cap in a new trigger.
+	air = {
+		# [land-fighter-park] fighters - measured on the country variable
+		# WA_AI_PRODUCTION_land_fighter_park (small_fighter + small_fighter_multirole), NOT on the
+		# engine `type = fighter` role. That role bucket also holds the interceptor and
+		# carrier-fighter archetypes, whose lines run behind interceptor_cap and cv_fighter_cap
+		# below: counting them here bridled those two arms twice and let a carrier air group close
+		# the land fighter line.
+		fighter_cap                = 5000
+		fighter_cap_mass           = 10000
+
+		# Battle of Britain emergency programme: the defender's own bar, deliberately NOT
+		# fighter_cap - it must be retunable without moving every other fighter line. Same
+		# land-only park as fighter_cap: a carrier air group does not defend Britain.
+		bob_fighter_cap            = 5000
+		bob_fighter_cap_sov_gone   = 8000
+
+		# per-airframe parks (check_variable on num_deployed_planes_with_type@<airframe>)
+		interceptor_cap            = 1500	# small_fighter_interceptor_airframe
+		cv_fighter_cap             = 2000	# cv_small_fighter_airframe
+		heavy_fighter_cap          = 3000	# medium_fighter_airframe
+		attacker_cap               = 2000	# medium_fighter_multirole_airframe
+		cv_cas_cap                 = 2000	# cv_small_bomber_airframe
+
+		# close support - land and carrier arms each on their own archetype park, never the
+		# shared `type = cas` role
+		cas_cap                    = 3000	# small_bomber_airframe
+
+		# [medium-bomber-one-park] ONE bar for the fast, strike and tactical lines together, flat
+		# for every country (owner ruling 2026-09-09). The engine counts aircraft by ROLE: the
+		# fast_bomber, medium_bomber and medium_heavy_bomber archetypes all declare
+		# type = tactical_bomber, so the three lines always spent ONE park - the four old bars
+		# (fast/strike 3000, tactical 2400/1000/500) only made them close each other at different
+		# heights. Assumes the three archetypes keep that role; give one its own role and it needs
+		# its own bar again (common/units/equipment/plane_airframes.txt).
+		medium_bomber_cap          = 2000
+
+		# naval bombers. The carrier strike power keeps its own park bar; the two-rung ladder it used
+		# to climb on its late cv torpedo tech (1800 then 3500) was collapsed to one bar, so this is
+		# the LOWER of the two old rungs - the calibrated number that was already in use before the
+		# late tech landed. Retune here, not at the call site.
+		naval_cap                  = 1500
+		naval_cap_carrier          = 1800	# the CARRIER naval-bomber archetype's own park (its own line since [air-budget])
+
+		# strategic bombers
+		strategic_cap              = 3000
+		strategic_cap_mass         = 6000
+		strategic_cap_late_surge   = 4500	# the delayed arm, after 1944, while the SOV stands
+
+		# support types
+		scout_cap                  = 150
+		transport_cap              = 200
+
+		# non-park bars of the same decisions. max_surrender: a country this far into collapse
+		# stops opening bomber lines. min_alliance_strength: below it the coalition cannot escort
+		# what a transport or naval line would produce.
+		max_surrender              = 0.1
+		min_alliance_strength      = 0.5
+
+		# [air-budget] REOPEN bars, one per cap above, each 90 % of its cap: a line closed by its
+		# cap reopens only once the park has fallen this far (hysteresis, read through the purge
+		# book of the archetype). Without them a mature park oscillating around its cap flips the
+		# line - and the monthly budget entry - on every pulse. Same ladder as the caps; retune the
+		# pair together. Assumes the purge book flags are written by WA_aircraft_production_strategies
+		# only - a second writer breaks the pair.
+		fighter_cap_reopen         = 4500
+		fighter_cap_mass_reopen    = 9000
+		interceptor_cap_reopen     = 1350
+		cv_fighter_cap_reopen      = 1800
+		heavy_fighter_cap_reopen   = 2700
+		attacker_cap_reopen        = 1800
+		cv_cas_cap_reopen          = 1800
+		cas_cap_reopen             = 2800
+		medium_bomber_cap_reopen   = 1800
+		naval_cap_reopen           = 1400
+		naval_cap_carrier_reopen   = 1620
+		strategic_cap_reopen       = 2700
+		strategic_cap_mass_reopen  = 5400
+		strategic_cap_late_surge_reopen = 4050
+		scout_cap_reopen           = 135
+		transport_cap_reopen       = 180
+		# the Battle of Britain programme is a CLOSURE of every bomber line, so its pair runs the
+		# other way: the programme engages under the reopen bar and releases at the cap, read
+		# through WA_bob_production_flag - the one battle where attrition around the bar is certain
+		bob_fighter_cap_reopen          = 4500
+		bob_fighter_cap_sov_gone_reopen = 7200
+	}
+
+	# [air-budget] The LAND air pool split. The engine gives a type `unit_ratio / sum(unit_ratio)`
+	# of the planes it wants (documentation.info, UNIT RATIOS / AIR - pure weights, no base 100), so
+	# a type's share is its weight over the sum of the OPEN types' weights, whatever their number.
+	# WA_AI_AIR_BUDGET_reconcile (WA_AI_PRODUCTION_air_budget.txt, monthly) emits the weights and
+	# reconciles them against its books; a closed type weighs 0 and the others share its part.
+	# fighter_floor_pct: while the fighter type is open its share never drops below this - the
+	# fighter weight is raised to floor x others / (100 - floor) when the table alone falls short -
+	# fighter_floor_pct must stay below 100 (100 divides by zero).
+	# Owner examples this table reproduces: fighter+cas 60/40; fighter+cas+strategic 43/29/29.
+	# weight_naval halved on the owner ruling of 2026-09-09 (land naval bombers are a side arm).
+	air_budget = {
+		weight_fighter        = 50
+		weight_cas            = 40
+		weight_tactical       = 40
+		weight_strategic      = 40
+		weight_naval          = 10
+		weight_heavy_fighter  = 15
+		fighter_floor_pct     = 40
+
+		# Carrier pool, same rule, no floor: the engine sizes it from deck capacity and the three
+		# cv roles share it by these weights while their type is funded (deck held x line open).
+		# The old static block read 150 / -1000 / 100 with the carrier strike power's own line
+		# adding 80 on top of the -1000: a net -920 that gave it no carrier-CAS share at all.
+		# fighter / naval bomber at parity: the cv unit_ratio also sets the AI's deck composition,
+		# and the owner wants a half-and-half air group (ruling 2026-09-09)
+		cv_weight_fighter       = 50
+		cv_weight_cas           = 0
+		cv_weight_naval_bomber  = 50
+	}
+
+	# [industry-tiers] The mil-factory size ladder every production read shares. A tier bound is
+	# read as `> tier_x` (at least that size) or `NOT = { > tier_x }` (strictly below the next
+	# band) - integer factory counts make the NOT form exactly the old `< bound+1` literal.
+	industry = {
+		# [minor-gun-floor] the smallest band whose industry is worth shaping at all: below it a
+		# single reserved factory is most of the arsenal. Read as `> tier_small_mils` (>= 10 MIL).
+		tier_small_mils    = 9	# has an industry (BHU/LUX/PAN sit at 0-2)
+		wartime_min_mils   = 20	# below this, wartime production shaping is pointless
+		tier_medium_mils   = 29	# medium producer (old literals 29 / < 30)
+		tier_large_mils    = 49	# large producer (old literals 49 / < 50)
+		tier_major_mils    = 99	# major industry (old literals 99 / < 100)
+		tier_supermajor_mils = 199	# supermajor industry (old literal 190 / < 200)
+		tier_superpower_mils = 299	# superpower industry (old literals 299 / < 300)
+	}
+
+	# [maintenance-floor] The maintenance floors: a small factory allocation that keeps a fielded
+	# park supplied and modernising. Read by WA_AI_PRODUCTION_maintenance_triggers.txt.
+	#
+	# THE SHORTAGE IS MEASURED AS A RATIO, never as an absolute stock. The question is "how much
+	# spare equipment does this country hold against what its armies REQUIRE", which scales itself
+	# with army size - an absolute bar would be wrong for every country but the one it was tuned on.
+	# The denominator is `num_target_equipment_in_armies_k@<archetype>` (engine variable, MEASURED in
+	# the 1.19.2 install's documentation/dynamic_variables_documentation.md: "number of equipment
+	# required in armies of the country in thousands"); WA already reads it in
+	# WA_AI_MILITARY_posture_effects.txt and WA_AI_misc_effects.txt. Form and bars follow Expert AI
+	# 5.0's EAI_PROD_EQUIP_REDUCE_infantry_equipment, which runs the same ratio the other way round.
+	#
+	# enable / abort are a SCHMITT PAIR and must never be equal: the floor arms at `shortage_enable`
+	# and is held until `shortage_abort`. Collapse them and a park sitting on the bar toggles the
+	# block every evaluation.
+	# Assumes the engine keeps that variable per archetype; the fact is gone when a country whose
+	# templates clearly demand an equipment reads a target of 0 in the console harness.
+	maintenance = {
+		target_min_k    = 0.1	# the armies must require at least ~100 of it before a floor is owed
+		shortage_enable = 0.10	# arm: free spares under 10 % of what the armies require
+		shortage_abort  = 0.25	# release: spares back to 25 % - hysteresis, never equal to the above
+
+		# Floor sizes. Source of truth for every reader EXCEPT the `ai_strategy value =` literals,
+		# which cannot resolve `constant:` (wa-constants-registry) and are kept equal by hand.
+		# Armour is the deeper pair: a chassis is two orders of magnitude dearer than a towed gun
+		# (MEASURED build_cost_ic 200 per chassis), so one factory is a trickle there and a real
+		# flow for a support gun.
+		floor_base            = 5	# EVERY armour chassis archetype fielded by the army, variants included
+		ground_floor_base     = 1	# support equipment
+		ground_floor_deep_add = 2	# -> 3 here; + the [minor-gun-floor] baseline of 1 = 4 on anti-tank
+	}
+
+	# [modern-switch-amorce] The medium role fields the MODERN chassis on a one-way latch
+	# (WA_AI_TEMPLATES_update_modern_chassis_latch). The switch swaps 4 medium_armor_battalion_line
+	# for 4 modern ones and a battalion needs 25 chassis (MEASURED, common/units/armor_tanks.txt),
+	# so the latch used to retarget the whole medium park onto a stockpile of 0.
+	#
+	# THE BAR IS A COVERAGE RATIO, NOT AN ABSOLUTE STOCK. An absolute seed cannot work: set it low
+	# and a big park still goes hollow, set it high and a small country never reaches it at its
+	# minimum factories. The two failure modes trade against each other and no single number wins.
+	# The park itself is the scale - and it is MEASURABLE: before the switch those 4 slots demand
+	# medium_tank_chassis, after it they demand modern, so `num_target_equipment_in_armies@
+	# medium_tank_chassis` IS the demand the switch hands to the modern chassis.
+	#   cover_ratio  = (modern held, spares + in armies) / (that demand), required before the switch
+	#   min_park     = demand below which the switch can hollow nothing and is allowed outright
+	# It is a cover VERIFICATION, not a capability test (the capability test is the band below):
+	# captured and lend-leased chassis count, so a country can arm the latch with no line of its own.
+	#
+	# catchup_fill_* are the SCHMITT PAIR of the post-switch catch-up floor - fill = chassis in the
+	# armies over what those armies require. Never equal: a park sitting on one bar would toggle the
+	# block every evaluation. The catch-up floor SUMS with the flat maintenance floor, on purpose -
+	# a park-wide retarget is not a loss-replacement problem.
+	#
+	# The prime_* rows are the PRIMING line that fills it - see WA_AI_PRODUCTION_DEFAULT_tanks.txt.
+	# band_*_min are the industrial cut (read as `> constant:`, so the bands are disjoint by
+	# construction); floor_* are the factory counts, and the ai_strategy payloads mirror them by
+	# hand because ai_strategy does not resolve constant: (registry group
+	# production_armor_priming_floor_*).
+	#
+	# NO month figure is asserted for the priming, and none can be derived here. MEASURED
+	# (common/defines/05_defines.lua): WA rewrites the whole production ramp - an UNPOWERED mil
+	# factory produces nothing (BASE_FACTORY_SPEED_MIL 0.0, vanilla 3.5), a powered one 2.5 (vanilla
+	# 4.5), a new line starts at 1 % (vanilla 10) and the base efficiency CAP is 10 % (vanilla 50),
+	# lifted only by the production_factory_max_efficiency_factor the country actually holds. The
+	# rate therefore depends on that country's modifier set, and how the modifier composes with the
+	# base is documented nowhere - ASSUMED. Read the line's output off the production screen in game
+	# before retuning these; the fact that a band is too small is a campaign where a country sits
+	# inside the window for years and the harness `amorce:` row shows the stock barely moving.
+	armor = {
+		modern_switch_min_park       = 100	# a park below this cannot be hollowed; also the fill guard
+		modern_prime_band_medium_min = 249
+		modern_prime_band_large_min  = 399
+		modern_prime_floor_small     = 6
+		modern_prime_floor_medium    = 15
+		modern_prime_floor_large     = 30
+		modern_catchup_fill_enable   = 0.60	# arm the catch-up under 60 % filled
+		modern_catchup_fill_abort    = 0.85	# release at 85 % - hysteresis, never equal
+		modern_catchup_floor_small   = 12
+		modern_catchup_floor_medium  = 30
+		modern_catchup_floor_large   = 60
+
+		# [modern-switch-amorce] equipment_variant_production_factor applied to the MEDIUM main gun
+		# while the country is priming its modern line. NEGATIVE on purpose: MEASURED in game
+		# 1943.5 (GER, saves test_bascule / bascule2), the 30-factory priming floor was REQUESTED
+		# and 0 factories were assigned, because medium carried +150 and outbid it. A need-blind
+		# floor does not preempt a saturated pool - the competition has to come down. Replacements
+		# survive on the demand-driven maintenance floor, which a factor cannot touch.
+		modern_prime_medium_factor   = -50
+
+		# Free modern spares needed before already-fielded divisions are re-cut to the modern
+		# shape (WA_AI_TEMPLATES_can_convert_park_to_modern -> the modern family's
+		# can_upgrade_in_field). One division's worth, so conversions throttle themselves: they
+		# drain the spares, the gate closes, the lines refill it. Deliberately a SEPARATE number
+		# from modern_switch_min_park even though both read 100 - one is free stock, the other a
+		# demand, and tying them would drift the day either is retuned.
+		modern_convert_spares_min    = 100
+
+		# [modern-tier-ladder] The modern family's targets exist once per TIER of modern main-gun
+		# battalions; WA_AI_TEMPLATES_update_modern_tier_latch climbs one tier per monthly pulse
+		# while BOTH hold. fill_bar: modern chassis held in the armies over what they require -
+		# half the deficit, because a tier that waits for its deficit to close lets the modern
+		# need collapse and the engine takes the factories back. adoption_share: the requirement
+		# must have grown by this share of the growth a FULL adoption of the tier gives ((v+1)/v
+		# from tier v), i.e. at least this share of the park re-cut to the tier. A fixed ratio is
+		# unreachable from tier 3 on; no adoption term at all lets the flag run one step per pulse
+		# against an unchanged requirement. Readers: WA_AI_TEMPLATES_is_modern_tier_filled,
+		# WA_AI_TEMPLATES_has_adopted_modern_tier. The ceiling of the flag is registry max_value.
+		modern_tier_fill_bar         = 0.5
+		modern_tier_adoption_share   = 0.5
+	}
+}

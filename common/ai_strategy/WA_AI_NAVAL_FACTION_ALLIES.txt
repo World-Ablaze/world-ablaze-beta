@@ -1,0 +1,906 @@
+############################################################################################################
+# WA AI Naval - FACTION_ALLIES
+############################################################################################################
+# Every ai_strategy in this file is domain NAVAL, type in { naval_avoid_region,
+# naval_convoy_raid_region, naval_dominance, naval_mission_threshold, strategic_air_importance,
+# strike_force_home_base, front_unit_request }.
+# See documentation/WA_AI_MILITARY_TYPES_REFERENCE.md.
+
+
+# Phase 6 split from WA_AI_MILITARY_ALLIES_downfall_push (NAVAL domain)
+WA_AI_NAVAL_FACTION_ALLIES_downfall_push = {
+
+	allowed = {
+		WA_AI_CONFIG_MILITARY_is_western_allies_major = yes
+	}
+	enable = {
+		WA_AI_NAVAL_should_downfall_push = yes
+	}
+	abort_when_not_enabled = yes
+
+	#ai_strategy = {
+	#	type = front_unit_request
+	#	strategic_region = 154
+	#	value = -200
+	#}
+
+	ai_strategy = {
+		type = strategic_air_importance
+		id = 154
+		value = 30000 #value of stocked main front in active combat is usually around 35,000
+	}
+}
+
+
+# Phase 6 split from WA_AI_MILITARY_ALLIES_sicily_push (NAVAL domain)
+WA_AI_NAVAL_FACTION_ALLIES_sicily_push = {
+
+	allowed = {
+		WA_AI_CONFIG_MILITARY_is_western_allies_major = yes
+	}
+	enable = {
+		WA_AI_NAVAL_should_sicily_push = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = naval_avoid_region
+		id = 219 #Baleric Sea
+		value = 2000
+	}
+}
+
+
+# Phase 6 split from WA_AI_MILITARY_ALLIES_war_against_ITA_north_africa (NAVAL domain)
+WA_AI_NAVAL_FACTION_ALLIES_war_against_ITA_north_africa = {
+
+	allowed = {
+		WA_AI_CONFIG_MILITARY_is_anglo_major = yes
+	}
+	enable = {
+		WA_AI_NAVAL_should_war_against_ita_north_africa = yes
+	}
+
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = naval_avoid_region
+		id = 202 #aegean sea
+		value = 2000
+	}
+}
+
+
+# Phase 6 split from WA_AI_MILITARY_ALLIES_azores_fallen (NAVAL domain)
+WA_AI_NAVAL_FACTION_ALLIES_azores_fallen = {
+	 ############# Rerout trade
+	allowed = {
+		WA_AI_CONFIG_is_in_allies = yes
+	}
+	enable = {
+		WA_AI_NAVAL_should_azores_fallen = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = naval_avoid_region
+		id = 47
+		value = 2000
+	}
+	# 112 = Azores (map file 237-Azores declares id 112; the filename prefix is the loc key,
+	# not the id - see the region-id entry in wa-lessons-learned). The corridor no longer
+	# rates 112, so this no longer nets against a pull; it stacks on off_corridor_avoidance's
+	# +300 for a fallen-Azores total of +2300.
+	ai_strategy = {
+		type = naval_avoid_region
+		id = 112
+		value = 2000
+	}
+}
+
+
+# Phase 6 split from WA_AI_MILITARY_ALLIES_sealion_is_happening (NAVAL domain)
+WA_AI_NAVAL_FACTION_ALLIES_sealion_is_happening = {
+
+	allowed = {
+		WA_AI_CONFIG_MILITARY_is_western_allies_major = yes
+	}
+
+	enable = {
+		WA_AI_NAVAL_should_sealion_is_happening = yes
+	}
+
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = strategic_air_importance
+		id = 1
+		value = 500000 #value of stocked main front in active combat is usually around 35,000
+	}
+	ai_strategy = {
+		type = strategic_air_importance
+		id = 2
+		value = 500000 #value of stocked main front in active combat is usually around 35,000
+	}
+	ai_strategy = {
+		type = strategic_air_importance
+		id = 18
+		value = -500000 #value of stocked main front in active combat is usually around 35,000
+	}
+}
+
+############################################################################################################
+# WA Military V2 - Allied Naval Corridors
+############################################################################################################
+
+# purpose: route Allied naval traffic through Suez while Egypt/Suez/Gibraltar are safe
+# range:   0 to +2000
+# policy:  Additive per region
+# domain:  NAVAL
+WA_AI_NAVAL_FACTION_ALLIES_trade_through_suez = {
+	allowed = {
+		WA_AI_MILITARY_is_allied_naval_corridor_user = yes
+	}
+	enable = {
+		WA_AI_NAVAL_should_trade_through_suez = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = naval_avoid_region
+		id = 65
+		value = 100
+	}
+}
+
+# purpose: route Allied naval traffic around the Cape when Suez/Gibraltar is unsafe
+# range:   0 to +2000
+# policy:  Additive per region
+# domain:  NAVAL
+WA_AI_NAVAL_FACTION_ALLIES_trade_through_cape = {
+	allowed = {
+		WA_AI_MILITARY_is_allied_naval_corridor_user = yes
+	}
+	enable = {
+		WA_AI_NAVAL_should_trade_through_cape = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = naval_avoid_region
+		id = 69
+		value = 2000
+	}
+}
+
+# purpose: keep Allied Atlantic routing inside the northern lend-lease corridor
+# range:   0 to +2000
+# policy:  Additive per region
+# domain:  NAVAL
+#
+# [atlantic-naval] no owner exclusion. The removed
+#   NOT = { WA_AI_CONFIG_MILITARY_owns_naval_atlantic_corridor = yes }
+# resolved to a plain tag list (ENG / USA / GER) - the trigger itself and its two corridor
+# siblings were deleted as dead by the factorisation pass - so it disabled the whole three-part Atlantic escort
+# plan - pull onto the corridors here, push off the mid-ocean gaps in *_off_corridor_avoidance - for
+# exactly the two navies able to run it, leaving it to the dominions. It was not a de-duplication of
+# Country-layer work: naval_dominance is Additive per region (WA_AI_MILITARY_SYSTEM.md), the USA
+# naval file carries no naval_dominance at all and ENG carries one (Alboran); GER cannot even pass
+# the `allowed` gate, which is what shows the trigger to be a geopolitical classification rather
+# than a "these already have their own plan" list.
+# The situational trigger this enable was reaching for, WA_AI_MILITARY_FACTION_owns_naval_atlantic_
+# corridor, exists and is referenced nowhere; it is deliberately left unused rather than swapped in,
+# so the change moves WHO is eligible and nothing else.
+WA_AI_NAVAL_FACTION_ALLIES_atlantic_north_corridor = {
+	allowed = {
+		WA_AI_MILITARY_is_allied_naval_corridor_user = yes
+	}
+	enable = {
+		WA_AI_MILITARY_allies_at_war_with_axis = yes
+	}
+	abort_when_not_enabled = yes
+
+	# ai_strategy = { type = naval_dominance id = 43 value = 80 }  # Western Approaches
+	# ai_strategy = { type = naval_dominance id = 55 value = 80 }  # Newfoundland Sea
+	# ai_strategy = { type = naval_dominance id = 50 value = 80 }  # Labrador Sea
+	# ai_strategy = { type = naval_dominance id = 247 value = 80 } # Labrador Basin
+	# # [atlantic-naval] no `id = 36` (Greenland): checked against map/definition.csv, all 8 of its
+	# # provinces are type `land`, so the region can carry no naval dominance and the entry was inert. The
+	# # waters it was reaching for are already in this list - 44 to the east, 50 and 247 to the west.
+	# ai_strategy = { type = naval_dominance id = 243 value = 80 } # Icelandic Basin
+	# ai_strategy = { type = naval_dominance id = 44 value = 80 }  # Denmark Strait
+
+	# [atlantic-naval] the PULL half of the pair. A negative naval_avoid_region is an attraction in this
+	# engine and it is WA's own established idiom for it (ENG_protect_home uses -10000 on the English
+	# Channel). Until this block the plan only ever PUSHED - naval_dominance says "we want presence
+	# here" and off_corridor_avoidance puts +1000 on the mid-ocean gaps - while nothing pulled fleets
+	# ONTO the corridor, so the only naval_avoid_region values a corridor region ever saw were legacy
+	# Country-layer walls pointing the other way. -1000 mirrors that +1000 so the plan reads as one
+	# symmetric pair rather than two unrelated magnitudes: the AIFC "every boost paired with a
+	# suppression" rule applied in reverse. It does NOT by itself beat the legacy walls - this value is sized for the world after that pass, not
+	# against it.
+	ai_strategy = { type = naval_avoid_region id = 43 value = -1000 }  # Western Approaches
+	ai_strategy = { type = naval_avoid_region id = 55 value = -1000 }  # Newfoundland Sea
+	ai_strategy = { type = naval_avoid_region id = 50 value = -1000 }  # Labrador Sea
+	ai_strategy = { type = naval_avoid_region id = 247 value = -1000 } # Labrador Basin
+	ai_strategy = { type = naval_avoid_region id = 243 value = -1000 } # Icelandic Basin
+	# [can-transit-attrition] 44 keeps its dominance above, so it keeps its pull: an unpaired
+	# dominance is the half-pair this block's own comment warns about. Delete BOTH lines to
+	# retire Denmark Strait from the corridor.
+	ai_strategy = { type = naval_avoid_region id = 44 value = -1000 }  # Denmark Strait
+}
+
+# purpose: let Allied convoy-escort missions clear their score bar at all
+# range:   -100 to 0
+# policy:  Additive per mission
+# domain:  NAVAL
+#
+# [atlantic-naval] split out of the north-corridor block, where this line read `value = 5000` -
+# sign-inverted against that block's own stated purpose. A POSITIVE naval_mission_threshold RAISES
+# the bar a mission's score must clear before the AI will assign it: vanilla's own JAP block says so
+# in as many words (`value = 150 #puts our threshold at 250`, in conserve_fuel_for_usa_fight, whose
+# whole job is to stop escorting), and WA's own naval_mission_fix drives patrol/strike NEGATIVE to
+# make the AI put them out. So the Atlantic escort plan was ending with "and never escort", at 50x
+# the type's documented ceiling (WA_AI_MILITARY_SYSTEM.md gives the range as -100 to +100).
+# -100 is the documented floor, not a guess at a magic number: it puts the escort bar at 0 (base
+# 100 - 100), i.e. any positive escort score assigns the mission, the same permissiveness WA already
+# grants patrol and strike force. Deliberately NOT matched to those blocks' out-of-range
+# -500/-1000; if escort share still fails, going further negative is the next step, and keeping this
+# one in spec is what makes that a readable experiment.
+# It is its own block because a country-wide mission threshold is not a per-region rule and does not
+# belong in a block named for a corridor.
+WA_AI_NAVAL_FACTION_ALLIES_convoy_escort_threshold = {
+	allowed = {
+		WA_AI_MILITARY_is_allied_naval_corridor_user = yes
+	}
+	enable = {
+		WA_AI_MILITARY_allies_at_war_with_axis = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = naval_mission_threshold
+		id = "MISSION_CONVOY_ESCORT"
+		value = -100
+	}
+}
+
+# purpose: keep Allied Atlantic routing inside the southern corridor when Iberia/Morocco are safe
+# range:   0 to +2000
+# policy:  Additive per region
+# domain:  NAVAL
+#
+WA_AI_NAVAL_FACTION_ALLIES_atlantic_south_corridor = {
+	allowed = {
+		WA_AI_MILITARY_is_allied_naval_corridor_user = yes
+	}
+	enable = {
+		# [atlantic-naval] owner exclusion removed - see the north-corridor block above.
+		WA_AI_MILITARY_allies_at_war_with_axis = yes
+		WA_AI_MILITARY_axis_does_not_control_spain_or_morocco = yes
+	}
+	abort_when_not_enabled = yes
+
+	# ai_strategy = { type = naval_dominance id = 54 value = 70 }  # Eastern Seaboard
+	# ai_strategy = { type = naval_dominance id = 57 value = 70 }  # Sargasso Sea
+	# ai_strategy = { type = naval_dominance id = 47 value = 70 }  # Iberian Coast
+	# ai_strategy = { type = naval_dominance id = 48 value = 70 }  # African Coast
+	# ai_strategy = { type = naval_dominance id = 61 value = 70 }  # Cap Verde Plain
+	# ai_strategy = { type = naval_dominance id = 356 value = 70 } # Sierra-Leone Rise
+	# ai_strategy = { type = naval_dominance id = 371 value = 70 } # East Caribbean Sea
+	# ai_strategy = { type = naval_dominance id = 370 value = 70 } # Antillas Mayores
+	# ai_strategy = { type = naval_dominance id = 53 value = 70 }  # West Caribbean Sea
+
+	# [atlantic-naval] the pull half of the pair - see atlantic_north_corridor above for why -1000 and
+	# why it is paired. Two interactions worth stating rather than discovering in a save:
+	#  - 47 and 48 are also written by spanish_waters_unsafe at +2000, but that block requires
+	#    WA_AI_MILITARY_axis_controls_spain_or_morocco while this one requires its negation, so the two
+	#    can never be live at once.
+	ai_strategy = { type = naval_avoid_region id = 54 value = -1000 }  # Eastern Seaboard
+	ai_strategy = { type = naval_avoid_region id = 57 value = -1000 }  # Sargasso Sea
+	ai_strategy = { type = naval_avoid_region id = 47 value = -1000 }  # Iberian Coast
+	ai_strategy = { type = naval_avoid_region id = 48 value = -1000 }  # African Coast
+	ai_strategy = { type = naval_avoid_region id = 61 value = -1000 }  # Cap Verde Plain
+	ai_strategy = { type = naval_avoid_region id = 356 value = -1000 } # Sierra-Leone Rise
+	ai_strategy = { type = naval_avoid_region id = 371 value = -1000 } # East Caribbean Sea
+	ai_strategy = { type = naval_avoid_region id = 370 value = -1000 } # Antillas Mayores
+	ai_strategy = { type = naval_avoid_region id = 53 value = -1000 }  # West Caribbean Sea
+}
+
+# purpose: make non-corridor Atlantic regions unattractive to Allied fleets
+# range:   0 to +2000
+# policy:  Additive per region
+# domain:  NAVAL
+WA_AI_NAVAL_FACTION_ALLIES_atlantic_off_corridor_avoidance = {
+	allowed = {
+		WA_AI_MILITARY_is_allied_naval_corridor_user = yes
+	}
+	enable = {
+		# [atlantic-naval] owner exclusion removed - see the north-corridor block above. This is
+		# the suppression half of the pair; shipping it without the boost (or the boost
+		# without it) is the unpaired-value mistake the AIFC header warns about.
+		WA_AI_MILITARY_allies_at_war_with_axis = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = naval_avoid_region id = 49 value = 1000 }  # North Atlantic Ridge
+	ai_strategy = { type = naval_avoid_region id = 51 value = 1000 }  # Mid Atlantic Gap
+	ai_strategy = { type = naval_avoid_region id = 58 value = 1000 }  # Central Atlantic Gap
+	ai_strategy = { type = naval_avoid_region id = 66 value = 1000 }  # South Central Atlantic
+	ai_strategy = { type = naval_avoid_region id = 256 value = 1000 } # South Atlantic Gap
+	ai_strategy = { type = naval_avoid_region id = 358 value = 1000 } # South Atlantic Plateau
+	ai_strategy = { type = naval_avoid_region id = 245 value = 300 }  # Norwegian Basin
+	ai_strategy = { type = naval_avoid_region id = 244 value = 300 }  # Greenland Iceland Rise
+	ai_strategy = { type = naval_avoid_region id = 112 value = 300 }  # Azores (id 112, NOT 237 - see wa-lessons-learned region-id entry)
+}
+
+# purpose: close the unsafe southern corridor when Axis controls Iberia or Morocco
+# range:   0 to +2000
+# policy:  Additive per region
+# domain:  NAVAL
+WA_AI_NAVAL_FACTION_ALLIES_spanish_waters_unsafe = {
+	allowed = {
+		WA_AI_MILITARY_is_allied_naval_corridor_user = yes
+	}
+	enable = {
+		WA_AI_MILITARY_allies_at_war_with_axis = yes
+		WA_AI_MILITARY_axis_controls_spain_or_morocco = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = naval_avoid_region id = 47 value = 2000 }  # Iberian Coast
+	ai_strategy = { type = naval_avoid_region id = 48 value = 2000 }  # African Coast
+	ai_strategy = { type = naval_avoid_region id = 249 value = 2000 } # Alboran Sea
+	ai_strategy = { type = naval_avoid_region id = 68 value = 2000 }  # Algerian Coast
+}
+
+# purpose: contest the Gibraltar approaches, where the Allied southern route enters the Med
+# range:   0 to 100
+# policy:  Additive per region
+# domain:  NAVAL
+#
+# [atlantic-naval] the Atlantic plan stopped at the Iberian Coast (47). Everything the convoys do
+# after that - Alboran, then the Algerian Coast, then east - was covered mod-wide by exactly one
+# thing: spanish_waters_unsafe's avoid = 2000, for when the route is already lost. There was no
+# "hold this open" term anywhere, so the southern half of the escort problem had a contingency and
+# no plan. This block is that term, and it is the strict complement of spanish_waters_unsafe: that
+# one requires the Axis to hold Spain or Morocco, this one requires the negation, so they can never
+# both be live. Gibraltar is gated on the state, not on a tag or a date: if the Rock's controller is
+# at war with us, the approaches are not a corridor, they are a trap.
+#
+# ENG note (deliberate, not an oversight): ENG's Country-layer Gibraltar block already writes
+# naval_dominance id = 249 value = 100, so ENG reads 170 on Alboran while both are live.
+# naval_dominance is documented Additive per region, so this is legal and directionally right -
+# Alboran genuinely is Britain's highest-priority sea in that theatre - but it does exceed the type's
+# documented 0-100 band. The Country-layer line is therefore on the promotion list rather than
+# deleted here: retiring it in the same commit would change ENG's Gibraltar behaviour on two axes at
+# once and make the campaign unreadable.
+WA_AI_NAVAL_FACTION_ALLIES_gibraltar_approaches = {
+	allowed = {
+		WA_AI_MILITARY_is_allied_naval_corridor_user = yes
+	}
+	enable = {
+		WA_AI_NAVAL_should_gibraltar_approaches = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = naval_dominance id = 249 value = 70 } # Alboran Sea
+	ai_strategy = { type = naval_dominance id = 68 value = 70 }  # Algerian Coast
+
+	ai_strategy = { type = naval_avoid_region id = 249 value = -1000 } # Alboran Sea
+	ai_strategy = { type = naval_avoid_region id = 68 value = -1000 }  # Algerian Coast
+}
+
+# purpose: give Allied strike forces an eastern-Atlantic anchorage on the corridor
+# range:   boolean per region
+# policy:  Exclusive per region (Country > Faction > Default)
+# domain:  NAVAL
+#
+# [atlantic-naval] before this block the Faction layer set no strike_force_home_base at all: every
+# anchorage in the mod was Country-layer - on the Allied side ENG's home waters (16, 365, 18) plus
+# the Azores and Gibraltar, and the USA's Pacific set - and 43 Western Approaches, the region the
+# north corridor rates highest and the actual Battle of the Atlantic anchorage, was claimed by
+# nobody. No key collision: no Country-layer Allied block writes 43, so this needs no ownership
+# gate. Kept separate from the western anchorages below because the two answer different questions
+# (who can base at the European end vs the American end) and should be able to fail independently.
+WA_AI_NAVAL_FACTION_ALLIES_atlantic_home_base_eastern = {
+	allowed = {
+		WA_AI_MILITARY_is_allied_naval_corridor_user = yes
+	}
+	enable = {
+		WA_AI_MILITARY_allies_at_war_with_axis = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = strike_force_home_base id = 43 } # Western Approaches
+}
+
+# purpose: give Allied strike forces a western-Atlantic anchorage on the corridor
+# range:   boolean per region
+# policy:  Exclusive per region (Country > Faction > Default)
+# domain:  NAVAL
+#
+# [atlantic-naval] the western anchorages are gated on the country's capital actually being in North
+# America rather than on a tag list, so they reach the USA and CAN and nobody who would have to cross
+# the ocean to use them. That is the archetype form the CONFIG rule asks for and the honest one: the
+# rule really is geographic.
+# Why it matters: WA_AI_NAVAL_COUNTRY_USA_protect_eastern_waters is the only other thing in the mod giving the
+# USN an Atlantic anchorage, and its enable requires Britain to have fallen or the USA to be fighting
+# the Axis from outside the Allies - so on the historical path the USN has NO Atlantic strike-force
+# home base for the whole war, which is the same shape as its escort task forces ending up parked
+# anywhere but the corridor.
+# The Exclusive-per-region contract is honoured through WA_AI_MILITARY_country_owns_strike_force_home_base_55 / _54,
+# which are true only while that Country-layer block is itself live - see the note on them in
+# WA_AI_MILITARY_ownership_triggers.txt for why they are situational and not the bare tag test
+# the rest of that file uses.
+WA_AI_NAVAL_FACTION_ALLIES_atlantic_home_base_western = {
+	allowed = {
+		WA_AI_MILITARY_is_allied_naval_corridor_user = yes
+	}
+	enable = {
+		WA_AI_MILITARY_allies_at_war_with_axis = yes
+		capital_scope = { is_on_continent = north_america }
+		NOT = { WA_AI_MILITARY_country_owns_strike_force_home_base_55 = yes }
+		NOT = { WA_AI_MILITARY_country_owns_strike_force_home_base_54 = yes }
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = strike_force_home_base id = 55 } # Newfoundland Sea
+	ai_strategy = { type = strike_force_home_base id = 54 } # Eastern Seaboard
+}
+
+############################################################################################################
+# [atlantic-naval] - promotions from the Country layer.
+############################################################################################################
+# The five blocks below were duplicated or mis-layered in the ENG and USA naval files. Three
+# (war_against_axis, german_bight, the Baltic trap) existed TWICE with the same payload and
+# near-identical enables; two more lived in the COUNTRY_ENG file behind multi-tag `allowed` lists,
+# which is Faction-layer content wearing a Country-layer name. Promotion is per
+# WA_AI_MILITARY_SYSTEM.md: prefer the highest shared layer, never duplicate a block at two layers.
+#
+# Gating uses archetype triggers, never tag lists. Where an enable carried a historical assumption
+# that would silently disable the rule in an ahistorical game, it has been dropped and the drop is
+# noted on the block - design principle 1 - and each such change strictly WIDENS coverage.
+
+# purpose: keep Allied fleets out of the Italian coastal seas while Italy holds Sicily
+# range:   0 to +2000
+# policy:  Additive per region
+# domain:  NAVAL
+#
+# [atlantic-naval] promoted from the ENG and USA `war_against_axis` blocks, which were identical down
+# to the region list and the enable - only the `allowed` tag differed. That pair is exactly what
+# WA_AI_CONFIG_MILITARY_is_anglo_major (ENG + USA) exists to express.
+WA_AI_NAVAL_FACTION_ALLIES_italian_coastal_seas = {
+	allowed = {
+		WA_AI_CONFIG_MILITARY_is_anglo_major = yes
+	}
+	enable = {
+		WA_AI_NAVAL_should_italian_coastal_seas = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = naval_avoid_region id = 373 value = 2000 } # Ligurian Sea
+	ai_strategy = { type = naval_avoid_region id = 169 value = 2000 } # Tyrrhenian Sea
+	ai_strategy = { type = naval_avoid_region id = 168 value = 2000 } # Adriatic Sea
+}
+
+# purpose: keep Allied fleets out of the German Bight while the enemy holds Hamburg
+# range:   0 to +2000
+# policy:  Additive per region
+# domain:  NAVAL
+#
+# [atlantic-naval] promoted from the ENG and USA `german_bight` blocks, same payload. Two enable
+# differences resolved rather than merged:
+#  - each version asked whether state 803 Hamburg was controlled by someone in faction with ITSELF
+#    (`is_in_faction_with = ENG` / `= USA`). Rewritten as the generic "not one of us", which is what
+#    both meant and which also covers an Allied member in neither of those factions.
+#  - the USA version avoided the Bight unconditionally before March 1942. Dropped as redundant: the
+#    ownership test already returns the same answer in every timeline where this block can fire.
+# `GER = { has_government = fascism }` is kept - it is the block's actual subject (a hostile
+# Germany), not a historical-path assumption about who fights whom.
+WA_AI_NAVAL_FACTION_ALLIES_german_bight = {
+	allowed = {
+		WA_AI_CONFIG_MILITARY_is_anglo_major = yes
+	}
+	enable = {
+		WA_AI_NAVAL_should_german_bight = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = naval_avoid_region id = 242 value = 2000 } # German Bight
+}
+
+# purpose: keep Allied fleets out of the Baltic, which is a trap for a non-Baltic navy
+# range:   0 to +2000
+# policy:  Additive per region
+# domain:  NAVAL
+#
+# [atlantic-naval] promoted from WA_AI_NAVAL_COUNTRY_ENG_legacy_ENG_USA_baltic_trap, whose `allowed`
+# was already the two-tag list `ENG or USA` - a Faction rule in a Country file, and its name said so.
+# Widened to all Allied corridor users: the Skagerrak and the Baltic proper are a trap for any navy
+# that has to enter them through the Danish straits, which is every Allied navy and no Axis or Soviet
+# one. It stays Allies-scoped for exactly that reason and is NOT a DEFAULT-layer rule - GER and SOV
+# need the Baltic.
+WA_AI_NAVAL_FACTION_ALLIES_baltic_trap = {
+	allowed = {
+		WA_AI_MILITARY_is_allied_naval_corridor_user = yes
+	}
+	enable = {
+		WA_AI_NAVAL_should_baltic_trap = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = naval_avoid_region id = 251 value = 2000 } # Gulf of Bothnia
+	ai_strategy = { type = naval_avoid_region id = 9 value = 2000 }   # Upper Baltic
+	ai_strategy = { type = naval_avoid_region id = 206 value = 2000 } # Lower Baltic
+	ai_strategy = { type = naval_avoid_region id = 321 value = 2000 } # Gulf of Finland
+	ai_strategy = { type = naval_avoid_region id = 207 value = 2000 } # Danish Belt
+	ai_strategy = { type = naval_avoid_region id = 250 value = 2000 } # Skagerrak
+}
+
+# purpose: keep Allied fleets out of the Bay of Biscay while the enemy holds the French Atlantic coast
+# range:   0 to +2000
+# policy:  Additive per region
+# domain:  NAVAL
+#
+# [atlantic-naval] promoted from WA_AI_NAVAL_COUNTRY_ENG_legacy_ENG_dday_avoid_regions_france. Its
+# `allowed` was an eight-tag list which is now exactly
+# WA_AI_MILITARY_is_allied_naval_corridor_user - not a coincidence, both lists answer the same
+# question, "which Allied navies operate in the Atlantic".
+# `GER = { has_war_with = ENG }` DROPPED from the enable. The four state checks below already
+# establish that the French Atlantic coast is held by someone at war with us, which is the entire
+# subject of the rule; the Germany-versus-Britain test added nothing on the historical path and
+# silently disabled the rule everywhere else - an Italian- or Soviet-held French coast, a Britain
+# already out of the war, a Germany that never went fascist. Design principle 1: gate on dynamic
+# state, not on the assumption that the historical script ran.
+WA_AI_NAVAL_FACTION_ALLIES_enemy_holds_french_atlantic_coast = {
+	allowed = {
+		WA_AI_MILITARY_is_allied_naval_corridor_user = yes
+	}
+	enable = {
+		WA_AI_NAVAL_should_enemy_holds_french_atlantic_coast = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = naval_avoid_region id = 42 value = 2000 } # Bay of Biscay
+}
+
+# purpose: keep Allied fleets off the Norwegian coast while the enemy holds it
+# range:   0 to +2000
+# policy:  Additive per region
+# domain:  NAVAL
+#
+# [atlantic-naval] promoted from WA_AI_NAVAL_COUNTRY_ENG_legacy_ENG_dday_avoid_regions_norway - same
+# eight-tag list and the same dropped `GER = { has_war_with = ENG }` test; see the Biscay block above.
+WA_AI_NAVAL_FACTION_ALLIES_enemy_holds_norwegian_coast = {
+	allowed = {
+		WA_AI_MILITARY_is_allied_naval_corridor_user = yes
+	}
+	enable = {
+		WA_AI_NAVAL_should_enemy_holds_norwegian_coast = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = naval_avoid_region id = 174 value = 2000 } # Voring Plateau
+}
+
+
+############################################################################################################
+# [med-axis-posture] - the Mediterranean convoy interdiction.
+#
+# WHY IT EXISTS: NO Allied `naval_convoy_raid_region` existed on 29 (Strait of Sicily), 269 (Ionian
+# Basin) or 327 (Levantine Basin) ANYWHERE in the mod - the only writers on those three regions were
+# legacy -1000 terms - so the Italy -> Libya lifeline ran for years without a scratch while tens of
+# Axis divisions were fed across it.
+#
+# WHO. `allowed` is the coalition's naval users; `enable` adds WA_AI_MILITARY_has_ocean_going_fleet
+# (`has_navy_size = { size > 100 }`), the owner's ruling: only LARGE, MAJOR navies raid the narrows.
+# It passes ENG and USA and refuses the dominions - sending a seven-ship dominion navy into the
+# Sicilian narrows is how a coalition loses a navy for nothing.
+#
+# SURFACE SHIPS. `naval_mission_threshold "MISSION_CONVOY_RAIDING" -100` lowers the strength ratio
+# the AI demands before committing a task force to that mission. The magnitude copies vanilla's own
+# MISSION_PATROL -100 (ENG.txt) and is ASSUMED.
+#
+# THE KEY IS `MISSION_CONVOY_RAIDING`, NOT `MISSION_CONVOY_RAID`, and the wrong one shipped once.
+# `MISSION_CONVOY_RAID` was "verified present in hoi4.exe" by `grep -c` with a negative control - and
+# grep matches SUBSTRINGS, so the hit was the longer name. The game rejected it at boot ("bad mission
+# type"). The mission enum is listed in the install's `common/defines/00_defines.lua`
+# MISSION_FUEL_COSTS comment block, and the exact literals are recoverable by extracting whole
+# `MISSION_[A-Z_]+` matches from hoi4.exe rather than counting substring hits. A binary substring
+# count is not a token test.
+#
+# INTERACTION with WA_AI_NAVAL_COUNTRY_ENG_legacy_ENG_med_is_lost, which writes `naval_avoid_region
+# 29 = +2000`: the two never fight. `med_is_lost` needs Malta 116 LOST (plus Gibraltar or
+# Alexandria); WA_AI_MILITARY_NAVAL_med_raid_base_held needs Malta or a Tunisian port HELD. Lose
+# Malta with no Tunisian port and this block aborts in the same pass that arms the other.
+#
+# WHAT THIS TYPE CANNOT DO: `naval_convoy_raid_region` RANKS regions for the raiding the engine has
+# already decided to do. It does not create a task force. ASSUMED by analogy with the documented
+# behaviour of `strategic_air_importance`, which is the same shape of type.
+############################################################################################################
+
+# purpose: cut the Italy -> Libya lifeline in the central Mediterranean while we have a base to raid
+# range:   naval_convoy_raid_region +250 (vanilla's own priority-lane magnitude, ENG.txt and
+#          GER.txt); naval_avoid_region -250 to cancel the standing reluctance
+#          250, GER.txt 42/47/49 at 250); naval_avoid_region -250 to cancel the standing reluctance
+# policy:  Additive per region - sole POSITIVE Allied writer on 29 / 269
+# domain:  NAVAL
+WA_AI_NAVAL_FACTION_ALLIES_med_lifeline_raid = {
+	allowed = {
+		WA_AI_MILITARY_is_allied_naval_corridor_user = yes
+	}
+	enable = {
+		WA_AI_MILITARY_FACTION_owns_naval_mediterranean_corridor = yes
+		WA_AI_MILITARY_has_ocean_going_fleet = yes
+		WA_AI_MILITARY_NAVAL_med_raid_base_held = yes
+		WA_AI_MILITARY_NAVAL_axis_african_lifeline_active = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = naval_convoy_raid_region  id = 29   value = 250 }  # Strait of Sicily
+	ai_strategy = { type = naval_convoy_raid_region  id = 269  value = 250 }  # Ionian Basin
+	ai_strategy = { type = naval_avoid_region        id = 29   value = -250 }
+	ai_strategy = { type = naval_avoid_region        id = 269  value = -250 }
+
+	ai_strategy = {
+		type = naval_mission_threshold
+		id = "MISSION_CONVOY_RAIDING"
+		value = -100
+	}
+}
+
+# purpose: cut the eastern leg - the Tobruk run - for as long as Tobruk is the enemy's.
+#          Separate block because it has a different life: it ends the day the state changes hands,
+#          while the western pair runs on.
+# range:   naval_convoy_raid_region +250; naval_avoid_region -250
+# policy:  Additive per region - sole POSITIVE Allied writer on 327
+# domain:  NAVAL
+WA_AI_NAVAL_FACTION_ALLIES_tobruk_route_raid = {
+	allowed = {
+		WA_AI_MILITARY_is_allied_naval_corridor_user = yes
+	}
+	enable = {
+		WA_AI_MILITARY_FACTION_owns_naval_mediterranean_corridor = yes
+		WA_AI_MILITARY_has_ocean_going_fleet = yes
+		WA_AI_MILITARY_NAVAL_tobruk_held_by_enemy = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = naval_convoy_raid_region  id = 327  value = 250 }  # Levantine Basin
+	ai_strategy = { type = naval_avoid_region        id = 327  value = -250 }
+}
+
+############################################################################################################
+# [med-axis-posture] - the Mediterranean Fleet: a base at Alexandria and a sea-control target on the
+# four Mediterranean regions.
+#
+# User report: the Royal Navy was not employing its heavy surface fleets in the Mediterranean; it
+# should be based near Alexandria and should try to build naval supremacy over 69, 327, 269 and 29.
+#
+# WHY, and it is a repo measurement rather than a guess: ENG's `strike_force_home_base` set is
+# { 16 North Sea, 365 Southern Bight, 18 English Channel, 112 Azores, 249 Alboran }
+# (WA_AI_NAVAL_COUNTRY_ENG.txt) - nothing bases a strike force east of Gibraltar - and no
+# `naval_dominance` existed on 29 / 269 / 327 / 69 anywhere in the mod. The theatre had a RAIDING
+# priority and never a PRESENCE, so every Allied task force in it was destroyers and submarines while
+# the heavy hulls sat elsewhere or in port without an admiral.
+#
+# WHO. Same `allowed` as the rest of the Med family. `enable` adds WA_AI_MILITARY_has_ocean_going_fleet
+# (`has_navy_size = { size > 100 }`) - only large navies work these waters - and, for the home base,
+# `controls_state = 447`: you cannot base at Alexandria if you do not hold it. That last term is what
+# keeps the block tag-free AND off the USN: both navies clear is_major_naval, but only Britain holds
+# Alexandria. If Egypt is lost the block releases by itself.
+#
+# VALUES. `naval_dominance` is a percentage type and there is no other writer on any of these four
+# regions, so there is no sum to reconcile. The paired `naval_avoid_region -1000` is the
+# gibraltar_approaches idiom: dominance says "we want this water", the negative avoid stops the
+# standing reluctance cancelling it.
+#
+# AVOID ARITHMETIC, stated because the type is Additive and reading one writer misleads:
+#   69   this -1000, plus `_trade_through_cape` +2000 only when Suez or Gibraltar is hostile -> +1000
+#        net in that contingency: a soft wall instead of a hard one, the right answer for a fleet
+#        that is still based there.
+#   327  this -1000 + the Tobruk raid's -250 while that run is live, -1000 after.
+#   269  this -1000 + the lifeline raid's -250 while the lifeline is live.
+#   29   same as 269. `ENG_med_is_lost` +2000 cannot be live at the same time as the narrows block
+#        (it needs Malta LOST, `_med_raid_base_held` needs Malta or Tunis HELD).
+#
+# WHAT THIS CANNOT DO - the same honesty the raid blocks owe. `strike_force_home_base` is a boolean
+# with no engine documentation section; `naval_dominance` "sets the naval dominance for an AI area"
+# and the engine says nothing about how much force that buys. ASSUMED: together they make the engine
+# want hulls in these waters. Neither type recruits a task force out of a fleet with no admiral, and
+# a large share of ENG's heavy hulls were exactly that. If the probe comes back with the base taken
+# and the heavies still in port, the next lever is `naval_mission_threshold "MISSION_STRIKE_FORCE"`
+# (literal verified as a WHOLE token in hoi4.exe, never by substring count - see the note above on
+# why that distinction shipped a boot error once), not more dominance.
+#
+# KNOWN RESIDUAL, not a silent edit: WA_AI_NAVAL_COUNTRY_ENG_legacy_ENG_try_to_avoid_the_med still
+# writes `naval_avoid_region 218 (Ionian Sea) = +2000` for ENG whenever Libya 448 is Italian. 218 is
+# not one of the four regions here and Allied task forces did reach 269 and 327 with that wall
+# standing, so it is not a blocker today - it is a WORK.md row.
+############################################################################################################
+
+# purpose: give the Mediterranean Fleet a home port and a reason to hold the eastern basin
+# range:   strike_force_home_base boolean; naval_dominance 100 (the documented 0-100 ceiling); naval_avoid_region -1000
+# policy:  strike_force_home_base Exclusive per region (no other writer on 69); naval_dominance and
+#          naval_avoid_region Additive per region - see the arithmetic above
+# domain:  NAVAL
+WA_AI_NAVAL_FACTION_ALLIES_med_fleet_alexandria = {
+	allowed = {
+		WA_AI_MILITARY_is_allied_naval_corridor_user = yes
+	}
+	enable = {
+		WA_AI_MILITARY_FACTION_owns_naval_mediterranean_corridor = yes
+		WA_AI_MILITARY_has_ocean_going_fleet = yes
+		WA_AI_MILITARY_NAVAL_med_fleet_base_held = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = strike_force_home_base id = 69 }           # Levantine Sea - Alexandria
+
+	ai_strategy = { type = naval_dominance    id = 69   value = 100 }  # Levantine Sea
+	ai_strategy = { type = naval_dominance    id = 327  value = 100 }  # Levantine Basin
+	ai_strategy = { type = naval_avoid_region id = 69   value = -1000 }
+	ai_strategy = { type = naval_avoid_region id = 327  value = -1000 }
+}
+
+# purpose: contest the central narrows the Libyan lifeline crosses, with the surface fleet
+# range:   naval_dominance 100 (the documented 0-100 ceiling); naval_avoid_region -1000
+# policy:  Additive per region - sole naval_dominance writer on 269 / 29
+# domain:  NAVAL
+#
+# Separate block from the eastern pair because it has a different life: it keys on the raid gate
+# (Malta 116, or Tunis 458 / Bizerte 1061, held by our side) rather than on Alexandria. Losing Malta
+# must stop the push into the narrows without also evicting the fleet from its own base.
+WA_AI_NAVAL_FACTION_ALLIES_med_narrows_sea_control = {
+	allowed = {
+		WA_AI_MILITARY_is_allied_naval_corridor_user = yes
+	}
+	enable = {
+		WA_AI_MILITARY_FACTION_owns_naval_mediterranean_corridor = yes
+		WA_AI_MILITARY_has_ocean_going_fleet = yes
+		WA_AI_MILITARY_NAVAL_med_raid_base_held = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = naval_dominance    id = 269  value = 100 }  # Ionian Basin
+	ai_strategy = { type = naval_dominance    id = 29   value = 100 }  # Strait of Sicily
+	ai_strategy = { type = naval_avoid_region id = 269  value = -1000 }
+	ai_strategy = { type = naval_avoid_region id = 29   value = -1000 }
+}
+
+# purpose: wall the Aegean while its coast is not held by our side - Axis-air-covered narrows
+#          are a trap for any visiting Allied navy, not American doctrine. Doubling note: war_against_ITA_north_africa also writes
+#          202 for anglo majors during an Italian war - the two sum to +4000 there, stated
+#          rather than hidden.
+# range:   +2000 (wall)
+# policy:  Additive per region
+# domain:  NAVAL
+WA_AI_NAVAL_FACTION_ALLIES_aegean_hostile_coast = {
+	allowed = {
+		WA_AI_MILITARY_is_allied_naval_corridor_user = yes
+	}
+	enable = {
+		WA_AI_NAVAL_should_aegean_hostile_coast = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = naval_avoid_region id = 202 value = 2000 } # Aegean
+}
+
+
+# purpose: the western/SW-Pacific trap wall for the anglo majors while the Pacific offensive
+#          is not ready - one coalition owner for the 25 regions the ENG war-GER blanket and
+#          the USA europe_first/smart_pacific pair each walled separately (promoted
+#          2026-08-27; the country copies are deleted/trimmed in the same commit). Released
+#          by WA_AI_MILITARY_pacific_offensive_ready (one-way monthly latch).
+# range:   +2000 (walls)
+# policy:  Additive per region
+# domain:  NAVAL
+WA_AI_NAVAL_FACTION_ALLIES_western_pacific_trap = {
+	allowed = {
+		WA_AI_CONFIG_MILITARY_is_anglo_major = yes
+	}
+	enable = {
+		WA_AI_NAVAL_should_western_pacific_trap = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = naval_avoid_region id = 177 value = 2000 } # W N Pacific
+	ai_strategy = { type = naval_avoid_region id = 88 value = 2000 }
+	ai_strategy = { type = naval_avoid_region id = 96 value = 2000 }
+	ai_strategy = { type = naval_avoid_region id = 84 value = 2000 } # Bismarck Sea
+	ai_strategy = { type = naval_avoid_region id = 82 value = 2000 } # Gulf of Carpentaria
+	ai_strategy = { type = naval_avoid_region id = 99 value = 2000 } # East Indian Ocean
+	ai_strategy = { type = naval_avoid_region id = 79 value = 2000 }
+	ai_strategy = { type = naval_avoid_region id = 81 value = 2000 }
+	ai_strategy = { type = naval_avoid_region id = 83 value = 2000 }
+	ai_strategy = { type = naval_avoid_region id = 93 value = 2000 } # Banda Sea
+	ai_strategy = { type = naval_avoid_region id = 73 value = 2000 } # Gulf of Thailand
+	ai_strategy = { type = naval_avoid_region id = 91 value = 2000 }
+	ai_strategy = { type = naval_avoid_region id = 92 value = 2000 }
+	ai_strategy = { type = naval_avoid_region id = 98 value = 2000 }
+	ai_strategy = { type = naval_avoid_region id = 232 value = 2000 }
+	ai_strategy = { type = naval_avoid_region id = 171 value = 2000 }
+	ai_strategy = { type = naval_avoid_region id = 114 value = 2000 }
+	ai_strategy = { type = naval_avoid_region id = 176 value = 2000 }
+	ai_strategy = { type = naval_avoid_region id = 95 value = 2000 }
+	ai_strategy = { type = naval_avoid_region id = 221 value = 2000 }
+	ai_strategy = { type = naval_avoid_region id = 222 value = 2000 }
+	ai_strategy = { type = naval_avoid_region id = 32 value = 2000 }
+	ai_strategy = { type = naval_avoid_region id = 113 value = 2000 }
+	ai_strategy = { type = naval_avoid_region id = 111 value = 2000 }
+	ai_strategy = { type = naval_avoid_region id = 306 value = 2000 }
+}
+
+
+# purpose: stay out of an allied Malaya/Borneo that is NOT invaded - coalition courtesy, one owner
+# range:   +2000 (wall)
+# policy:  Additive per region
+# domain:  NAVAL
+WA_AI_NAVAL_FACTION_ALLIES_uninvaded_malaya_borneo = {
+	allowed = {
+		WA_AI_MILITARY_is_allied_naval_corridor_user = yes
+	}
+	enable = {
+		639 = { is_controlled_by = UKO }
+		725 = { is_controlled_by = UKO }
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = naval_avoid_region id = 227 value = 2000 }
+}
+
+
+# purpose: stay out of the Tasman Sea while Australia/New Zealand hold their own waters.
+#          ASSUMED FACT: ENG holds 636 / NZL holds 726; a flipped or retagged holder stands
+#          the wall down, and the abort opens it the moment those waters are contested.
+# range:   +2000 (wall)
+# policy:  Additive per region
+# domain:  NAVAL
+WA_AI_NAVAL_FACTION_ALLIES_uninvaded_australia_new_zealand = {
+	allowed = {
+		WA_AI_MILITARY_is_allied_naval_corridor_user = yes
+	}
+	enable = {
+		OR = {
+			636 = { is_controlled_by = ENG }
+			726 = { is_controlled_by = NZL }
+		}
+	}
+	abort = {
+		OR = {
+			has_war_with = ENG
+			has_war_with = NZL
+			636 = { CONTROLLER = { has_war_with = ROOT } }
+			726 = { CONTROLLER = { has_war_with = ROOT } }
+		}
+	}
+
+	ai_strategy = { type = naval_avoid_region id = 178 value = 2000 }
+}
+
+
+# purpose: while at peace with both Chinas, stay out of their coastal waters - do not tip a
+#          war you are neutral in by parking a fleet in it. ASSUMED FACT: CHI/PRC are the two
+#          Chinese belligerents; an ahistorical third China is not covered by this pair.
+# range:   +2000 (walls)
+# policy:  Additive per region
+# domain:  NAVAL
+WA_AI_NAVAL_FACTION_ALLIES_neutral_china_seas = {
+	allowed = {
+		WA_AI_MILITARY_is_allied_naval_corridor_user = yes
+	}
+	enable = {
+		WA_AI_NAVAL_should_neutral_china_seas = yes
+	}
+	abort = {
+		OR = {
+			has_war_with = CHI
+			has_war_with = PRC
+		}
+	}
+
+	ai_strategy = { type = naval_avoid_region id = 77 value = 2000 }
+	ai_strategy = { type = naval_avoid_region id = 76 value = 2000 }
+}

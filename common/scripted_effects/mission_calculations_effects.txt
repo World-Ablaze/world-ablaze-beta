@@ -90,19 +90,65 @@ ENG_CALC_army_effect = {
     set_variable = { eng_cur_lt = num_equipment_in_armies@light_tank_chassis }
     add_to_variable = { creation_of_the_armoured_corps_tanks = eng_cur_lt }
 
-    set_variable = { eng_cur_mist = num_equipment_in_armies@medium_tank_infantry_support_chassis }
+    set_variable = { eng_cur_mist = num_equipment_in_armies@medium_infantry_support_tank_chassis }
     add_to_variable = { creation_of_the_armoured_corps_tanks = eng_cur_mist }
 
-    set_variable = { eng_cur_hist = num_equipment_in_armies@heavy_tank_infantry_support_chassis }
+    set_variable = { eng_cur_hist = num_equipment_in_armies@heavy_infantry_support_tank_chassis }
     add_to_variable = { creation_of_the_armoured_corps_tanks = eng_cur_hist }
 }
 
 ENG_CALC_navy_effect = {
-    set_variable = { ENG_royal_navy_carriers = num_ships_with_type@carrier }
-    subtract_from_variable = { ENG_royal_navy_carriers = num_ships_with_type@light_carrier }
+    if = {
+        limit = { NOT = { has_country_flag = ENG_royal_navy_carriers_done } }
+        set_variable = { ENG_royal_navy_carriers = num_ships_with_type@carrier }
+        subtract_from_variable = { ENG_royal_navy_carriers = num_ships_with_type@light_carrier }
+        if = {
+            limit = { check_variable = { ENG_royal_navy_carriers > 8 } }
+            set_country_flag = ENG_royal_navy_carriers_done
+        }
+    }
 
-    set_variable = { ENG_royal_navy_submarines = num_ships_with_type@submarine }
-    subtract_from_variable = { ENG_royal_navy_submarines = num_ships_with_type@cruiser_submarine }
+    if = {
+        limit = { NOT = { has_country_flag = ENG_royal_navy_battleships_done } }
+        set_variable = { ENG_royal_navy_battleships = num_ships_with_type@battleship }
+        if = {
+            limit = { check_variable = { ENG_royal_navy_battleships > 16 } }
+            set_country_flag = ENG_royal_navy_battleships_done
+        }
+    }
+
+    if = {
+        limit = { NOT = { has_country_flag = ENG_royal_navy_light_cruisers_done } }
+        set_variable = { ENG_royal_navy_light_cruisers = num_ships_with_type@light_cruiser }
+        if = {
+            limit = { check_variable = { ENG_royal_navy_light_cruisers > 51 } }
+            set_country_flag = ENG_royal_navy_light_cruisers_done
+        }
+    }
+
+    if = {
+        limit = { NOT = { has_country_flag = ENG_royal_navy_light_destroyers_done } }
+        set_variable = { ENG_royal_navy_light_destroyers = num_ships_with_type@destroyer }
+        if = {
+            limit = { check_variable = { ENG_royal_navy_light_destroyers > 194 } }
+            set_country_flag = ENG_royal_navy_light_destroyers_done
+        }
+    }
+
+    if = {
+        limit = { NOT = { has_country_flag = ENG_royal_navy_submarines_done } }
+        set_variable = { ENG_royal_navy_submarines = num_ships_with_type@submarine }
+        subtract_from_variable = { ENG_royal_navy_submarines = num_ships_with_type@cruiser_submarine }
+        if = {
+            limit = {
+                OR = {
+                    check_variable = { ENG_royal_navy_submarines > 29 }
+                    check_variable = { num_ships_with_type@cruiser_submarine > 29 }
+                }
+            }
+            set_country_flag = ENG_royal_navy_submarines_done
+        }
+    }
 }
 
 ### USA
@@ -257,7 +303,7 @@ GER_CALC_panzer_effect = {
     set_variable = { ger_cur_mt = num_equipment_in_armies@medium_tank_chassis }
     add_to_variable = { creation_of_the_panzer_core_tanks = ger_cur_mt }
 
-    set_variable = { ger_cur_ist = num_equipment_in_armies@medium_tank_infantry_support_chassis }
+    set_variable = { ger_cur_ist = num_equipment_in_armies@medium_infantry_support_tank_chassis }
     add_to_variable = { creation_of_the_panzer_core_tanks = ger_cur_ist }
 }
 
@@ -291,7 +337,7 @@ JAP_CALC_tanks_effect = {
     set_variable = { JAP_cur_sh = num_equipment_in_armies@super_heavy_tank_chassis }
     add_to_variable = { JAP_creation_of_the_armoured_corps_tanks = JAP_cur_sh }
 
-    set_variable = { JAP_cur_mist = num_equipment_in_armies@medium_tank_infantry_support_chassis }
+    set_variable = { JAP_cur_mist = num_equipment_in_armies@medium_infantry_support_tank_chassis }
     add_to_variable = { JAP_creation_of_the_armoured_corps_tanks = JAP_cur_mist }
 }
 

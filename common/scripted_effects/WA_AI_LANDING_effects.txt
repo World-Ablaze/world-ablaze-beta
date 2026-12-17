@@ -1,0 +1,529 @@
+############################################################################################################
+#	WA AI LANDING - scripted-landing invasion freeze (MARKER)
+############################################################################################################
+#	Control panel (switches, window length, macro-theatre definition):
+#	    common/scripted_triggers/WA_AI_LANDING_triggers.txt
+#	Consumers (the ai_strategy blocks that do the suppressing):
+#	    common/ai_strategy/WA_AI_MILITARY_DEFAULT_INVASION_landing_freeze.txt
+#	Spec: documentation/WA_AI_MILITARY_SYSTEM.md sec.10
+#
+#	WHY A SCRIPTED MARKER EXISTS AT ALL. An ai_strategy block cannot set a flag, and the *execution* of a
+#	scripted landing is not expressible as an ai_strategy `enable` - a landing's enable turning true and a
+#	landing actually happening are different events (every operation in events/WA_AI_invasions.txt re-fires
+#	itself every 7 days until its preconditions hold, so "enabled" is true for months before anything
+#	lands). The only place that knows a landing has really happened is the effect that creates the
+#	divisions on the enemy beach: WA_AI_DIVISION_spawn_invasion. That is the single shared marker point -
+#	all ~90 scripted operations route through it - and it is where this system is called from.
+############################################################################################################
+
+############################################################################################################
+#	WA_AI_LANDING_register_scripted_landing
+#
+#	SCOPE:   ROOT = THIS = the invading country (the scope WA_AI_DIVISION_spawn_invasion runs in).
+#	INPUT:   _invasion_state - temp variable, state ID of the landing site. Already set by every caller;
+#	         this effect is only ever called from inside spawn_invasion's own success branch.
+#	OUTPUT:  a freeze flag stamped on the invader and on every AI country in its faction, for the
+#	         macro-theatre the landing site sits in. WA_TLM probe counters on each stamped country.
+#	         No output at all for a landing in the Americas (see the triggers file) - by design.
+#
+#	COST: one `every_other_country` sweep with a 3-term limit, per landing operation per target country
+#	(the call site sits inside spawn_invasion's has_relation_modifier guard, so a multi-wave operation
+#	such as Weserubung books ONE sweep, not six). ~200 country evaluations on a few dozen days per
+#	campaign - negligible against the weekly AI work, and event-driven rather than on a pulse.
+############################################################################################################
+WA_AI_LANDING_register_scripted_landing = {
+	if = {
+		limit = { check_variable = { _invasion_state > 0 } }
+		# Enter the landing state to read its continent. Nothing is written in state scope: the two
+		# stamp effects below run back in country scope via PREV, so no temp variable ever has to
+		# survive a scope hop.
+		var:_invasion_state = {
+			if = {
+				limit = {
+					OR = {
+						is_on_continent = europe
+						is_on_continent = africa
+						is_on_continent = middle_east
+					}
+				}
+				PREV = { WA_AI_LANDING_stamp_freeze_west = yes }
+			}
+			else_if = {
+				limit = {
+					OR = {
+						is_on_continent = asia
+						is_on_continent = australia
+					}
+				}
+				PREV = { WA_AI_LANDING_stamp_freeze_east = yes }
+			}
+			# else: north_america / south_america - no scripted landing targets them and freezing a
+			# real theatre off an American landing would be wrong. Deliberately no branch.
+		}
+	}
+}
+
+############################################################################################################
+#	WA_AI_LANDING_stamp_freeze_west / _stamp_freeze_east
+#
+#	SCOPE: ROOT = THIS = the invading country.
+#
+#	THE TWO BODIES MUST MATCH except for the flag name and the two theatre-specific counter names. They
+#	are duplicated rather than parameterised because the flag name is a literal token and a meta_effect
+#	round-trip to inject it would cost more than it saves for two cases.
+#
+#	clr + set rather than a bare set: re-stamping must restart the 90-day clock deterministically, and
+#	the codebase does not rely on set_country_flag refreshing an existing flag's date.
+############################################################################################################
+WA_AI_LANDING_stamp_freeze_west = {
+	clr_country_flag = WA_AI_LANDING_freeze_west
+	set_country_flag = WA_AI_LANDING_freeze_west
+	# tlm: r44_freeze_n / _freeze_west_n / _freeze_first_t / _freeze_last_t - consumer: checklist R44.
+	# Verified effect (doc sec.3.6 rule 1): the flag this counts is written on the line above, so the
+	# counter cannot run ahead of the behaviour. _first_t is written under an `= 1` guard, so read
+	# _freeze_n > 0 before trusting _first_t (a stamp at clock 0 is a legitimate 0).
+	add_to_variable = { WA_TLM_r44_freeze_n = 1 }
+	add_to_variable = { WA_TLM_r44_freeze_west_n = 1 }
+	if = {
+		limit = { check_variable = { WA_TLM_r44_freeze_n = 1 } }
+		set_variable = { WA_TLM_r44_freeze_first_t = global.WA_TLM_clock }
+	}
+	set_variable = { WA_TLM_r44_freeze_last_t = global.WA_TLM_clock }
+
+	every_other_country = {
+		limit = {
+			exists = yes
+			is_ai = yes
+			is_in_faction_with = ROOT
+		}
+		clr_country_flag = WA_AI_LANDING_freeze_west
+		set_country_flag = WA_AI_LANDING_freeze_west
+		# tlm: same family, on the faction member that received the freeze - consumer: checklist R44
+		add_to_variable = { WA_TLM_r44_freeze_n = 1 }
+		add_to_variable = { WA_TLM_r44_freeze_west_n = 1 }
+		if = {
+			limit = { check_variable = { WA_TLM_r44_freeze_n = 1 } }
+			set_variable = { WA_TLM_r44_freeze_first_t = global.WA_TLM_clock }
+		}
+		set_variable = { WA_TLM_r44_freeze_last_t = global.WA_TLM_clock }
+	}
+}
+
+WA_AI_LANDING_stamp_freeze_east = {
+	clr_country_flag = WA_AI_LANDING_freeze_east
+	set_country_flag = WA_AI_LANDING_freeze_east
+	# tlm: r44_freeze_n / _freeze_east_n / _freeze_first_t / _freeze_last_t - consumer: checklist R44
+	add_to_variable = { WA_TLM_r44_freeze_n = 1 }
+	add_to_variable = { WA_TLM_r44_freeze_east_n = 1 }
+	if = {
+		limit = { check_variable = { WA_TLM_r44_freeze_n = 1 } }
+		set_variable = { WA_TLM_r44_freeze_first_t = global.WA_TLM_clock }
+	}
+	set_variable = { WA_TLM_r44_freeze_last_t = global.WA_TLM_clock }
+
+	every_other_country = {
+		limit = {
+			exists = yes
+			is_ai = yes
+			is_in_faction_with = ROOT
+		}
+		clr_country_flag = WA_AI_LANDING_freeze_east
+		set_country_flag = WA_AI_LANDING_freeze_east
+		# tlm: same family, on the faction member that received the freeze - consumer: checklist R44
+		add_to_variable = { WA_TLM_r44_freeze_n = 1 }
+		add_to_variable = { WA_TLM_r44_freeze_east_n = 1 }
+		if = {
+			limit = { check_variable = { WA_TLM_r44_freeze_n = 1 } }
+			set_variable = { WA_TLM_r44_freeze_first_t = global.WA_TLM_clock }
+		}
+		set_variable = { WA_TLM_r44_freeze_last_t = global.WA_TLM_clock }
+	}
+}
+
+############################################################################################################
+#	[scripted-invasion-reservation] TARGET RESERVATION - the calendar's targets are off-limits BEFORE the op
+############################################################################################################
+#	The freeze above suppresses engine invasions AFTER a scripted landing. This system is its
+#	forward-looking twin: while the scripted calendar still owes an operation against a country, the
+#	invader's whole faction stops requesting divisions for engine-planned invasions of that country -
+#	so the engine does not park a corps for its own Brittany landing while the calendar will open
+#	Normandy itself (owner request, 2026-08-23).
+#
+#	PER COUNTRY, NOT PER STATE - the owner's explicit call: the waste being fixed is divisions
+#	immobilised against the target COUNTRY anywhere, not just on the scripted beach.
+#
+#	PIECES
+#	  WA_AI_LANDING_reservations_data.txt   GENERATED calendar mirror: per-invader arrays
+#	                                        op_anchor (state) / op_expiry (day since 1936.1.1)
+#	                                        - regenerate via tools/gen/gen_ai_landing_reservations.py
+#	  this file                             epoch init + monthly updater + stamp (below)
+#	  WA_AI_LANDING_triggers.txt            the switch (WA_AI_LANDING_reservations_enabled)
+#	  WA_AI_MILITARY_DEFAULT_INVASION_landing_freeze.txt   the consumer ai_strategy block
+#	  documentation/WA_AI_MILITARY_SYSTEM.md sec.22        the spec
+#
+#	MECHANISM. Monthly, each AI invader on the historical difficulty walks its pending operations
+#	(expiry day not passed). For each, the reservation target is the CURRENT CONTROLLER of the op's
+#	anchor state - dynamic geography, never a stored tag, so a France that fell to GER reserves GER
+#	and a Torch against an unconquered VIC reserves VIC. If that controller is at war with the
+#	invader, a timed flag WA_AI_LANDING_reserved_for_<member tag> is stamped ON THE TARGET for the
+#	invader and every AI member of its faction. The flag is a LEASE (@WA_AI_LANDING_RESERVATION_
+#	LEASE_DAYS > the monthly pulse) renewed while any op against that target is pending, so it dies
+#	by itself within one lease of the LAST scheduled operation against that country - which is the
+#	requested semantics "until the date of the last scripted invasion". Precision bounds: a new
+#	faction member waits <= 1 pulse for its flag; a target that changes controller keeps the stale
+#	flag <= 1 lease (t0 stamp, t+31 re-stamp on the new controller, t+50 old lease dies).
+############################################################################################################
+
+# Reservation lease, in days. Must exceed the monthly pulse gap (31 days) or reservations flicker
+# between pulses; the excess over 31 is the precision tail after the last scheduled operation.
+@WA_AI_LANDING_RESERVATION_LEASE_DAYS = 50
+
+############################################################################################################
+#	WA_AI_LANDING_init_reservations
+#
+#	SCOPE: any (startup, via random_country).
+#	Loads the generated calendar arrays and calibrates the day epoch:
+#	global.WA_AI_LANDING_epoch = value of global.num_days at 1936.1.1, so that
+#	(global.num_days - epoch) is "days since 1936.1.1" - the unit op_expiry is generated in.
+#
+#	RUNS AT NEW-GAME CREATION ONLY: on_startup does NOT re-fire when a savegame is loaded
+#	(MEASURED - lessons-log "on_startup does not re-fire when a savegame is loaded"). That is
+#	sufficient because the arrays, the epoch variable and the epoch_set flag all persist in the
+#	save. ACCEPTED consequence: a campaign saved on a build WITHOUT this system never initializes
+#	it - op_n stays absent, the monthly gate reads 0, the system is inert for that campaign, and
+#	the absence of wa_tlm_resv_* on such a save is the fingerprint. No migration path on purpose.
+#	The mis-dated-epoch scenario (init running mid-campaign and hitting the Blitzkrieg branch)
+#	cannot occur for the same reason: init never runs on a loaded save.
+#	global.num_days available at startup is ASSUMED (vanilla reads it mid-game only,
+#	00_on_actions.txt:662); if it read 0 here, every op would sit "pending" until the boot test
+#	catches it - epoch and op_expiry are both printable from the console.
+############################################################################################################
+WA_AI_LANDING_init_reservations = {
+	WA_AI_LANDING_load_ops = yes
+	if = {
+		limit = { NOT = { has_global_flag = WA_AI_LANDING_epoch_set } }
+		set_global_flag = WA_AI_LANDING_epoch_set
+		set_variable = { global.WA_AI_LANDING_epoch = global.num_days }
+		# Non-1936 bookmark correction: epoch must be backdated to 1936.1.1. The only other
+		# bookmark is Blitzkrieg 1939.8.14 (common/bookmarks/blitzkrieg.txt) = 1321 days after
+		# 1936.1.1 on the leap-aware calendar; +-1 day of engine leap ambiguity is immaterial
+		# against the 50-day lease. A THIRD bookmark added later needs its own branch here.
+		if = {
+			limit = { WA_AI_CONFIG_after_1937 = yes }
+			subtract_from_variable = { global.WA_AI_LANDING_epoch = 1321 }
+		}
+	}
+}
+
+############################################################################################################
+#	WA_AI_LANDING_update_reservations
+#
+#	SCOPE:  ROOT = THIS = an invader country. Caller (WA_AI_misc_on_actions on_monthly) gates on
+#	        is_ai + WA_AI_DIFFICULTY_is_historical + has_war + op_n > 0, so this body runs for at
+#	        most the 5 calendar invaders, monthly, in wartime.
+#	READS:  WA_AI_LANDING_op_anchor / op_expiry / op_n (generated), global.WA_AI_LANDING_epoch.
+#	OUTPUT: reservation flags on every pending target, via WA_AI_LANDING_stamp_reservation.
+############################################################################################################
+WA_AI_LANDING_update_reservations = {
+	set_temp_variable = { _resv_today = global.num_days }
+	# subtract_from_TEMP_variable, not subtract_from_variable: the non-temp form leaves a temp
+	# operand UNCHANGED (MEASURED 2026-08-23, wa_resv.1 leg A: today printed = num_days, epoch
+	# never subtracted - the mixed idiom silently no-ops on the temp).
+	subtract_from_temp_variable = { _resv_today = global.WA_AI_LANDING_epoch }
+	for_each_loop = {
+		array = WA_AI_LANDING_op_anchor
+		value = _resv_anchor
+		index = _resv_i
+		if = {
+			limit = { check_variable = { WA_AI_LANDING_op_expiry^_resv_i > _resv_today } }
+			set_temp_variable = { _resv_target = 0 }
+			var:_resv_anchor = {
+				CONTROLLER = { set_temp_variable = { _resv_target = id } }
+			}
+			if = {
+				limit = {
+					check_variable = { _resv_target > 0 }
+					var:_resv_target = { has_war_with = ROOT }
+				}
+				WA_AI_LANDING_stamp_reservation = yes
+			}
+		}
+	}
+}
+
+############################################################################################################
+#	WA_AI_LANDING_stamp_reservation
+#
+#	SCOPE:  ROOT = THIS = the invader. INPUT: _resv_target - temp, country id at war with ROOT.
+#	OUTPUT: on the target, one timed flag per reserving country: WA_AI_LANDING_reserved_for_<TAG>
+#	        for ROOT and every AI member of ROOT's faction. @PREV renders as the tag of the country
+#	        scope surrounding the target scope (vanilla dynamic-flag idiom, see decisions/JAP.txt
+#	        WTT_border_conflict_*_@FROM). clr + set rather than bare set: re-stamping must restart
+#	        the lease deterministically, same rule as the freeze stamps above.
+#	CONSUMER: WA_AI_MILITARY_INV_reserved_scripted_target reads the flag through @FROM in its
+#	        country_trigger (scope = enemy country, FROM = the evaluating country).
+############################################################################################################
+WA_AI_LANDING_stamp_reservation = {
+	var:_resv_target = {
+		clr_country_flag = WA_AI_LANDING_reserved_for_@PREV
+		set_country_flag = { flag = WA_AI_LANDING_reserved_for_@PREV value = 1 days = @WA_AI_LANDING_RESERVATION_LEASE_DAYS }
+	}
+	# [naval-invasion-discipline] same lease on the HOLDER, so a trigger can ask "does the calendar
+	# still claim my invasion planning" without rendering a dynamic flag name (WA_AI_LANDING_has_scripted_claim).
+	clr_country_flag = WA_AI_LANDING_holds_reservation
+	set_country_flag = { flag = WA_AI_LANDING_holds_reservation value = 1 days = @WA_AI_LANDING_RESERVATION_LEASE_DAYS }
+	# tlm: resv_stamp_n / resv_first_t / resv_last_t - consumer: [scripted-invasion-reservation]
+	# verification. Verified effect (doc sec.3.6 rule 1): the flag this counts is written on the
+	# lines above. Second signal for the first campaign: the WA_AI_LANDING_reserved_for_* flags
+	# themselves serialize into the save on the target country.
+	add_to_variable = { WA_TLM_resv_stamp_n = 1 }
+	if = {
+		limit = { check_variable = { WA_TLM_resv_stamp_n = 1 } }
+		set_variable = { WA_TLM_resv_first_t = global.WA_TLM_clock }
+	}
+	set_variable = { WA_TLM_resv_last_t = global.WA_TLM_clock }
+
+	every_other_country = {
+		limit = {
+			exists = yes
+			is_ai = yes
+			is_in_faction_with = ROOT
+		}
+		var:_resv_target = {
+			clr_country_flag = WA_AI_LANDING_reserved_for_@PREV
+			set_country_flag = { flag = WA_AI_LANDING_reserved_for_@PREV value = 1 days = @WA_AI_LANDING_RESERVATION_LEASE_DAYS }
+		}
+		clr_country_flag = WA_AI_LANDING_holds_reservation
+		set_country_flag = { flag = WA_AI_LANDING_holds_reservation value = 1 days = @WA_AI_LANDING_RESERVATION_LEASE_DAYS }
+	}
+}
+
+############################################################################################################
+#	[landing-announcement] WA_AI_LANDING_announce_landing - tell the human players a landing just happened
+#
+#	SCOPE:  ROOT = THIS = the invading country (the scope WA_AI_DIVISION_spawn_invasion runs in).
+#	INPUT:  _invasion_state (state id) and _target_country (country id) - both temps already set by the
+#	        caller; the call site sits inside spawn_invasion's has_relation_modifier guard, so this runs
+#	        ONCE per (invader, target, 14 days), not once per landing wave.
+#	OUTPUT: one flavour event per human on either side (events/WA_AI_landings.txt), and three global
+#	        event targets the event text reads. No gameplay state is written anywhere.
+#
+#	Global rather than per-country event targets because localisation can only name a scope through a
+#	saved target. ASSUMED consequence: a second landing executing before a player clicks the first popup
+#	away re-points the targets, so the stale popup would name the newer landing. Flavour text only.
+############################################################################################################
+WA_AI_LANDING_announce_landing = {
+	if = {
+		limit = {
+			WA_AI_LANDING_announcements_enabled = yes
+			check_variable = { _invasion_state > 0 }
+			check_variable = { _target_country > 0 }
+		}
+		save_global_event_target_as = WA_AI_LANDING_invader
+		var:_invasion_state = { save_global_event_target_as = WA_AI_LANDING_site }
+		var:_target_country = { save_global_event_target_as = WA_AI_LANDING_defender }
+
+		# Invader's side. The invader itself is AI by construction (spawn_invasion's own is_ai gate),
+		# so every_OTHER_country loses nobody who could read the popup.
+		every_other_country = {
+			limit = {
+				exists = yes
+				is_ai = no
+				OR = {
+					is_in_faction_with = ROOT
+					is_subject_of = ROOT
+				}
+			}
+			country_event = { id = WA_AI_landings.1 }
+		}
+
+		# Defender's side. PREV inside the iterator is the target country, not ROOT - the two sweeps
+		# are deliberately anchored on different scopes.
+		var:_target_country = {
+			if = {
+				limit = { is_ai = no }
+				country_event = { id = WA_AI_landings.2 }
+			}
+			every_other_country = {
+				limit = {
+					exists = yes
+					is_ai = no
+					OR = {
+						is_in_faction_with = PREV
+						is_subject_of = PREV
+					}
+				}
+				country_event = { id = WA_AI_landings.3 }
+			}
+		}
+	}
+}
+
+############################################################################################################
+#	[naval-invasion-discipline] ORGANIC INVASION DISCIPLINE - markers
+############################################################################################################
+#	Control panel and decisions: WA_AI_LANDING_triggers.txt (section [naval-invasion-discipline]).
+#	Spec: documentation/WA_AI_MILITARY_SYSTEM.md section 27. Event-driven markers plus two monthly
+#	latches; the ai_strategy consumers read only the flags written here.
+############################################################################################################
+
+# Beachhead window: the landed state stays a rush target this long, renewed while it is cut off.
+# Must exceed the 31-day gap between two monthly renewals (same rule as the reservation lease), or a
+# cut-off beachhead lapses at the first long month.
+@WA_AI_LANDING_BEACHHEAD_DAYS = 45
+# Monthly claim of the renewal pass: shorter than any month, longer than the spread of AI pulses.
+@WA_AI_LANDING_BEACHHEAD_CLAIM_DAYS = 20
+
+############################################################################################################
+#	WA_AI_LANDING_mark_beachhead - SCOPE: THIS = the landed state. Any caller, scripted or organic.
+#	One untagged state flag: the rush block only runs for a country with a beachhead of its own, and a
+#	retaken state stops being renewed (its new controller is not cut off), so it lapses by itself.
+############################################################################################################
+WA_AI_LANDING_mark_beachhead = {
+	clr_state_flag = WA_AI_LANDING_beachhead
+	set_state_flag = { flag = WA_AI_LANDING_beachhead value = 1 days = @WA_AI_LANDING_BEACHHEAD_DAYS }
+}
+
+############################################################################################################
+#	WA_AI_LANDING_note_beachhead - SCOPE: THIS = the invading country. Arms the R4 rush gate for a NEW
+#	landing; WA_AI_LANDING_refresh_beachhead_gate is the uncounted twin the monthly renewal uses.
+############################################################################################################
+WA_AI_LANDING_note_beachhead = {
+	WA_AI_LANDING_refresh_beachhead_gate = yes
+	# tlm: nid_bh_n / nid_bh_last_t - consumer: [naval-invasion-discipline] verification. Verified
+	# effect: the gate flag is written by the call above.
+	add_to_variable = { WA_TLM_nid_bh_n = 1 }
+	set_variable = { WA_TLM_nid_bh_last_t = global.WA_TLM_clock }
+}
+
+# SCOPE: THIS = a country holding a beachhead.
+WA_AI_LANDING_refresh_beachhead_gate = {
+	clr_country_flag = WA_AI_LANDING_recent_beachhead
+	set_country_flag = { flag = WA_AI_LANDING_recent_beachhead value = 1 days = @WA_AI_LANDING_BEACHHEAD_DAYS }
+}
+
+############################################################################################################
+#	WA_AI_LANDING_register_organic_landing - SCOPE: THIS = the invaded state, ROOT = the invader
+#	(on_naval_invasion). Marks the beachhead for any landing the engine reports; the ORGANIC part (R2
+#	freeze + stall clock) is skipped for a scripted spawn: WA_AI_DIVISION_spawn_invasion adds the 1-day
+#	idea WA_AI_scripted_invasion_fix BEFORE create_unit, so it is live whenever the engine could report
+#	a scripted landing here. Whether it ever does is ASSUMED no; the guard makes that irrelevant.
+############################################################################################################
+WA_AI_LANDING_register_organic_landing = {
+	WA_AI_LANDING_mark_beachhead = yes
+	ROOT = { WA_AI_LANDING_note_beachhead = yes }
+	if = {
+		limit = { ROOT = { NOT = { has_idea = WA_AI_scripted_invasion_fix } } }
+		ROOT = {
+			clr_country_flag = WA_AI_LANDING_organic_landing
+			set_country_flag = WA_AI_LANDING_organic_landing
+			# tlm: nid_org_n - consumer: [naval-invasion-discipline]. Verified effect: flag above.
+			add_to_variable = { WA_TLM_nid_org_n = 1 }
+		}
+		if = {
+			limit = {
+				OR = {
+					is_on_continent = europe
+					is_on_continent = africa
+					is_on_continent = middle_east
+				}
+			}
+			ROOT = {
+				clr_country_flag = WA_AI_LANDING_organic_freeze_west
+				set_country_flag = WA_AI_LANDING_organic_freeze_west
+			}
+		}
+		else_if = {
+			limit = {
+				OR = {
+					is_on_continent = asia
+					is_on_continent = australia
+				}
+			}
+			ROOT = {
+				clr_country_flag = WA_AI_LANDING_organic_freeze_east
+				set_country_flag = WA_AI_LANDING_organic_freeze_east
+			}
+		}
+	}
+}
+
+############################################################################################################
+#	WA_AI_LANDING_note_land_front_moved_west / _east - SCOPE: THIS = a country whose land front just
+#	moved in that macro-theatre (on_state_control_changed, called for the new AND the old controller).
+############################################################################################################
+WA_AI_LANDING_note_land_front_moved_west = {
+	clr_country_flag = WA_AI_LANDING_land_front_moved_west
+	set_country_flag = WA_AI_LANDING_land_front_moved_west
+}
+
+WA_AI_LANDING_note_land_front_moved_east = {
+	clr_country_flag = WA_AI_LANDING_land_front_moved_east
+	set_country_flag = WA_AI_LANDING_land_front_moved_east
+}
+
+############################################################################################################
+#	WA_AI_LANDING_update_organic_permission - SCOPE: THIS = an AI major. Monthly, at war or not, so the
+#	age flag R5 reads is cleared when a war ends and a new war starts its clock at zero.
+############################################################################################################
+WA_AI_LANDING_update_organic_permission = {
+	if = {
+		limit = { WA_AI_LANDING_can_plan_organic_invasions = yes }
+		if = {
+			limit = { NOT = { has_country_flag = WA_AI_LANDING_organic_permitted_since } }
+			set_country_flag = WA_AI_LANDING_organic_permitted_since
+		}
+		# tlm: nid_open_n - months the organic permission was open. consumer: [naval-invasion-discipline]
+		add_to_variable = { WA_TLM_nid_open_n = 1 }
+	}
+	else = {
+		clr_country_flag = WA_AI_LANDING_organic_permitted_since
+		if = {
+			limit = { has_war = yes }
+			# tlm: nid_hold_n - war months the permission was closed. consumer: [naval-invasion-discipline]
+			add_to_variable = { WA_TLM_nid_hold_n = 1 }
+		}
+	}
+}
+
+############################################################################################################
+#	WA_AI_LANDING_beachhead_monthly_tick - SCOPE: any AI country (on_monthly). The first pulse of the
+#	month claims a 20-day global flag and renews every beachhead that is still CUT OFF: no neighbouring
+#	state outside the beachhead is held by its controller, a subject, a faction member or a
+#	co-belligerent (a neutral neighbour is not a breakout) AND at least one neighbour is enemy-held
+#	(an island or a mopped-up pocket has no front left). That is the R4 exit read from the beachhead's
+#	own situation - it ends at the breakout, when the fighting stops, or when the enemy retakes it.
+############################################################################################################
+WA_AI_LANDING_beachhead_monthly_tick = {
+	if = {
+		limit = { NOT = { has_global_flag = WA_AI_LANDING_beachhead_pulse } }
+		set_global_flag = { flag = WA_AI_LANDING_beachhead_pulse value = 1 days = @WA_AI_LANDING_BEACHHEAD_CLAIM_DAYS }
+		every_state = {
+			limit = { has_state_flag = WA_AI_LANDING_beachhead }
+			CONTROLLER = { save_event_target_as = WA_AI_LANDING_bh_holder }
+			if = {
+				limit = {
+					event_target:WA_AI_LANDING_bh_holder = { has_war = yes }
+					any_neighbor_state = {
+						CONTROLLER = { has_war_with = event_target:WA_AI_LANDING_bh_holder }
+					}
+					NOT = {
+						any_neighbor_state = {
+							NOT = { has_state_flag = WA_AI_LANDING_beachhead }
+							CONTROLLER = {
+								OR = {
+									tag = event_target:WA_AI_LANDING_bh_holder
+									is_subject_of = event_target:WA_AI_LANDING_bh_holder
+									is_in_faction_with = event_target:WA_AI_LANDING_bh_holder
+									has_war_together_with = event_target:WA_AI_LANDING_bh_holder
+								}
+							}
+						}
+					}
+				}
+				WA_AI_LANDING_mark_beachhead = yes
+				event_target:WA_AI_LANDING_bh_holder = { WA_AI_LANDING_refresh_beachhead_gate = yes }
+			}
+		}
+	}
+}

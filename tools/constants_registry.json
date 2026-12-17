@@ -1,0 +1,1785 @@
+{
+ "_doc": [
+  "World Ablaze constants registry - read by tools/check_constants.py.",
+  "A number SHARED BETWEEN SCRIPT FILES lives once in common/script_constants/ and is read with",
+  "`constant:cat.group.key` - it needs no entry here (the checker fails on a `@` copied across WA files).",
+  "This registry is for the copies the built-in system CANNOT reach: engine defines (05_defines.lua),",
+  "building data (00_buildings.txt), ai_strategy `value =` payloads (constant: does not resolve there),",
+  "generator/tool sources, and `@` mirrors in data blocks. A Python tool that needs a script constant",
+  "reads common/script_constants/ itself (savegame.py does) instead of carrying a mirror.",
+  "Each `group` is one must-match contract: `owner` is the authoritative declaration, every `mirrors`",
+  "entry must carry the same value. `governs` says what the number does, so a future reader knows what",
+  "breaks when the copies disagree.",
+  "Member kinds: script_constant {file,path} = `constant:path` | pdx_const {file,name} = `@NAME = v` |",
+  "pdx_global {file,name} = `set_variable = { global.NAME = v }` | pdx_block_key {file,block,key} =",
+  "`block = { key = v }` (dotted key walks sub-blocks) | lua_define {file,name} | py_assign {file,name} |",
+  "py_literal_has {file,name,value} (dict key / sequence item / tuple-item[0] present) |",
+  "regex {file,pattern} (all group-1 captures must agree).",
+  "policy: strict (default, ERROR on drift) | advisory (INFO on drift - conventionally equal, may diverge on purpose).",
+  "independent_paths: files whose @ names collide with other files by coincidence (per-country MIO data), never a contract.",
+  "dead_allowlist: declarations that are intentionally unread in their file (state the reason)."
+ ],
+ "scan_roots": [
+  "common",
+  "events"
+ ],
+ "independent_paths": [
+  "common/military_industrial_organization/*"
+ ],
+ "dead_allowlist": [],
+ "groups": [
+  {
+   "id": "templates_modern_tier_max",
+   "policy": "strict",
+   "governs": "[modern-tier-ladder] The ceiling of the WA_AI_TEMPLATES_modern_tier flag. The generator enables every composition's top tier at every value from N up to it (registry tier_ladder.max_value), the latch's else_if chain climbs to it, WA_AI_TEMPLATES_should_step_modern_tier stops at it, WA_AI_TEMPLATES_has_adopted_modern_tier's divisor chain ends on it, and the harness reads the flag with one comparison per value up to it. A join key across four files (five mirrors); a comment is not a mechanism.",
+   "owner": {
+    "kind": "regex",
+    "file": "tools/armor_templates_registry.json",
+    "pattern": "\"max_value\": (\\d+)"
+   },
+   "mirrors": [
+    {
+     "file": "common/scripted_effects/WA_AI_TEMPLATES_effects.txt",
+     "kind": "regex",
+     "pattern": "WA_AI_TEMPLATES_update_modern_tier_latch = \\{[\\s\\S]*flag = WA_AI_TEMPLATES_modern_tier value = (\\d+) \\}",
+     "note": "last value the step chain writes"
+    },
+    {
+     "file": "common/scripted_triggers/WA_AI_TEMPLATES_triggers.txt",
+     "kind": "regex",
+     "pattern": "WA_AI_TEMPLATES_should_step_modern_tier = \\{[\\s\\S]*?value = (\\d+) \\}",
+     "note": "the NOT cap of the decision trigger"
+    },
+    {
+     "file": "common/scripted_triggers/WA_AI_TEMPLATES_triggers.txt",
+     "kind": "regex",
+     "pattern": "_mt_div = (\\d+) \\} \\}\\s*set_temp_variable = \\{ _mt_bar",
+     "note": "the last row of the has_adopted divisor chain"
+    },
+    {
+     "file": "common/scripted_effects/WA_TEST_armor_budget.txt",
+     "kind": "regex",
+     "pattern": "[\\s\\S]*set_temp_variable = \\{ _abt_tier = (\\d+) \\}",
+     "note": "the last tier comparison of the ladder: row"
+    }
+   ]
+  },
+  {
+   "id": "engine_civ_factories_per_line",
+   "governs": "engine cap on civs per construction line - the divisor that turns civs into 'lines the country can feed' in the breadth-first standard queue",
+   "owner": {
+    "file": "common/defines/05_defines.lua",
+    "kind": "lua_define",
+    "name": "NDefines.NProduction.MAX_CIV_FACTORIES_PER_LINE"
+   },
+   "mirrors": [
+    {
+     "file": "common/scripted_effects/WA_AI_CONSTRUCTION_queue_functions.txt",
+     "kind": "pdx_const",
+     "name": "@WA_AI_BF_CIVS_PER_LINE"
+    }
+   ]
+  },
+  {
+   "id": "engine_airbase_capacity_per_level",
+   "governs": "plane capacity per air-base level - the air-basing builders convert plane deficits into levels with it",
+   "owner": {
+    "file": "common/defines/05_defines.lua",
+    "kind": "lua_define",
+    "name": "NDefines.NBuildings.AIRBASE_CAPACITY_MULT"
+   },
+   "mirrors": [
+    {
+     "kind": "script_constant",
+     "path": "wa_ai_pc.air.capacity_per_level",
+     "file": "common/script_constants/wa_ai_pc.txt"
+    }
+   ]
+  },
+  {
+   "id": "engine_powered_factory_speed",
+   "governs": "construction points one powered civilian factory delivers per day - the base of the PC ledger speed (WA_AI_PC_get_build_speed), which must charge a project at the engine's own pace ([pc-build-speed])",
+   "owner": {
+    "file": "common/defines/05_defines.lua",
+    "kind": "lua_define",
+    "name": "NDefines.NProduction.POWERED_FACTORY_SPEED"
+   },
+   "mirrors": [
+    {
+     "kind": "script_constant",
+     "path": "wa_ai_pc.speed.factory_output",
+     "file": "common/script_constants/wa_ai_pc.txt"
+    }
+   ]
+  },
+  {
+   "id": "engine_mio_manufacturer_funds_per_ic",
+   "governs": "base manufacturer funds per IC, also used to compensate the manufacturer of a spawned capital ship",
+   "owner": {
+    "file": "common/defines/05_defines.lua",
+    "kind": "lua_define",
+    "name": "NDefines.NIndustrialOrganisation.FUNDS_FROM_MANUFACTURER_PER_IC_PER_DAY"
+   },
+   "mirrors": [
+    {
+     "kind": "script_constant",
+     "path": "wa_ai_capital_ship.funds.per_ic",
+     "file": "common/script_constants/wa_ai_capital_ship.txt"
+    }
+   ]
+  },
+  {
+   "id": "capital_ship_dockyard_output_modifier",
+   "governs": "the active launch penalty and its removal from the reference output used to price another launch",
+   "owner": {
+    "kind": "pdx_block_key",
+    "file": "common/ideas/_WA_ai.txt",
+    "block": "WA_AI_Capital_Ship_cost",
+    "key": "modifier.industrial_capacity_dockyard"
+   },
+   "mirrors": [
+    {
+     "kind": "script_constant",
+     "path": "wa_ai_capital_ship.dockyard.output_modifier",
+     "file": "common/script_constants/wa_ai_capital_ship.txt"
+    }
+   ]
+  },
+  {
+   "id": "engine_rail_max_level",
+   "governs": "the engine's maximum railway level (5, a mechanic - rail_way in 00_buildings.txt declares no max_level key): the level a capital-fed trunk route targets AND the level from which an edge belongs to the trunk set T ([rail-spine-tree]); apart, a finished trunk never joins T",
+   "owner": {
+    "kind": "script_constant",
+    "path": "wa_ai_railway.land_war.rail_level_cap_overland",
+    "file": "common/script_constants/wa_ai_railway.txt"
+   },
+   "mirrors": [
+    {
+     "kind": "script_constant",
+     "path": "wa_ai_railway.spine.trunk_level",
+     "file": "common/script_constants/wa_ai_railway.txt"
+    }
+   ]
+  },
+  {
+   "id": "engine_army_leader_cost",
+   "governs": "command-power cost per existing leader when the AI recruits generals (mirrors the engine define)",
+   "owner": {
+    "file": "common/defines/05_defines.lua",
+    "kind": "lua_define",
+    "name": "NDefines.NPolitics.ARMY_LEADER_COST"
+   },
+   "mirrors": [
+    {
+     "file": "common/scripted_effects/WA_AI_leader_recruitment_effects.txt",
+     "kind": "regex",
+     "pattern": "multiply_temp_variable = \\{ WA_AI_recruit_cost = (\\d+) \\}"
+    }
+   ]
+  },
+  {
+   "id": "recovery_min_states_hatch",
+   "policy": "advisory",
+   "governs": "the '20 states = the army is still real' escape hatch shared by the railway eligibility filter (Fix 43), AIFC eligibility and the posture 'army still operational' test - conventionally one number",
+   "owner": {
+    "kind": "script_constant",
+    "path": "wa_ai_railway.eligibility.recovery_min_states",
+    "file": "common/script_constants/wa_ai_railway.txt"
+   },
+   "mirrors": [
+    {
+     "kind": "script_constant",
+     "path": "wa_ai_aifc.eligibility.recovery_min_states",
+     "file": "common/script_constants/wa_ai_aifc.txt"
+    },
+    {
+     "kind": "script_constant",
+     "path": "wa_ai_posture.alive.min_states",
+     "file": "common/script_constants/wa_ai_posture.txt"
+    },
+    {
+     "kind": "script_constant",
+     "path": "wa_ai_posture.delegate.min_states",
+     "file": "common/script_constants/wa_ai_posture.txt"
+    }
+   ]
+  },
+  {
+   "id": "delegate_floor_manpower",
+   "policy": "advisory",
+   "governs": "the 150k own-manpower floor: the posture weakened-army brake and the Commonwealth delegate force floor are conventionally one number, decoupled so retuning the brake does not silently move the handoff",
+   "owner": {
+    "kind": "script_constant",
+    "path": "wa_ai_posture.manpower.min_own_mp",
+    "file": "common/script_constants/wa_ai_posture.txt"
+   },
+   "mirrors": [
+    {
+     "kind": "script_constant",
+     "path": "wa_ai_posture.delegate.min_mp",
+     "file": "common/script_constants/wa_ai_posture.txt"
+    }
+   ]
+  },
+  {
+   "id": "air_queue_max",
+   "policy": "advisory",
+   "governs": "concurrent air-base projects per builder: theatre air deliberately matches the UK hosting value",
+   "owner": {
+    "kind": "script_constant",
+    "path": "wa_ai_pc.qmax.uk_air",
+    "file": "common/script_constants/wa_ai_pc.txt"
+   },
+   "mirrors": [
+    {
+     "kind": "script_constant",
+     "path": "wa_ai_pc.qmax.theatre_air",
+     "file": "common/script_constants/wa_ai_pc.txt"
+    }
+   ]
+  },
+  {
+   "id": "state_max_fuel_silo",
+   "governs": "shared-slot state cap of fuel silos; the [silo-breadth] committed-level test (built + queued < cap) reads the script copy",
+   "owner": {
+    "file": "common/buildings/00_buildings.txt",
+    "kind": "pdx_block_key",
+    "block": "fuel_silo",
+    "key": "level_cap.state_max"
+   },
+   "mirrors": [
+    {
+     "file": "common/scripted_triggers/WA_AI_CONSTRUCTION_triggers.txt",
+     "kind": "pdx_const",
+     "name": "@WA_AI_SILO_STATE_MAX"
+    }
+   ]
+  },
+  {
+   "id": "state_max_synthetic_refinery",
+   "governs": "shared-slot state cap of synthetic refineries; the Fix 81 committed-level test (built + queued < cap) reads the script copy",
+   "owner": {
+    "file": "common/buildings/00_buildings.txt",
+    "kind": "pdx_block_key",
+    "block": "synthetic_refinery",
+    "key": "level_cap.state_max"
+   },
+   "mirrors": [
+    {
+     "file": "common/scripted_triggers/WA_AI_CONSTRUCTION_triggers.txt",
+     "kind": "pdx_const",
+     "name": "@WA_AI_REF_STATE_MAX"
+    }
+   ]
+  },
+  {
+   "id": "state_max_steel_refinery",
+   "governs": "state cap of steel refineries (Fix 81 committed-level test)",
+   "owner": {
+    "file": "common/buildings/00_buildings.txt",
+    "kind": "pdx_block_key",
+    "block": "steel_refinery",
+    "key": "level_cap.state_max"
+   },
+   "mirrors": [
+    {
+     "file": "common/scripted_triggers/WA_AI_CONSTRUCTION_triggers.txt",
+     "kind": "pdx_const",
+     "name": "@WA_AI_SR_STATE_MAX"
+    }
+   ]
+  },
+  {
+   "id": "state_max_hydro_steel_refinery",
+   "governs": "state cap of hydro steel refineries (Fix 81 committed-level test)",
+   "owner": {
+    "file": "common/buildings/00_buildings.txt",
+    "kind": "pdx_block_key",
+    "block": "hydro_steel_refinery",
+    "key": "level_cap.state_max"
+   },
+   "mirrors": [
+    {
+     "file": "common/scripted_triggers/WA_AI_CONSTRUCTION_triggers.txt",
+     "kind": "pdx_const",
+     "name": "@WA_AI_HSR_STATE_MAX"
+    }
+   ]
+  },
+  {
+   "id": "state_max_aluminium_refinery",
+   "governs": "state cap of aluminium refineries (Fix 81 committed-level test)",
+   "owner": {
+    "file": "common/buildings/00_buildings.txt",
+    "kind": "pdx_block_key",
+    "block": "aluminium_refinery",
+    "key": "level_cap.state_max"
+   },
+   "mirrors": [
+    {
+     "file": "common/scripted_triggers/WA_AI_CONSTRUCTION_triggers.txt",
+     "kind": "pdx_const",
+     "name": "@WA_AI_AR_STATE_MAX"
+    }
+   ]
+  },
+  {
+   "id": "state_max_hydro_aluminium_refinery",
+   "governs": "state cap of hydro aluminium refineries (Fix 81 committed-level test)",
+   "owner": {
+    "file": "common/buildings/00_buildings.txt",
+    "kind": "pdx_block_key",
+    "block": "hydro_aluminium_refinery",
+    "key": "level_cap.state_max"
+   },
+   "mirrors": [
+    {
+     "file": "common/scripted_triggers/WA_AI_CONSTRUCTION_triggers.txt",
+     "kind": "pdx_const",
+     "name": "@WA_AI_HAR_STATE_MAX"
+    }
+   ]
+  },
+  {
+   "id": "state_max_industrial_complex",
+   "governs": "state cap of civilian factories (Fix 88 committed-level test)",
+   "owner": {
+    "file": "common/buildings/00_buildings.txt",
+    "kind": "pdx_block_key",
+    "block": "industrial_complex",
+    "key": "level_cap.state_max"
+   },
+   "mirrors": [
+    {
+     "file": "common/scripted_triggers/WA_AI_CONSTRUCTION_triggers.txt",
+     "kind": "pdx_const",
+     "name": "@WA_AI_CIC_STATE_MAX"
+    }
+   ]
+  },
+  {
+   "id": "state_max_arms_factory",
+   "governs": "state cap of military factories (Fix 88 committed-level test)",
+   "owner": {
+    "file": "common/buildings/00_buildings.txt",
+    "kind": "pdx_block_key",
+    "block": "arms_factory",
+    "key": "level_cap.state_max"
+   },
+   "mirrors": [
+    {
+     "file": "common/scripted_triggers/WA_AI_CONSTRUCTION_triggers.txt",
+     "kind": "pdx_const",
+     "name": "@WA_AI_MIC_STATE_MAX"
+    }
+   ]
+  },
+  {
+   "id": "state_max_dockyard",
+   "governs": "state cap of dockyards (Fix 88 committed-level test)",
+   "owner": {
+    "file": "common/buildings/00_buildings.txt",
+    "kind": "pdx_block_key",
+    "block": "dockyard",
+    "key": "level_cap.state_max"
+   },
+   "mirrors": [
+    {
+     "file": "common/scripted_triggers/WA_AI_CONSTRUCTION_triggers.txt",
+     "kind": "pdx_const",
+     "name": "@WA_AI_NIC_STATE_MAX"
+    }
+   ]
+  },
+  {
+   "id": "cost_rail_way",
+   "governs": "PC is a shadow construction system that pays THIS table, not the engine's price - an under-estimate is free industry for the AI; railway cost is charged once per province connection (Fix 73) and used to score routes",
+   "owner": {
+    "file": "common/buildings/00_buildings.txt",
+    "kind": "pdx_block_key",
+    "block": "rail_way",
+    "key": "base_cost"
+   },
+   "mirrors": [
+    {
+     "kind": "script_constant",
+     "path": "wa_ai_pc.cost.railway",
+     "file": "common/script_constants/wa_ai_pc.txt"
+    }
+   ]
+  },
+  {
+   "id": "cost_infrastructure",
+   "governs": "PC shadow price of infrastructure",
+   "owner": {
+    "file": "common/buildings/00_buildings.txt",
+    "kind": "pdx_block_key",
+    "block": "infrastructure",
+    "key": "base_cost"
+   },
+   "mirrors": [
+    {
+     "kind": "script_constant",
+     "path": "wa_ai_pc.cost.infrastructure",
+     "file": "common/script_constants/wa_ai_pc.txt"
+    }
+   ]
+  },
+  {
+   "id": "cost_air_base",
+   "governs": "PC shadow price of air bases (base; per-level component lives in WA_AI_PC_get_building_cost)",
+   "owner": {
+    "file": "common/buildings/00_buildings.txt",
+    "kind": "pdx_block_key",
+    "block": "air_base",
+    "key": "base_cost"
+   },
+   "mirrors": [
+    {
+     "kind": "script_constant",
+     "path": "wa_ai_pc.cost.air_base",
+     "file": "common/script_constants/wa_ai_pc.txt"
+    }
+   ]
+  },
+  {
+   "id": "cost_air_base_per_level",
+   "governs": "air-base per-level price: level n costs base_cost + n x this (WA_AI_PC_get_building_cost)",
+   "owner": {
+    "file": "common/buildings/00_buildings.txt",
+    "kind": "pdx_block_key",
+    "block": "air_base",
+    "key": "per_level_extra_cost"
+   },
+   "mirrors": [
+    {
+     "kind": "script_constant",
+     "path": "wa_ai_pc.cost.air_base_per_level",
+     "file": "common/script_constants/wa_ai_pc.txt"
+    }
+   ]
+  },
+  {
+   "id": "cost_anti_air",
+   "governs": "PC shadow price of anti-air",
+   "owner": {
+    "file": "common/buildings/00_buildings.txt",
+    "kind": "pdx_block_key",
+    "block": "anti_air_building",
+    "key": "base_cost"
+   },
+   "mirrors": [
+    {
+     "kind": "script_constant",
+     "path": "wa_ai_pc.cost.anti_air",
+     "file": "common/script_constants/wa_ai_pc.txt"
+    }
+   ]
+  },
+  {
+   "id": "cost_radar",
+   "governs": "PC shadow price of radar (base)",
+   "owner": {
+    "file": "common/buildings/00_buildings.txt",
+    "kind": "pdx_block_key",
+    "block": "radar_station",
+    "key": "base_cost"
+   },
+   "mirrors": [
+    {
+     "kind": "script_constant",
+     "path": "wa_ai_pc.cost.radar",
+     "file": "common/script_constants/wa_ai_pc.txt"
+    }
+   ]
+  },
+  {
+   "id": "cost_arms_factory",
+   "governs": "PC shadow price of military factories",
+   "owner": {
+    "file": "common/buildings/00_buildings.txt",
+    "kind": "pdx_block_key",
+    "block": "arms_factory",
+    "key": "base_cost"
+   },
+   "mirrors": [
+    {
+     "kind": "script_constant",
+     "path": "wa_ai_pc.cost.military_factory",
+     "file": "common/script_constants/wa_ai_pc.txt"
+    }
+   ]
+  },
+  {
+   "id": "cost_industrial_complex",
+   "governs": "PC shadow price of civilian factories",
+   "owner": {
+    "file": "common/buildings/00_buildings.txt",
+    "kind": "pdx_block_key",
+    "block": "industrial_complex",
+    "key": "base_cost"
+   },
+   "mirrors": [
+    {
+     "kind": "script_constant",
+     "path": "wa_ai_pc.cost.civilian_factory",
+     "file": "common/script_constants/wa_ai_pc.txt"
+    }
+   ]
+  },
+  {
+   "id": "cost_dockyard",
+   "governs": "PC shadow price of dockyards",
+   "owner": {
+    "file": "common/buildings/00_buildings.txt",
+    "kind": "pdx_block_key",
+    "block": "dockyard",
+    "key": "base_cost"
+   },
+   "mirrors": [
+    {
+     "kind": "script_constant",
+     "path": "wa_ai_pc.cost.dockyard",
+     "file": "common/script_constants/wa_ai_pc.txt"
+    }
+   ]
+  },
+  {
+   "id": "cost_synthetic_refinery",
+   "governs": "PC shadow price of synthetic refineries",
+   "owner": {
+    "file": "common/buildings/00_buildings.txt",
+    "kind": "pdx_block_key",
+    "block": "synthetic_refinery",
+    "key": "base_cost"
+   },
+   "mirrors": [
+    {
+     "kind": "script_constant",
+     "path": "wa_ai_pc.cost.synthetic_refinery",
+     "file": "common/script_constants/wa_ai_pc.txt"
+    }
+   ]
+  },
+  {
+   "id": "cost_hydro_steel_refinery",
+   "governs": "PC shadow price of hydro steel mills",
+   "owner": {
+    "file": "common/buildings/00_buildings.txt",
+    "kind": "pdx_block_key",
+    "block": "hydro_steel_refinery",
+    "key": "base_cost"
+   },
+   "mirrors": [
+    {
+     "kind": "script_constant",
+     "path": "wa_ai_pc.cost.hydro_steel_mill",
+     "file": "common/script_constants/wa_ai_pc.txt"
+    }
+   ]
+  },
+  {
+   "id": "cost_hydro_aluminium_refinery",
+   "governs": "PC shadow price of hydro aluminium smelters",
+   "owner": {
+    "file": "common/buildings/00_buildings.txt",
+    "kind": "pdx_block_key",
+    "block": "hydro_aluminium_refinery",
+    "key": "base_cost"
+   },
+   "mirrors": [
+    {
+     "kind": "script_constant",
+     "path": "wa_ai_pc.cost.hydro_aluminium_smelter",
+     "file": "common/script_constants/wa_ai_pc.txt"
+    }
+   ]
+  },
+  {
+   "id": "cost_steel_refinery",
+   "governs": "PC shadow price of steel mills",
+   "owner": {
+    "file": "common/buildings/00_buildings.txt",
+    "kind": "pdx_block_key",
+    "block": "steel_refinery",
+    "key": "base_cost"
+   },
+   "mirrors": [
+    {
+     "kind": "script_constant",
+     "path": "wa_ai_pc.cost.steel_mill",
+     "file": "common/script_constants/wa_ai_pc.txt"
+    }
+   ]
+  },
+  {
+   "id": "cost_aluminium_refinery",
+   "governs": "PC shadow price of aluminium smelters",
+   "owner": {
+    "file": "common/buildings/00_buildings.txt",
+    "kind": "pdx_block_key",
+    "block": "aluminium_refinery",
+    "key": "base_cost"
+   },
+   "mirrors": [
+    {
+     "kind": "script_constant",
+     "path": "wa_ai_pc.cost.aluminium_smelter",
+     "file": "common/script_constants/wa_ai_pc.txt"
+    }
+   ]
+  },
+  {
+   "id": "cost_naval_base",
+   "governs": "PC shadow price of naval bases at level 0 (Fix 72) and the railway route scorer's port base cost. DERIVED FROM THIS, and NOT checked by anything: constant:wa_ai_railway.corridor.port_break_even_segments = 20 (Fix 107) is this value divided by supply.port_per_level, over cost_railway divided by supply.railway_per_level. Re-derive it BY HAND if this price, cost_railway, or either flow-per-level changes - the checker only enforces equality groups, so a derived constant left stale silently picks the wrong lever forever.",
+   "owner": {
+    "file": "common/buildings/00_buildings.txt",
+    "kind": "pdx_block_key",
+    "block": "naval_base",
+    "key": "base_cost"
+   },
+   "mirrors": [
+    {
+     "kind": "script_constant",
+     "path": "wa_ai_pc.cost.naval_base",
+     "file": "common/script_constants/wa_ai_pc.txt"
+    }
+   ]
+  },
+  {
+   "id": "cost_supply_node",
+   "governs": "PC shadow price of a supply hub (Fix 95, PC building type 17, flat - supply_node has one level)",
+   "owner": {
+    "file": "common/buildings/00_buildings.txt",
+    "kind": "pdx_block_key",
+    "block": "supply_node",
+    "key": "base_cost"
+   },
+   "mirrors": [
+    {
+     "kind": "script_constant",
+     "path": "wa_ai_pc.cost.supply_node",
+     "file": "common/script_constants/wa_ai_pc.txt"
+    }
+   ]
+  },
+  {
+   "id": "cost_naval_base_per_level",
+   "governs": "naval-base per-level cost taper (negative) used by the railway route scorer",
+   "owner": {
+    "file": "common/buildings/00_buildings.txt",
+    "kind": "pdx_block_key",
+    "block": "naval_base",
+    "key": "per_level_extra_cost"
+   },
+   "mirrors": [
+    {
+     "kind": "script_constant",
+     "path": "wa_ai_railway.cost.naval_base_per_level",
+     "file": "common/script_constants/wa_ai_railway.txt"
+    }
+   ]
+  },
+  {
+   "id": "cost_conversion_mil_to_civ",
+   "governs": "PC shadow price of a mil->civ conversion = base_cost_conversion of the TARGET building (industrial_complex)",
+   "owner": {
+    "file": "common/buildings/00_buildings.txt",
+    "kind": "pdx_block_key",
+    "block": "industrial_complex",
+    "key": "base_cost_conversion"
+   },
+   "mirrors": [
+    {
+     "kind": "script_constant",
+     "path": "wa_ai_pc.cost.conversion_mil_to_civ",
+     "file": "common/script_constants/wa_ai_pc.txt"
+    }
+   ]
+  },
+  {
+   "id": "cost_conversion_civ_to_mil",
+   "governs": "PC shadow price of a civ->mil conversion = base_cost_conversion of the TARGET building (arms_factory)",
+   "owner": {
+    "file": "common/buildings/00_buildings.txt",
+    "kind": "pdx_block_key",
+    "block": "arms_factory",
+    "key": "base_cost_conversion"
+   },
+   "mirrors": [
+    {
+     "kind": "script_constant",
+     "path": "wa_ai_pc.cost.conversion_civ_to_mil",
+     "file": "common/script_constants/wa_ai_pc.txt"
+    }
+   ]
+  },
+  {
+   "id": "engine_railway_flow_base",
+   "governs": "constant term of the engine railway supply ladder (flow = base + per_level x level). The AI converts between railway level and supply with this exact ladder (WA_AI_PC_calculate_railway_supply / _supply_to_target_railway / _supply_to_railway_level in railway_helpers), so a retuned define with a stale mirror makes every corridor and land-war route size against a ladder the engine no longer uses. See documentation/WA_AI_LOGISTICS_MODEL.md.",
+   "owner": {
+    "file": "common/defines/05_defines.lua",
+    "kind": "lua_define",
+    "name": "NDefines.NSupply.RAILWAY_BASE_FLOW"
+   },
+   "mirrors": [
+    {
+     "file": "common/script_constants/wa_ai_railway.txt",
+     "kind": "script_constant",
+     "path": "wa_ai_railway.supply.railway_base"
+    }
+   ]
+  },
+  {
+   "id": "engine_railway_flow_per_level",
+   "governs": "per-level term of the engine railway supply ladder (L1=12 .. L5=44). Same readers and same failure mode as engine_railway_flow_base; it also anchors the derived constants wa_ai_railway.supply.home_port_target_supply (44 = L5 railway) and .port_max_useful_level (9, the port level that matches a L5 railway), which are NOT mirrors and must be re-derived by hand if this changes.",
+   "owner": {
+    "file": "common/defines/05_defines.lua",
+    "kind": "lua_define",
+    "name": "NDefines.NSupply.RAILWAY_FLOW_PER_LEVEL"
+   },
+   "mirrors": [
+    {
+     "file": "common/script_constants/wa_ai_railway.txt",
+     "kind": "script_constant",
+     "path": "wa_ai_railway.supply.railway_per_level"
+    }
+   ]
+  },
+  {
+   "id": "engine_naval_flow_per_level",
+   "governs": "per-level term of the engine naval-node supply ladder (port flow = 0 + 5 x level, L10 = 50), read by WA_AI_PC_calculate_port_supply / _supply_to_target_port. This define - NOT NDefines.NCountry.SUPPLY_PORT_LEVEL_THROUGHPUT (= 3) - is the supply flow cap of a port: user ruling 2026-08-17, recorded in documentation/WA_AI_LOGISTICS_MODEL.md section 4. Do not repoint this mirror at the 3. Added 2026-08-18, correcting the namespace in the sentence above without changing the ruling: the live key is NDefines.NBuildings.SUPPLY_PORT_LEVEL_THROUGHPUT and its 3 is vanilla's. WA's NDefines.NCountry copy bound nothing at all and has been removed.",
+   "owner": {
+    "file": "common/defines/05_defines.lua",
+    "kind": "lua_define",
+    "name": "NDefines.NSupply.NAVAL_FLOW_PER_LEVEL"
+   },
+   "mirrors": [
+    {
+     "file": "common/script_constants/wa_ai_railway.txt",
+     "kind": "script_constant",
+     "path": "wa_ai_railway.supply.port_per_level"
+    }
+   ]
+  },
+  {
+   "id": "resource_cic_oil",
+   "governs": "civilian factories per unit of oil imported; its inverse is the trade quantum (quantum 20), which is what the faction oil deficit is measured against in WA_AI_check_resource_needs (WA_AI_coop_export_shortage_oil, [coal-prospect-loop]: a deficit under one quantum is noise). Stored as cic, not as the quantum, because this checker compares mirrors verbatim and has no reciprocal transform - the reader multiplies by cic instead of dividing by the quantum.",
+   "owner": {
+    "file": "common/resources/00_resources.txt",
+    "kind": "pdx_block_key",
+    "block": "oil",
+    "key": "cic"
+   },
+   "mirrors": [
+    {
+     "file": "common/script_constants/wa_ai_resource.txt",
+     "kind": "script_constant",
+     "path": "wa_ai_resource.cic.oil"
+    }
+   ]
+  },
+  {
+   "id": "resource_cic_aluminium",
+   "governs": "civilian factories per unit of aluminium imported; its inverse is the trade quantum (quantum 10), which is what \"the offered export share is sold out\" is measured against in WA_AI_check_resource_needs (WA_AI_coop_can_supply_aluminium, Fix 102). Stored as cic, not as the quantum, because this checker compares mirrors verbatim and has no reciprocal transform - the reader multiplies by cic instead of dividing by the quantum.",
+   "owner": {
+    "file": "common/resources/00_resources.txt",
+    "kind": "pdx_block_key",
+    "block": "aluminium",
+    "key": "cic"
+   },
+   "mirrors": [
+    {
+     "file": "common/script_constants/wa_ai_resource.txt",
+     "kind": "script_constant",
+     "path": "wa_ai_resource.cic.aluminium"
+    }
+   ]
+  },
+  {
+   "id": "resource_cic_rubber",
+   "governs": "civilian factories per unit of rubber imported; its inverse is the trade quantum (quantum 10), which is what \"the offered export share is sold out\" is measured against in WA_AI_check_resource_needs (WA_AI_coop_can_supply_rubber, Fix 102). Stored as cic, not as the quantum, because this checker compares mirrors verbatim and has no reciprocal transform - the reader multiplies by cic instead of dividing by the quantum.",
+   "owner": {
+    "file": "common/resources/00_resources.txt",
+    "kind": "pdx_block_key",
+    "block": "rubber",
+    "key": "cic"
+   },
+   "mirrors": [
+    {
+     "file": "common/script_constants/wa_ai_resource.txt",
+     "kind": "script_constant",
+     "path": "wa_ai_resource.cic.rubber"
+    }
+   ]
+  },
+  {
+   "id": "resource_cic_tungsten",
+   "governs": "civilian factories per unit of tungsten imported; its inverse is the trade quantum (quantum 16), which is what \"the offered export share is sold out\" is measured against in WA_AI_check_resource_needs (WA_AI_coop_can_supply_tungsten, Fix 102). Stored as cic, not as the quantum, because this checker compares mirrors verbatim and has no reciprocal transform - the reader multiplies by cic instead of dividing by the quantum.",
+   "owner": {
+    "file": "common/resources/00_resources.txt",
+    "kind": "pdx_block_key",
+    "block": "tungsten",
+    "key": "cic"
+   },
+   "mirrors": [
+    {
+     "file": "common/script_constants/wa_ai_resource.txt",
+     "kind": "script_constant",
+     "path": "wa_ai_resource.cic.tungsten"
+    }
+   ]
+  },
+  {
+   "id": "resource_cic_steel",
+   "governs": "civilian factories per unit of steel imported; its inverse is the trade quantum (quantum 16), which is what \"the offered export share is sold out\" is measured against in WA_AI_check_resource_needs (WA_AI_coop_can_supply_steel, Fix 102). Stored as cic, not as the quantum, because this checker compares mirrors verbatim and has no reciprocal transform - the reader multiplies by cic instead of dividing by the quantum.",
+   "owner": {
+    "file": "common/resources/00_resources.txt",
+    "kind": "pdx_block_key",
+    "block": "steel",
+    "key": "cic"
+   },
+   "mirrors": [
+    {
+     "file": "common/script_constants/wa_ai_resource.txt",
+     "kind": "script_constant",
+     "path": "wa_ai_resource.cic.steel"
+    }
+   ]
+  },
+  {
+   "id": "resource_cic_chromium",
+   "governs": "civilian factories per unit of chromium imported; its inverse is the trade quantum (quantum 16), which is what \"the offered export share is sold out\" is measured against in WA_AI_check_resource_needs (WA_AI_coop_can_supply_chromium, Fix 102). Stored as cic, not as the quantum, because this checker compares mirrors verbatim and has no reciprocal transform - the reader multiplies by cic instead of dividing by the quantum.",
+   "owner": {
+    "file": "common/resources/00_resources.txt",
+    "kind": "pdx_block_key",
+    "block": "chromium",
+    "key": "cic"
+   },
+   "mirrors": [
+    {
+     "file": "common/script_constants/wa_ai_resource.txt",
+     "kind": "script_constant",
+     "path": "wa_ai_resource.cic.chromium"
+    }
+   ]
+  },
+  {
+   "id": "resource_cic_coal",
+   "governs": "civilian factories per unit of coal imported; its inverse is the trade quantum (quantum 100), which is what the faction coal deficit is measured against in WA_AI_check_resource_needs (WA_AI_coop_export_shortage_coal, [coal-prospect-loop]: a deficit under one quantum is noise). Stored as cic, not as the quantum, because this checker compares mirrors verbatim and has no reciprocal transform - the reader multiplies by cic instead of dividing by the quantum.",
+   "owner": {
+    "file": "common/resources/00_resources.txt",
+    "kind": "pdx_block_key",
+    "block": "coal",
+    "key": "cic"
+   },
+   "mirrors": [
+    {
+     "file": "common/script_constants/wa_ai_resource.txt",
+     "kind": "script_constant",
+     "path": "wa_ai_resource.cic.coal"
+    }
+   ]
+  },
+  {
+   "id": "resource_cic_bauxite",
+   "governs": "civilian factories per unit of bauxite imported; its inverse is the trade quantum (quantum 32), which is what \"the offered export share is sold out\" is measured against in WA_AI_check_resource_needs (WA_AI_coop_can_supply_bauxite, Fix 102). Stored as cic, not as the quantum, because this checker compares mirrors verbatim and has no reciprocal transform - the reader multiplies by cic instead of dividing by the quantum.",
+   "owner": {
+    "file": "common/resources/00_resources.txt",
+    "kind": "pdx_block_key",
+    "block": "bauxite",
+    "key": "cic"
+   },
+   "mirrors": [
+    {
+     "file": "common/script_constants/wa_ai_resource.txt",
+     "kind": "script_constant",
+     "path": "wa_ai_resource.cic.bauxite"
+    }
+   ]
+  },
+  {
+   "id": "resource_cic_iron",
+   "governs": "civilian factories per unit of iron imported; its inverse is the trade quantum (quantum 25), which is what \"the offered export share is sold out\" is measured against in WA_AI_check_resource_needs (WA_AI_coop_can_supply_iron, Fix 102). Stored as cic, not as the quantum, because this checker compares mirrors verbatim and has no reciprocal transform - the reader multiplies by cic instead of dividing by the quantum.",
+   "owner": {
+    "file": "common/resources/00_resources.txt",
+    "kind": "pdx_block_key",
+    "block": "iron",
+    "key": "cic"
+   },
+   "mirrors": [
+    {
+     "file": "common/script_constants/wa_ai_resource.txt",
+     "kind": "script_constant",
+     "path": "wa_ai_resource.cic.iron"
+    }
+   ]
+  },
+  {
+   "id": "trade_law_min_export_free_trade",
+   "governs": "share of available resources the free_trade trade law sends to the world market. Read by WA_AI_check_resource_needs (Fix 102) to estimate the offered export share. BASE VALUE ONLY - leader traits, national ideas and dynamic modifiers shift min_export by up to +/-0.3 and nothing in script exposes the shifted value, so every reader is an estimator.",
+   "owner": {
+    "file": "common/ideas/_trade.txt",
+    "kind": "pdx_block_key",
+    "block": "free_trade",
+    "key": "modifier.min_export"
+   },
+   "mirrors": [
+    {
+     "file": "common/script_constants/wa_ai_resource.txt",
+     "kind": "script_constant",
+     "path": "wa_ai_resource.min_export.free_trade"
+    }
+   ]
+  },
+  {
+   "id": "trade_law_min_export_export_focus",
+   "governs": "share of available resources the export_focus trade law sends to the world market. Read by WA_AI_check_resource_needs (Fix 102) to estimate the offered export share. BASE VALUE ONLY - leader traits, national ideas and dynamic modifiers shift min_export by up to +/-0.3 and nothing in script exposes the shifted value, so every reader is an estimator.",
+   "owner": {
+    "file": "common/ideas/_trade.txt",
+    "kind": "pdx_block_key",
+    "block": "export_focus",
+    "key": "modifier.min_export"
+   },
+   "mirrors": [
+    {
+     "file": "common/script_constants/wa_ai_resource.txt",
+     "kind": "script_constant",
+     "path": "wa_ai_resource.min_export.export_focus"
+    }
+   ]
+  },
+  {
+   "id": "trade_law_min_export_limited_exports",
+   "governs": "share of available resources the limited_exports trade law sends to the world market. Read by WA_AI_check_resource_needs (Fix 102) to estimate the offered export share. BASE VALUE ONLY - leader traits, national ideas and dynamic modifiers shift min_export by up to +/-0.3 and nothing in script exposes the shifted value, so every reader is an estimator.",
+   "owner": {
+    "file": "common/ideas/_trade.txt",
+    "kind": "pdx_block_key",
+    "block": "limited_exports",
+    "key": "modifier.min_export"
+   },
+   "mirrors": [
+    {
+     "file": "common/script_constants/wa_ai_resource.txt",
+     "kind": "script_constant",
+     "path": "wa_ai_resource.min_export.limited_exports"
+    }
+   ]
+  },
+  {
+   "id": "trade_law_min_export_closed_economy",
+   "governs": "share of available resources the closed_economy trade law sends to the world market. Read by WA_AI_check_resource_needs (Fix 102) to estimate the offered export share. BASE VALUE ONLY - leader traits, national ideas and dynamic modifiers shift min_export by up to +/-0.3 and nothing in script exposes the shifted value, so every reader is an estimator.",
+   "owner": {
+    "file": "common/ideas/_trade.txt",
+    "kind": "pdx_block_key",
+    "block": "closed_economy",
+    "key": "modifier.min_export"
+   },
+   "mirrors": [
+    {
+     "file": "common/script_constants/wa_ai_resource.txt",
+     "kind": "script_constant",
+     "path": "wa_ai_resource.min_export.closed_economy"
+    }
+   ]
+  },
+  {
+   "id": "expeditionary_fitness_mil_factory_floor",
+   "policy": "advisory",
+   "governs": "the military-factory band: fitness floor > 10 (owner 2026-08-27, raised from 5 - ETH at 8 factories campaigned abroad) vs trains-no-divisions cap < 5 (unchanged). The 5-9 band is DELIBERATE: trains freely at home, not sent abroad. Advisory because the two values now differ on purpose; the group stays so both sites remain listed together - re-read this ruling before moving either number",
+   "owner": {
+    "file": "common/scripted_triggers/WA_AI_MILITARY_triggers.txt",
+    "kind": "regex",
+    "pattern": "num_of_military_factories > (\\d+)"
+   },
+   "mirrors": [
+    {
+     "file": "common/scripted_triggers/WA_AI_PRODUCTION_army_composition.txt",
+     "kind": "regex",
+     "pattern": "num_of_military_factories < (\\d+)"
+    }
+   ]
+  },
+  {
+   "id": "engine_max_railway_level",
+   "governs": "engine cap on railway level (NDefines.NSupply.MAX_RAILWAY_LEVEL, install 00_defines.lua:4263 - vanilla 5, NOT rebound by 05_defines). The [rail-corridors] cheat builds corridors AT this cap and stamps the same number into the PC railway mirror arrays; the generated @ and the generator's emission must agree, and both need a re-read if the engine define ever changes",
+   "owner": {
+    "file": "common/scripted_effects/WA_AI_RAIL_CORRIDOR_data.txt",
+    "kind": "pdx_const",
+    "name": "@WA_RAIL_CORRIDOR_LEVEL"
+   },
+   "mirrors": [
+    {
+     "file": "tools/gen/gen_rail_corridors.py",
+     "kind": "regex",
+     "pattern": "@WA_RAIL_CORRIDOR_LEVEL = (\\d+)"
+    }
+   ]
+  },
+  {
+   "id": "leader_token_pool_last_index",
+   "governs": "number of character-template tokens declared per role in history/general/WA_AI_leader_pool.txt; the recruit gates in WA_AI_leader_recruitment_effects.txt refuse to mint an index past it, because only a token declared in a parsed file resolves when the savegame is reloaded",
+   "owner": {
+    "kind": "script_constant",
+    "path": "wa_ai_leaders.pool.last_index",
+    "file": "common/script_constants/wa_ai_leaders.txt"
+   },
+   "mirrors": [
+    {
+     "file": "history/general/WA_AI_leader_pool.txt",
+     "kind": "regex",
+     "pattern": "token_base = WA_AI_gen_admiral_(\\d+)\\n(?:[^\\n]*\\n){5}\\n\\}"
+    }
+   ]
+  },
+  {
+   "id": "ger_mechanization_manpower_bar",
+   "governs": "[mech-window] deployed-army-manpower bar that opens Germany's mechanization window early; the harness probe must test the same bar the gate uses",
+   "owner": {
+    "file": "common/scripted_triggers/WA_AI_CONFIG.txt",
+    "kind": "regex",
+    "pattern": "has_army_manpower = \\{ size > (\\d+) \\}"
+   },
+   "mirrors": [
+    {
+     "file": "common/scripted_effects/WA_TEST_armor_budget.txt",
+     "kind": "regex",
+     "pattern": "has_army_manpower = \\{ size > (\\d+) \\}"
+    }
+   ]
+  },
+  {
+   "id": "armor_budget_ramp_boundary_1939",
+   "governs": "[armor-budget-ramp] the calendar boundary that opens the armor_budget_1939 rung. The console harness RE-TYPES the ladder (harness contract rule 4), so the two copies of each boundary date must agree or section C reports a false FAIL against section D.",
+   "owner": {
+    "file": "common/scripted_effects/WA_AI_PRODUCTION_armor_budget.txt",
+    "kind": "regex",
+    "pattern": "date > ([\\d.]+) \\} set_temp_variable = \\{ _abg_total = constant:wa_ai_production\\.army_composition\\.armor_budget_1939 \\}"
+   },
+   "mirrors": [
+    {
+     "file": "common/scripted_effects/WA_TEST_armor_budget.txt",
+     "kind": "regex",
+     "pattern": "date > ([\\d.]+) \\} set_temp_variable = \\{ _abt_budget = constant:wa_ai_production\\.army_composition\\.armor_budget_1939 \\}"
+    }
+   ]
+  },
+  {
+   "id": "armor_budget_ramp_boundary_1940",
+   "governs": "[armor-budget-ramp] the calendar boundary that opens the armor_budget_1940 rung. The console harness RE-TYPES the ladder (harness contract rule 4), so the two copies of each boundary date must agree or section C reports a false FAIL against section D.",
+   "owner": {
+    "file": "common/scripted_effects/WA_AI_PRODUCTION_armor_budget.txt",
+    "kind": "regex",
+    "pattern": "date > ([\\d.]+) \\} set_temp_variable = \\{ _abg_total = constant:wa_ai_production\\.army_composition\\.armor_budget_1940 \\}"
+   },
+   "mirrors": [
+    {
+     "file": "common/scripted_effects/WA_TEST_armor_budget.txt",
+     "kind": "regex",
+     "pattern": "date > ([\\d.]+) \\} set_temp_variable = \\{ _abt_budget = constant:wa_ai_production\\.army_composition\\.armor_budget_1940 \\}"
+    }
+   ]
+  },
+  {
+   "id": "armor_budget_ramp_boundary_1941",
+   "governs": "[armor-budget-ramp] the calendar boundary that opens the armor_budget_1941 rung. The console harness RE-TYPES the ladder (harness contract rule 4), so the two copies of each boundary date must agree or section C reports a false FAIL against section D.",
+   "owner": {
+    "file": "common/scripted_effects/WA_AI_PRODUCTION_armor_budget.txt",
+    "kind": "regex",
+    "pattern": "date > ([\\d.]+) \\} set_temp_variable = \\{ _abg_total = constant:wa_ai_production\\.army_composition\\.armor_budget_1941 \\}"
+   },
+   "mirrors": [
+    {
+     "file": "common/scripted_effects/WA_TEST_armor_budget.txt",
+     "kind": "regex",
+     "pattern": "date > ([\\d.]+) \\} set_temp_variable = \\{ _abt_budget = constant:wa_ai_production\\.army_composition\\.armor_budget_1941 \\}"
+    }
+   ]
+  },
+  {
+   "id": "armor_budget_ramp_boundary_total",
+   "governs": "[armor-budget-ramp] the calendar boundary that opens the armor_budget_total rung. The console harness RE-TYPES the ladder (harness contract rule 4), so the two copies of each boundary date must agree or section C reports a false FAIL against section D.",
+   "owner": {
+    "file": "common/scripted_effects/WA_AI_PRODUCTION_armor_budget.txt",
+    "kind": "regex",
+    "pattern": "date > ([\\d.]+) \\} set_temp_variable = \\{ _abg_total = constant:wa_ai_production\\.army_composition\\.armor_budget_total \\}"
+   },
+   "mirrors": [
+    {
+     "file": "common/scripted_effects/WA_TEST_armor_budget.txt",
+     "kind": "regex",
+     "pattern": "date > ([\\d.]+) \\} set_temp_variable = \\{ _abt_budget = constant:wa_ai_production\\.army_composition\\.armor_budget_total \\}"
+    }
+   ]
+  },
+  {
+   "id": "aifc_armor_boost_magnitude",
+   "governs": "[aifc-revived-tag-residue] magnitude of the AIFC front_armor_score boost. Add and cancel emitters must negate each other EXACTLY (there is no remove effect - retirement IS the negation), and aifc.py's closure test must expect the same number, or every reconcile leaves drift the analysis then misreads. Literals because meta_effect runtime text cannot read constants (validated-context exception).",
+   "owner": {
+    "file": "common/scripted_effects/WA_AI_AIFC_helpers.txt",
+    "kind": "regex",
+    "pattern": "(?m)^WA_AI_AIFC_armor_add_boost = \\{[\\s\\S]*?value = -?(\\d+)"
+   },
+   "mirrors": [
+    {
+     "file": "common/scripted_effects/WA_AI_AIFC_helpers.txt",
+     "kind": "regex",
+     "pattern": "(?m)^WA_AI_AIFC_armor_cancel_boost = \\{[\\s\\S]*?value = -?(\\d+)"
+    },
+    {
+     "file": ".claude/skills/wa-savegame-analysis/scripts/aifc.py",
+     "kind": "regex",
+     "pattern": "(?m)^BOOST, SUPPRESS = (\\d+), -\\d+"
+    }
+   ]
+  },
+  {
+   "id": "aifc_armor_suppress_magnitude",
+   "governs": "[aifc-revived-tag-residue] magnitude of the AIFC front_armor_score suppression. Same contract as aifc_armor_boost_magnitude: add/cancel emitters exact negations, aifc.py closure expects the same number.",
+   "owner": {
+    "file": "common/scripted_effects/WA_AI_AIFC_helpers.txt",
+    "kind": "regex",
+    "pattern": "(?m)^WA_AI_AIFC_armor_add_suppress = \\{[\\s\\S]*?value = -?(\\d+)"
+   },
+   "mirrors": [
+    {
+     "file": "common/scripted_effects/WA_AI_AIFC_helpers.txt",
+     "kind": "regex",
+     "pattern": "(?m)^WA_AI_AIFC_armor_cancel_suppress = \\{[\\s\\S]*?value = -?(\\d+)"
+    },
+    {
+     "file": ".claude/skills/wa-savegame-analysis/scripts/aifc.py",
+     "kind": "regex",
+     "pattern": "(?m)^BOOST, SUPPRESS = \\d+, -(\\d+)"
+    }
+   ]
+  },
+  {
+   "id": "production_armor_maintenance_floor",
+   "policy": "strict",
+   "governs": "[armor-maintenance] [armor-variant-maintenance] the flat five-factory floor for EVERY tank chassis archetype currently required by fielded divisions - the four main gun classes and the 32 variant chassis (tank destroyer, SP artillery, SP rocket, assault gun, SPAA, infantry-support, support tank, super-heavy family, amphibious tank, scout and combat car). ai_strategy value cannot resolve constant:, so all 36 payload literals mirror this constant exactly. NOT the only floor on modern_tank_chassis: [modern-switch-amorce] adds a PRIMING floor (production_armor_priming_floor_*) that builds a modern stock before any division demands one. Floors on one id SUM, so the two are kept disjoint by the priming bands' `NOT = { WA_AI_TEMPLATES_modern_chassis_owns_medium_role }` term, which retires the priming line at the switch - the moment the maintenance floor can first arm.",
+   "owner": {
+    "kind": "script_constant",
+    "path": "wa_ai_production.maintenance.floor_base",
+    "file": "common/script_constants/wa_ai_production.txt"
+   },
+   "mirrors": [
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_maintenance.txt",
+     "kind": "regex",
+     "pattern": "min_factories_archetype id = light_tank_chassis\\s+value = (\\d+)"
+    },
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_maintenance.txt",
+     "kind": "regex",
+     "pattern": "min_factories_archetype id = medium_tank_chassis\\s+value = (\\d+)"
+    },
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_maintenance.txt",
+     "kind": "regex",
+     "pattern": "min_factories_archetype id = heavy_tank_chassis\\s+value = (\\d+)"
+    },
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_maintenance.txt",
+     "kind": "regex",
+     "pattern": "min_factories_archetype id = modern_tank_chassis\\s+value = (\\d+)"
+    },
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_maintenance.txt",
+     "kind": "regex",
+     "pattern": "min_factories_archetype id = light_tank_destroyer_chassis\\s+value = (\\d+)"
+    },
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_maintenance.txt",
+     "kind": "regex",
+     "pattern": "min_factories_archetype id = light_tank_artillery_chassis\\s+value = (\\d+)"
+    },
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_maintenance.txt",
+     "kind": "regex",
+     "pattern": "min_factories_archetype id = light_assault_tank_chassis\\s+value = (\\d+)"
+    },
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_maintenance.txt",
+     "kind": "regex",
+     "pattern": "min_factories_archetype id = light_spaa_tank_chassis\\s+value = (\\d+)"
+    },
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_maintenance.txt",
+     "kind": "regex",
+     "pattern": "min_factories_archetype id = light_infantry_support_tank_chassis\\s+value = (\\d+)"
+    },
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_maintenance.txt",
+     "kind": "regex",
+     "pattern": "min_factories_archetype id = light_tank_support_chassis\\s+value = (\\d+)"
+    },
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_maintenance.txt",
+     "kind": "regex",
+     "pattern": "min_factories_archetype id = medium_tank_destroyer_chassis\\s+value = (\\d+)"
+    },
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_maintenance.txt",
+     "kind": "regex",
+     "pattern": "min_factories_archetype id = medium_tank_artillery_chassis\\s+value = (\\d+)"
+    },
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_maintenance.txt",
+     "kind": "regex",
+     "pattern": "min_factories_archetype id = medium_tank_rocket_chassis\\s+value = (\\d+)"
+    },
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_maintenance.txt",
+     "kind": "regex",
+     "pattern": "min_factories_archetype id = medium_assault_tank_chassis\\s+value = (\\d+)"
+    },
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_maintenance.txt",
+     "kind": "regex",
+     "pattern": "min_factories_archetype id = medium_spaa_tank_chassis\\s+value = (\\d+)"
+    },
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_maintenance.txt",
+     "kind": "regex",
+     "pattern": "min_factories_archetype id = medium_infantry_support_tank_chassis\\s+value = (\\d+)"
+    },
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_maintenance.txt",
+     "kind": "regex",
+     "pattern": "min_factories_archetype id = medium_tank_support_chassis\\s+value = (\\d+)"
+    },
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_maintenance.txt",
+     "kind": "regex",
+     "pattern": "min_factories_archetype id = heavy_tank_destroyer_chassis\\s+value = (\\d+)"
+    },
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_maintenance.txt",
+     "kind": "regex",
+     "pattern": "min_factories_archetype id = heavy_tank_artillery_chassis\\s+value = (\\d+)"
+    },
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_maintenance.txt",
+     "kind": "regex",
+     "pattern": "min_factories_archetype id = heavy_assault_tank_chassis\\s+value = (\\d+)"
+    },
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_maintenance.txt",
+     "kind": "regex",
+     "pattern": "min_factories_archetype id = heavy_spaa_tank_chassis\\s+value = (\\d+)"
+    },
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_maintenance.txt",
+     "kind": "regex",
+     "pattern": "min_factories_archetype id = heavy_infantry_support_tank_chassis\\s+value = (\\d+)"
+    },
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_maintenance.txt",
+     "kind": "regex",
+     "pattern": "min_factories_archetype id = heavy_tank_support_chassis\\s+value = (\\d+)"
+    },
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_maintenance.txt",
+     "kind": "regex",
+     "pattern": "min_factories_archetype id = modern_tank_destroyer_chassis\\s+value = (\\d+)"
+    },
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_maintenance.txt",
+     "kind": "regex",
+     "pattern": "min_factories_archetype id = modern_tank_artillery_chassis\\s+value = (\\d+)"
+    },
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_maintenance.txt",
+     "kind": "regex",
+     "pattern": "min_factories_archetype id = modern_assault_tank_chassis\\s+value = (\\d+)"
+    },
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_maintenance.txt",
+     "kind": "regex",
+     "pattern": "min_factories_archetype id = modern_spaa_tank_chassis\\s+value = (\\d+)"
+    },
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_maintenance.txt",
+     "kind": "regex",
+     "pattern": "min_factories_archetype id = modern_infantry_support_tank_chassis\\s+value = (\\d+)"
+    },
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_maintenance.txt",
+     "kind": "regex",
+     "pattern": "min_factories_archetype id = super_heavy_tank_chassis\\s+value = (\\d+)"
+    },
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_maintenance.txt",
+     "kind": "regex",
+     "pattern": "min_factories_archetype id = super_heavy_tank_destroyer_chassis\\s+value = (\\d+)"
+    },
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_maintenance.txt",
+     "kind": "regex",
+     "pattern": "min_factories_archetype id = super_heavy_tank_artillery_chassis\\s+value = (\\d+)"
+    },
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_maintenance.txt",
+     "kind": "regex",
+     "pattern": "min_factories_archetype id = super_heavy_spaa_tank_chassis\\s+value = (\\d+)"
+    },
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_maintenance.txt",
+     "kind": "regex",
+     "pattern": "min_factories_archetype id = landkruiser_tank_chassis\\s+value = (\\d+)"
+    },
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_maintenance.txt",
+     "kind": "regex",
+     "pattern": "min_factories_archetype id = amphibious_tank_chassis\\s+value = (\\d+)"
+    },
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_maintenance.txt",
+     "kind": "regex",
+     "pattern": "min_factories_archetype id = scout_car_chassis\\s+value = (\\d+)"
+    },
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_maintenance.txt",
+     "kind": "regex",
+     "pattern": "min_factories_archetype id = combat_car_chassis\\s+value = (\\d+)"
+    }
+   ]
+  },
+  {
+   "id": "production_ground_floor_base",
+   "policy": "advisory",
+   "governs": "the one-factory BASELINE floor for a towed support gun. `ai_strategy value =` cannot resolve `constant:` (validated contexts, wa-constants-registry), so every floor literal is a hand-kept copy of this constant. Sites: the two [minor-gun-floor] blocks of common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_ground.txt (artillery_equipment non-major, anti_tank_equipment) and the six base blocks of common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_maintenance.txt (anti_tank / anti_air / heavy_anti_air / heavy_artillery / pack_artillery / amphibious_mechanized). The maintenance file is named here but NOT regex-mirrored: its `_large` twins carry ground_floor_deep_add = 2 on the same ids, so no single pattern can pin the base sites without matching them too - advisory for that reason. Floors on one id SUM, so anti_tank totals 2 while short and 4 deep",
+   "owner": {
+    "kind": "script_constant",
+    "path": "wa_ai_production.maintenance.ground_floor_base",
+    "file": "common/script_constants/wa_ai_production.txt"
+   },
+   "mirrors": [
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_ground.txt",
+     "kind": "regex",
+     "pattern": "min_factories_archetype\\s+id = artillery_equipment\\s+value = (\\d+)"
+    },
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_ground.txt",
+     "kind": "regex",
+     "pattern": "min_factories_archetype\\s+id = anti_tank_equipment\\s+value = (\\d+)"
+    }
+   ]
+  },
+  {
+   "id": "templates_medium_support_cuts",
+   "governs": "the two industrial cuts of the medium-support quota (6 battalions below the first cut, 3 below the second, 0 above). Declared once in tools/armor_templates_registry.json; the generated trigger renders them as literals because constant: is not validated in num_of_military_factories. If the two drift, the AI keeps a support quota its factories no longer justify",
+   "owner": {
+    "file": "tools/armor_templates_registry.json",
+    "kind": "regex",
+    "pattern": "\"below_military_factories\": (300)"
+   },
+   "mirrors": [
+    {
+     "file": "common/scripted_triggers/WA_AI_TEMPLATES_ARMOR_generated.txt",
+     "kind": "regex",
+     "pattern": "num_of_military_factories < (300)"
+    }
+   ]
+  },
+  {
+   "id": "templates_medium_support_second_cut",
+   "governs": "the two industrial cuts of the medium-support quota (6 battalions below the first cut, 3 below the second, 0 above). Declared once in tools/armor_templates_registry.json; the generated trigger renders them as literals because constant: is not validated in num_of_military_factories. If the two drift, the AI keeps a support quota its factories no longer justify",
+   "owner": {
+    "file": "tools/armor_templates_registry.json",
+    "kind": "regex",
+    "pattern": "\"below_military_factories\": (500)"
+   },
+   "mirrors": [
+    {
+     "file": "common/scripted_triggers/WA_AI_TEMPLATES_ARMOR_generated.txt",
+     "kind": "regex",
+     "pattern": "num_of_military_factories < (500)"
+    }
+   ]
+  },
+  {
+   "id": "templates_heavy_company_cut",
+   "governs": "the military-factory count at which the A6 heavy tank company opens in divisional support (A19). Declared once in tools/armor_templates_registry.json; the generated trigger renders it as a literal because constant: is not validated in num_of_military_factories. Equal to the medium-support second cut today and deliberately NOT the same group: they are two decisions that happen to share a number",
+   "owner": {
+    "file": "tools/armor_templates_registry.json",
+    "kind": "regex",
+    "pattern": "\"min_military_factories\": (500)"
+   },
+   "mirrors": [
+    {
+     "file": "common/scripted_triggers/WA_AI_TEMPLATES_ARMOR_generated.txt",
+     "kind": "regex",
+     "pattern": "is_below_heavy_company_cut = \\{\\s*num_of_military_factories < (500)"
+    }
+   ]
+  },
+  {
+   "id": "production_armor_priming_floor_small",
+   "policy": "strict",
+   "governs": "[modern-switch-amorce] factories reserved on modern_tank_chassis in the small industrial band while the country is inside the modern window and has not yet switched. ai_strategy value cannot resolve constant:, so the payload literal mirrors this constant by hand.",
+   "owner": {
+    "kind": "script_constant",
+    "path": "wa_ai_production.armor.modern_prime_floor_small",
+    "file": "common/script_constants/wa_ai_production.txt"
+   },
+   "mirrors": [
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_tanks.txt",
+     "kind": "regex",
+     "pattern": "WA_AI_PRODUCTION_DEFAULT_modern_priming_floor_small = \\{[\\s\\S]*?value = (\\d+) \\}"
+    }
+   ]
+  },
+  {
+   "id": "production_armor_priming_floor_medium",
+   "policy": "strict",
+   "governs": "[modern-switch-amorce] factories reserved on modern_tank_chassis in the medium industrial band while the country is inside the modern window and has not yet switched. ai_strategy value cannot resolve constant:, so the payload literal mirrors this constant by hand.",
+   "owner": {
+    "kind": "script_constant",
+    "path": "wa_ai_production.armor.modern_prime_floor_medium",
+    "file": "common/script_constants/wa_ai_production.txt"
+   },
+   "mirrors": [
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_tanks.txt",
+     "kind": "regex",
+     "pattern": "WA_AI_PRODUCTION_DEFAULT_modern_priming_floor_medium = \\{[\\s\\S]*?value = (\\d+) \\}"
+    }
+   ]
+  },
+  {
+   "id": "production_armor_priming_floor_large",
+   "policy": "strict",
+   "governs": "[modern-switch-amorce] factories reserved on modern_tank_chassis in the large industrial band while the country is inside the modern window and has not yet switched. ai_strategy value cannot resolve constant:, so the payload literal mirrors this constant by hand.",
+   "owner": {
+    "kind": "script_constant",
+    "path": "wa_ai_production.armor.modern_prime_floor_large",
+    "file": "common/script_constants/wa_ai_production.txt"
+   },
+   "mirrors": [
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_tanks.txt",
+     "kind": "regex",
+     "pattern": "WA_AI_PRODUCTION_DEFAULT_modern_priming_floor_large = \\{[\\s\\S]*?value = (\\d+) \\}"
+    }
+   ]
+  },
+  {
+   "id": "production_trucks_floor_small",
+   "policy": "strict",
+   "governs": "[truck-floor-ladder] factories the band floor reserves reserved on motorized_equipment in the small industrial band. Exactly one band floor arms at a time. ai_strategy value cannot resolve constant:, so the payload literal mirrors this constant by hand.",
+   "owner": {
+    "kind": "script_constant",
+    "path": "wa_ai_production.trucks.floor_small",
+    "file": "common/script_constants/wa_ai_production.txt"
+   },
+   "mirrors": [
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_ground.txt",
+     "kind": "regex",
+     "pattern": "WA_AI_PRODUCTION_floor_trucks_small = \\{[\\s\\S]*?value = (\\d+) \\}"
+    }
+   ]
+  },
+  {
+   "id": "production_trucks_floor_medium",
+   "policy": "strict",
+   "governs": "[truck-floor-ladder] factories the band floor reserves reserved on motorized_equipment in the medium industrial band. Exactly one band floor arms at a time. ai_strategy value cannot resolve constant:, so the payload literal mirrors this constant by hand.",
+   "owner": {
+    "kind": "script_constant",
+    "path": "wa_ai_production.trucks.floor_medium",
+    "file": "common/script_constants/wa_ai_production.txt"
+   },
+   "mirrors": [
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_ground.txt",
+     "kind": "regex",
+     "pattern": "WA_AI_PRODUCTION_floor_trucks_medium = \\{[\\s\\S]*?value = (\\d+) \\}"
+    }
+   ]
+  },
+  {
+   "id": "production_trucks_floor_large",
+   "policy": "strict",
+   "governs": "[truck-floor-ladder] factories the band floor reserves reserved on motorized_equipment in the large industrial band. Exactly one band floor arms at a time. ai_strategy value cannot resolve constant:, so the payload literal mirrors this constant by hand.",
+   "owner": {
+    "kind": "script_constant",
+    "path": "wa_ai_production.trucks.floor_large",
+    "file": "common/script_constants/wa_ai_production.txt"
+   },
+   "mirrors": [
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_ground.txt",
+     "kind": "regex",
+     "pattern": "WA_AI_PRODUCTION_floor_trucks_large = \\{[\\s\\S]*?value = (\\d+) \\}"
+    }
+   ]
+  },
+  {
+   "id": "production_trucks_floor_major",
+   "policy": "strict",
+   "governs": "[truck-floor-ladder] factories the band floor reserves reserved on motorized_equipment in the major industrial band. Exactly one band floor arms at a time. ai_strategy value cannot resolve constant:, so the payload literal mirrors this constant by hand.",
+   "owner": {
+    "kind": "script_constant",
+    "path": "wa_ai_production.trucks.floor_major",
+    "file": "common/script_constants/wa_ai_production.txt"
+   },
+   "mirrors": [
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_ground.txt",
+     "kind": "regex",
+     "pattern": "WA_AI_PRODUCTION_floor_trucks_major = \\{[\\s\\S]*?value = (\\d+) \\}"
+    }
+   ]
+  },
+  {
+   "id": "production_trucks_floor_supermajor",
+   "policy": "strict",
+   "governs": "[truck-floor-ladder] factories the band floor reserves reserved on motorized_equipment in the supermajor industrial band. Exactly one band floor arms at a time. ai_strategy value cannot resolve constant:, so the payload literal mirrors this constant by hand.",
+   "owner": {
+    "kind": "script_constant",
+    "path": "wa_ai_production.trucks.floor_supermajor",
+    "file": "common/script_constants/wa_ai_production.txt"
+   },
+   "mirrors": [
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_ground.txt",
+     "kind": "regex",
+     "pattern": "WA_AI_PRODUCTION_floor_trucks_supermajor = \\{[\\s\\S]*?value = (\\d+) \\}"
+    }
+   ]
+  },
+  {
+   "id": "production_trucks_floor_superpower",
+   "policy": "strict",
+   "governs": "[truck-floor-ladder] factories the band floor reserves reserved on motorized_equipment in the superpower industrial band. Exactly one band floor arms at a time. ai_strategy value cannot resolve constant:, so the payload literal mirrors this constant by hand.",
+   "owner": {
+    "kind": "script_constant",
+    "path": "wa_ai_production.trucks.floor_superpower",
+    "file": "common/script_constants/wa_ai_production.txt"
+   },
+   "mirrors": [
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_ground.txt",
+     "kind": "regex",
+     "pattern": "WA_AI_PRODUCTION_floor_trucks_superpower = \\{[\\s\\S]*?value = (\\d+) \\}"
+    }
+   ]
+  },
+  {
+   "id": "production_trucks_floor_deep_large",
+   "policy": "strict",
+   "governs": "[truck-floor-ladder] extra factories the emergency tier adds reserved on motorized_equipment in the large industrial band. Floors on one id SUM, so this adds to the band floor of the same band. ai_strategy value cannot resolve constant:, so the payload literal mirrors this constant by hand.",
+   "owner": {
+    "kind": "script_constant",
+    "path": "wa_ai_production.trucks.deep_add_large",
+    "file": "common/script_constants/wa_ai_production.txt"
+   },
+   "mirrors": [
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_ground.txt",
+     "kind": "regex",
+     "pattern": "WA_AI_PRODUCTION_floor_trucks_deep_large = \\{[\\s\\S]*?value = (\\d+) \\}"
+    }
+   ]
+  },
+  {
+   "id": "production_trucks_floor_deep_major",
+   "policy": "strict",
+   "governs": "[truck-floor-ladder] extra factories the emergency tier adds reserved on motorized_equipment in the major industrial band. Floors on one id SUM, so this adds to the band floor of the same band. ai_strategy value cannot resolve constant:, so the payload literal mirrors this constant by hand.",
+   "owner": {
+    "kind": "script_constant",
+    "path": "wa_ai_production.trucks.deep_add_major",
+    "file": "common/script_constants/wa_ai_production.txt"
+   },
+   "mirrors": [
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_ground.txt",
+     "kind": "regex",
+     "pattern": "WA_AI_PRODUCTION_floor_trucks_deep_major = \\{[\\s\\S]*?value = (\\d+) \\}"
+    }
+   ]
+  },
+  {
+   "id": "production_trucks_floor_deep_top",
+   "policy": "strict",
+   "governs": "[truck-floor-ladder] extra factories the emergency tier adds reserved on motorized_equipment in the top industrial band. Floors on one id SUM, so this adds to the band floor of the same band. ai_strategy value cannot resolve constant:, so the payload literal mirrors this constant by hand.",
+   "owner": {
+    "kind": "script_constant",
+    "path": "wa_ai_production.trucks.deep_add_top",
+    "file": "common/script_constants/wa_ai_production.txt"
+   },
+   "mirrors": [
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_ground.txt",
+     "kind": "regex",
+     "pattern": "WA_AI_PRODUCTION_floor_trucks_deep_top = \\{[\\s\\S]*?value = (\\d+) \\}"
+    }
+   ]
+  },
+  {
+   "id": "production_armor_catchup_floor_small",
+   "policy": "strict",
+   "governs": "[modern-switch-amorce] factories reserved on modern_tank_chassis in the small industrial band while the switched park is under its fill bar. ai_strategy value cannot resolve constant:, so the payload literal mirrors this constant by hand.",
+   "owner": {
+    "kind": "script_constant",
+    "path": "wa_ai_production.armor.modern_catchup_floor_small",
+    "file": "common/script_constants/wa_ai_production.txt"
+   },
+   "mirrors": [
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_tanks.txt",
+     "kind": "regex",
+     "pattern": "WA_AI_PRODUCTION_DEFAULT_modern_catchup_floor_small = \\{[\\s\\S]*?value = (\\d+) \\}"
+    }
+   ]
+  },
+  {
+   "id": "production_armor_catchup_floor_medium",
+   "policy": "strict",
+   "governs": "[modern-switch-amorce] factories reserved on modern_tank_chassis in the medium industrial band while the switched park is under its fill bar. ai_strategy value cannot resolve constant:, so the payload literal mirrors this constant by hand.",
+   "owner": {
+    "kind": "script_constant",
+    "path": "wa_ai_production.armor.modern_catchup_floor_medium",
+    "file": "common/script_constants/wa_ai_production.txt"
+   },
+   "mirrors": [
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_tanks.txt",
+     "kind": "regex",
+     "pattern": "WA_AI_PRODUCTION_DEFAULT_modern_catchup_floor_medium = \\{[\\s\\S]*?value = (\\d+) \\}"
+    }
+   ]
+  },
+  {
+   "id": "production_armor_catchup_floor_large",
+   "policy": "strict",
+   "governs": "[modern-switch-amorce] factories reserved on modern_tank_chassis in the large industrial band while the switched park is under its fill bar. ai_strategy value cannot resolve constant:, so the payload literal mirrors this constant by hand.",
+   "owner": {
+    "kind": "script_constant",
+    "path": "wa_ai_production.armor.modern_catchup_floor_large",
+    "file": "common/script_constants/wa_ai_production.txt"
+   },
+   "mirrors": [
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_tanks.txt",
+     "kind": "regex",
+     "pattern": "WA_AI_PRODUCTION_DEFAULT_modern_catchup_floor_large = \\{[\\s\\S]*?value = (\\d+) \\}"
+    }
+   ]
+  },
+  {
+   "id": "production_armor_priming_medium_damp",
+   "policy": "strict",
+   "governs": "[modern-switch-amorce] the NEGATIVE equipment_variant_production_factor applied to medium_tank_chassis while the country primes its modern line. ai_strategy value cannot resolve constant:, so the payload literal mirrors this constant by hand.",
+   "owner": {
+    "kind": "script_constant",
+    "path": "wa_ai_production.armor.modern_prime_medium_factor",
+    "file": "common/script_constants/wa_ai_production.txt"
+   },
+   "mirrors": [
+    {
+     "file": "common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_tanks.txt",
+     "kind": "regex",
+     "pattern": "WA_AI_PRODUCTION_DEFAULT_modern_priming_medium_damp = \\{[\\s\\S]*?value = (-?\\d+) \\}"
+    }
+   ]
+  },
+  {
+   "id": "templates_armor_code_range_medium",
+   "policy": "strict",
+   "governs": "[armor-template-generator] the LOW bound of the medium armour family's generated template code range. The range exists in two formats that nothing bound together - the registry the generator reads and the published table that readers and harness authors consult - and the A21 axis change moved all three ranges at once while the table still published the pre-2026-09 6000/7000/8000 values. A comment is not a mechanism; this group is. The HIGH bound is deliberately not registered: the generator fails on its own when a family outgrows its range.",
+   "owner": {
+    "file": "tools/armor_templates_registry.json",
+    "kind": "regex",
+    "pattern": "\"medium\": \\{[\\s\\S]*?\"code_range\": \\[\\s*(\\d+)"
+   },
+   "mirrors": [
+    {
+     "file": "documentation/WA_AI_DIVISION_TEMPLATES.md",
+     "kind": "regex",
+     "pattern": "\\| Medium Armor \\| `(\\d+)-\\d+`"
+    }
+   ]
+  },
+  {
+   "id": "templates_armor_code_range_modern",
+   "policy": "strict",
+   "governs": "[armor-template-generator] the LOW bound of the modern armour family's generated template code range. The range exists in two formats that nothing bound together - the registry the generator reads and the published table that readers and harness authors consult - and the A21 axis change moved all three ranges at once while the table still published the pre-2026-09 6000/7000/8000 values. A comment is not a mechanism; this group is. The HIGH bound is deliberately not registered: the generator fails on its own when a family outgrows its range.",
+   "owner": {
+    "file": "tools/armor_templates_registry.json",
+    "kind": "regex",
+    "pattern": "\"modern\": \\{[\\s\\S]*?\"code_range\": \\[\\s*(\\d+)"
+   },
+   "mirrors": [
+    {
+     "file": "documentation/WA_AI_DIVISION_TEMPLATES.md",
+     "kind": "regex",
+     "pattern": "\\| Modern Armor \\| `(\\d+)-\\d+`"
+    }
+   ]
+  },
+  {
+   "id": "templates_armor_code_range_heavy",
+   "policy": "strict",
+   "governs": "[armor-template-generator] the LOW bound of the heavy armour family's generated template code range. The range exists in two formats that nothing bound together - the registry the generator reads and the published table that readers and harness authors consult - and the A21 axis change moved all three ranges at once while the table still published the pre-2026-09 6000/7000/8000 values. A comment is not a mechanism; this group is. The HIGH bound is deliberately not registered: the generator fails on its own when a family outgrows its range.",
+   "owner": {
+    "file": "tools/armor_templates_registry.json",
+    "kind": "regex",
+    "pattern": "\"heavy\": \\{[\\s\\S]*?\"code_range\": \\[\\s*(\\d+)"
+   },
+   "mirrors": [
+    {
+     "file": "documentation/WA_AI_DIVISION_TEMPLATES.md",
+     "kind": "regex",
+     "pattern": "\\| Heavy Armor \\| `(\\d+)-\\d+`"
+    }
+   ]
+  },
+  {
+   "id": "espionage_capture_cipher_network",
+   "policy": "strict",
+   "governs": "[espionage-priorities] The network strength operation_capture_cipher and the three armed-forces infiltrations need to start (one @ gates all four). WA_AI_ESPIONAGE_is_primary_network_built builds the primary intel network up to it (build/keep strategy switch) and WA_AI_ESPIONAGE_can_capture_cipher_on_primary arms the operation at it; the console harness checks the same term. A lower mirror arms a strategy the engine refuses; a higher one idles the operatives.",
+   "owner": {
+    "kind": "regex",
+    "file": "common/operations/00_operations.txt",
+    "pattern": "operation_capture_cipher = \\{[\\s\\S]*?network_strength = (\\d+)"
+   },
+   "mirrors": [
+    {
+     "file": "common/scripted_triggers/WA_AI_ESPIONAGE_triggers.txt",
+     "kind": "regex",
+     "pattern": "@INTEL_CAPTURE_CIPHER_NETWORK = (\\d+)",
+     "note": "the one @ the two espionage decision triggers read"
+    },
+    {
+     "file": "common/scripted_effects/WA_TEST_intel_targets.txt",
+     "kind": "regex",
+     "pattern": "network_strength = \\{ target = var:WA_AI_intel_target_1 value < (\\d+) \\}",
+     "note": "harness capture gate term (independent walk)"
+    },
+    {
+     "file": "common/operations/00_operations.txt",
+     "kind": "regex",
+     "pattern": "operation_infiltrate_armed_forces_army = \\{[\\s\\S]*?network_strength = (\\d+)",
+     "note": "army infiltration start requirement"
+    },
+    {
+     "file": "common/operations/00_operations.txt",
+     "kind": "regex",
+     "pattern": "operation_infiltrate_armed_forces_navy = \\{[\\s\\S]*?network_strength = (\\d+)",
+     "note": "navy infiltration start requirement"
+    },
+    {
+     "file": "common/operations/00_operations.txt",
+     "kind": "regex",
+     "pattern": "operation_infiltrate_armed_forces_airforce = \\{[\\s\\S]*?network_strength = (\\d+)",
+     "note": "airforce infiltration start requirement"
+    }
+   ]
+  }
+ ]
+}

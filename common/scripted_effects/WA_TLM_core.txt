@@ -1,0 +1,1367 @@
+############################################################################################################
+#	WA_TLM - save-visible telemetry for AI systems
+#
+#	Design + registry + honesty rules: documentation/WA_TLM_TELEMETRY_SYSTEM.md
+#	Retrieval: savegame.py `tlm TAG FILE...` (regex ^wa_tlm_ on the country's variables)
+#
+#	RESERVED NAMESPACE: everything prefixed WA_TLM_ is telemetry. It is WRITE-ONLY
+#	from the mod's point of view - no gameplay/AI logic may ever read a WA_TLM_
+#	variable. Saves lowercase variable names: the save-side namespace is wa_tlm_.
+#
+#	Wiring:
+#	  on_startup  (WA_AI_startup_on_actions.txt) - global clock = 0, WA_TLM_init_country for every country
+#	  on_monthly  (WA_AI_misc_on_actions.txt)    - WA_TLM_tick_clock + WA_TLM_monthly_sample, is_ai gated
+############################################################################################################
+
+# Version stamp. Bump when the registered metric set changes; the sampler re-inits on
+# mismatch so new metrics exist at 0 even on campaigns resumed on a newer build.
+#
+# READING RULE for the whole log: every entry is ADDITIVE - no existing metric ever changes
+# meaning - so a save at a LOWER version simply lacks that family. Score it NOT CHECKED, never
+# FAILED. One exception: at wa_tlm_version = 4 nav_screens and nav_convoys read invalid engine
+# tokens and returned a silent 0, which also forced nav_port_pct and every nav_port_pct_hist
+# sample to 0. Those are ARTEFACTS on a v4 save and must not be scored; from v5 they are
+# measurements. The metric SET is identical either way - the v5 bump exists only so the two can
+# be told apart.
+#
+# Each family's ownership, write site and reading rule live at its init block below; this log is
+# only "which build first carried it".
+#	v6  post_*                       offensive posture, level-1 exchange rates
+#	v7  r64_csubs                    cruiser-submarine hulls
+#	v8  r8_uk_air_*                  UK air-base build ORDER
+#	v9  nav_cv_f / _n / _hulls       carrier-aviation saturation
+#	v10 r44_freeze_*                 scripted-landing invasion freeze, west/east split
+#	v11 r74_ally_rail_*              RETIRED - write site, inits and registry rows gone, names free
+#	v12 r31_lrvar_t                  long-range La-5FN variant-creation stamp
+#	v13 r48_prebuild_synth_*         RETIRED with the proactive rubber lane, names free
+#	v14 pc_*                         PC termination ledger + allocation gauges + queued_t
+#	v15 r8_air_lane_*                air-basing reservation lane, funded weeks
+#	v16 r51_local_hold_*             posture front-local hold band
+#	v17 r52_thair_front_*            theatre air bases on a ground-committed theatre
+#	v17 sq_*                         standard construction queue (adds / tiers / K)
+#	v17 r54_air_lane2_*              second air-lane slot, funded weeks
+#	v18 llr_*                        lend-lease surplus relief
+#	v19 r95_corridor_*               theatre-corridor logistics
+#	v20 r96_italy_*                  Italian theatre home defence / ally guard
+#	v21 r97_ea_*                     RETIRED with checklist item R62, names free
+#	v22 r98_eth_*                    Ethiopian-war objective on ITA
+#	v23 r99_tunis_*                  Axis Tunis bridge
+#	v24 r67_aifc_arm_*               AIFC armour-book churn
+#	v25 r103_corridor_*              corridor PERMISSION / PAYMENT split
+#	v26 r104_ally_fund_n             the payer half of v25
+#	v27 r107_sizing_*                corridor sizing model (_inject is TRI-STATE)
+#	v28 llr_convoy_*                 llr maritime path; sent_n / _amount grown 10 -> 11 slots
+#	v29 r114_thair_near_n / _far_n   which phase of the theatre air ladder won the start
+#	v31 sq_adds_by_type^8            fuel silos joined the shared-slot standard ([silo-breadth])
+#	v32 llr_recv_*                   llr pair matrix on the recipient (donor-id / sends / units)
+#	v34 armor_*                      armour-template coverage ([armor-class-handoff])
+#	v37 r115_maint_*                 land maintenance floor, probe ([maintenance-floor])
+#	v39 r115_maint_armor_var_n       the 32 variant chassis floors ([armor-variant-maintenance])
+#	v40 lmc_conv_n / _last_t         light->medium role conversions, probe ([light-medium-conversion]) - retired 2026-09-23
+@WA_TLM_VERSION = 41
+
+############################################################################################################
+#	Clock - global.WA_TLM_clock = months elapsed since 1936.1
+#	Scope: any country (called from the per-country monthly pulse; the timed global
+#	flag guarantees exactly one increment per calendar month).
+############################################################################################################
+WA_TLM_tick_clock = {
+	if = { limit = { NOT = { has_global_flag = WA_TLM_clock_ticked } }
+		set_global_flag = { flag = WA_TLM_clock_ticked value = 1 days = 20 }
+		add_to_variable = { global.WA_TLM_clock = 1 }
+	}
+}
+
+############################################################################################################
+#	Init - PRESERVING zero-init: each metric is created at 0 only if absent, then the version is
+#	stamped. Scope: country. Called at startup for every country and lazily from the monthly
+#	sampler for tags created mid-game (civil wars, releases).
+#	The has_variable guards are load-bearing, not defensive noise: counters write at event sites at
+#	ANY cadence, so a mid-game tag can accumulate values BEFORE its first monthly pulse runs this
+#	init, and the same guards preserve ring-buffer history across a version-bump re-init. An
+#	unconditional zero-init would wipe both. On a fresh start the guards are no-ops.
+#	Absence contract: namespace absent = pre-TLM build (or a mid-game tag in its first month);
+#	metric 0 with _last_t 0 = never sampled; metric 0 with _last_t > 0 = a real zero.
+############################################################################################################
+WA_TLM_init_country = {
+	set_variable = { WA_TLM_version = @WA_TLM_VERSION }
+
+	# composition (pilot, consumer: checklist R6 / F8)
+	if = { limit = { NOT = { has_variable = WA_TLM_comp_div_total } } set_variable = { WA_TLM_comp_div_total = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_comp_armor } } set_variable = { WA_TLM_comp_armor = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_comp_mech } } set_variable = { WA_TLM_comp_mech = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_comp_armor_mech_pct } } set_variable = { WA_TLM_comp_armor_mech_pct = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_comp_last_t } } set_variable = { WA_TLM_comp_last_t = 0 } }
+	# ring buffers: no clear - arrays create themselves on first add_to_array, and
+	# clearing on re-init is exactly the history wipe the guards exist to prevent
+
+	# [armor-class-handoff] armour-template coverage (standing, v34; write site:
+	# WA_TLM_sample_armor_templates below). Standing under 3.8 criterion 3: "does every
+	# armour-capable country hold an armour template" is a system-health invariant asked of
+	# every campaign, not the mechanism of one fix. Second signal that validates the first
+	# campaign's reading: wa_ai_armor_budget_light/_medium/_heavy - a country with gap = 1 must
+	# show a NON-ZERO budget book, because the role budget and the template layer read the same
+	# use_*_armor_templates triggers. gap = 1 with all three books 0 means the two layers agree
+	# the country wants no armour, which is not a defect.
+	if = { limit = { NOT = { has_variable = WA_TLM_armor_enabled } } set_variable = { WA_TLM_armor_enabled = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_armor_roles_open } } set_variable = { WA_TLM_armor_roles_open = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_armor_gap } } set_variable = { WA_TLM_armor_gap = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_armor_gap_n } } set_variable = { WA_TLM_armor_gap_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_armor_gap_first_t } } set_variable = { WA_TLM_armor_gap_first_t = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_armor_gap_t } } set_variable = { WA_TLM_armor_gap_t = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_armor_last_t } } set_variable = { WA_TLM_armor_last_t = 0 } }
+
+	# [air-budget] air production split (standing, v36; write sites: WA_TLM_sample_air below and
+	# the WA_AI_AIR_BUDGET_emit_* effects). Standing under 3.8 criterion 3: "what share of its air
+	# pool does the AI give fighters, and does the park follow" is a system-health invariant asked
+	# of every campaign. Second signal: wa_ai_air_budget_<type> (the books the weights are copied
+	# from) and the deployed park read by the two _park gauges.
+	if = { limit = { NOT = { has_variable = WA_TLM_air_w_fighter_pct } } set_variable = { WA_TLM_air_w_fighter_pct = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_air_types_open } } set_variable = { WA_TLM_air_types_open = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_air_floor } } set_variable = { WA_TLM_air_floor = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_air_park_fighter } } set_variable = { WA_TLM_air_park_fighter = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_air_park_bomber } } set_variable = { WA_TLM_air_park_bomber = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_air_emit_n } } set_variable = { WA_TLM_air_emit_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_air_last_t } } set_variable = { WA_TLM_air_last_t = 0 } }
+
+	# [maintenance-floor] land maintenance floors (PROBE r115, v37; write site:
+	# WA_TLM_sample_maintenance below). Probe under 3.8: it asks "did this specific gate hold", not
+	# a system-health invariant. HONESTY (3.6): `floor` is the number of factories WA REQUESTED
+	# through equipment_production_min_factories_archetype - never what the engine allocated (no
+	# script getter reads factories per production line) and never the country total on those ids
+	# (POL/HUN/SWE, the CZE plan and the lend-lease donors floor the same TYPES, and floors sum).
+	# Second signal that validates it: `at_ratio`, free anti-tank spares over what the armies
+	# require - the shortage the system reacts to. It must RISE month over month on a country
+	# reading ground_n > 0; if it does not, the floor is taking no factories and the F1 assumption
+	# of WA_AI_PRODUCTION_DEFAULT_maintenance.txt is gone.
+	# The r115 number is not yet attached to a checklist item - attach it when the subject is
+	# admitted to WORK.md, or retire the probe (3.8: that is the normal fate).
+	if = { limit = { NOT = { has_variable = WA_TLM_r115_maint_armor_n } } set_variable = { WA_TLM_r115_maint_armor_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r115_maint_ground_n } } set_variable = { WA_TLM_r115_maint_ground_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r115_maint_floor } } set_variable = { WA_TLM_r115_maint_floor = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r115_maint_at_ratio } } set_variable = { WA_TLM_r115_maint_at_ratio = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r115_maint_last_t } } set_variable = { WA_TLM_r115_maint_last_t = 0 } }
+
+	# [scripted-invasion-reservation] target-reservation stamps (v30; write site:
+	# WA_AI_LANDING_stamp_reservation, WA_AI_LANDING_effects.txt). Counter = stamp sweeps
+	# actually executed on the invader; second signal = the WA_AI_LANDING_reserved_for_* flags
+	# serialized on the target countries.
+	if = { limit = { NOT = { has_variable = WA_TLM_resv_stamp_n } } set_variable = { WA_TLM_resv_stamp_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_resv_first_t } } set_variable = { WA_TLM_resv_first_t = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_resv_last_t } } set_variable = { WA_TLM_resv_last_t = 0 } }
+
+	# PC overtake lane ([pc-queue], consumer: checklist R26; write sites in
+	# WA_AI_PC_assign_factories, WA_AI_CONSTRUCTION_PRIORITY_core.txt)
+	if = { limit = { NOT = { has_variable = WA_TLM_pc_aging_grants } } set_variable = { WA_TLM_pc_aging_grants = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_pc_aging_reval_cancels } } set_variable = { WA_TLM_pc_aging_reval_cancels = 0 } }
+
+	# PC termination ledger (standing, consumer: any "why did the queue shrink" question).
+	# One counter per way a project can leave WA_AI_PC_queue, each written at its own decision site
+	# and NOT by the monthly sampler below:
+	#   pc_built_n      WA_AI_PC_add_finished_building_by_id  (a building was spawned)
+	#   pc_refused_n    WA_AI_PC_complete_project_by_id       (fully paid for, denied the building)
+	#   pc_sweep_n      WA_AI_PC_update_project_progress      (30-week stall sweep)
+	#   pc_orphan_n     WA_AI_PC_update_project_progress      (target_state 0 / cost <= 0)
+	#   pc_stale_n      WA_AI_PC_validate_queued_provincial_projects
+	#   pc_stale_kept_n WA_AI_PC_validate_queued_provincial_projects (NOT a departure: off-path but kept, [rail-admission-churn])
+	#   pc_lost_n       on_state_control_changed              (ground changed hands)
+	#   pc_peace_n      on_peace                              ([railway-landwar] + [pc-queue] purge)
+	#   pc_aging_reval_cancels                                (above, [pc-queue] overtake lane)
+	# These are EVERY caller of WA_AI_PC_end_project_by_id and WA_AI_PC_cancel_projects outside the
+	# WA_TEST_ harness, so their sum is the total number of departures; a gap between that sum and the
+	# observed queue shrinkage means an exit path was added without its counter.
+	# pc_built_by_type is INDEXED by building type code (1..16) and deliberately NOT zero-initialised:
+	# pc_built_n beside it is the family's presence witness, so an absent index only means this country
+	# has never completed that type.
+	if = { limit = { NOT = { has_variable = WA_TLM_pc_built_n } } set_variable = { WA_TLM_pc_built_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_pc_refused_n } } set_variable = { WA_TLM_pc_refused_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_pc_refused_ctrl_n } } set_variable = { WA_TLM_pc_refused_ctrl_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_pc_sweep_n } } set_variable = { WA_TLM_pc_sweep_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_pc_orphan_n } } set_variable = { WA_TLM_pc_orphan_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_pc_stale_n } } set_variable = { WA_TLM_pc_stale_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_pc_stale_kept_n } } set_variable = { WA_TLM_pc_stale_kept_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_pc_lost_n } } set_variable = { WA_TLM_pc_lost_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_pc_peace_n } } set_variable = { WA_TLM_pc_peace_n = 0 } }
+
+	# PC queue + allocation gauges (standing, consumer: the civ-factory share questions).
+	# Written by WA_TLM_sample_pc below. pc_civs_avail is the one reading that exists nowhere
+	# else: the engine's num_of_civilian_factories_available_for_projects is not serialized
+	# into a savegame, so without this metric the allocation base can only be guessed at.
+	if = { limit = { NOT = { has_variable = WA_TLM_pc_queue } } set_variable = { WA_TLM_pc_queue = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_pc_civs } } set_variable = { WA_TLM_pc_civs = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_pc_civs_avail } } set_variable = { WA_TLM_pc_civs_avail = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_pc_assigned } } set_variable = { WA_TLM_pc_assigned = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_pc_alloc_base } } set_variable = { WA_TLM_pc_alloc_base = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_pc_share_pct } } set_variable = { WA_TLM_pc_share_pct = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_pc_avail_share_pct } } set_variable = { WA_TLM_pc_avail_share_pct = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_pc_last_t } } set_variable = { WA_TLM_pc_last_t = 0 } }
+	# WA_TLM_pc_queued_t^<project id>: per-slot queue-entry stamp, written by
+	# WA_AI_PC_start_project and cleared by WA_AI_PC_end_project_by_id. Indexed, so no init
+	# line - absence means the slot is free (or the project was queued on a pre-v14 build).
+
+	# ai_equipment design-context gates ([equipment-selection], consumers: checklist R31/R32;
+	# write sites in WA_AI_EQUIPMENT_update_context_flags, WA_AI_EQUIPMENT_effects.txt)
+	if = { limit = { NOT = { has_variable = WA_TLM_r47_lrange_n } } set_variable = { WA_TLM_r47_lrange_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r47_lrange_first_t } } set_variable = { WA_TLM_r47_lrange_first_t = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r47_lrange_last_t } } set_variable = { WA_TLM_r47_lrange_last_t = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r47_alu_large_n } } set_variable = { WA_TLM_r47_alu_large_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r47_alu_large_first_t } } set_variable = { WA_TLM_r47_alu_large_first_t = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r47_alu_large_last_t } } set_variable = { WA_TLM_r47_alu_large_last_t = 0 } }
+
+	# [resource-grade-downshift] shortage latches (write sites: WA_AI_EQUIPMENT_update_context_flags
+	# and WA_AI_EQUIPMENT_update_shortage_latch_<r>, WA_AI_EQUIPMENT_effects.txt)
+	if = { limit = { NOT = { has_variable = WA_TLM_gdn_chr_n } } set_variable = { WA_TLM_gdn_chr_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_gdn_tun_n } } set_variable = { WA_TLM_gdn_tun_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_gdn_flip_n } } set_variable = { WA_TLM_gdn_flip_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_gdn_last_t } } set_variable = { WA_TLM_gdn_last_t = 0 } }
+
+	# [naval-invasion-discipline] organic invasion discipline + naval posture (v41, probe). Write sites:
+	# WA_AI_LANDING_effects.txt (bh / org / open / hold), WA_AI_NAVAL_posture_effects.txt (inf / sup /
+	# flip / home_lost), WA_TLM_sample_naval_discipline below (ratio / lost_seas / nid_last_t).
+	if = { limit = { NOT = { has_variable = WA_TLM_nid_bh_n } } set_variable = { WA_TLM_nid_bh_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_nid_bh_last_t } } set_variable = { WA_TLM_nid_bh_last_t = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_nid_org_n } } set_variable = { WA_TLM_nid_org_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_nid_open_n } } set_variable = { WA_TLM_nid_open_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_nid_hold_n } } set_variable = { WA_TLM_nid_hold_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_nid_inf_n } } set_variable = { WA_TLM_nid_inf_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_nid_sup_n } } set_variable = { WA_TLM_nid_sup_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_nid_flip_n } } set_variable = { WA_TLM_nid_flip_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_nid_home_lost_n } } set_variable = { WA_TLM_nid_home_lost_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_nid_ratio } } set_variable = { WA_TLM_nid_ratio = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_nid_lost_seas } } set_variable = { WA_TLM_nid_lost_seas = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_nid_last_t } } set_variable = { WA_TLM_nid_last_t = 0 } }
+
+	# (WA_TLM_r48_prebuild_synth_* retired with the proactive synthetic-rubber lane; names free.)
+
+	# long-range La-5FN variant creation ([wa-tlm], consumer: checklist R31; write site in country event
+	# sov_armor.980, events/WA_AI_SOV.txt). INVOCATION stamp, not a success stamp -
+	# create_equipment_variant returns nothing - so it is only meaningful READ AGAINST the save's
+	# equipments={} registry: 0 + no entry = the event never fired; > 0 + no entry = the engine rejected
+	# the effect. Written for SOV only; every other country keeps the 0 this init gives it.
+	if = { limit = { NOT = { has_variable = WA_TLM_r31_lrvar_t } } set_variable = { WA_TLM_r31_lrvar_t = 0 } }
+
+	# UK air-base build ORDER ([equipment-selection], consumer: checklist R8 concentration leg; write
+	# site in WA_AI_uk_air_queue_site, WA_AI_CONSTRUCTION_PRIORITY_strategies.txt).
+	# Mean rank = _rank_sum / (_q_n - _fallback_n); fallback queues carry rank 0 and are
+	# excluded from the sum and the max on purpose. _fallback_n > 0 is the drift alarm
+	# between WA_AI_uk_air_hosting_state and global.WA_AI_uk_air_priority_states.
+	if = { limit = { NOT = { has_variable = WA_TLM_r8_uk_air_q_n } } set_variable = { WA_TLM_r8_uk_air_q_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r8_uk_air_rank_sum } } set_variable = { WA_TLM_r8_uk_air_rank_sum = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r8_uk_air_rank_max } } set_variable = { WA_TLM_r8_uk_air_rank_max = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r8_uk_air_fallback_n } } set_variable = { WA_TLM_r8_uk_air_fallback_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r8_uk_air_last_t } } set_variable = { WA_TLM_r8_uk_air_last_t = 0 } }
+
+	# air-basing reservation lane ([pc-queue], consumer: checklist R8 Fix-78 leg; write site is
+	# air-basing reservation lane ([pc-queue], consumer: checklist R8; write site is the reservation
+	# grant in WA_AI_PC_assign_factories, WA_AI_CONSTRUCTION_PRIORITY_core.txt). Counts funded WEEKS
+	# (chain-latched), not factories - pair with the snapshot gauge wa_ai_pc_air_factories_assigned for
+	# the amount. _first_t is load-bearing, not boilerplate: "funded steadily from the start of the
+	# deficit" and "did nothing until the deficit closed" are the same _grants total.
+	if = { limit = { NOT = { has_variable = WA_TLM_r8_air_lane_grants } } set_variable = { WA_TLM_r8_air_lane_grants = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r8_air_lane_first_t } } set_variable = { WA_TLM_r8_air_lane_first_t = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r8_air_lane_last_t } } set_variable = { WA_TLM_r8_air_lane_last_t = 0 } }
+
+	# air-basing throughput ([uk-air-basing], consumer: checklist R54; write sites are the two air-lane
+	# grant in WA_AI_PC_assign_factories, WA_AI_CONSTRUCTION_PRIORITY_core.txt). lane2_grants =
+	# funded WEEKS of the second slot, chain-latched per pass. (headroom_civs removed with P2.)
+	if = { limit = { NOT = { has_variable = WA_TLM_r54_air_lane2_grants } } set_variable = { WA_TLM_r54_air_lane2_grants = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r54_air_lane2_first_t } } set_variable = { WA_TLM_r54_air_lane2_first_t = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r54_air_lane2_last_t } } set_variable = { WA_TLM_r54_air_lane2_last_t = 0 } }
+
+	# posture front-local hold band ([landing-freeze], consumer: checklist R51; write site is the level-1
+	# verdict in WA_AI_MILITARY_update_posture, WA_AI_MILITARY_posture_effects.txt). Counts
+	# level-1 observations that ONLY the hold band delivered - one per (country, enemy, week).
+	# _first_t is load-bearing: R51 asks whether the band bit DURING a contested landing window,
+	# not merely whether it ever bit.
+	if = { limit = { NOT = { has_variable = WA_TLM_r51_local_hold_n } } set_variable = { WA_TLM_r51_local_hold_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r51_local_hold_first_t } } set_variable = { WA_TLM_r51_local_hold_first_t = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r51_local_hold_last_t } } set_variable = { WA_TLM_r51_local_hold_last_t = 0 } }
+
+	# lend-lease surplus relief ([lend-lease-relief], consumer: checklist R7b; write sites are
+	# WA_AI_LEND_LEASE_request_surplus_relief / _relief_record, WA_AI_lend_lease_effects.txt).
+	# Arrays sized 11 so idx 1..10 (row order of common/script_constants/wa_ai_lend_lease.txt) are
+	# addressable; idx 0 unused. sent_n / sent_amount count the VERIFIED send only - the recipient's
+	# free stock rose across it - and a silent meta failure books in llr_send_failed_n instead.
+	if = { limit = { NOT = { has_variable = WA_TLM_llr_starving_n } } set_variable = { WA_TLM_llr_starving_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_llr_donor_selected_n } } set_variable = { WA_TLM_llr_donor_selected_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_llr_path_refused_n } } set_variable = { WA_TLM_llr_path_refused_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_llr_convoy_starving_n } } set_variable = { WA_TLM_llr_convoy_starving_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_llr_convoy_donor_selected_n } } set_variable = { WA_TLM_llr_convoy_donor_selected_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_llr_send_failed_n } } set_variable = { WA_TLM_llr_send_failed_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_llr_first_t } } set_variable = { WA_TLM_llr_first_t = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_llr_last_t } } set_variable = { WA_TLM_llr_last_t = 0 } }
+	if = { limit = { check_variable = { WA_TLM_llr_sent_n^num < 11 } } resize_array = { array = WA_TLM_llr_sent_n size = 11 value = 0 } }
+	if = { limit = { check_variable = { WA_TLM_llr_sent_amount^num < 11 } } resize_array = { array = WA_TLM_llr_sent_amount size = 11 value = 0 } }
+	# llr_recv_donor / _n / _amount (v32): pair-keyed parallel arrays, appended at the verified
+	# send only - deliberately NOT initialised here. Absent = this country never received a
+	# verified relief send; a zero-length placeholder would erase that reading. The zero-init'd
+	# llr_starving_n / llr_first_t beside it witness the family's presence on the build.
+
+	# theatre air bases on a ground-committed theatre ([na-corridor], consumer: checklist R52; write
+	# site is the verified start in WA_AI_build_theatre_air_bases,
+	# WA_AI_CONSTRUCTION_PRIORITY_strategies.txt). Counts STARTS made while the committed rule
+	# was in force - pair with `pc TAG --match air_base` for where they landed.
+	if = { limit = { NOT = { has_variable = WA_TLM_r52_thair_front_n } } set_variable = { WA_TLM_r52_thair_front_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r52_thair_front_first_t } } set_variable = { WA_TLM_r52_thair_front_first_t = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r52_thair_front_last_t } } set_variable = { WA_TLM_r52_thair_front_last_t = 0 } }
+
+	# which phase of the theatre air ladder won the start ([na-corridor], consumer: checklist R78; same
+	# write site as the r52 family above). near = the contested-edge phase, far = the whole-theatre
+	# fallback. Meaningless apart - it is the ratio that measures the fix.
+	if = { limit = { NOT = { has_variable = WA_TLM_r114_thair_near_n } } set_variable = { WA_TLM_r114_thair_near_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r114_thair_far_n } } set_variable = { WA_TLM_r114_thair_far_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r114_thair_near_first_t } } set_variable = { WA_TLM_r114_thair_near_first_t = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r114_thair_near_last_t } } set_variable = { WA_TLM_r114_thair_near_last_t = 0 } }
+
+	# naval / convoy war (standing, consumer: checklist R36 + any convoy-war question)
+	if = { limit = { NOT = { has_variable = WA_TLM_nav_ships } } set_variable = { WA_TLM_nav_ships = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_nav_screens } } set_variable = { WA_TLM_nav_screens = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_nav_subs } } set_variable = { WA_TLM_nav_subs = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_nav_convoys } } set_variable = { WA_TLM_nav_convoys = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_nav_conv_threat } } set_variable = { WA_TLM_nav_conv_threat = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_nav_conv_ws } } set_variable = { WA_TLM_nav_conv_ws = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_nav_conv_killed } } set_variable = { WA_TLM_nav_conv_killed = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_nav_port_screens } } set_variable = { WA_TLM_nav_port_screens = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_nav_port_pct } } set_variable = { WA_TLM_nav_port_pct = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_nav_last_t } } set_variable = { WA_TLM_nav_last_t = 0 } }
+
+	# cruiser-submarine routing ([equipment-selection], consumer: checklist R41; write site in WA_TLM_sample_navy,
+	# same gate and same stamp (nav_last_t) as the nav_* family it sits in)
+	if = { limit = { NOT = { has_variable = WA_TLM_r64_csubs } } set_variable = { WA_TLM_r64_csubs = 0 } }
+
+	# carrier-aviation saturation ([equipment-selection], consumer: checklist R43; write site in
+	# WA_TLM_sample_navy, same gate and same stamp (nav_last_t) as the nav_* family)
+	if = { limit = { NOT = { has_variable = WA_TLM_nav_cv_f } } set_variable = { WA_TLM_nav_cv_f = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_nav_cv_n } } set_variable = { WA_TLM_nav_cv_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_nav_cv_hulls } } set_variable = { WA_TLM_nav_cv_hulls = 0 } }
+
+	# scripted-landing invasion freeze (consumer: checklist R44; write sites in
+	# WA_AI_LANDING_stamp_freeze_west / _stamp_freeze_east, WA_AI_LANDING_effects.txt).
+	# Counters are per stamped country per landing operation, written at the flag write and NOT by
+	# the monthly sampler; _freeze_n = _freeze_west_n + _freeze_east_n by construction.
+	if = { limit = { NOT = { has_variable = WA_TLM_r44_freeze_n } } set_variable = { WA_TLM_r44_freeze_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r44_freeze_west_n } } set_variable = { WA_TLM_r44_freeze_west_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r44_freeze_east_n } } set_variable = { WA_TLM_r44_freeze_east_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r44_freeze_first_t } } set_variable = { WA_TLM_r44_freeze_first_t = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r44_freeze_last_t } } set_variable = { WA_TLM_r44_freeze_last_t = 0 } }
+
+	# (WA_TLM_r74_ally_rail_* retired with checklist item R46; names free.)
+
+	# r95 theatre-corridor logistics ([na-corridor], consumer: checklist R60) - written by
+	# WA_AI_PC_railway_corridor_pass on ADMITTED projects only (queue length grew), never per request:
+	# queue_max, the province-duplicate guard and the controller test all refuse silently. "Built" is
+	# deliberately not a counter here - the checklist probe reads the map, and a counter that could only
+	# say "queued" would be the very ambiguity the produced=/add lesson bans.
+	if = { limit = { NOT = { has_variable = WA_TLM_r95_corridor_seg_n } } set_variable = { WA_TLM_r95_corridor_seg_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r95_corridor_depot_n } } set_variable = { WA_TLM_r95_corridor_depot_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r95_corridor_port_n } } set_variable = { WA_TLM_r95_corridor_port_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r95_corridor_first_t } } set_variable = { WA_TLM_r95_corridor_first_t = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r95_corridor_last_t } } set_variable = { WA_TLM_r95_corridor_last_t = 0 } }
+	# r103 corridor PERMISSION / PAYMENT split ([na-corridor], consumer: checklist R68) - reach and orphan
+	# are GAUGES, re-set every corridor pass: reach = hops requestable only because both ends are ours
+	# with exactly one of them our charge; orphan = both ends ours and neither our charge, i.e. partners
+	# that CAN fund the hop themselves, so a transient reading is normal and the signal is orphan high
+	# WHILE the hop stays unbuilt on the map. blocked_n counts corridor segments the state-scoped
+	# WA_AI_PC_state_controller_allows_admission gate refuses, written in WA_AI_PC_start_railway_project
+	# AFTER the level check - before it, hops that were simply already built would book as blocked.
+	if = { limit = { NOT = { has_variable = WA_TLM_r103_corridor_reach } } set_variable = { WA_TLM_r103_corridor_reach = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r103_corridor_orphan } } set_variable = { WA_TLM_r103_corridor_orphan = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r103_corridor_seg_n } } set_variable = { WA_TLM_r103_corridor_seg_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r103_corridor_blocked_n } } set_variable = { WA_TLM_r103_corridor_blocked_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r103_corridor_first_t } } set_variable = { WA_TLM_r103_corridor_first_t = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r103_corridor_last_t } } set_variable = { WA_TLM_r103_corridor_last_t = 0 } }
+
+	# r107 corridor SIZING ([na-corridor], consumer: checklist R71) - gauges resampled every corridor pass
+	# in railway_core, plus one verified-effect counter (a port admitted at a target ABOVE 1). _inject is
+	# TRI-STATE: -1 = the injection cap was deliberately not applied, 0 = our corridor ports inject
+	# nothing, > 0 = the measured cap. Actual supply is unreadable from script, so these record the
+	# MODEL's view; the built map (`rail.py --corridor`) is the second signal and must converge on
+	# _rail_tgt. The two diverging is the finding: the model asked and nothing was delivered.
+	if = { limit = { NOT = { has_variable = WA_TLM_r107_sizing_presence } } set_variable = { WA_TLM_r107_sizing_presence = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r107_sizing_demand } } set_variable = { WA_TLM_r107_sizing_demand = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r107_sizing_inject } } set_variable = { WA_TLM_r107_sizing_inject = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r107_sizing_rail_tgt } } set_variable = { WA_TLM_r107_sizing_rail_tgt = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r107_sizing_chain } } set_variable = { WA_TLM_r107_sizing_chain = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r107_port_raise_n } } set_variable = { WA_TLM_r107_port_raise_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r107_sizing_first_t } } set_variable = { WA_TLM_r107_sizing_first_t = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r107_sizing_last_t } } set_variable = { WA_TLM_r107_sizing_last_t = 0 } }
+
+	# r104 ally-funded logistics ([na-corridor], consumer: checklist R69) - counter written at the queue
+	# append in WA_AI_PC_start_project, deliberately not in the selectors (they propose far more than the
+	# admission gate accepts) and not by a sampler. Read against r103_corridor_orphan: orphan should fall
+	# as this rises.
+	if = { limit = { NOT = { has_variable = WA_TLM_r104_ally_fund_n } } set_variable = { WA_TLM_r104_ally_fund_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r104_ally_fund_first_t } } set_variable = { WA_TLM_r104_ally_fund_first_t = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r104_ally_fund_last_t } } set_variable = { WA_TLM_r104_ally_fund_last_t = 0 } }
+
+	# r96 Italian theatre ([med-axis-posture], consumer: checklist R61) - monthly sampler WA_TLM_sample_italy_guard
+	if = { limit = { NOT = { has_variable = WA_TLM_r96_italy_states_manned } } set_variable = { WA_TLM_r96_italy_states_manned = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r96_italy_states_strong } } set_variable = { WA_TLM_r96_italy_states_strong = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r96_italy_guard_level } } set_variable = { WA_TLM_r96_italy_guard_level = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r96_italy_first_t } } set_variable = { WA_TLM_r96_italy_first_t = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r96_italy_last_t } } set_variable = { WA_TLM_r96_italy_last_t = 0 } }
+
+	# (WA_TLM_r97_ea_* retired with checklist item R62; names free.)
+
+	# r98 Ethiopian-war objective ([med-axis-posture], consumer: checklist R63) - written by WA_TLM_sample_east_africa
+	if = { limit = { NOT = { has_variable = WA_TLM_r98_eth_both_n } } set_variable = { WA_TLM_r98_eth_both_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r98_eth_both_first_t } } set_variable = { WA_TLM_r98_eth_both_first_t = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r98_eth_both_last_t } } set_variable = { WA_TLM_r98_eth_both_last_t = 0 } }
+
+	# lmc light->medium role conversion ([light-medium-conversion]) - written by WA_TLM_note_light_medium_conversion
+	if = { limit = { NOT = { has_variable = WA_TLM_lmc_conv_n } } set_variable = { WA_TLM_lmc_conv_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_lmc_conv_last_t } } set_variable = { WA_TLM_lmc_conv_last_t = 0 } }
+
+	# r99 Axis Tunis bridge ([med-axis-posture], consumer: checklist R64) - monthly sampler WA_TLM_sample_tunis_bridge
+	if = { limit = { NOT = { has_variable = WA_TLM_r99_tunis_states_manned } } set_variable = { WA_TLM_r99_tunis_states_manned = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r99_tunis_states_strong } } set_variable = { WA_TLM_r99_tunis_states_strong = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r99_tunis_contested } } set_variable = { WA_TLM_r99_tunis_contested = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r99_tunis_first_t } } set_variable = { WA_TLM_r99_tunis_first_t = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r99_tunis_last_t } } set_variable = { WA_TLM_r99_tunis_last_t = 0 } }
+
+	# r67 AIFC armour-book churn (consumer: checklist R67) - written by the WEEKLY reconcile
+	# WA_AI_AIFC_armor_reconcile and its emitters in WA_AI_AIFC_helpers.txt, NOT by the monthly sampler:
+	# an episode that opens and closes between two monthly saves is invisible to a snapshot.
+	# entries_n counts emitter invocations (script cannot read back the persistent_strategy list, so that
+	# is the strongest evidence available); mean episode length = lapse_wk / retire_n. Zero-init is
+	# load-bearing here: entries_n is read by its own write site to decide whether the tick emitted.
+	if = { limit = { NOT = { has_variable = WA_TLM_r67_aifc_arm_entries_n } } set_variable = { WA_TLM_r67_aifc_arm_entries_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r67_aifc_arm_retire_n } } set_variable = { WA_TLM_r67_aifc_arm_retire_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r67_aifc_arm_install_n } } set_variable = { WA_TLM_r67_aifc_arm_install_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r67_aifc_arm_lapse_wk } } set_variable = { WA_TLM_r67_aifc_arm_lapse_wk = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r67_aifc_arm_first_t } } set_variable = { WA_TLM_r67_aifc_arm_first_t = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_r67_aifc_arm_last_t } } set_variable = { WA_TLM_r67_aifc_arm_last_t = 0 } }
+
+	# offensive posture (standing, consumer: the level-1 exchange-rate question - see the write
+	# site in WA_AI_MILITARY_posture_effects.txt, inside every_enemy_country. Counters are per
+	# (country, enemy, week), NOT per month, so they are incremented at the posture calculus and
+	# not by the monthly sampler below. The three xr buckets are cumulative and nested:
+	# lt25 subset of lt50 subset of lt100, all with post_exec_xr_n as their denominator.)
+	if = { limit = { NOT = { has_variable = WA_TLM_post_exec_n } } set_variable = { WA_TLM_post_exec_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_post_exec_xr_n } } set_variable = { WA_TLM_post_exec_xr_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_post_exec_xr_lt100 } } set_variable = { WA_TLM_post_exec_xr_lt100 = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_post_exec_xr_lt50 } } set_variable = { WA_TLM_post_exec_xr_lt50 = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_post_exec_xr_lt25 } } set_variable = { WA_TLM_post_exec_xr_lt25 = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_post_grind_n } } set_variable = { WA_TLM_post_grind_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_post_last_t } } set_variable = { WA_TLM_post_last_t = 0 } }
+	# WA_TLM_nav_hist_t / WA_TLM_nav_port_pct_hist: arrays, no init (see the comment
+	# above - clearing on re-init is the history wipe the guards exist to prevent)
+
+	# standard construction queue - [refineries] cut 3 / [pc-queue] (standing, family sq; consumers R49, R53).
+	# adds_by_type^i (0 CIC, 1 MIC, 2 NIC, 3 REF, 4 SR, 5 HSR, 6 AR, 7 HAR) is INDEXED and deliberately
+	# not zero-initialised - adds_n beside it is the presence witness (same trade as pc_built_by_type).
+	if = { limit = { NOT = { has_variable = WA_TLM_sq_adds_n } } set_variable = { WA_TLM_sq_adds_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_sq_first_t } } set_variable = { WA_TLM_sq_first_t = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_sq_last_t } } set_variable = { WA_TLM_sq_last_t = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_sq_tier_a_n } } set_variable = { WA_TLM_sq_tier_a_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_sq_tier_b_n } } set_variable = { WA_TLM_sq_tier_b_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_sq_tier_c_n } } set_variable = { WA_TLM_sq_tier_c_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_sq_tier_d_n } } set_variable = { WA_TLM_sq_tier_d_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_sq_k_max } } set_variable = { WA_TLM_sq_k_max = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_sq_k } } set_variable = { WA_TLM_sq_k = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_sq_rebase_down_n } } set_variable = { WA_TLM_sq_rebase_down_n = 0 } }
+	if = { limit = { NOT = { has_variable = WA_TLM_sq_ctrl_reset_n } } set_variable = { WA_TLM_sq_ctrl_reset_n = 0 } }
+}
+
+############################################################################################################
+#	Monthly sampler - dispatch. Scope: country, is_ai gated by the caller.
+############################################################################################################
+WA_TLM_monthly_sample = {
+	if = { limit = { NOT = { check_variable = { WA_TLM_version = @WA_TLM_VERSION } } }
+		WA_TLM_init_country = yes
+	}
+	WA_TLM_sample_composition = yes
+	WA_TLM_sample_armor_templates = yes
+	WA_TLM_sample_air = yes
+	WA_TLM_sample_navy = yes
+	WA_TLM_sample_pc = yes
+	WA_TLM_sample_sq = yes
+	WA_TLM_sample_italy_guard = yes
+	WA_TLM_sample_east_africa = yes
+	WA_TLM_sample_tunis_bridge = yes
+	WA_TLM_sample_maintenance = yes
+	WA_TLM_sample_naval_discipline = yes
+}
+
+############################################################################################################
+#	[naval-invasion-discipline] naval posture sample (PROBE, v41). Scope: country, is_ai gated by the
+#	caller; majors at war only (the audience of the posture sweep). ratio is the fair-share ratio the
+#	sweep stored (0 = no fleet); lost_seas the enemy-controlled sea regions it counted. Copied, never
+#	recomputed: the sweep may run later in the same month for a country sampled earlier - read the
+#	pair against nid_last_t, which is the month this country was sampled.
+############################################################################################################
+WA_TLM_sample_naval_discipline = {
+	if = {
+		limit = {
+			WA_AI_CONFIG_is_major_country = yes
+			has_war = yes
+		}
+		# tlm: nid_ratio / nid_lost_seas / nid_last_t - consumer: [naval-invasion-discipline]
+		set_variable = { WA_TLM_nid_ratio = WA_AI_NAVAL_fair_ratio }
+		set_variable = { WA_TLM_nid_lost_seas = WA_AI_NAVAL_lost_sea_n }
+		set_variable = { WA_TLM_nid_last_t = global.WA_TLM_clock }
+	}
+}
+
+############################################################################################################
+#	[maintenance-floor] Land maintenance-floor sample (PROBE r115). Scope: country, is_ai gated by
+#	the caller. Design: documentation/WA_AI_MAINTENANCE_FLOOR_PROPOSAL.md.
+#	armor_n / armor_var_n / ground_n are the DECISIONS (how many archetypes are maintained); floor is
+#	the factory count WA REQUESTED, never what the engine allocated and never the country total on
+#	those ids. armor_n stays the FOUR main gun classes so older readings remain comparable;
+#	[armor-variant-maintenance] armor_var_n is the 32 variant chassis, counted apart because that is
+#	the number that tells a 5-factory total from a 40-factory one.
+#	at_ratio is the verified EFFECT and the reading that falsifies the whole system: free anti-tank
+#	spares over what the armies require, the shortage the floors exist to relieve.
+#	All six are written unconditionally so a country that stops being maintained reads 0 rather
+#	than a stale value, and so the _last_t stamp keeps the absence contract for every AI country.
+############################################################################################################
+WA_TLM_sample_maintenance = {
+	# tlm: r115_maint_armor_n / r115_maint_armor_var_n / r115_maint_ground_n / r115_maint_floor -
+	# gauges, the DECISION and the REQUEST - consumer probe r115
+	set_variable = { WA_TLM_r115_maint_armor_n = 0 }
+	set_variable = { WA_TLM_r115_maint_armor_var_n = 0 }
+	set_variable = { WA_TLM_r115_maint_ground_n = 0 }
+	set_variable = { WA_TLM_r115_maint_floor = 0 }
+	if = {
+		limit = { WA_AI_PRODUCTION_should_maintain_light_tank = yes }
+		add_to_variable = { WA_TLM_r115_maint_armor_n = 1 }
+		add_to_variable = { WA_TLM_r115_maint_floor = constant:wa_ai_production.maintenance.floor_base }
+	}
+	if = {
+		limit = { WA_AI_PRODUCTION_should_maintain_medium_tank = yes }
+		add_to_variable = { WA_TLM_r115_maint_armor_n = 1 }
+		add_to_variable = { WA_TLM_r115_maint_floor = constant:wa_ai_production.maintenance.floor_base }
+	}
+	if = {
+		limit = { WA_AI_PRODUCTION_should_maintain_heavy_tank = yes }
+		add_to_variable = { WA_TLM_r115_maint_armor_n = 1 }
+		add_to_variable = { WA_TLM_r115_maint_floor = constant:wa_ai_production.maintenance.floor_base }
+	}
+	if = {
+		limit = { WA_AI_PRODUCTION_should_maintain_modern_tank = yes }
+		add_to_variable = { WA_TLM_r115_maint_armor_n = 1 }
+		add_to_variable = { WA_TLM_r115_maint_floor = constant:wa_ai_production.maintenance.floor_base }
+	}
+
+	# tlm: [armor-variant-maintenance] the 32 variant chassis. Same floor each, counted in
+	# armor_var_n and summed into maint_floor, so the request total stays true at 36 archetypes.
+	if = {
+		limit = { WA_AI_PRODUCTION_should_maintain_light_tank_destroyer = yes }
+		add_to_variable = { WA_TLM_r115_maint_armor_var_n = 1 }
+		add_to_variable = { WA_TLM_r115_maint_floor = constant:wa_ai_production.maintenance.floor_base }
+	}
+	if = {
+		limit = { WA_AI_PRODUCTION_should_maintain_light_tank_artillery = yes }
+		add_to_variable = { WA_TLM_r115_maint_armor_var_n = 1 }
+		add_to_variable = { WA_TLM_r115_maint_floor = constant:wa_ai_production.maintenance.floor_base }
+	}
+	if = {
+		limit = { WA_AI_PRODUCTION_should_maintain_light_assault_tank = yes }
+		add_to_variable = { WA_TLM_r115_maint_armor_var_n = 1 }
+		add_to_variable = { WA_TLM_r115_maint_floor = constant:wa_ai_production.maintenance.floor_base }
+	}
+	if = {
+		limit = { WA_AI_PRODUCTION_should_maintain_light_spaa_tank = yes }
+		add_to_variable = { WA_TLM_r115_maint_armor_var_n = 1 }
+		add_to_variable = { WA_TLM_r115_maint_floor = constant:wa_ai_production.maintenance.floor_base }
+	}
+	if = {
+		limit = { WA_AI_PRODUCTION_should_maintain_light_infantry_support_tank = yes }
+		add_to_variable = { WA_TLM_r115_maint_armor_var_n = 1 }
+		add_to_variable = { WA_TLM_r115_maint_floor = constant:wa_ai_production.maintenance.floor_base }
+	}
+	if = {
+		limit = { WA_AI_PRODUCTION_should_maintain_light_tank_support = yes }
+		add_to_variable = { WA_TLM_r115_maint_armor_var_n = 1 }
+		add_to_variable = { WA_TLM_r115_maint_floor = constant:wa_ai_production.maintenance.floor_base }
+	}
+	if = {
+		limit = { WA_AI_PRODUCTION_should_maintain_medium_tank_destroyer = yes }
+		add_to_variable = { WA_TLM_r115_maint_armor_var_n = 1 }
+		add_to_variable = { WA_TLM_r115_maint_floor = constant:wa_ai_production.maintenance.floor_base }
+	}
+	if = {
+		limit = { WA_AI_PRODUCTION_should_maintain_medium_tank_artillery = yes }
+		add_to_variable = { WA_TLM_r115_maint_armor_var_n = 1 }
+		add_to_variable = { WA_TLM_r115_maint_floor = constant:wa_ai_production.maintenance.floor_base }
+	}
+	if = {
+		limit = { WA_AI_PRODUCTION_should_maintain_medium_tank_rocket = yes }
+		add_to_variable = { WA_TLM_r115_maint_armor_var_n = 1 }
+		add_to_variable = { WA_TLM_r115_maint_floor = constant:wa_ai_production.maintenance.floor_base }
+	}
+	if = {
+		limit = { WA_AI_PRODUCTION_should_maintain_medium_assault_tank = yes }
+		add_to_variable = { WA_TLM_r115_maint_armor_var_n = 1 }
+		add_to_variable = { WA_TLM_r115_maint_floor = constant:wa_ai_production.maintenance.floor_base }
+	}
+	if = {
+		limit = { WA_AI_PRODUCTION_should_maintain_medium_spaa_tank = yes }
+		add_to_variable = { WA_TLM_r115_maint_armor_var_n = 1 }
+		add_to_variable = { WA_TLM_r115_maint_floor = constant:wa_ai_production.maintenance.floor_base }
+	}
+	if = {
+		limit = { WA_AI_PRODUCTION_should_maintain_medium_infantry_support_tank = yes }
+		add_to_variable = { WA_TLM_r115_maint_armor_var_n = 1 }
+		add_to_variable = { WA_TLM_r115_maint_floor = constant:wa_ai_production.maintenance.floor_base }
+	}
+	if = {
+		limit = { WA_AI_PRODUCTION_should_maintain_medium_tank_support = yes }
+		add_to_variable = { WA_TLM_r115_maint_armor_var_n = 1 }
+		add_to_variable = { WA_TLM_r115_maint_floor = constant:wa_ai_production.maintenance.floor_base }
+	}
+	if = {
+		limit = { WA_AI_PRODUCTION_should_maintain_heavy_tank_destroyer = yes }
+		add_to_variable = { WA_TLM_r115_maint_armor_var_n = 1 }
+		add_to_variable = { WA_TLM_r115_maint_floor = constant:wa_ai_production.maintenance.floor_base }
+	}
+	if = {
+		limit = { WA_AI_PRODUCTION_should_maintain_heavy_tank_artillery = yes }
+		add_to_variable = { WA_TLM_r115_maint_armor_var_n = 1 }
+		add_to_variable = { WA_TLM_r115_maint_floor = constant:wa_ai_production.maintenance.floor_base }
+	}
+	if = {
+		limit = { WA_AI_PRODUCTION_should_maintain_heavy_assault_tank = yes }
+		add_to_variable = { WA_TLM_r115_maint_armor_var_n = 1 }
+		add_to_variable = { WA_TLM_r115_maint_floor = constant:wa_ai_production.maintenance.floor_base }
+	}
+	if = {
+		limit = { WA_AI_PRODUCTION_should_maintain_heavy_spaa_tank = yes }
+		add_to_variable = { WA_TLM_r115_maint_armor_var_n = 1 }
+		add_to_variable = { WA_TLM_r115_maint_floor = constant:wa_ai_production.maintenance.floor_base }
+	}
+	if = {
+		limit = { WA_AI_PRODUCTION_should_maintain_heavy_infantry_support_tank = yes }
+		add_to_variable = { WA_TLM_r115_maint_armor_var_n = 1 }
+		add_to_variable = { WA_TLM_r115_maint_floor = constant:wa_ai_production.maintenance.floor_base }
+	}
+	if = {
+		limit = { WA_AI_PRODUCTION_should_maintain_heavy_tank_support = yes }
+		add_to_variable = { WA_TLM_r115_maint_armor_var_n = 1 }
+		add_to_variable = { WA_TLM_r115_maint_floor = constant:wa_ai_production.maintenance.floor_base }
+	}
+	if = {
+		limit = { WA_AI_PRODUCTION_should_maintain_modern_tank_destroyer = yes }
+		add_to_variable = { WA_TLM_r115_maint_armor_var_n = 1 }
+		add_to_variable = { WA_TLM_r115_maint_floor = constant:wa_ai_production.maintenance.floor_base }
+	}
+	if = {
+		limit = { WA_AI_PRODUCTION_should_maintain_modern_tank_artillery = yes }
+		add_to_variable = { WA_TLM_r115_maint_armor_var_n = 1 }
+		add_to_variable = { WA_TLM_r115_maint_floor = constant:wa_ai_production.maintenance.floor_base }
+	}
+	if = {
+		limit = { WA_AI_PRODUCTION_should_maintain_modern_assault_tank = yes }
+		add_to_variable = { WA_TLM_r115_maint_armor_var_n = 1 }
+		add_to_variable = { WA_TLM_r115_maint_floor = constant:wa_ai_production.maintenance.floor_base }
+	}
+	if = {
+		limit = { WA_AI_PRODUCTION_should_maintain_modern_spaa_tank = yes }
+		add_to_variable = { WA_TLM_r115_maint_armor_var_n = 1 }
+		add_to_variable = { WA_TLM_r115_maint_floor = constant:wa_ai_production.maintenance.floor_base }
+	}
+	if = {
+		limit = { WA_AI_PRODUCTION_should_maintain_modern_infantry_support_tank = yes }
+		add_to_variable = { WA_TLM_r115_maint_armor_var_n = 1 }
+		add_to_variable = { WA_TLM_r115_maint_floor = constant:wa_ai_production.maintenance.floor_base }
+	}
+	if = {
+		limit = { WA_AI_PRODUCTION_should_maintain_super_heavy_tank = yes }
+		add_to_variable = { WA_TLM_r115_maint_armor_var_n = 1 }
+		add_to_variable = { WA_TLM_r115_maint_floor = constant:wa_ai_production.maintenance.floor_base }
+	}
+	if = {
+		limit = { WA_AI_PRODUCTION_should_maintain_super_heavy_tank_destroyer = yes }
+		add_to_variable = { WA_TLM_r115_maint_armor_var_n = 1 }
+		add_to_variable = { WA_TLM_r115_maint_floor = constant:wa_ai_production.maintenance.floor_base }
+	}
+	if = {
+		limit = { WA_AI_PRODUCTION_should_maintain_super_heavy_tank_artillery = yes }
+		add_to_variable = { WA_TLM_r115_maint_armor_var_n = 1 }
+		add_to_variable = { WA_TLM_r115_maint_floor = constant:wa_ai_production.maintenance.floor_base }
+	}
+	if = {
+		limit = { WA_AI_PRODUCTION_should_maintain_super_heavy_spaa_tank = yes }
+		add_to_variable = { WA_TLM_r115_maint_armor_var_n = 1 }
+		add_to_variable = { WA_TLM_r115_maint_floor = constant:wa_ai_production.maintenance.floor_base }
+	}
+	if = {
+		limit = { WA_AI_PRODUCTION_should_maintain_landkruiser_tank = yes }
+		add_to_variable = { WA_TLM_r115_maint_armor_var_n = 1 }
+		add_to_variable = { WA_TLM_r115_maint_floor = constant:wa_ai_production.maintenance.floor_base }
+	}
+	if = {
+		limit = { WA_AI_PRODUCTION_should_maintain_amphibious_tank = yes }
+		add_to_variable = { WA_TLM_r115_maint_armor_var_n = 1 }
+		add_to_variable = { WA_TLM_r115_maint_floor = constant:wa_ai_production.maintenance.floor_base }
+	}
+	if = {
+		limit = { WA_AI_PRODUCTION_should_maintain_scout_car = yes }
+		add_to_variable = { WA_TLM_r115_maint_armor_var_n = 1 }
+		add_to_variable = { WA_TLM_r115_maint_floor = constant:wa_ai_production.maintenance.floor_base }
+	}
+	if = {
+		limit = { WA_AI_PRODUCTION_should_maintain_combat_car = yes }
+		add_to_variable = { WA_TLM_r115_maint_armor_var_n = 1 }
+		add_to_variable = { WA_TLM_r115_maint_floor = constant:wa_ai_production.maintenance.floor_base }
+	}
+	if = {
+		limit = { WA_AI_PRODUCTION_should_maintain_anti_tank = yes }
+		add_to_variable = { WA_TLM_r115_maint_ground_n = 1 }
+		add_to_variable = { WA_TLM_r115_maint_floor = constant:wa_ai_production.maintenance.ground_floor_base }
+		if = { limit = { WA_AI_PRODUCTION_should_deepen_anti_tank_maintenance = yes } add_to_variable = { WA_TLM_r115_maint_floor = constant:wa_ai_production.maintenance.ground_floor_deep_add } }
+	}
+	if = {
+		limit = { WA_AI_PRODUCTION_should_maintain_anti_air = yes }
+		add_to_variable = { WA_TLM_r115_maint_ground_n = 1 }
+		add_to_variable = { WA_TLM_r115_maint_floor = constant:wa_ai_production.maintenance.ground_floor_base }
+		if = { limit = { WA_AI_PRODUCTION_should_deepen_anti_air_maintenance = yes } add_to_variable = { WA_TLM_r115_maint_floor = constant:wa_ai_production.maintenance.ground_floor_deep_add } }
+	}
+	if = {
+		limit = { WA_AI_PRODUCTION_should_maintain_heavy_anti_air = yes }
+		add_to_variable = { WA_TLM_r115_maint_ground_n = 1 }
+		add_to_variable = { WA_TLM_r115_maint_floor = constant:wa_ai_production.maintenance.ground_floor_base }
+		if = { limit = { WA_AI_PRODUCTION_should_deepen_heavy_anti_air_maintenance = yes } add_to_variable = { WA_TLM_r115_maint_floor = constant:wa_ai_production.maintenance.ground_floor_deep_add } }
+	}
+	if = {
+		limit = { WA_AI_PRODUCTION_should_maintain_heavy_artillery = yes }
+		add_to_variable = { WA_TLM_r115_maint_ground_n = 1 }
+		add_to_variable = { WA_TLM_r115_maint_floor = constant:wa_ai_production.maintenance.ground_floor_base }
+		if = { limit = { WA_AI_PRODUCTION_should_deepen_heavy_artillery_maintenance = yes } add_to_variable = { WA_TLM_r115_maint_floor = constant:wa_ai_production.maintenance.ground_floor_deep_add } }
+	}
+	if = {
+		limit = { WA_AI_PRODUCTION_should_maintain_pack_artillery = yes }
+		add_to_variable = { WA_TLM_r115_maint_ground_n = 1 }
+		add_to_variable = { WA_TLM_r115_maint_floor = constant:wa_ai_production.maintenance.ground_floor_base }
+		if = { limit = { WA_AI_PRODUCTION_should_deepen_pack_artillery_maintenance = yes } add_to_variable = { WA_TLM_r115_maint_floor = constant:wa_ai_production.maintenance.ground_floor_deep_add } }
+	}
+	if = {
+		limit = { WA_AI_PRODUCTION_should_maintain_amtrac = yes }
+		add_to_variable = { WA_TLM_r115_maint_ground_n = 1 }
+		add_to_variable = { WA_TLM_r115_maint_floor = constant:wa_ai_production.maintenance.ground_floor_base }
+		if = { limit = { WA_AI_PRODUCTION_should_deepen_amtrac_maintenance = yes } add_to_variable = { WA_TLM_r115_maint_floor = constant:wa_ai_production.maintenance.ground_floor_deep_add } }
+	}
+
+	# tlm: r115_maint_at_ratio - gauge, free anti-tank spares over what the armies require (the
+	# verified effect; 0 when the templates ask for none) - consumer probe r115
+	set_variable = { WA_TLM_r115_maint_at_ratio = 0 }
+	if = {
+		limit = { check_variable = { num_target_equipment_in_armies_k@anti_tank_equipment > 0 } }
+		set_variable = { WA_TLM_r115_maint_at_ratio = num_equipment@anti_tank_equipment }
+		divide_variable = { WA_TLM_r115_maint_at_ratio = 1000 }
+		divide_variable = { WA_TLM_r115_maint_at_ratio = num_target_equipment_in_armies_k@anti_tank_equipment }
+	}
+
+	# tlm: r115_maint_last_t - probe freshness stamp - consumer probe r115
+	set_variable = { WA_TLM_r115_maint_last_t = global.WA_TLM_clock }
+}
+
+############################################################################################################
+#	Axis Tunis-bridge sample (probe r99 / checklist R64 - [med-axis-posture]). Scope: country, is_ai
+#	gated by the caller. Runs only where WA_AI_MILITARY_tunis_bridge_contested holds, so the 6
+#	divisions_in_state reads never run elsewhere; that trigger is symmetric, so an Allied Tunis with
+#	an Axis army in Algeria samples too.
+#	states_manned / states_strong are the VERIFIED EFFECT: of the 3 Tunisian states (458 / 1061 / 665
+#	- must match the AXIS_tunis_bridge_THEATRE buffer list), how many hold >= 1 / >= 4 of this
+#	country's own divisions. contested is the code-path companion, never the pass criterion by itself
+#	- contested = 1 with states_manned = 0 for two months IS the failure. first_t stamps the first
+#	sampled month with contested = 1 (0-guarded; read _last_t > 0 first).
+############################################################################################################
+WA_TLM_sample_tunis_bridge = {
+	if = {
+		limit = {
+			WA_AI_MILITARY_tunis_bridge_contested = yes
+		}
+		# tlm: r99_tunis_contested - gauge, code-path companion - consumer R64
+		set_variable = { WA_TLM_r99_tunis_contested = 1 }
+		# tlm: r99_tunis_states_manned / _states_strong - gauges, verified effect - consumer R64
+		set_variable = { WA_TLM_r99_tunis_states_manned = 0 }
+		set_variable = { WA_TLM_r99_tunis_states_strong = 0 }
+		if = { limit = { divisions_in_state = { state = 458 size > 0 } } add_to_variable = { WA_TLM_r99_tunis_states_manned = 1 } }
+		if = { limit = { divisions_in_state = { state = 1061 size > 0 } } add_to_variable = { WA_TLM_r99_tunis_states_manned = 1 } }
+		if = { limit = { divisions_in_state = { state = 665 size > 0 } } add_to_variable = { WA_TLM_r99_tunis_states_manned = 1 } }
+		if = { limit = { divisions_in_state = { state = 458 size > 3 } } add_to_variable = { WA_TLM_r99_tunis_states_strong = 1 } }
+		if = { limit = { divisions_in_state = { state = 1061 size > 3 } } add_to_variable = { WA_TLM_r99_tunis_states_strong = 1 } }
+		if = { limit = { divisions_in_state = { state = 665 size > 3 } } add_to_variable = { WA_TLM_r99_tunis_states_strong = 1 } }
+		# tlm: r99_tunis_first_t / _last_t - stamps - consumer R64
+		if = { limit = { check_variable = { WA_TLM_r99_tunis_first_t = 0 } }
+			set_variable = { WA_TLM_r99_tunis_first_t = global.WA_TLM_clock }
+		}
+		set_variable = { WA_TLM_r99_tunis_last_t = global.WA_TLM_clock }
+	}
+	else_if = {
+		# the bridge stopped being contested: leave the gauges as the last contested reading, mark the companion
+		limit = { check_variable = { WA_TLM_r99_tunis_last_t > 0 } }
+		set_variable = { WA_TLM_r99_tunis_contested = 0 }
+	}
+}
+
+############################################################################################################
+#	East-African sample (probe r98 / checklist R63 - [med-axis-posture]). Scope: country, is_ai gated
+#	by the caller. The r97 theatre gauges retired with checklist item R62; what remains is the
+#	Ethiopian objective probe, sampled on any AI country at war with ETH (Italy on every path,
+#	so no tag is needed).
+############################################################################################################
+WA_TLM_sample_east_africa = {
+	# tlm: r98_eth_both_n / _first_t / _last_t - counter + stamps, verified effect (both mission states
+	# controlled while at war with ETH - the ETH_push_into_ethiopia_mission success test) - consumer R63.
+	# Sampled on any AI country at war with ETH (Italy on every path; a tag-free enquiry costs two reads).
+	if = {
+		limit = {
+			has_war_with = ETH
+			controls_state = 909
+			controls_state = 910
+		}
+		add_to_variable = { WA_TLM_r98_eth_both_n = 1 }
+		if = { limit = { check_variable = { WA_TLM_r98_eth_both_first_t = 0 } }
+			set_variable = { WA_TLM_r98_eth_both_first_t = global.WA_TLM_clock }
+		}
+		set_variable = { WA_TLM_r98_eth_both_last_t = global.WA_TLM_clock }
+	}
+}
+
+############################################################################################################
+#	Italian-theatre sample (probe r96 / checklist R61 - [med-axis-posture]). Scope: country, is_ai
+#	gated by the caller. Runs only on a country that is an Italy, is allied with one, or is at war
+#	with one (three cheap scripted triggers first, so the 30 divisions_in_state reads never run
+#	elsewhere).
+#	states_manned / states_strong are the VERIFIED EFFECT: of the 15 Italian mainland + Sicily states
+#	(list must match WA_AI_MILITARY_italy_homeland_invaded), how many hold >= 1 / >= 4 of this
+#	country's own divisions - divisions_in_state counts ROOT's divisions only. guard_level is the
+#	code-path companion and never the pass criterion by itself: level 2 with states_manned = 0 for
+#	three months IS the failure. first_t stamps the first month guard_level > 0 was observed
+#	(0-guarded; read _last_t > 0 first).
+############################################################################################################
+WA_TLM_sample_italy_guard = {
+	if = {
+		limit = {
+			OR = {
+				WA_AI_MILITARY_is_italian_homeland_power = yes
+				WA_AI_MILITARY_allied_with_italian_homeland_power = yes
+				WA_AI_MILITARY_at_war_with_italian_homeland_power = yes
+			}
+		}
+		# tlm: r96_italy_guard_level - gauge, code-path companion - consumer R61
+		set_variable = { WA_TLM_r96_italy_guard_level = 0 }
+		if = { limit = { WA_AI_MILITARY_is_italian_homeland_power = yes }
+			if = { limit = { WA_AI_MILITARY_italy_homeland_invaded = yes } set_variable = { WA_TLM_r96_italy_guard_level = 2 } }
+			else_if = { limit = { WA_AI_MILITARY_italy_home_threatened = yes } set_variable = { WA_TLM_r96_italy_guard_level = 1 } }
+		}
+		else = {
+			if = { limit = { WA_AI_MILITARY_at_war_with_italian_homeland_power = yes } set_variable = { WA_TLM_r96_italy_guard_level = 3 } }
+			else_if = { limit = { WA_AI_MILITARY_ally_italy_theatre_invaded = yes } set_variable = { WA_TLM_r96_italy_guard_level = 2 } }
+			else_if = { limit = { WA_AI_MILITARY_ally_italy_theatre_threatened = yes } set_variable = { WA_TLM_r96_italy_guard_level = 1 } }
+		}
+		# tlm: r96_italy_states_manned / _strong - gauges, verified effect - consumer R61
+		set_variable = { WA_TLM_r96_italy_states_manned = 0 }
+		set_variable = { WA_TLM_r96_italy_states_strong = 0 }
+		if = { limit = { divisions_in_state = { state = 39 size > 0 } } add_to_variable = { WA_TLM_r96_italy_states_manned = 1 } }
+		if = { limit = { divisions_in_state = { state = 158 size > 0 } } add_to_variable = { WA_TLM_r96_italy_states_manned = 1 } }
+		if = { limit = { divisions_in_state = { state = 159 size > 0 } } add_to_variable = { WA_TLM_r96_italy_states_manned = 1 } }
+		if = { limit = { divisions_in_state = { state = 160 size > 0 } } add_to_variable = { WA_TLM_r96_italy_states_manned = 1 } }
+		if = { limit = { divisions_in_state = { state = 885 size > 0 } } add_to_variable = { WA_TLM_r96_italy_states_manned = 1 } }
+		if = { limit = { divisions_in_state = { state = 2 size > 0 } } add_to_variable = { WA_TLM_r96_italy_states_manned = 1 } }
+		if = { limit = { divisions_in_state = { state = 157 size > 0 } } add_to_variable = { WA_TLM_r96_italy_states_manned = 1 } }
+		if = { limit = { divisions_in_state = { state = 161 size > 0 } } add_to_variable = { WA_TLM_r96_italy_states_manned = 1 } }
+		if = { limit = { divisions_in_state = { state = 162 size > 0 } } add_to_variable = { WA_TLM_r96_italy_states_manned = 1 } }
+		if = { limit = { divisions_in_state = { state = 856 size > 0 } } add_to_variable = { WA_TLM_r96_italy_states_manned = 1 } }
+		if = { limit = { divisions_in_state = { state = 115 size > 0 } } add_to_variable = { WA_TLM_r96_italy_states_manned = 1 } }
+		if = { limit = { divisions_in_state = { state = 117 size > 0 } } add_to_variable = { WA_TLM_r96_italy_states_manned = 1 } }
+		if = { limit = { divisions_in_state = { state = 156 size > 0 } } add_to_variable = { WA_TLM_r96_italy_states_manned = 1 } }
+		if = { limit = { divisions_in_state = { state = 986 size > 0 } } add_to_variable = { WA_TLM_r96_italy_states_manned = 1 } }
+		if = { limit = { divisions_in_state = { state = 1032 size > 0 } } add_to_variable = { WA_TLM_r96_italy_states_manned = 1 } }
+		if = { limit = { divisions_in_state = { state = 39 size > 3 } } add_to_variable = { WA_TLM_r96_italy_states_strong = 1 } }
+		if = { limit = { divisions_in_state = { state = 158 size > 3 } } add_to_variable = { WA_TLM_r96_italy_states_strong = 1 } }
+		if = { limit = { divisions_in_state = { state = 159 size > 3 } } add_to_variable = { WA_TLM_r96_italy_states_strong = 1 } }
+		if = { limit = { divisions_in_state = { state = 160 size > 3 } } add_to_variable = { WA_TLM_r96_italy_states_strong = 1 } }
+		if = { limit = { divisions_in_state = { state = 885 size > 3 } } add_to_variable = { WA_TLM_r96_italy_states_strong = 1 } }
+		if = { limit = { divisions_in_state = { state = 2 size > 3 } } add_to_variable = { WA_TLM_r96_italy_states_strong = 1 } }
+		if = { limit = { divisions_in_state = { state = 157 size > 3 } } add_to_variable = { WA_TLM_r96_italy_states_strong = 1 } }
+		if = { limit = { divisions_in_state = { state = 161 size > 3 } } add_to_variable = { WA_TLM_r96_italy_states_strong = 1 } }
+		if = { limit = { divisions_in_state = { state = 162 size > 3 } } add_to_variable = { WA_TLM_r96_italy_states_strong = 1 } }
+		if = { limit = { divisions_in_state = { state = 856 size > 3 } } add_to_variable = { WA_TLM_r96_italy_states_strong = 1 } }
+		if = { limit = { divisions_in_state = { state = 115 size > 3 } } add_to_variable = { WA_TLM_r96_italy_states_strong = 1 } }
+		if = { limit = { divisions_in_state = { state = 117 size > 3 } } add_to_variable = { WA_TLM_r96_italy_states_strong = 1 } }
+		if = { limit = { divisions_in_state = { state = 156 size > 3 } } add_to_variable = { WA_TLM_r96_italy_states_strong = 1 } }
+		if = { limit = { divisions_in_state = { state = 986 size > 3 } } add_to_variable = { WA_TLM_r96_italy_states_strong = 1 } }
+		if = { limit = { divisions_in_state = { state = 1032 size > 3 } } add_to_variable = { WA_TLM_r96_italy_states_strong = 1 } }
+		# tlm: r96_italy_first_t / _last_t - stamps - consumer R61
+		if = { limit = { check_variable = { WA_TLM_r96_italy_guard_level > 0 } check_variable = { WA_TLM_r96_italy_first_t = 0 } }
+			set_variable = { WA_TLM_r96_italy_first_t = global.WA_TLM_clock }
+		}
+		set_variable = { WA_TLM_r96_italy_last_t = global.WA_TLM_clock }
+	}
+}
+
+############################################################################################################
+#	Priority-construction sample (standing; doc 3.8 criteria 2 and 3). Scope: country, is_ai gated by
+#	the caller.
+#
+#	The QUEUE itself is fully readable from a savegame and `savegame.py pc TAG FILE...` decodes it per
+#	project, so duplicating it here would be pure cost. This sampler covers only what a save cannot
+#	give up:
+#	  (a) num_of_civilian_factories_available_for_projects - the engine never serializes it. A save
+#	      can sum industrial_complex levels, but that is an upper bound on total civ industry and says
+#	      nothing about how much the vanilla construction queue had already absorbed, which IS the
+#	      number WA_AI_PC_assign_factories multiplies by constant:wa_ai_pc.alloc.fraction. "PC is
+#	      using 7% of civ industry" and "PC took its full 40% of what it was offered" can both be
+#	      true of the same month, and only the second is actionable.
+#	  (b) a trend inside ONE save (the ring buffer), so one save answers the question.
+#
+#	Cost: eight variable reads, two divides, quarterly three array pushes for majors. Nothing is
+#	written on the weekly PC pulse itself - the termination counters live on paths that only run when
+#	a project actually leaves the queue, never inside the per-project loops, which are the hot path.
+#	Token risk: none - WA_AI_PC_assign_factories itself reads both factory tokens.
+############################################################################################################
+WA_TLM_sample_pc = {
+	# tlm: pc_queue / pc_civs / pc_civs_avail / pc_assigned - gauges, all AI countries -
+	# consumer: standing (queue depth and the civ-factory share questions)
+	set_variable = { WA_TLM_pc_queue = WA_AI_PC_queue^num }
+	set_variable = { WA_TLM_pc_civs = num_of_civilian_factories }
+	set_variable = { WA_TLM_pc_civs_avail = num_of_civilian_factories_available_for_projects }
+	set_variable = { WA_TLM_pc_assigned = WA_AI_PC_assigned_factories_total }
+
+	# tlm: pc_alloc_base - gauge. The pool WA_AI_PC_assign_factories reconstructs before it applies the
+	# fraction: currently-free civs PLUS the ones PC is already holding (they are not "free" until it
+	# releases them). The honest denominator for "share of AVAILABLE civs". It deliberately does NOT
+	# apply constant:wa_ai_pc.alloc.stable_base_fraction or .hard_cap_fraction: both are functions of
+	# pc_civs, sampled beside it, and baking them in would hide the case where the floor is what is
+	# actually funding the queue.
+	set_variable = { WA_TLM_pc_alloc_base = WA_TLM_pc_civs_avail }
+	add_to_variable = { WA_TLM_pc_alloc_base = WA_TLM_pc_assigned }
+
+	# tlm: pc_share_pct - derived gauge, 100 * assigned / civs. Share of the country's whole
+	# civilian industry that this shadow construction system is consuming.
+	set_temp_variable = { _tlm_pcs_ = WA_TLM_pc_assigned }
+	multiply_temp_variable = { _tlm_pcs_ = 100 }
+	if = { limit = { check_variable = { WA_TLM_pc_civs > 0 } }
+		divide_temp_variable = { _tlm_pcs_ = WA_TLM_pc_civs }
+	}
+	else = {
+		set_temp_variable = { _tlm_pcs_ = 0 }
+	}
+	set_variable = { WA_TLM_pc_share_pct = _tlm_pcs_ }
+
+	# tlm: pc_avail_share_pct - derived gauge, 100 * assigned / alloc_base. THE diagnostic
+	# number of this family. Read it against the fraction actually in force that month
+	# (constant:wa_ai_pc.alloc.fraction = 40, or WA_AI_PC_override_max_factories_factor x100 while its
+	# country flag is live - `savegame.py pc` prints which):
+	#   at the fraction        -> PC took everything it was allowed; the queue is pool-bound
+	#   well under it          -> the fill could not place factories: no eligible project
+	#                             (hostile-controlled targets, [pc-queue]) or an empty queue
+	#   over it                -> the stable-base floor is carrying the queue, i.e. the
+	#                             vanilla construction queue has absorbed the free civs
+	set_temp_variable = { _tlm_pca_ = WA_TLM_pc_assigned }
+	multiply_temp_variable = { _tlm_pca_ = 100 }
+	if = { limit = { check_variable = { WA_TLM_pc_alloc_base > 0 } }
+		divide_temp_variable = { _tlm_pca_ = WA_TLM_pc_alloc_base }
+	}
+	else = {
+		set_temp_variable = { _tlm_pca_ = 0 }
+	}
+	set_variable = { WA_TLM_pc_avail_share_pct = _tlm_pca_ }
+
+	# tlm: pc_last_t - sample stamp (absence contract, doc 3.5). Written with the widest
+	# gauges of the family - all AI countries - never inside the major gate below, so a
+	# minor's genuine "queue empty, zero factories" does not read as "never sampled".
+	set_variable = { WA_TLM_pc_last_t = global.WA_TLM_clock }
+
+	# Quarterly ring buffer on its OWN axis (depth 44 = 11 game-years). It must not share WA_TLM_hist_t:
+	# that axis is pushed by the composition sampler, and a shared axis makes the two families' gates a
+	# permanent coupling - any later divergence desynchronises index i for every series on it (doc 4,
+	# risk ii). Only the history is major-gated; the gauges above stay ungated.
+	if = { limit = { WA_AI_CONFIG_is_major_country = yes }
+		set_temp_variable = { _tlm_pcq_ = global.WA_TLM_clock }
+		modulo_temp_variable = { _tlm_pcq_ = 3 }
+		if = { limit = { check_variable = { _tlm_pcq_ = 0 } }
+			add_to_array = { array = WA_TLM_pc_hist_t value = global.WA_TLM_clock }
+			add_to_array = { array = WA_TLM_pc_queue_hist value = WA_TLM_pc_queue }
+			add_to_array = { array = WA_TLM_pc_share_pct_hist value = WA_TLM_pc_share_pct }
+			add_to_array = { array = WA_TLM_pc_avail_share_pct_hist value = WA_TLM_pc_avail_share_pct }
+			if = { limit = { check_variable = { WA_TLM_pc_hist_t^num > 44 } }
+				remove_from_array = { array = WA_TLM_pc_hist_t index = 0 }
+				remove_from_array = { array = WA_TLM_pc_queue_hist index = 0 }
+				remove_from_array = { array = WA_TLM_pc_share_pct_hist index = 0 }
+				remove_from_array = { array = WA_TLM_pc_avail_share_pct_hist index = 0 }
+			}
+		}
+	}
+}
+
+############################################################################################################
+#	[armor-class-handoff] Armour-template coverage (standing, v34). Scope: country, is_ai gated by
+#	the caller. Answers ONE invariant: a country whose armour layer is switched on holds at least
+#	one armour template. It was violated map-wide in 1940 (only ENG/FRA/SOV held any) and nothing
+#	in a save named it - the symptom reached us as "GER builds no medium tanks", four layers away.
+#	roles_open is the VERIFIED EFFECT: the flags the selector actually wrote, not the gate it
+#	passed. enabled is the code-path companion and is never the pass criterion on its own -
+#	enabled = 0 with roles_open = 0 is a country with no armour layer, which is correct.
+#	gap is the live gauge (0/1), gap_n counts the months it held, gap_first_t / gap_t bracket them
+#	(honesty rule 2: no bare one-shot stamp). armor_last_t is the family freshness stamp.
+############################################################################################################
+WA_TLM_sample_armor_templates = {
+	# tlm: armor_enabled - gauge, code-path companion - consumer standing
+	set_variable = { WA_TLM_armor_enabled = 0 }
+	if = { limit = { WA_AI_TEMPLATES_use_armor_templates = yes } set_variable = { WA_TLM_armor_enabled = 1 } }
+
+	# tlm: armor_roles_open - gauge, verified effect (flags carried, not gates passed) - consumer standing
+	set_variable = { WA_TLM_armor_roles_open = 0 }
+	if = { limit = { has_country_flag = WA_LIGHT_ARMOR_TEMPLATE } add_to_variable = { WA_TLM_armor_roles_open = 1 } }
+	if = { limit = { has_country_flag = WA_LIGHT_SUPPORT_ARMOR_TEMPLATE } add_to_variable = { WA_TLM_armor_roles_open = 1 } }
+	if = { limit = { has_country_flag = WA_MEDIUM_ARMOR_TEMPLATE } add_to_variable = { WA_TLM_armor_roles_open = 1 } }
+	if = { limit = { has_country_flag = WA_HEAVY_ARMOR_TEMPLATE } add_to_variable = { WA_TLM_armor_roles_open = 1 } }
+
+	# tlm: armor_gap / _gap_n / _gap_first_t / _gap_t - gauge + counter + stamps - consumer standing
+	set_variable = { WA_TLM_armor_gap = 0 }
+	if = {
+		limit = {
+			check_variable = { WA_TLM_armor_enabled = 1 }
+			check_variable = { WA_TLM_armor_roles_open = 0 }
+		}
+		set_variable = { WA_TLM_armor_gap = 1 }
+		add_to_variable = { WA_TLM_armor_gap_n = 1 }
+		if = { limit = { check_variable = { WA_TLM_armor_gap_first_t = 0 } }
+			set_variable = { WA_TLM_armor_gap_first_t = global.WA_TLM_clock }
+		}
+		set_variable = { WA_TLM_armor_gap_t = global.WA_TLM_clock }
+	}
+
+	# tlm: armor_last_t - family freshness stamp - consumer standing
+	set_variable = { WA_TLM_armor_last_t = global.WA_TLM_clock }
+}
+
+############################################################################################################
+#	[air-budget] air production split (standing, v36). Scope: country, is_ai gated by the caller.
+#	w_fighter_pct is the fighter WEIGHT over the sum of the six land books (the decision);
+#	park_fighter / park_bomber are deployed airframes by archetype (the verified effect the
+#	decision must move). floor = 1 when the fighter book sits above its table weight, i.e. the
+#	40 % floor raised it. emit_n counts weight changes at the emitters (entry accumulation).
+############################################################################################################
+WA_TLM_sample_air = {
+	# tlm: air_types_open / air_w_fighter_pct / air_floor - gauges from the budget books - consumer standing
+	set_temp_variable = { _tlm_air_sum = 0 }
+	set_variable = { WA_TLM_air_types_open = 0 }
+	set_temp_variable = { _tlm_air_f = 0 }
+	if = { limit = { has_variable = WA_AI_AIR_BUDGET_fighter } set_temp_variable = { _tlm_air_f = WA_AI_AIR_BUDGET_fighter } }
+	add_to_temp_variable = { _tlm_air_sum = _tlm_air_f }
+	if = { limit = { check_variable = { _tlm_air_f > 0 } } add_to_variable = { WA_TLM_air_types_open = 1 } }
+	if = { limit = { has_variable = WA_AI_AIR_BUDGET_cas } add_to_temp_variable = { _tlm_air_sum = WA_AI_AIR_BUDGET_cas } }
+	if = { limit = { check_variable = { WA_AI_AIR_BUDGET_cas > 0 } } add_to_variable = { WA_TLM_air_types_open = 1 } }
+	if = { limit = { has_variable = WA_AI_AIR_BUDGET_tactical } add_to_temp_variable = { _tlm_air_sum = WA_AI_AIR_BUDGET_tactical } }
+	if = { limit = { check_variable = { WA_AI_AIR_BUDGET_tactical > 0 } } add_to_variable = { WA_TLM_air_types_open = 1 } }
+	if = { limit = { has_variable = WA_AI_AIR_BUDGET_strategic } add_to_temp_variable = { _tlm_air_sum = WA_AI_AIR_BUDGET_strategic } }
+	if = { limit = { check_variable = { WA_AI_AIR_BUDGET_strategic > 0 } } add_to_variable = { WA_TLM_air_types_open = 1 } }
+	if = { limit = { has_variable = WA_AI_AIR_BUDGET_naval } add_to_temp_variable = { _tlm_air_sum = WA_AI_AIR_BUDGET_naval } }
+	if = { limit = { check_variable = { WA_AI_AIR_BUDGET_naval > 0 } } add_to_variable = { WA_TLM_air_types_open = 1 } }
+	if = { limit = { has_variable = WA_AI_AIR_BUDGET_heavy_fighter } add_to_temp_variable = { _tlm_air_sum = WA_AI_AIR_BUDGET_heavy_fighter } }
+	if = { limit = { check_variable = { WA_AI_AIR_BUDGET_heavy_fighter > 0 } } add_to_variable = { WA_TLM_air_types_open = 1 } }
+	set_variable = { WA_TLM_air_w_fighter_pct = 0 }
+	if = {
+		limit = { check_variable = { _tlm_air_sum > 0 } }
+		set_variable = { WA_TLM_air_w_fighter_pct = _tlm_air_f }
+		multiply_variable = { WA_TLM_air_w_fighter_pct = 100 }
+		divide_variable = { WA_TLM_air_w_fighter_pct = _tlm_air_sum }
+		round_variable = WA_TLM_air_w_fighter_pct
+	}
+	set_variable = { WA_TLM_air_floor = 0 }
+	if = { limit = { check_variable = { _tlm_air_f > constant:wa_ai_production.air_budget.weight_fighter } } set_variable = { WA_TLM_air_floor = 1 } }
+
+	# tlm: air_park_fighter / air_park_bomber - gauges, deployed airframes (verified effect) - consumer standing
+	set_variable = { WA_TLM_air_park_fighter = num_deployed_planes_with_type@small_fighter_airframe }
+	add_to_variable = { WA_TLM_air_park_fighter = num_deployed_planes_with_type@small_fighter_multirole_airframe }
+	add_to_variable = { WA_TLM_air_park_fighter = num_deployed_planes_with_type@small_fighter_interceptor_airframe }
+	set_variable = { WA_TLM_air_park_bomber = num_deployed_planes_with_type@small_bomber_airframe }
+	add_to_variable = { WA_TLM_air_park_bomber = num_deployed_planes_with_type@fast_bomber_airframe }
+	add_to_variable = { WA_TLM_air_park_bomber = num_deployed_planes_with_type@medium_bomber_airframe }
+	add_to_variable = { WA_TLM_air_park_bomber = num_deployed_planes_with_type@medium_heavy_bomber_airframe }
+	add_to_variable = { WA_TLM_air_park_bomber = num_deployed_planes_with_type@large_bomber_airframe }
+	add_to_variable = { WA_TLM_air_park_bomber = num_deployed_planes_with_type@large_heavy_bomber_airframe }
+	add_to_variable = { WA_TLM_air_park_bomber = num_deployed_planes_with_type@small_naval_bomber_airframe }
+
+	# tlm: air_last_t - family freshness stamp - consumer standing
+	set_variable = { WA_TLM_air_last_t = global.WA_TLM_clock }
+}
+
+############################################################################################################
+#	Composition sample (pilot - fills the R6 probe gap: no save-visible army composition metric
+#	existed; divisions reference templates by numeric id only). Scope: country, is_ai gated by the
+#	caller.
+#	Script has no numeric divisions-by-type getter, so armor/mech counts are BANDED: an ascending
+#	has_army_size threshold ladder stores the highest floor passed - a LOWER BOUND, exact for
+#	rungs 1-5 and coarser above; never read it as a count. has_army_size counts divisions by
+#	dominant type = "fielded share" in R6's sense (type = infantry/motorized precedent:
+#	common/decisions/GER_factions.txt). Boot check: if armor/mechanized were invalid type tokens the
+#	ladder would read 0 on countries with known tanks - do not score R6 off a reading that fails it.
+############################################################################################################
+WA_TLM_sample_composition = {
+	# tlm: comp_div_total - gauge, all AI countries - consumer: R6/F8 (standing)
+	set_variable = { WA_TLM_comp_div_total = num_divisions }
+
+	# tlm: comp_last_t - sample stamp (absence contract, doc 3.5). Written with the
+	# WIDEST gauge of the family, not inside the major gate - otherwise a minor's
+	# genuine zero reads as "never sampled" (found in the 1936.4 smoke test: BHU).
+	set_variable = { WA_TLM_comp_last_t = global.WA_TLM_clock }
+
+	# The ladders and the ring buffer are major-gated (cost discipline, doc 3.4);
+	# R6 scores GER/SOV, and the archetype covers every candidate.
+	if = { limit = { WA_AI_CONFIG_is_major_country = yes }
+
+		# tlm: comp_armor - banded gauge, LOWER BOUND - consumer: R6 (standing)
+		# [analysis-tooling] exact rungs 1-4: below them the band floors to 0 and a
+		# small armour arm reads as absent.
+		set_temp_variable = { _tlm_armor_ = 0 }
+		if = { limit = { has_army_size = { size > 0 type = armor } } set_temp_variable = { _tlm_armor_ = 1 } }
+		if = { limit = { has_army_size = { size > 1 type = armor } } set_temp_variable = { _tlm_armor_ = 2 } }
+		if = { limit = { has_army_size = { size > 2 type = armor } } set_temp_variable = { _tlm_armor_ = 3 } }
+		if = { limit = { has_army_size = { size > 3 type = armor } } set_temp_variable = { _tlm_armor_ = 4 } }
+		if = { limit = { has_army_size = { size > 4 type = armor } } set_temp_variable = { _tlm_armor_ = 5 } }
+		if = { limit = { has_army_size = { size > 9 type = armor } } set_temp_variable = { _tlm_armor_ = 10 } }
+		if = { limit = { has_army_size = { size > 14 type = armor } } set_temp_variable = { _tlm_armor_ = 15 } }
+		if = { limit = { has_army_size = { size > 19 type = armor } } set_temp_variable = { _tlm_armor_ = 20 } }
+		if = { limit = { has_army_size = { size > 29 type = armor } } set_temp_variable = { _tlm_armor_ = 30 } }
+		if = { limit = { has_army_size = { size > 39 type = armor } } set_temp_variable = { _tlm_armor_ = 40 } }
+		if = { limit = { has_army_size = { size > 59 type = armor } } set_temp_variable = { _tlm_armor_ = 60 } }
+		if = { limit = { has_army_size = { size > 79 type = armor } } set_temp_variable = { _tlm_armor_ = 80 } }
+		if = { limit = { has_army_size = { size > 119 type = armor } } set_temp_variable = { _tlm_armor_ = 120 } }
+		if = { limit = { has_army_size = { size > 159 type = armor } } set_temp_variable = { _tlm_armor_ = 160 } }
+		if = { limit = { has_army_size = { size > 239 type = armor } } set_temp_variable = { _tlm_armor_ = 240 } }
+		if = { limit = { has_army_size = { size > 319 type = armor } } set_temp_variable = { _tlm_armor_ = 320 } }
+		set_variable = { WA_TLM_comp_armor = _tlm_armor_ }
+
+		# tlm: comp_mech - banded gauge, LOWER BOUND - consumer: R6 (standing)
+		set_temp_variable = { _tlm_mech_ = 0 }
+		if = { limit = { has_army_size = { size > 0 type = mechanized } } set_temp_variable = { _tlm_mech_ = 1 } }
+		if = { limit = { has_army_size = { size > 1 type = mechanized } } set_temp_variable = { _tlm_mech_ = 2 } }
+		if = { limit = { has_army_size = { size > 2 type = mechanized } } set_temp_variable = { _tlm_mech_ = 3 } }
+		if = { limit = { has_army_size = { size > 3 type = mechanized } } set_temp_variable = { _tlm_mech_ = 4 } }
+		if = { limit = { has_army_size = { size > 4 type = mechanized } } set_temp_variable = { _tlm_mech_ = 5 } }
+		if = { limit = { has_army_size = { size > 9 type = mechanized } } set_temp_variable = { _tlm_mech_ = 10 } }
+		if = { limit = { has_army_size = { size > 14 type = mechanized } } set_temp_variable = { _tlm_mech_ = 15 } }
+		if = { limit = { has_army_size = { size > 19 type = mechanized } } set_temp_variable = { _tlm_mech_ = 20 } }
+		if = { limit = { has_army_size = { size > 29 type = mechanized } } set_temp_variable = { _tlm_mech_ = 30 } }
+		if = { limit = { has_army_size = { size > 39 type = mechanized } } set_temp_variable = { _tlm_mech_ = 40 } }
+		if = { limit = { has_army_size = { size > 59 type = mechanized } } set_temp_variable = { _tlm_mech_ = 60 } }
+		if = { limit = { has_army_size = { size > 79 type = mechanized } } set_temp_variable = { _tlm_mech_ = 80 } }
+		if = { limit = { has_army_size = { size > 119 type = mechanized } } set_temp_variable = { _tlm_mech_ = 120 } }
+		if = { limit = { has_army_size = { size > 159 type = mechanized } } set_temp_variable = { _tlm_mech_ = 160 } }
+		if = { limit = { has_army_size = { size > 239 type = mechanized } } set_temp_variable = { _tlm_mech_ = 240 } }
+		if = { limit = { has_army_size = { size > 319 type = mechanized } } set_temp_variable = { _tlm_mech_ = 320 } }
+		set_variable = { WA_TLM_comp_mech = _tlm_mech_ }
+
+		# tlm: comp_armor_mech_pct - derived gauge, 100 * (armor + mech BANDS) / total - LOWER
+		# BOUND, exact only while both arms are <= 5 divisions - consumer: R6 (standing)
+		set_temp_variable = { _tlm_am_ = _tlm_armor_ }
+		add_to_temp_variable = { _tlm_am_ = _tlm_mech_ }
+		multiply_temp_variable = { _tlm_am_ = 100 }
+		if = { limit = { check_variable = { WA_TLM_comp_div_total > 0 } }
+			divide_temp_variable = { _tlm_am_ = WA_TLM_comp_div_total }
+		}
+		else = {
+			set_temp_variable = { _tlm_am_ = 0 }
+		}
+		set_variable = { WA_TLM_comp_armor_mech_pct = _tlm_am_ }
+
+		# Quarterly ring buffer, shared time axis, depth 44 (= 11 game-years).
+		# Push value and axis on the SAME tick or every later pairing shifts (doc 4, risk ii).
+		set_temp_variable = { _tlm_q_ = global.WA_TLM_clock }
+		modulo_temp_variable = { _tlm_q_ = 3 }
+		if = { limit = { check_variable = { _tlm_q_ = 0 } }
+			add_to_array = { array = WA_TLM_hist_t value = global.WA_TLM_clock }
+			add_to_array = { array = WA_TLM_comp_armor_mech_pct_hist value = WA_TLM_comp_armor_mech_pct }
+			if = { limit = { check_variable = { WA_TLM_hist_t^num > 44 } }
+				remove_from_array = { array = WA_TLM_hist_t index = 0 }
+				remove_from_array = { array = WA_TLM_comp_armor_mech_pct_hist index = 0 }
+			}
+		}
+	}
+}
+
+############################################################################################################
+#	Naval / convoy-war sample (fills the R36 gap). Scope: country, is_ai gated by the caller. The
+#	cheap gauges run for anyone with a hull; the per-state port ladder is gated to the naval majors.
+#
+#	A task force's MISSION is not exposed to script - no trigger reads it - so "how many escorts are
+#	actually escorting" is only answerable from the save (`savegame.py navy TAG FILE...`). This
+#	sampler therefore covers the two things the save does NOT hand over cheaply:
+#	  (a) the OUTCOME of escorting - engine-computed convoy threat, the convoy-loss war-support
+#	      malus, and cumulative convoy kills; none are stored in a readable form in the save;
+#	  (b) an INDEPENDENT reading of "the escorts are sitting in port" via ships_in_state_ports, which
+#	      does not depend on the empirically-derived mission-id map the `navy` command relies on. If
+#	      the two disagree, the mission map is what is wrong.
+############################################################################################################
+WA_TLM_sample_navy = {
+	if = { limit = { has_navy_size = { size > 0 } }
+
+		# tlm: nav_ships / nav_screens / nav_subs / nav_convoys - gauges, any AI navy - consumer: R36
+		# (standing).
+		# num_ships_with_type@ takes a SUB-UNIT DEF TYPE or one of the four engine aggregates carrier /
+		# capital / screen / submarine (dynamic_variables_documentation.md). It does NOT take `screen_ship`
+		# - that is the sub-unit CATEGORY name from common/units/ship_*.txt - and `convoy` is not a ship at
+		# all. Both wrong tokens returned a silent 0 on every country, which is the v4 artefact above.
+		# nav_screens is summed from the three concrete hull types rather than the @screen aggregate on
+		# purpose: destroyer + frigate + light_cruiser is the exact set carrying `type = screen_ship` in
+		# this mod and also what savegame.py's `navy` command counts as `screens=`, so R36's "nav_screens
+		# must equal screens= exactly" stays an identity instead of depending on an aggregate's membership.
+		set_variable = { WA_TLM_nav_ships = num_ships }
+		set_variable = { WA_TLM_nav_screens = num_ships_with_type@destroyer }
+		add_to_variable = { WA_TLM_nav_screens = num_ships_with_type@frigate }
+		add_to_variable = { WA_TLM_nav_screens = num_ships_with_type@light_cruiser }
+		set_variable = { WA_TLM_nav_subs = num_ships_with_type@submarine }
+
+		# tlm: r64_csubs - gauge, any AI with a hull - consumer: R41 ([equipment-selection], SOV routed from
+		# the naval_submarine role to the cruiser_submarine role). `cruiser_submarine` is a sub-unit def type
+		# (common/units/ship_cruiser_submarine.txt) and a legal num_ships_with_type@ target.
+		# nav_subs above IS inclusive of these hulls - both sub-unit defs carry `type = { submarine }` and
+		# `submarine` is simultaneously a def name and an engine aggregate, and the aggregate wins - so this
+		# is a SHARE of nav_subs, not an independent series. Plain hulls = nav_subs - r64_csubs; never read
+		# nav_subs as the plain-boat count.
+		# Built-in control (doc 7.5), and it is free: GER has been routed to the cruiser_submarine role since
+		# before this fix, so GER > 0 with SOV = 0 means the token is fine and the fix failed, while BOTH 0
+		# means the token is bad and neither reading may be scored - the v4 nav_screens failure mode.
+		set_variable = { WA_TLM_r64_csubs = num_ships_with_type@cruiser_submarine }
+
+		# tlm: nav_cv_f / nav_cv_n / nav_cv_hulls - gauges, any AI with a hull - consumer: R43
+		# ([equipment-selection], the carrier-plane saturation brake). These are the EXACT three quantities
+		# the gate compares, sampled at the same values the gate sees, because the gate fails SAFE: an
+		# unresolvable token reads 0, 0 never exceeds a bar, the brake never trips and behaviour is
+		# unchanged - indistinguishable from "the brake armed and the AI over-built anyway" if you only look
+		# at plane counts. So nav_cv_f = nav_cv_n = 0 on a carrier major in a war year means the token is bad,
+		# the brake was never live, and NOTHING about the brake may be scored (the v4 failure mode on the
+		# same class of token); populated means the gate saw real numbers and nav_cv_hulls says whether it
+		# SHOULD have tripped.
+		# nav_cv_hulls is the same `type = carrier` aggregate the gate bands on, and it DOES count light
+		# carriers - so a light deck bands at the weight of a fleet deck and the per-hull bars run loose for
+		# a light-heavy fleet: it under-brakes, which is the safe direction.
+		# The plane tokens are archetype-spelled (idiom already live at common/decisions/ITA.txt on this very
+		# archetype). UNVERIFIED nonetheless.
+		set_variable = { WA_TLM_nav_cv_f = num_deployed_planes_with_type@cv_small_fighter_airframe }
+		set_variable = { WA_TLM_nav_cv_n = num_deployed_planes_with_type@cv_small_naval_bomber_airframe }
+		set_variable = { WA_TLM_nav_cv_hulls = num_ships_with_type@carrier }
+		# convoy is an equipment archetype, so it is read with num_equipment@ - the idiom used for every
+		# other archetype in this repo. UNVERIFIED IN-GAME: if it reads 0 on a war-year major while nav_ships
+		# is non-zero, the token filter failed again and the metric must be dropped, not scored.
+		set_variable = { WA_TLM_nav_convoys = num_equipment@convoy }
+
+		# tlm: nav_conv_threat / nav_conv_ws - gauges, any AI navy - consumer: R36 (standing). Both tokens
+		# ARE valid variable reads (dynamic_variables_documentation.md lists both, auto-generated from the
+		# same-named triggers); both engine values are 0-1, stored x100 so the save shows integers-ish.
+		# conv_threat = how dangerous our convoy routes are. conv_ws = the war-support malus our sunk
+		# convoys have already cost us.
+		# READING NOTE for conv_ws: a 0 after heavy sinkings is a REAL zero, not a bad token. The engine
+		# penalty is a RATE, not a lifetime tally - it accrues from convoys being raided RIGHT NOW, decays
+		# weekly and is capped (CONVOYS_BEING_RAIDED_WAR_SUPPORT_PENALTY_SCALE and neighbours in
+		# 05_defines.lua), so the observable range is 0-30 in this metric's units and it returns to ~0 within
+		# a couple of months of the raiding stopping. Cumulative losses are not visible here; use
+		# nav_conv_killed (the raider side) and the save's convoy efficiency instead.
+		set_variable = { WA_TLM_nav_conv_threat = convoy_threat }
+		multiply_variable = { WA_TLM_nav_conv_threat = 100 }
+		set_variable = { WA_TLM_nav_conv_ws = has_convoys_war_support }
+		multiply_variable = { WA_TLM_nav_conv_ws = 100 }
+
+		# tlm: nav_conv_killed - gauge (engine-side cumulative), any AI navy -
+		# consumer: R36 (standing). Convoys THIS country destroyed: the raider side
+		# of the same ledger, so an escort failure can be read from both ends.
+		set_variable = { WA_TLM_nav_conv_killed = convoys_destroyed }
+
+		# tlm: nav_last_t - sample stamp (absence contract, doc 3.5). Written with the
+		# widest gauge of the family, never inside the naval-major gate.
+		set_variable = { WA_TLM_nav_last_t = global.WA_TLM_clock }
+
+		if = { limit = { WA_AI_CONFIG_MILITARY_is_major_naval = yes }
+
+			# tlm: nav_port_screens - banded gauge, naval majors - consumer: R36 (standing). Screens sitting in
+			# our own naval-base states, summed over states with a per-state floor ladder (ships_in_state_ports
+			# is a trigger, not a getter). Reads LOW by construction - a state holding 39 screens books 20 -
+			# which is the honest direction: it cannot manufacture an idle-fleet problem that is not there.
+			set_variable = { WA_TLM_nav_port_screens = 0 }
+			every_owned_state = {
+				limit = {
+					is_coastal = yes
+					naval_base > 0
+					is_controlled_by = PREV
+				}
+				# Country scope; `state = PREV` then points back at the state, the
+				# idiom vanilla uses in common/decisions/ITA.txt (human torpedo raid).
+				PREV = {
+					if = { limit = { ships_in_state_ports = { type = screen_ship size > 79 state = PREV } }
+						add_to_variable = { WA_TLM_nav_port_screens = 80 }
+					}
+					else_if = { limit = { ships_in_state_ports = { type = screen_ship size > 39 state = PREV } }
+						add_to_variable = { WA_TLM_nav_port_screens = 40 }
+					}
+					else_if = { limit = { ships_in_state_ports = { type = screen_ship size > 19 state = PREV } }
+						add_to_variable = { WA_TLM_nav_port_screens = 20 }
+					}
+					else_if = { limit = { ships_in_state_ports = { type = screen_ship size > 9 state = PREV } }
+						add_to_variable = { WA_TLM_nav_port_screens = 10 }
+					}
+					else_if = { limit = { ships_in_state_ports = { type = screen_ship size > 4 state = PREV } }
+						add_to_variable = { WA_TLM_nav_port_screens = 5 }
+					}
+					else_if = { limit = { ships_in_state_ports = { type = screen_ship size > 0 state = PREV } }
+						add_to_variable = { WA_TLM_nav_port_screens = 1 }
+					}
+				}
+			}
+
+			# tlm: nav_port_pct - derived gauge, 100 * port_screens / screens -
+			# consumer: R36 (standing). This is THE headline number: what share of the
+			# escort force is parked at home this month.
+			set_temp_variable = { _tlm_pp_ = WA_TLM_nav_port_screens }
+			multiply_temp_variable = { _tlm_pp_ = 100 }
+			if = { limit = { check_variable = { WA_TLM_nav_screens > 0 } }
+				divide_temp_variable = { _tlm_pp_ = WA_TLM_nav_screens }
+			}
+			else = {
+				set_temp_variable = { _tlm_pp_ = 0 }
+			}
+			set_variable = { WA_TLM_nav_port_pct = _tlm_pp_ }
+
+			# Quarterly ring buffer on its OWN axis, depth 44 (= 11 game-years). It must not share WA_TLM_hist_t:
+			# that axis is pushed under WA_AI_CONFIG_is_major_country, a different country set, and any gate
+			# mismatch desynchronises index i from the axis for every series on it (doc 4, risk ii).
+			set_temp_variable = { _tlm_nq_ = global.WA_TLM_clock }
+			modulo_temp_variable = { _tlm_nq_ = 3 }
+			if = { limit = { check_variable = { _tlm_nq_ = 0 } }
+				add_to_array = { array = WA_TLM_nav_hist_t value = global.WA_TLM_clock }
+				add_to_array = { array = WA_TLM_nav_port_pct_hist value = WA_TLM_nav_port_pct }
+				if = { limit = { check_variable = { WA_TLM_nav_hist_t^num > 44 } }
+					remove_from_array = { array = WA_TLM_nav_hist_t index = 0 }
+					remove_from_array = { array = WA_TLM_nav_port_pct_hist index = 0 }
+				}
+			}
+		}
+	}
+}
+
+############################################################################################################
+#	Standard-construction-queue sample (standing, family sq; [pc-queue]). One gauge: the breadth K the
+#	queue functions would use this month = clamp(ceil((civs - PC-assigned) / MAX_CIV_FACTORIES_PER_LINE),
+#	1, 20) - the same arithmetic as WA_AI_queue_breadth_prepare (queue_functions), duplicated here
+#	because that effect writes a TEMP and telemetry must never be read by gameplay. If the two
+#	constants there change, change them here (20 / 20).
+#	Everything else in the family is a counter written at its event site (adders / selection /
+#	on_state_control_changed).
+WA_TLM_sample_sq = {
+	if = { limit = { is_ai = yes }
+		set_temp_variable = { _tlm_sq_k_ = num_of_civilian_factories }
+		subtract_from_temp_variable = { _tlm_sq_k_ = WA_AI_PC_assigned_factories_total }
+		divide_temp_variable = { _tlm_sq_k_ = 20 }
+		clamp_temp_variable = { var = _tlm_sq_k_ min = 1 max = 20 }
+		set_variable = { WA_TLM_sq_k = _tlm_sq_k_ }
+	}
+}
+
+############################################################################################################
+#	Light -> medium ROLE conversion ([light-medium-conversion]). Scope: country. NOT a sampler -
+#	called once by WA_AI_TEMPLATES_convert_one_light_armor_division, and only on the branch where
+#	the division count has already proven the medium division spawned. Absence of the counter on a
+#	country inside the window therefore reads "never converted", never "converted silently".
+############################################################################################################
+WA_TLM_note_light_medium_conversion = {
+	# tlm: lmc_conv_n / lmc_conv_last_t - counter + stamp, verified effect (medium division created
+	# AND a light-majority division destroyed in the same pulse) - consumer [light-medium-conversion].
+	add_to_variable = { WA_TLM_lmc_conv_n = 1 }
+	set_variable = { WA_TLM_lmc_conv_last_t = global.WA_TLM_clock }
+}

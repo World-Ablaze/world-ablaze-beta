@@ -1,0 +1,331 @@
+############################################################################################################
+# WA AI Military V2 - COUNTRY_RAJ_THEATRE
+############################################################################################################
+# Phase 6 split: every ai_strategy in this file has type ∈ { area_priority, put_unit_buffers, spare_unit_factor, theatre_distribution_demand_increase }.
+# Canonical domain: THEATRE. See documentation/WA_AI_MILITARY_TYPES_REFERENCE.md.
+
+
+# Phase 6 split from WA_AI_MILITARY_RAJ_abandon_africa (THEATRE domain)
+WA_AI_MILITARY_RAJ_abandon_africa_THEATRE = {
+
+	allowed = {
+		tag = RAJ
+	}
+	enable = {
+		WA_AI_MILITARY_should_raj_abandon_africa = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = area_priority
+		id = central_africa
+		value = -200
+	}
+}
+
+############################################################################################################
+# WA Military V2 - RAJ Country Overlay
+############################################################################################################
+# Phase 2 split: THEATRE domain blocks.
+# Phase 2 split: THEATRE domain blocks.
+
+WA_AI_MILITARY_RAJ_buffer_home_japan_war = {
+	allowed = { tag = RAJ }
+	enable = {
+		WA_AI_MILITARY_should_raj_buffer_home_japan_war = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 9202
+		states = {
+			423
+			424
+			426
+		}
+		ratio = 0.25 # economy: was 0.3
+		subtract_invasions_from_need = no
+	}
+
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 9203
+		states = {
+			431
+			430
+		}
+		ratio = 0.25 # economy: was 1
+		subtract_invasions_from_need = no
+	}
+
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 9204
+		states = {
+			435
+			993
+		}
+		ratio = 0.1
+		subtract_invasions_from_need = no
+	}
+
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 9205
+		states = { 432 }
+		ratio = 0.1
+		subtract_invasions_from_need = no
+	}
+}
+
+
+
+WA_AI_MILITARY_RAJ_buffer_home_general_war = {
+	allowed = { tag = RAJ }
+	enable = {
+		WA_AI_MILITARY_should_raj_buffer_home_general_war = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 9205
+		states = {
+			429
+			428
+			443
+			321
+		}
+		ratio = 0.25 # economy: was 0.35
+		subtract_invasions_from_need = no
+	}
+}
+
+
+
+WA_AI_MILITARY_RAJ_unit_saving = {
+	allowed = {
+		original_tag = RAJ
+	}
+	enable = {
+		WA_AI_MILITARY_should_raj_unit_saving = yes
+	}
+	
+	abort_when_not_enabled = yes
+
+
+	ai_strategy = {
+		type = put_unit_buffers
+
+		order_id = 1
+
+		# asia
+		states = {
+			427
+			993
+		}
+
+		ratio = 0.25 # economy: was 0.5
+
+		area = asia
+
+		subtract_invasions_from_need = no
+		subtract_fronts_from_need = no # pool: dedicated reserve that must not yield to front demand (economy E4; lessons-log put_unit_buffers entry)
+	}
+}
+
+
+
+WA_AI_MILITARY_RAJ_japan_war = {
+	allowed = {
+		tag = RAJ
+	}
+	enable = {
+		WA_AI_MILITARY_should_raj_japan_war = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = put_unit_buffers
+
+		order_id = 1
+
+		# malaysia
+		states = {
+			336
+			862
+		}
+
+		ratio = 0.1
+
+		area = malaysia
+
+		subtract_invasions_from_need = no
+	}
+}
+
+
+
+WA_AI_MILITARY_RAJ_defend_ceylon = {
+	allowed = {
+		tag = RAJ
+	}
+	enable = {
+		WA_AI_MILITARY_should_raj_defend_ceylon = yes
+	}
+	abort_when_not_enabled = yes
+	
+	ai_strategy = {
+		type = put_unit_buffers
+
+		order_id = 5
+
+		states = {
+			422
+		}
+
+		ratio = 0.05
+
+		subtract_invasions_from_need = no
+	}
+}
+
+
+
+# purpose: make RAJ the Commonwealth's close Gulf guard after the Ethiopian war is no longer an
+#          active colonial campaign; ENG keeps its own small floor and replaces RAJ when unavailable.
+# range:   put_unit_buffers ratio 0.05
+# policy:  Additive per order; one Country writer, paired with an exclusive ENG fallback
+# domain:  THEATRE
+WA_AI_MILITARY_COUNTRY_RAJ_THEATRE_guard_kuwait = {
+	allowed = {
+		WA_AI_CONFIG_MILITARY_is_commonwealth_gulf_guard = yes
+	}
+	enable = {
+		WA_AI_MILITARY_RAJ_kuwait_guard_available = yes
+		# [commonwealth-handoff] the watch tier. Yields to the reinforced tier below the moment an army appears on
+		# the approach - the two are gate-exclusive on the same verdict, never additive (this repo
+		# sizes put_unit_buffers tiers exclusively; see the Commonwealth-handoff section of
+		# documentation/WA_AI_MILITARY_SYSTEM.md, "no ratio is inferred by adding two orders").
+		NOT = { WA_AI_MILITARY_gulf_approach_massed = yes }
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 9206
+		states = { 656 }
+		ratio = 0.05
+		subtract_fronts_from_need = no # pool: the Kuwait guard must survive unrelated Asian front demand
+		subtract_invasions_from_need = no
+	}
+}
+
+
+# purpose: [commonwealth-handoff] - the same mission, sized against the force actually standing on the approach.
+# range:   put_unit_buffers ratio 0.15
+# policy:  Gate-exclusive with WA_AI_MILITARY_COUNTRY_RAJ_THEATRE_guard_kuwait; own order_id
+# domain:  THEATRE
+#
+# MEASURED 8c0fea4c 1941.4.28: Kuwait held 1 RAJ division against 7 Iraqi divisions on the approach,
+# and fell before 1941.9.20. 0.05 of RAJ's 45 divisions is 2; 0.15 is ~7, which is the order of the
+# force that was needed. The ratio still scales with RAJ's army, so a small Indian army is not asked
+# for an expedition it cannot mount.
+WA_AI_MILITARY_COUNTRY_RAJ_THEATRE_guard_kuwait_reinforced = {
+	allowed = {
+		WA_AI_CONFIG_MILITARY_is_commonwealth_gulf_guard = yes
+	}
+	enable = {
+		WA_AI_MILITARY_RAJ_kuwait_guard_available = yes
+		WA_AI_MILITARY_gulf_approach_massed = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 9208
+		states = { 656 }
+		ratio = 0.15
+		subtract_fronts_from_need = no # pool: same rationale as the watch tier above
+		subtract_invasions_from_need = no
+	}
+}
+
+
+# purpose: [raj-gulf-garrisons] the STANDING Kuwait watch - a token Indian presence whenever ENG is
+#          at war, so the Gulf is not policed by British divisions. Stands down the moment the
+#          threat-driven mission arms (its verdict embeds NOT kuwait_guard_active).
+# range:   put_unit_buffers ratio 0.02 (1-2 divisions of a normal Indian army)
+# policy:  Gate-exclusive with the two threat-driven Kuwait tiers above; own order_id
+# domain:  THEATRE
+WA_AI_MILITARY_COUNTRY_RAJ_THEATRE_kuwait_standing_watch = {
+	allowed = {
+		WA_AI_CONFIG_MILITARY_is_commonwealth_gulf_guard = yes
+	}
+	enable = {
+		WA_AI_MILITARY_RAJ_kuwait_standing_watch_available = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 9209
+		states = { 656 }
+		ratio = 0.02
+		subtract_fronts_from_need = no # pool: the watch must survive unrelated Asian front demand
+		subtract_invasions_from_need = no
+	}
+}
+
+
+# purpose: [raj-gulf-garrisons] the Aden guard, delegated to the Indian army (Aden was administered
+#          from British India); ENG keeps a 0.02 floor and takes the mission back when RAJ fails
+#          the verdict (WA_AI_MILITARY_COUNTRY_ENG_THEATRE_defense_of_aden_*).
+# range:   put_unit_buffers ratio 0.04
+# policy:  Additive per order; one Country writer, paired with an exclusive ENG fallback
+# domain:  THEATRE
+WA_AI_MILITARY_COUNTRY_RAJ_THEATRE_guard_aden = {
+	allowed = {
+		WA_AI_CONFIG_MILITARY_is_commonwealth_gulf_guard = yes
+	}
+	enable = {
+		WA_AI_MILITARY_RAJ_aden_guard_available = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 9210
+		states = { 659 }
+		ratio = 0.04
+		subtract_fronts_from_need = no # pool: the guard must survive unrelated Asian front demand
+		subtract_invasions_from_need = no
+	}
+}
+
+
+# purpose: reinforce SAF on the El-Alamein state while RAJ retains a functioning field army.
+# range:   put_unit_buffers ratio 0.05
+# policy:  Additive per order; one Country writer, replaced by the ENG fallback when unavailable
+# domain:  THEATRE
+WA_AI_MILITARY_COUNTRY_RAJ_THEATRE_support_el_alamein = {
+	allowed = {
+		WA_AI_CONFIG_MILITARY_is_commonwealth_egypt_support = yes
+	}
+	enable = {
+		# [commonwealth-handoff] (2026-08-21): reinforcement verdict, bar 29 - see its header.
+		WA_AI_MILITARY_RAJ_egypt_reinforcement_available = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = put_unit_buffers
+		order_id = 9207
+		states = { 452 }
+		ratio = 0.05
+		area = north_africa
+		subtract_fronts_from_need = no # pool: the El-Alamein support must survive demand from the front it protects
+		subtract_invasions_from_need = no
+	}
+}

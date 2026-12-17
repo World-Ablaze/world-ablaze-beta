@@ -1,0 +1,54 @@
+############################################################################################################
+# WA AI Military V2 - COUNTRY_SAF_FRONT
+############################################################################################################
+# Phase 6 split: every ai_strategy in this file has type ∈ { force_concentration_front_factor, force_concentration_target_weight, front_armor_score, front_control, front_unit_request, garrison }.
+# Canonical domain: FRONT. See documentation/WA_AI_MILITARY_TYPES_REFERENCE.md.
+
+
+# [med-axis-posture] (2026-08-17): WA_AI_MILITARY_SAF_help_in_africa_1_FRONT (+200 central_africa + `front_control tag = ITS`,
+# unconditional execute) DELETED - the Faction WA_AI_MILITARY_ALLIES_east_africa_contested_FRONT / _exec_FRONT
+# serve SAF (tag-free, posture-gated). The DIPLOMACY twin (force_defend_ally_borders UKT) stays.
+
+
+# purpose: send the SAF field army toward the North-African front while its El-Alamein guard is live.
+# range:   front_unit_request +50
+# policy:  Additive per area; off while the army can only hold its own coast (the local guard below owns that case)
+# domain:  FRONT
+WA_AI_MILITARY_COUNTRY_SAF_FRONT_support_el_alamein = {
+	allowed = {
+		WA_AI_CONFIG_MILITARY_is_commonwealth_egypt_guard = yes
+	}
+	enable = {
+		WA_AI_MILITARY_should_saf_support_el_alamein = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = front_unit_request
+		area = north_africa
+		value = 50
+	}
+}
+
+
+# purpose: keep a sub-scale SAF army on its own coast when it serves abroad only through the reduced
+#          El-Alamein tier - its realistic enemies are seaborne (Italian East Africa, Japan).
+# range:   front_unit_request +50
+# policy:  Additive per area; mutually exclusive with the expeditionary pull above
+# domain:  FRONT
+WA_AI_MILITARY_COUNTRY_SAF_FRONT_home_guard_when_small = {
+	allowed = {
+		WA_AI_CONFIG_MILITARY_is_commonwealth_egypt_guard = yes
+	}
+	enable = {
+		WA_AI_MILITARY_should_saf_home_guard_when_small = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = front_unit_request
+		area = south_africa
+		value = 50
+	}
+}
+

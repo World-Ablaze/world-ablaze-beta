@@ -1,0 +1,604 @@
+############################################################################################################
+# WA AI Military V2 - COUNTRY_USA_FRONT
+############################################################################################################
+# Phase 6 split: every ai_strategy in this file has type ∈ { force_concentration_front_factor, force_concentration_target_weight, front_armor_score, front_control, front_unit_request, garrison }.
+# Canonical domain: FRONT. See documentation/WA_AI_MILITARY_TYPES_REFERENCE.md.
+# [usa-refactor] naming convention WA_AI_MILITARY_COUNTRY_USA_FRONT_<descriptor>; hard dates
+# replaced by dynamic gates (phase trigger WA_AI_MILITARY_pacific_offensive_ready).
+
+
+# purpose: stay out of the Balkans while the Soviets are not in the war (no eastern anvil - a
+#          Balkan front alone is a sink)
+# range:   -100
+# policy:  Additive per region/front
+# domain:  FRONT
+WA_AI_MILITARY_COUNTRY_USA_FRONT_avoid_balkans_until_sov_war = {
+
+	allowed = { tag = USA }
+	enable = {
+		WA_AI_MILITARY_should_usa_avoid_balkans_until_sov_war = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = front_unit_request
+		strategic_region = 24
+		value = -100 # economy: was -2000
+	}
+	ai_strategy = {
+		type = front_unit_request
+		strategic_region = 295
+		value = -100 # economy: was -2000
+	}
+	ai_strategy = {
+		type = front_unit_request
+		strategic_region = 25
+		value = -100 # economy: was -2000
+	}
+	ai_strategy = {
+		type = front_unit_request
+		strategic_region = 26
+		value = -100 # economy: was -2000
+	}
+	ai_strategy = {
+		type = front_unit_request
+		tag = CRO
+		value = -100 # economy: was -1000
+	}
+	ai_strategy = {
+		type = front_unit_request
+		tag = RSE
+		value = -100 # economy: was -1000
+	}
+}
+
+
+# purpose: ease off the Asian mainland while the Raj is wobbling but not collapsing and its sea
+#          line of communication holds (the DIPLOMACY twin carries the defend order)
+# range:   -50
+# policy:  Additive per area
+# domain:  FRONT
+WA_AI_MILITARY_COUNTRY_USA_FRONT_defend_the_raj = {
+
+	allowed = {
+		tag = USA
+	}
+	enable = {
+		WA_AI_MILITARY_should_usa_defend_the_raj = yes
+	}
+
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = front_unit_request
+		area = asia
+		value = -50
+	}
+}
+
+
+
+
+# purpose: unit-clumping fix around Gibraltar - do not stack on state 290 while the strait's
+#          African shore is friendly and Spain is not an enemy
+# range:   -100
+# policy:  Additive per state
+# domain:  FRONT
+WA_AI_MILITARY_COUNTRY_USA_FRONT_unit_clumping_fix = {
+	allowed = {
+		tag = USA
+	}
+	enable = {
+		WA_AI_MILITARY_should_usa_unit_clumping_fix = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = front_unit_request
+		state = 290
+		value = -100 # economy: was -1000
+	}
+}
+
+
+# purpose: hold Hawaii whenever it is contested - man and execute its front
+# range:   +100
+# policy:  front_unit_request Additive; front_control Exclusive per state
+# domain:  FRONT
+WA_AI_MILITARY_COUNTRY_USA_FRONT_defend_hawaii = {
+	allowed = {
+		tag = USA
+	}
+	enable = {
+		WA_AI_MILITARY_should_usa_defend_hawaii = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = front_unit_request
+		state = 629
+		value = 100
+	}
+
+	ai_strategy = {
+		type = front_control
+		state = 629
+		ordertype = front
+		execute_order = yes
+	}
+}
+
+
+# purpose: always push the small-island fronts once at war with Japan (island fights are won by
+#          executing, not by waiting)
+# range:   n/a (front_control)
+# policy:  Exclusive per state
+# domain:  FRONT
+WA_AI_MILITARY_COUNTRY_USA_FRONT_small_island_push = {
+	allowed = {
+		tag = USA
+	}
+	enable = {
+		WA_AI_MILITARY_should_usa_small_island_push = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = front_control
+		state = 633
+		ordertype = front
+		execute_order = yes
+	}
+
+	ai_strategy = {
+		type = front_control
+		state = 684
+		ordertype = front
+		execute_order = yes
+	}
+
+	ai_strategy = {
+		type = front_control
+		state = 647
+		ordertype = front
+		execute_order = yes
+	}
+
+	ai_strategy = {
+		type = front_control
+		state = 645
+		ordertype = front
+		execute_order = yes
+	}
+
+	ai_strategy = {
+		type = front_control
+		state = 863
+		ordertype = front
+		execute_order = yes
+	}
+
+	ai_strategy = {
+		type = front_control
+		state = 638
+		ordertype = front
+		execute_order = yes
+	}
+
+	ai_strategy = {
+		type = front_control
+		state = 526
+		ordertype = front
+		execute_order = yes
+		execution_type = balanced
+	}
+}
+
+
+# purpose: unit-clumping fix - standing suppressions on region 161/state 100, region 23 and
+#          state 633
+# range:   -65 to -100
+# policy:  Additive per region/state
+# domain:  FRONT
+WA_AI_MILITARY_COUNTRY_USA_FRONT_unit_clumping_fix_2 = {
+	# always-on: encodes a unit-clumping fix; kept always-on for Phase 8 parity - revisit with campaign evidence.
+	allowed = {
+		tag = USA
+	}
+	enable = {
+		always = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = front_unit_request
+		strategic_region = 161
+		state = 100
+		value = -100 # economy: was -1000
+	}
+
+	ai_strategy = {
+		type = front_unit_request
+		strategic_region = 23
+		value = -65
+	}
+
+	ai_strategy = {
+		type = front_unit_request
+		state = 633
+		value = -100 # economy: was -225
+	}
+}
+
+
+# Split from WA_AI_MILITARY_USA_unit_clumping_fix_2 (2026-08-10): the south_italy leg of the
+# clumping fix keeps its original always-on intent EXCEPT during the hold-Sicily bridge window -
+# Allied side controls 115 OR 1032 while an enemy still holds Calabria (156). In campaign 2b607968
+# this suppression (with the sicily_push -50) starved the USA Husky contingent after the landing
+# succeeded. Widened from AND to OR (2026-08-11) so the window opens at the landing rather than at
+# full island capture: measured 1943.7.15 in the same campaign, with 1032 Allied and 115 still ITA
+# the AND kept this -35 and the sicily_push -50 live during the battle for the island, i.e. USA net
+# -25 on region 238 while it was fighting there. Outside the window the -35 applies exactly as
+# before, preserving the clumping fix. See WA_AI_MILITARY_ALLIES_hold_sicily_bridge_FRONT/_THEATRE -
+# all four enable conditions must stay identical.
+WA_AI_MILITARY_COUNTRY_USA_FRONT_unit_clumping_fix_2_south_italy = {
+	allowed = {
+		tag = USA
+	}
+	enable = {
+		WA_AI_MILITARY_should_usa_unit_clumping_fix_2_south_italy = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = front_unit_request
+		area = south_italy
+		value = -35
+	}
+}
+
+
+# purpose: push the Philippine fronts once the army can sustain a Pacific counter-offensive
+#          (formerly gated date > 1943.1)
+# range:   +50
+# policy:  front_control Exclusive per state; front_unit_request Additive
+# domain:  FRONT
+WA_AI_MILITARY_COUNTRY_USA_FRONT_philippines_push = {
+	allowed = {
+		tag = USA
+	}
+	enable = {
+		WA_AI_MILITARY_should_usa_philippines_push = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = front_control
+		state = 627
+		ordertype = front
+		execute_order = yes
+	}
+
+	ai_strategy = {
+		type = front_control
+		state = 625
+		ordertype = front
+		execute_order = yes
+	}
+	ai_strategy = {
+		type = front_unit_request
+		state = 627
+		value = 50
+	}
+}
+
+
+# purpose: keep region 238 lean while Sicily is enemy-held, EXCEPT during the hold-Sicily
+#          bridge window (see the comment in the enable)
+# range:   -50
+# policy:  Additive per region
+# domain:  FRONT
+WA_AI_MILITARY_COUNTRY_USA_FRONT_sicily_push = {
+	allowed = {
+		tag = USA
+	}
+	enable = {
+		WA_AI_MILITARY_should_usa_sicily_push = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = front_unit_request
+		strategic_region = 238
+		value = -50
+	}
+
+	#ai_strategy = {
+	#	type = front_unit_request
+	#	state = 115
+	#	value = 50
+	#}
+}
+
+
+# purpose: with the homeland invaded, man and execute the continental home fronts
+# range:   +200
+# policy:  front_unit_request Additive; front_control Exclusive per area
+# domain:  FRONT
+WA_AI_MILITARY_COUNTRY_USA_FRONT_home_land_defense = {
+
+	allowed = {
+		original_tag = USA
+	}
+	enable = {
+		WA_AI_MILITARY_should_usa_home_land_defense = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = front_unit_request
+		area = usa_central
+		value = 200 # economy: was 2000
+	}
+	ai_strategy = {
+		type = front_unit_request
+		area = usa_east
+		value = 200 # economy: was 2000
+	}
+	ai_strategy = {
+		type = front_unit_request
+		area = usa_west
+		value = 200 # economy: was 2000
+	}
+	ai_strategy = {
+		type = front_control
+		area = usa_west
+		ordertype = front
+		execution_type = balanced
+	}
+	ai_strategy = {
+		type = front_control
+		area = usa_east
+		ordertype = front
+		execution_type = balanced
+	}
+	ai_strategy = {
+		type = front_control
+		area = usa_central
+		ordertype = front
+		execution_type = balanced
+	}
+}
+
+
+# purpose: execute the invasion of the Japanese home islands once the Pacific offensive is
+#          ready AND Japan is cracking or a Philippine foothold is regained (formerly
+#          date > 1944.12)
+# range:   n/a (front_control)
+# policy:  Exclusive per enemy
+# domain:  FRONT
+WA_AI_MILITARY_COUNTRY_USA_FRONT_invade_japan_execute = {
+
+	allowed = {
+		tag = USA
+	}
+	enable = {
+		WA_AI_MILITARY_should_usa_invade_japan_execute = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = front_control
+		tag = JAP
+		ordertype = invasion
+		execute_order = yes
+	}
+}
+
+
+# purpose: with no threat on the southern land border, keep the home-southwest fronts lean
+# range:   -100
+# policy:  Additive per area
+# domain:  FRONT
+WA_AI_MILITARY_COUNTRY_USA_FRONT_home_quiet_south = {
+	allowed = {
+		tag = USA
+	}
+	enable = {
+		WA_AI_MILITARY_should_usa_home_quiet_south = yes
+	}
+
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = front_unit_request
+		area = usa_west
+		value = -100 # economy: was -1000
+	}
+	ai_strategy = {
+		type = front_unit_request
+		area = usa_central
+		value = -100 # economy: was -1000
+	}
+	ai_strategy = {
+		type = front_unit_request
+		area = central_america
+		value = -100 # economy: was -1000
+	}
+}
+
+
+# purpose: with no threat on the northern land border, keep the Canada-facing fronts lean
+# range:   -100
+# policy:  Additive per area
+# domain:  FRONT
+WA_AI_MILITARY_COUNTRY_USA_FRONT_home_quiet_north = {
+	allowed = {
+		tag = USA
+	}
+	enable = {
+		WA_AI_MILITARY_should_usa_home_quiet_north = yes
+	}
+
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = front_unit_request
+		area = canada
+		value = -100 # economy: was -1000
+	}
+}
+
+
+# purpose: never mass on the South American direction
+# range:   -100
+# policy:  Additive per area
+# domain:  FRONT
+WA_AI_MILITARY_COUNTRY_USA_FRONT_ignore_south_america = {
+	# always-on: static defensive bias - no dynamic condition makes a South American front a
+	# US priority, and the previous `date > 1936.1.1` gate was always-on in disguise.
+	allowed = {
+		tag = USA
+	}
+	enable = {
+		always = yes
+	}
+
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = front_unit_request
+		area = south_america
+		value = -100 # economy: was -1000
+	}
+}
+
+
+# purpose: while the desert war is on and Egypt/Libya are friendly but the Maghreb is quiet,
+#          release the home garrison pressure (garrison 0 override)
+# range:   0
+# policy:  garrison (negative-override convention)
+# domain:  FRONT
+WA_AI_MILITARY_COUNTRY_USA_FRONT_war_against_ITA_2 = {
+
+	allowed = {
+		tag = USA
+	}
+	enable = {
+		WA_AI_MILITARY_should_usa_war_against_ita_2 = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = garrison
+		id = "USA"
+		value = 0 # economy: was -200
+	}
+}
+
+
+# purpose: create and execute the Torch invasion order on Morocco (461) while an enemy holds the
+#          Maghreb and the army can mount an expedition. Replaces the two 1942.9/1942.11
+#          date-gated blocks. STATED LOSS: the old pair had a two-month careful-prepare-only
+#          window (1942.9-1942.11) before execute armed; merged, the order executes as soon as
+#          the block arms - the engine's own invasion-preparation timer is the only staging
+#          delay left.
+# range:   n/a (front_control, priority 100)
+# policy:  Exclusive per state
+# domain:  FRONT
+WA_AI_MILITARY_COUNTRY_USA_FRONT_torch_invasion_execute = {
+
+	allowed = {
+		tag = USA
+	}
+	enable = {
+		WA_AI_MILITARY_should_usa_torch_invasion_execute = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = front_control
+		priority = 100
+		state = 461
+		ordertype = invasion
+		execution_type = careful
+		execute_order = yes
+	}
+}
+
+
+# purpose: once the Normandy exile beachhead exists (REN alive, Normandy or Brittany still
+#          Axis-held), execute invasion orders staged from Britain (formerly also
+#          date > 1944.3 - REN's existence is the real gate)
+# range:   n/a (front_control)
+# policy:  Exclusive per area
+# domain:  FRONT
+WA_AI_MILITARY_COUNTRY_USA_FRONT_reinforce_normandy_beachhead = {
+
+	allowed = {
+		tag = USA
+	}
+	enable = {
+		WA_AI_MILITARY_should_usa_reinforce_normandy_beachhead = yes
+	}
+
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = front_control
+
+		area = britain
+
+		ordertype = invasion
+		execute_order = yes
+	}
+}
+
+
+# purpose: once the Pacific offensive is ready, lift the garrison suppression so the island
+#          war can be manned (mirror of the dont_invade phase)
+# range:   0
+# policy:  garrison (negative-override convention)
+# domain:  FRONT
+WA_AI_MILITARY_COUNTRY_USA_FRONT_pacific_offensive_garrisons = {
+
+	allowed = {
+		tag = USA
+	}
+	enable = {
+		WA_AI_MILITARY_should_usa_pacific_offensive_garrisons = yes
+	}
+
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = garrison
+		id = "USA"
+		value = 0 # economy: was -200
+	}
+	ai_strategy = {
+		type = garrison
+		value = 0 # economy: was -200
+	}
+}
+
+
+# purpose: with the homeland safe, force home-area garrisons off entirely
+# range:   -5000 (force-off convention)
+# policy:  garrison (negative-override convention)
+# domain:  FRONT
+WA_AI_MILITARY_COUNTRY_USA_FRONT_home_land_is_safe = {
+
+	allowed = {
+		original_tag = USA
+	}
+	enable = {
+		WA_AI_MILITARY_should_usa_home_land_is_safe = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = garrison
+		value = -5000 # economy: was -10000
+	}
+}

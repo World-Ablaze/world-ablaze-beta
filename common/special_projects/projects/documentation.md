@@ -1,3 +1,15 @@
+<!-- WA-SYNC: vendored copy of the engine's own special projects documentation.
+WA-SYNC: source   = <HOI4 install>/common/special_projects/projects/documentation.md
+WA-SYNC: edition  = 1.19.2.0 install (the file declares no edition)
+WA-SYNC: game     = 1.19.2.0
+WA-SYNC: synced   = 2026-08-18
+WA-SYNC: Do not hand-edit. Refresh from the install and run `python tools/check_engine_docs.py`.
+WA-SYNC: Cite sections by NAME (`documentation.md` section `<section title>`), never by line number:
+WA-SYNC: a line number is a silent-drift mechanism, a section name is not.
+WA-SYNC: The previous copy was identical apart from a WA unit rename inside an example
+WA-SYNC: (`motorized` -> `infantry_heavy_motorized_battalion_line`, commit abd3a3c9b) that this sync discards.
+-->
+
 # What is a Project ?
 Special projects are about researching projects in Facilities to get equipment and other bonuses.
 Special projects are divided in several Specializations. Each Specialization has a tree of researchable projects. 

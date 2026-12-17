@@ -1,0 +1,1297 @@
+############################################################################################################
+# WA AI Templates Triggers
+# Templates types :
+# - Infantry
+# - Motorized
+# - Mechanized
+# - Light Armor
+# - Medium Armor
+# - Heavy Armor
+# - Modern Armor
+# - Military Police / Cavalry
+# - Marine
+# - Airborne
+# - Mountaineer
+# - Rangers
+
+
+# Available widths :
+# - 20 Width
+# - 30 Width
+
+# parameters :
+# - fuel availability
+# - total manpower
+# - mils count
+# - expected terrain
+
+WA_AI_TEMPLATES_use_heavy_infantry = {
+	num_of_military_factories > 5
+}
+
+# [jap-infantry-at] CONFIG owns both the participating countries and the window.
+WA_AI_TEMPLATES_should_use_infantry_without_at = {
+	WA_AI_CONFIG_DIVISIONS_use_infantry_without_at = yes
+}
+
+WA_AI_TEMPLATES_can_design_line_infantry = {
+	OR = {
+		WA_AI_TEMPLATES_should_use_infantry_without_at = yes
+		WA_AI_TEMPLATES_can_design_infantry = yes
+	}
+}
+
+# [mot-field-hospital] Does this country field a MOTORISED field hospital inside an otherwise
+# horse-drawn line? Read only by the horse leaves of the infantry / mountaineer / marine
+# calculators, which add +100 to reach the mirror target. Flag-only, never a live threshold: the
+# value picks WHICH ai_template is enabled, so a gate that flickers re-runs the engine's template
+# decommission pass. Set by WA_AI_TEMPLATES_update_motorized_hospital_latch.
+WA_AI_TEMPLATES_can_motorize_field_hospital = {
+	has_country_flag = WA_AI_TEMPLATES_motorized_hospital_earned
+}
+
+# [suppression-templates] occupation garrisons are only worth designing when there is (or can soon
+# be) something to occupy: at war, or holding non-core ground - `always = yes` had every neutral
+# minor spending its army XP on a cavalry garrison template it fielded to the front instead.
+WA_AI_TEMPLATES_use_suppression_templates = {
+	OR = {
+		has_war = yes
+		any_controlled_state = {
+			NOT = { is_core_of = ROOT }
+		}
+		# latch: once the target was assigned, keep it - clearing the flag mid-campaign re-runs
+		# the engine's template decommission pass over whatever holds the role (lessons log).
+		has_country_flag = WA_SUPPRESSION_TEMPLATE
+	}
+	WA_AI_CONFIG_DIVISIONS_no_suppression_template = no
+}
+
+# [suppression-template-alignment] Does this country already hold the 25-cavalry occupation
+# template that WA_AI_TEMPLATES_create_war_suppression_template builds at war entry? Its holder must
+# aim at the 25-cavalry target (14001): the 4-cavalry one had the designer strip it, MP first.
+WA_AI_TEMPLATES_has_full_suppression_template = {
+	has_template = "Suppression template"
+}
+
+WA_AI_TEMPLATES_use_marines = {
+	any_owned_state = {
+		is_coastal = yes
+	}
+	num_of_military_factories > 50
+	num_of_naval_factories > 50
+	NOT = { WA_AI_CONFIG_is_submarine_navy = yes }
+	NOT = { WA_AI_CONFIG_DIVISIONS_is_expected_marshes_or_mountains = yes }
+	NOT = { WA_AI_CONFIG_DIVISIONS_force_mountainneers_instead_of_marines = yes }
+	NOT = { WA_AI_CONFIG_early_game_army_expansion_override = yes }
+	WA_AI_CONFIG_DIVISIONS_no_special_forces = no
+}
+
+WA_AI_TEMPLATES_should_use_snlf = {
+	WA_AI_TEMPLATES_use_marines = yes
+	WA_AI_CONFIG_should_use_snlf = yes
+}
+
+WA_AI_TEMPLATES_use_mountaineers = {
+	NOT = { WA_AI_TEMPLATES_use_marines = yes }
+	NOT = { WA_AI_CONFIG_early_game_army_expansion_override = yes }
+	WA_AI_CONFIG_DIVISIONS_no_special_forces = no
+}
+
+############################################################################################################
+# ARMOURED / MOBILE PRODUCTION GATES
+############################################################################################################
+# If you ever want to bring more countries into armour/motorised/mechanised production, LOWER the
+# num_of_military_factories thresholds below. Do not remove the OR branches, and do not replace a gate
+# with `always = yes` - these gates are read well beyond production:
+#
+#	use_armor_templates       -> 8 research triggers in WA_AI_RESEARCH_tanks.txt
+#	use_mechanized_templates  -> template design in WA_AI_TEMPLATES_effects.txt, WA_AI_PRODUCTION_tanks.txt
+#	use_motorized_templates   -> template design in WA_AI_TEMPLATES_effects.txt
+#
+# Making any of them unconditionally true would put every country in the world on tank research.
+#
+# Likewise, do NOT widen the WA_AI_CONFIG_DIVISIONS_use_*_divisions triggers: those are country identity
+# markers that drive army HQ templates (uses_motorized_hq -> history/general/taog_hq_template.txt) and
+# research weighting. Tune the thresholds here instead.
+#
+# EXCEPTION - motorised DIVISIONS have no threshold to tune: use_motorized_templates below is pure
+# CONFIG identity ([mot-divisions-config-only]). Bring a country in by marking it in CONFIG.
+############################################################################################################
+
+# [mot-divisions-config-only] Motorised DIVISIONS are a CONFIG identity, never an industrial consequence:
+# the only way in is WA_AI_CONFIG_DIVISIONS_use_motorized_divisions. Trucks elsewhere are untouched -
+# motorised SUPPORT runs off WA_AI_CONFIG_DIVISIONS_can_motorize_support, the motorised battalions inside
+# tank divisions off WA_AI_TEMPLATES_use_armor_templates, supply-hub motorization off the engine.
+# The role_ratio share reads this same trigger, so target and share open and close together.
+WA_AI_TEMPLATES_use_motorized_templates = {
+	WA_AI_TEMPLATES_has_motorized_unlocked = yes
+	WA_AI_CONFIG_DIVISIONS_use_motorized_divisions = yes
+	NOT = { WA_AI_CONFIG_early_game_army_expansion_override = yes }
+}
+
+# [mot-tech-folder] "This country has trucks unlocked at all". The OR is mandatory, not defensive:
+# `motorised_infantry` sits in minor_armour_folder, and the 11 countries with a NATIONAL armour folder
+# hold a <tag>_motorised_infantry instead and can never research the generic one. On the bare generic
+# form this was false forever for GER/SOV/USA/ENG/FRA/ITA/JAP/CZE/HUN/POL/SWE - the tell is a major with
+# no WA_MOTORIZED_TEMPLATE flag. HOL is absent on purpose: its tech is commented out in armor_hol.txt.
+WA_AI_TEMPLATES_has_motorized_unlocked = {
+	WA_AI_TECHTREE_has_motorized = yes
+}
+
+# [mech-window] "This country mechanizes at all" - tech, industry, design affordability, NO timing
+# term. This is the whole of what use_mechanized_templates was before the window was added.
+# Read by the three WA_AI_PRODUCTION_mech_min_factories_* FLOORS (WA_AI_PRODUCTION_tanks.txt), which
+# must NOT see the window: a few factories build a mech buffer DURING it so the flip does not land on
+# a stock of 0. The production WEIGHTS stay on the windowed form - weight late, floor early.
+# ([mot-divisions-config-only] dropped the second reader, use_motorized_templates.)
+WA_AI_TEMPLATES_mechanization_line_open = {
+	WA_AI_TEMPLATES_has_mechanized_unlocked = yes
+	OR = {
+		WA_AI_CONFIG_DIVISIONS_use_mechanized_divisions = yes
+		num_of_military_factories > 100
+	}
+	NOT = { WA_AI_CONFIG_early_game_army_expansion_override = yes }
+	# A country with a penalised army XP income cannot afford a mechanized design
+	# alongside its infantry and armor designs before the war economy matures.
+	# Without this, SOV picked up WA_MECHANIZED_TEMPLATE in 1939 off the mil-factory
+	# branch and spent XP it needed for its rifle division on a mech design it never
+	# fielded.
+	OR = {
+		WA_AI_CONFIG_after_global_war_begins = yes
+		NOT = { WA_AI_TEMPLATES_has_penalised_army_xp_gain = yes }
+	}
+}
+
+# True when the country's army XP income is structurally penalised.
+# Reads the aggregate country modifier, so it covers national spirits, dynamic
+# modifiers and advisors alike, and it closes again by itself once the penalty is
+# lifted. Used to keep "nice to have" template roles shut for countries that cannot
+# fund a second design on top of their line infantry.
+# Catches SOV (purge + red army), CHI/PRC, MAN, JAP, NZL, TUR, BUL, BEL.
+# Does NOT catch a normal GER/ENG/USA/FRA run - their negative XP spirits are
+# civil-war or transient-only.
+WA_AI_TEMPLATES_has_penalised_army_xp_gain = {
+	OR = {
+		check_variable = {
+			var = modifier@experience_gain_army_factor
+			value = -0.05
+			compare = less_than
+		}
+		check_variable = {
+			var = modifier@experience_gain_factor
+			value = -0.05
+			compare = less_than
+		}
+	}
+}
+
+# [mech-window] "May this country's armour templates carry mechanized line battalions NOW". The
+# INDUSTRIAL path is timing-gated, the identity path is not (see the exemption note on
+# WA_AI_CONFIG_DIVISIONS_use_mechanized_divisions). Flipping this swaps every motorised line
+# battalion in the light / medium / heavy ladders for a mechanized one across the whole fielded
+# force at once - the templates carry can_upgrade_in_field - so GER, which clears 100 military
+# factories on day one (104 in 1936), mechanized the month its 1938 tech landed. The gate is read
+# through its latch, never live: WA_AI_TEMPLATES_update_mechanization_latch.
+WA_AI_TEMPLATES_use_mechanized_templates = {
+	WA_AI_TEMPLATES_mechanization_line_open = yes
+	OR = {
+		WA_AI_CONFIG_DIVISIONS_use_mechanized_divisions = yes
+		has_country_flag = WA_AI_TEMPLATES_mechanization_earned
+	}
+}
+
+# [mech-divisions-usa-only] Owner rule 2026-08-28: only the expeditionary mechanized major fields
+# mechanized DIVISIONS. Deliberately NARROWER than WA_AI_TEMPLATES_use_mechanized_templates, which
+# stays open for everyone and must not be touched: 44 call sites in WA_AI_TEMPLATES_effects.txt read
+# it to pick the MECHANIZED variant of every armour template, and the mechanized_equipment factory
+# floors hang off it. Narrowing that one would strip the mech battalions out of GER/SOV tank
+# divisions - the exact opposite of the rule. This trigger gates only the mech division target
+# template and its role_ratio share.
+WA_AI_TEMPLATES_use_mechanized_division_templates = {
+	WA_AI_TEMPLATES_use_mechanized_templates = yes
+	WA_AI_CONFIG_DIVISIONS_is_expeditionary_mechanized_major = yes
+}
+
+WA_AI_TEMPLATES_use_armor_templates = {
+	OR = {
+		WA_AI_CONFIG_DIVISIONS_use_armored_divisions = yes
+		OR = {
+			num_of_military_factories > 150
+			has_tech = mobile_warfare_drive_tech
+		}
+	}
+	NOT = { WA_AI_CONFIG_early_game_army_expansion_override = yes }
+}
+
+# [historical-tank-park] The ordinary handoff closes this role only after the mission's live run
+# state ends. Before the handoff, the role remains available so a country without a medium target
+# cannot lose all armour templates.
+# [armor-class-handoff] This trigger LOST a tag term when WA_AI_CONFIG_TEMPLATES_focus_on_light_armor
+# was deleted, so the run is open to any country holding a light-support chassis, not only the five
+# tags that term listed. That widening is the intent already stated by
+# WA_AI_TEMPLATES_light_support_armor_owns_light_role below: the chassis techs are country-specific
+# (sov_light_tank_support_chassis_*), and a second country researching one takes the light slot the
+# same way. If a generic support chassis is ever added, this becomes a real behaviour change.
+WA_AI_TEMPLATES_use_light_support_armor_templates = {
+	# [sov-light-support-retire] A retired park never reopens: the flag is written once by the
+	# retire effect, so no branch below may re-arm a light-support target after it.
+	NOT = { has_country_flag = WA_AI_TEMPLATES_light_support_park_retired }
+	OR = {
+		AND = {
+			WA_AI_TEMPLATES_use_armor_templates = yes
+			WA_AI_TEMPLATES_has_light_support_armor_unlocked = yes
+			WA_AI_CONFIG_before_global_war_begins = yes
+			NOT = { WA_AI_CONFIG_early_game_army_expansion_override = yes }
+			OR = {
+				NOT = { WA_AI_TEMPLATES_switch_from_light_to_medium_armor = yes }
+				WA_AI_PRODUCTION_should_continue_historical_tank_park = yes
+			}
+		}
+		AND = {
+			WA_AI_CONFIG_pursues_historical_tank_park = yes
+			WA_AI_PRODUCTION_should_continue_historical_tank_park = yes
+			has_country_flag = WA_AI_TEMPLATES_sov_light_support_temporary_latched
+		}
+	}
+}
+
+# [historical-tank-park] Does this country's light-support run use the MIXED composition (support
+# + plain light battalions in one division)? One target per role is an engine constraint, so
+# fielding both chassis means one template consuming both. Read EXACTLY ONCE, by the latch in
+# WA_AI_TEMPLATES_calculate_light_support_armor_template (flag value 15000 pure / 15001 mixed) —
+# never by a template enable: a live difficulty read there would flip targets mid-campaign.
+WA_AI_TEMPLATES_use_mixed_light_support_armor = {
+	WA_AI_TEMPLATES_use_light_support_armor_templates = yes
+	WA_AI_DIFFICULTY_is_historical = yes
+	WA_AI_CONFIG_pursues_historical_tank_park = yes
+}
+
+# [armor-role-budget] Answers "does light-support own this country's light_armor role". Both light
+# templates declare role = light_armor, so without this the engine arbitrates two enabled templates
+# for one role. It keys on the CHASSIS, not on the run being open, so reaching the fielded cap or
+# 1942 closes the light slot outright instead of falling back to the plain light template - which
+# is what lets the engine retire the light-support divisions (a template captured by a role the AI
+# wants zero of is decommissioned: WA_AI_TEMPLATES_garrison.txt header).
+WA_AI_TEMPLATES_light_support_armor_owns_light_role = {
+	WA_AI_TEMPLATES_has_light_support_armor_unlocked = yes
+}
+
+# [armor-role-budget] A country holding a light-support chassis never uses the plain light
+# template - see WA_AI_TEMPLATES_light_support_armor_owns_light_role. Assumes the support chassis
+# techs stay country-specific (sov_light_tank_support_chassis_*); a second country researching one
+# takes the light slot the same way, which is the intent, not a leak.
+WA_AI_TEMPLATES_use_light_armor_templates = {
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_TEMPLATES_has_light_armor_unlocked = yes
+	NOT = { WA_AI_TEMPLATES_switch_from_light_to_medium_armor = yes }
+	NOT = { WA_AI_TEMPLATES_light_support_armor_owns_light_role = yes }
+	NOT = { WA_AI_CONFIG_early_game_army_expansion_override = yes }
+}
+
+WA_AI_TEMPLATES_use_medium_support_armor_templates = {
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_TEMPLATES_has_medium_support_armor_unlocked = yes
+	WA_AI_CONFIG_TEMPLATES_admits_medium_armor = yes
+	NOT = { WA_AI_CONFIG_early_game_army_expansion_override = yes }
+}
+
+WA_AI_TEMPLATES_use_medium_armor_templates = {
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_TEMPLATES_has_medium_armor_unlocked = yes
+	WA_AI_CONFIG_TEMPLATES_admits_medium_armor = yes
+	NOT = { WA_AI_CONFIG_early_game_army_expansion_override = yes }
+}
+
+WA_AI_TEMPLATES_use_heavy_armor_templates = {
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_TEMPLATES_has_heavy_armor_unlocked = yes
+	WA_AI_CONFIG_TEMPLATES_focus_on_heavy_armor = yes
+	NOT = { WA_AI_CONFIG_early_game_army_expansion_override = yes }
+	# [heavy-in-support] Substitution, not complement: a country that mounts its heavy chassis as a
+	# support company fields no heavy DIVISION, so the heavy budget slot closes and the whole armour
+	# budget goes to medium. Reads the LATCH, which is also what opens the support path, so the two
+	# can never both be off.
+	NOT = { WA_AI_TEMPLATES_use_heavy_armor_support_templates = yes }
+}
+
+# [heavy-in-support] Latched verdict - see WA_AI_TEMPLATES_update_heavy_support_latch for why.
+# Every reachable medium value has a +20 twin, so an open support path always resolves to a
+# template that carries the company; the mirror's header holds that contract.
+WA_AI_TEMPLATES_use_heavy_armor_support_templates = {
+	has_country_flag = WA_AI_TEMPLATES_heavy_support_earned
+}
+
+# [armoured-waves] The wave twins pack 2-3 extra tank battalions into the same slot, and that
+# only fits because the sub-doctrine cuts every armour battalion's combat width by 40 %
+# (common/doctrines/subdoctrines/land/armor_subdoctrines.txt, armoured_waves). Without the
+# doctrine the same target is 36-40 width instead of ~27, so this gate is the whole safety of the
+# +100 mirror. Live read, no latch: the surrounding latches exist because their terms are NON-
+# monotone (factory counts, deployed manpower); this one is monotone by construction - every
+# set_sub_doctrine into tier_2_armour sits under NOT = { has_subdoctrine_in_track }, and no
+# clear/reset path exists in the mod. Were one ever added, the monthly pass would write the
+# 61xx/71xx base back within 31 days; how fast the FIELDED park follows is the engine's
+# best-template pass and is not measurable from script.
+WA_AI_TEMPLATES_use_armoured_waves_templates = {
+	has_doctrine = armoured_waves
+}
+
+# [modern-switch-amorce] "This country will field the modern chassis one day" - the latch's own
+# terms, WITHOUT its stock bar. Read by the three WA_AI_PRODUCTION_should_prime_modern_chassis_*
+# floors, so a few factories build a modern stock BEFORE the switch and the stock the latch
+# demands is a stock this trigger builds. Weight late, floor early - the shape of
+# WA_AI_TEMPLATES_mechanization_line_open above. Deliberately carries NO industrial bar: that
+# would bar a small country from modern armour for the whole campaign, and the bands own the
+# industrial question. The mechanized term is the owner ruling kept from the latch - the
+# modern-chassis mirror is mechanized-only, so a focus-medium country with no mechanized never
+# switches. Terms are non-monotone; the latch that reads it is one-way, which is what holds it.
+WA_AI_TEMPLATES_modern_line_open = {
+	WA_AI_TEMPLATES_use_medium_armor_templates = yes
+	WA_AI_TEMPLATES_has_modern_armor_unlocked = yes
+	WA_AI_TEMPLATES_use_mechanized_templates = yes
+}
+
+# [modern-switch-amorce] Does this country hold enough modern chassis to cover the park the
+# switch is about to retarget? The denominator is what the MEDIUM chassis is currently required
+# to fill: the switch swaps the same 4 battalion slots, so that demand is exactly the demand the
+# modern chassis inherits. Scaling the bar to the park is the whole point - an absolute stock bar
+# is either too low for a large park or unreachable for a small one.
+# Below min_park there is nothing to hollow and the switch is free. Country scope, AI pulse only.
+# The temp-variable-inside-a-trigger form is the one WA_AI_PRODUCTION_maintenance_triggers.txt
+# already uses for its shortage ratios.
+# [modern-switch-amorce] May already-fielded divisions be re-cut to the modern shape THIS
+# pass? Read by the modern family's can_upgrade_in_field (GENERATED from
+# tools/armor_templates_registry.json). Free spares only: a conversion draws from the stockpile.
+# Safe to flip often - this is not an `enable`, so no template loses its role and no decommission
+# pass runs. Two ASSUMED, both falsified by the wa_armor_budget `convert:` row and by nothing in
+# script: (i) that the engine consults this field on a target with no replace_with (vanilla's
+# panzergrenadier_early_GER is the only evidence); (ii) that the drain/refill settles rather than
+# starving - the cadences are MEASURED (the engine re-picks the best template every
+# NDefines.NAI.DAYS_BETWEEN_CHECK_BEST_TEMPLATE = 14 days, and a conversion costs 100 chassis of
+# free stock) but the REFILL rate is not derivable from script at all, so no self-healing claim
+# is made here. A SECOND engine valve stacks on top and is not this gate:
+# NDefines.NAI.UPGRADES_DEFICIT_LIMIT_DAYS = 90 in WA against vanilla's 60 - the AI refuses a
+# field upgrade whose equipment need takes longer than that to fill, and the training queue the
+# priming and catch-up floors feed competes for the same stockpile.
+WA_AI_TEMPLATES_can_convert_park_to_modern = {
+	check_variable = { num_equipment@modern_tank_chassis > constant:wa_ai_production.armor.modern_convert_spares_min }
+}
+
+# [modern-tier-ladder] OBSERVATION: the modern main-gun battalions the armies field are filled
+# past the bar (chassis held in armies / chassis they require). Read against the requirement the
+# FIELDED templates create, so a tier the park has not adopted yet reads as filled - which is why
+# the step also needs WA_AI_TEMPLATES_has_adopted_modern_tier. Country scope, AI pulse only.
+WA_AI_TEMPLATES_is_modern_tier_filled = {
+	check_variable = { num_target_equipment_in_armies@modern_tank_chassis > 0 }
+	set_temp_variable = { _mt_fill = num_equipment_in_armies@modern_tank_chassis }
+	divide_temp_variable = { _mt_fill = num_target_equipment_in_armies@modern_tank_chassis }
+	check_variable = { _mt_fill > constant:wa_ai_production.armor.modern_tier_fill_bar }
+}
+
+# [modern-tier-ladder] OBSERVATION: the park has adopted the tier the flag enables. A full
+# re-cut from tier v to v+1 grows the modern requirement by (v+1)/v; the bar is the share
+# (modern_tier_adoption_share) of that growth over the requirement stored at the last step. Without
+# this term the flag runs one step per pulse against an unchanged requirement. Passes before the
+# first step (nothing to adopt yet).
+WA_AI_TEMPLATES_has_adopted_modern_tier = {
+	if = {
+		limit = { has_country_flag = WA_AI_TEMPLATES_modern_tier }
+		set_temp_variable = { _mt_div = 1 }
+		if = { limit = { has_country_flag = { flag = WA_AI_TEMPLATES_modern_tier value = 2 } } set_temp_variable = { _mt_div = 2 } }
+		if = { limit = { has_country_flag = { flag = WA_AI_TEMPLATES_modern_tier value = 3 } } set_temp_variable = { _mt_div = 3 } }
+		if = { limit = { has_country_flag = { flag = WA_AI_TEMPLATES_modern_tier value = 4 } } set_temp_variable = { _mt_div = 4 } }
+		if = { limit = { has_country_flag = { flag = WA_AI_TEMPLATES_modern_tier value = 5 } } set_temp_variable = { _mt_div = 5 } }
+		if = { limit = { has_country_flag = { flag = WA_AI_TEMPLATES_modern_tier value = 6 } } set_temp_variable = { _mt_div = 6 } }
+		if = { limit = { has_country_flag = { flag = WA_AI_TEMPLATES_modern_tier value = 7 } } set_temp_variable = { _mt_div = 7 } }
+		if = { limit = { has_country_flag = { flag = WA_AI_TEMPLATES_modern_tier value = 8 } } set_temp_variable = { _mt_div = 8 } }
+		if = { limit = { has_country_flag = { flag = WA_AI_TEMPLATES_modern_tier value = 9 } } set_temp_variable = { _mt_div = 9 } }
+		if = { limit = { has_country_flag = { flag = WA_AI_TEMPLATES_modern_tier value = 10 } } set_temp_variable = { _mt_div = 10 } }
+		if = { limit = { has_country_flag = { flag = WA_AI_TEMPLATES_modern_tier value = 11 } } set_temp_variable = { _mt_div = 11 } }
+		# the ceiling never steps; its row exists so check_constants binds this chain to max_value
+		if = { limit = { has_country_flag = { flag = WA_AI_TEMPLATES_modern_tier value = 12 } } set_temp_variable = { _mt_div = 12 } }
+		set_temp_variable = { _mt_bar = constant:wa_ai_production.armor.modern_tier_adoption_share }
+		divide_temp_variable = { _mt_bar = _mt_div }
+		add_to_temp_variable = { _mt_bar = 1 }
+		multiply_temp_variable = { _mt_bar = WA_AI_TEMPLATES_modern_tier_required_at_step }
+		check_variable = { num_target_equipment_in_armies@modern_tank_chassis > _mt_bar }
+	}
+	else = { always = yes }
+}
+
+# [modern-tier-ladder] DECISION: climb one tier of the modern ladder this pulse. The ceiling is
+# the registry's tier_ladder.max_value (tools/constants_registry.json binds every copy).
+WA_AI_TEMPLATES_should_step_modern_tier = {
+	WA_AI_TEMPLATES_modern_chassis_owns_medium_role = yes
+	WA_AI_TEMPLATES_is_modern_tier_filled = yes
+	WA_AI_TEMPLATES_has_adopted_modern_tier = yes
+	NOT = { has_country_flag = { flag = WA_AI_TEMPLATES_modern_tier value = 12 } }
+}
+
+# [modern-chassis-tier] Modern armour is the last CHASSIS GENERATION of the medium weight class,
+# not a class of division: there is no `role = modern_armor` any more. This answers "does
+# the medium role field the modern chassis", and the selector adds +500 to the medium template
+# value when it does (WA_AI_TEMPLATES_calculate_medium_armor_template).
+# Reads a latch, never the live terms - see WA_AI_TEMPLATES_update_modern_chassis_latch.
+WA_AI_TEMPLATES_modern_chassis_owns_medium_role = {
+	has_country_flag = WA_AI_TEMPLATES_modern_chassis_earned
+}
+
+# [modern-chassis-tier] Kept under its old name: 12 call sites read it, and the six
+# WA_AI_PRODUCTION_build_modern_armor* triggers must follow the template, because the production
+# lever is a multiplier on a NEED and the need only exists once a template mounts the battalion
+# (equipment_variant_production_factor, common/ai_strategy/documentation.info).
+WA_AI_TEMPLATES_use_modern_armor = {
+	WA_AI_TEMPLATES_modern_chassis_owns_medium_role = yes
+}
+
+# [armor-class-handoff] A HANDOFF, not a cliff: this closes the light template, so it may not fire
+# before the medium class can actually open. `has_medium_armor_unlocked` is that guarantee - without
+# it a country whose medium tech never arrives loses light at the era boundary and holds no armour
+# template at all. Assumes the medium ladder admits everyone past the boundary
+# (WA_AI_CONFIG_TEMPLATES_admits_medium_armor); if that fallback is ever removed, this term
+# stops being sufficient and the gap returns.
+WA_AI_TEMPLATES_switch_from_light_to_medium_armor = {
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_CONFIG_switch_from_light_to_medium_armor = yes
+	WA_AI_TEMPLATES_has_medium_armor_unlocked = yes
+	NOT = { WA_AI_CONFIG_early_game_army_expansion_override = yes }
+}
+
+# [war-cavalry-disband] Army manpower (men in divisions) below which an AI keeps its cavalry.
+@WA_CAVALRY_DISBAND_MIN_ARMY_MANPOWER = 100000
+
+# [war-cavalry-disband] Should this AI disband its fielded cavalry on entering a war? Once per
+# campaign: the flag is set when the disband runs, even with no cavalry fielded, so cavalry gained
+# later is never disbanded. Small armies keep their cavalry and are re-checked at their
+# next war (the threshold above). Country scope.
+WA_AI_TEMPLATES_should_disband_cavalry_on_war = {
+	is_ai = yes
+	NOT = { has_country_flag = WA_AI_TEMPLATES_war_cavalry_disbanded }
+	NOT = { has_army_manpower = { size < @WA_CAVALRY_DISBAND_MIN_ARMY_MANPOWER } }
+}
+WA_AI_TEMPLATES_should_disband_light_infantry_on_war = {
+	is_ai = yes
+	NOT = { has_country_flag = WA_AI_TEMPLATES_war_light_infantry_disbanded }
+	NOT = { has_army_manpower = { size < @WA_CAVALRY_DISBAND_MIN_ARMY_MANPOWER } }
+}
+
+# [italian-light-infantry-retirement] Independent of the war-entry flag: Italy
+# begins at war, while these legacy divisions must leave only in 1940.
+WA_AI_TEMPLATES_should_retire_italian_light_infantry = {
+	is_ai = yes
+	WA_AI_CONFIG_DIVISIONS_is_italian_light_infantry_owner = yes
+	WA_AI_CONFIG_TEMPLATES_italian_light_infantry_retirement_window = yes
+}
+
+# [armor-class-handoff] The boundary redirects NEW armoured divisions to the medium role. Existing
+# light divisions keep a light-only target after it, so they continue receiving modern light
+# chassis instead of replacing their battalions with mediums.
+WA_AI_TEMPLATES_should_preserve_light_armor = {
+	WA_AI_TEMPLATES_switch_from_light_to_medium_armor = yes
+	WA_AI_TEMPLATES_has_light_armor_unlocked = yes
+	WA_AI_TEMPLATES_use_medium_armor_templates = yes
+	NOT = { WA_AI_TEMPLATES_light_support_armor_owns_light_role = yes }
+	NOT = { WA_AI_CONFIG_early_game_army_expansion_override = yes }
+}
+
+# [tank-brigade-swap] Is THIS division one of the stranded 1936 tank brigades (8 light-support + 1
+# mot)? No division trigger reads a template NAME, so the shape stands in: light-support majority
+# with no light or medium battalion. Unique ONLY on the Soviet park path (temporary latch): every
+# target enabled there carries light armour or is medium/heavy-majority; the generic 30_MOT and
+# TRANSITION_MOT/MEC (12 LS + 3 mot) match it, hence the latch in the gate. Division scope.
+WA_AI_TEMPLATES_is_tank_brigade_division = {
+	division_has_majority_template = light_support_armor_battalion_line
+	NOT = { division_has_battalion_in_template = light_armor_battalion_line }
+	NOT = { division_has_battalion_in_template = medium_armor_battalion_line }
+}
+
+# [tank-brigade-swap] Does THIS country own a light-support tank template the swap can spawn on?
+# Two proofs, as for the medium selector: the literal term cannot be spliced, and a meta_trigger
+# with an unparsable token has read TRUE before. Country scope.
+WA_AI_TEMPLATES_has_light_support_swap_target = {
+	has_template_containing_unit = light_support_armor_battalion_line
+	meta_trigger = {
+		text = {
+			has_template = "[LS_TEMPLATE]"
+		}
+		LS_TEMPLATE = "[WA_AI_TEMPLATES_GetLightSupportTankTemplateName]"
+	}
+}
+
+# [light-medium-conversion] [tank-brigade-swap] Does THIS country own the medium-class template
+# both spawns land on? Same two proofs as the light-support one above. Country scope.
+WA_AI_TEMPLATES_has_medium_spawn_target = {
+	OR = {
+		has_template_containing_unit = medium_armor_battalion_line
+		has_template_containing_unit = modern_armor_battalion_line
+	}
+	meta_trigger = {
+		text = {
+			has_template = "[MEDIUM_TEMPLATE]"
+		}
+		MEDIUM_TEMPLATE = "[WA_AI_TEMPLATES_GetMediumTankTemplateName]"
+	}
+}
+
+# [light-medium-conversion] May this AI scrap one fielded LIGHT-MAJORITY tank division this month
+# and raise a medium one in its place? Assumes the light role is legacy here: the two NOT terms
+# below are the whole safety - a country that still wants light divisions is never touched.
+# The capital term protects the spawn, which lands in capital_scope.
+# Country scope, AI only. Rationale and the rejected replace_with route: WORK.md, slug.
+WA_AI_TEMPLATES_should_convert_light_armor_division = {
+	is_ai = yes
+	WA_AI_TEMPLATES_use_medium_armor_templates = yes
+	WA_AI_TEMPLATES_switch_from_light_to_medium_armor = yes
+	NOT = { WA_AI_TEMPLATES_use_light_armor_templates = yes }
+	NOT = { WA_AI_TEMPLATES_use_light_support_armor_templates = yes }
+	WA_AI_CONFIG_TEMPLATES_light_to_medium_conversion_window = yes
+	capital_scope = { is_controlled_by = PREV }
+	# MAJORITY, never "contains one light battalion": 30 history/units OOB templates carry a single
+	# light_armor_battalion_line inside an infantry formation, and those are not tank divisions.
+	any_country_division = {
+		division_has_majority_template = light_armor_battalion_line
+	}
+	# Two independent proofs that a spawn target exists, because a meta_trigger with an unparsable
+	# token has been measured reading TRUE (lessons-log): the literal term cannot be spliced, and
+	# the effect verifies the spawn by division count before it destroys anything.
+	WA_AI_TEMPLATES_has_medium_spawn_target = yes
+}
+
+# [tank-brigade-swap] May this AI trade one stranded tank brigade for an empty division on its
+# newest tank template this pulse? Assumes no ai_templates target moves the brigade (its only
+# bridge, STARTER_MIX, is keyed on a value the park leaves in 1938); the retire flag is the end.
+# The capital term protects the spawn, which lands in capital_scope. Country scope, AI only.
+WA_AI_TEMPLATES_should_swap_tank_brigade = {
+	is_ai = yes
+	WA_AI_CONFIG_pursues_historical_tank_park = yes
+	WA_AI_CONFIG_TEMPLATES_tank_brigade_swap_window = yes
+	has_country_flag = WA_AI_TEMPLATES_sov_light_support_temporary_latched
+	NOT = { has_country_flag = WA_AI_TEMPLATES_light_support_park_retired }
+	NOT = { has_country_flag = WA_AI_TEMPLATES_tank_brigade_swap_shape_clash }
+	capital_scope = { is_controlled_by = PREV }
+	any_country_division = {
+		WA_AI_TEMPLATES_is_tank_brigade_division = yes
+	}
+	OR = {
+		WA_AI_TEMPLATES_has_light_support_swap_target = yes
+		WA_AI_TEMPLATES_has_medium_spawn_target = yes
+	}
+}
+
+# [armor-class-handoff] Does the medium role TARGET an infantry-support composition? Read by the
+# the retained selector compatibility logic; it no longer transfers ordinary light divisions.
+# Reads the generated chain verdict, not a list of template codes: the code is now a mixed-radix
+# value computed per country (tools/armor_templates_registry.json), so a hand-written value list
+# would go stale the first time an axis changes. The modern chassis stays out on purpose - the
+# Ordinary light targets never consume this result as a medium-component gate.
+WA_AI_TEMPLATES_is_medium_mis_family = {
+	has_country_flag = WA_MEDIUM_ARMOR_TEMPLATE
+	WA_AI_TEMPLATES_use_medium_armor_templates = yes
+	NOT = { WA_AI_TEMPLATES_modern_chassis_owns_medium_role = yes }
+	WA_AI_TEMPLATES_ARMOR_medium_wins_line_variant_medium_inf_support = yes
+}
+
+# [armor-class-handoff] Gate of the retained 51xx/52xx light targets: open pre-boundary and after
+# the boundary while the old light park remains in service. These targets carry no replace_with.
+WA_AI_TEMPLATES_can_use_light_transition_templates = {
+	OR = {
+		WA_AI_TEMPLATES_use_light_armor_templates = yes
+		WA_AI_TEMPLATES_should_preserve_light_armor = yes
+	}
+}
+
+# [historical-tank-park] The light-support twin of the conversion window above (which excludes
+# the light-support country by design): when the finite run ends, the fielded park converts into
+# the medium class instead of decommissioning. The latch flag is the memory that this country ran
+# the park; the majority term retires the window together with the park itself. Same engine
+# assumption as the light window: the engine still upgrades a role whose role_ratio want is 0.
+WA_AI_TEMPLATES_should_convert_light_support_to_medium_armor = {
+	# [sov-light-support-retire] A retired park is deleted, never converted - a template the name
+	# sweep missed must not reopen the role through a conversion rung.
+	NOT = { has_country_flag = WA_AI_TEMPLATES_light_support_park_retired }
+	# [light-support-conversion] Two memories of a run: the composition latch (15000/15001 path)
+	# and the temporary-corps latch (15006 path). The temporary path never writes the first one,
+	# so without the second the window was unreachable for the historical park.
+	OR = {
+		has_country_flag = WA_AI_TEMPLATES_light_support_composition_latched
+		has_country_flag = WA_AI_TEMPLATES_sov_light_support_temporary_latched
+	}
+	NOT = { WA_AI_TEMPLATES_use_light_support_armor_templates = yes }
+	# [light-support-conversion] Either destination class open opens the window: medium on the
+	# T-34, heavy on the KV-1. The calculator latches which one the park converts into.
+	OR = {
+		WA_AI_TEMPLATES_use_medium_armor_templates = yes
+		WA_AI_TEMPLATES_use_heavy_armor_templates = yes
+	}
+	# Park still fielded. The temporary corps fields 6 support / 6 mot shapes where the majority
+	# vote ties, so that path retires on the containing test instead (same-role templates only,
+	# no infantry template carries a support battalion after 1941).
+	OR = {
+		has_template_ai_majority_unit = light_support_armor_battalion_line
+		AND = {
+			has_country_flag = WA_AI_TEMPLATES_sov_light_support_temporary_latched
+			has_template_containing_unit = light_support_armor_battalion_line
+		}
+	}
+	# The temporary corps stays on its mission target while the mission counts it.
+	NOT = {
+		AND = {
+			has_country_flag = WA_AI_TEMPLATES_sov_light_support_temporary_latched
+			WA_AI_PRODUCTION_historical_tank_park_mission_is_active = yes
+		}
+	}
+	NOT = { WA_AI_CONFIG_early_game_army_expansion_override = yes }
+}
+
+WA_AI_TEMPLATES_use_mechanized_td_armor = {
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_TEMPLATES_has_mechanized_td_unlocked = yes
+}
+
+# [modern-chassis-tier] COMPONENT SEED, every use_<class>_<component>_armor below: a component is
+# mounted once its archetype EXISTS (more than variant_component_seed_stock in the stockpile or in
+# armies - a handful of captured or trickle-built chassis must not seed it) or is AFFORDABLE. Affordable has two
+# reachable forms: the chromium headroom latch (a producer with net margin > 5, 180-day hold) OR
+# no installed chromium shortage (an importer sits at net ~0 by trade and can never open the
+# latch, but reads shortage 0 while imports cover its lines). The seed is what starts the line -
+# the engine derives its need from the template, so a stock-only rule never starts. Once the
+# first unit exists the stock / in-armies terms hold the mount, so a shortage that the line's own
+# draw creates retires the component by attrition, never by a template flip. Assumes every variant
+# archetype draws chromium (x_tank_chassis.txt); a chromium-free variant is seeded the same way.
+WA_AI_TEMPLATES_use_light_td_armor = {
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_TEMPLATES_has_light_td_unlocked = yes
+	OR = {
+		check_variable = { num_equipment@light_tank_destroyer_chassis > constant:wa_ai_production.army_composition.variant_component_seed_stock }
+		check_variable = { num_equipment_in_armies@light_tank_destroyer_chassis > constant:wa_ai_production.army_composition.variant_component_seed_stock }
+		WA_AI_EQUIPMENT_can_absorb_chromium_shock_small = yes
+		NOT = { WA_AI_RESOURCE_is_major_shortage_chromium = yes }
+	}
+}
+
+WA_AI_TEMPLATES_use_medium_td_armor = {
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_TEMPLATES_has_medium_td_unlocked = yes
+	OR = {
+		check_variable = { num_equipment@medium_tank_destroyer_chassis > constant:wa_ai_production.army_composition.variant_component_seed_stock }
+		check_variable = { num_equipment_in_armies@medium_tank_destroyer_chassis > constant:wa_ai_production.army_composition.variant_component_seed_stock }
+		WA_AI_EQUIPMENT_can_absorb_chromium_shock_small = yes
+		NOT = { WA_AI_RESOURCE_is_major_shortage_chromium = yes }
+	}
+}
+
+WA_AI_TEMPLATES_use_heavy_td_armor = {
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_TEMPLATES_has_heavy_td_unlocked = yes
+	OR = {
+		check_variable = { num_equipment@heavy_tank_destroyer_chassis > constant:wa_ai_production.army_composition.variant_component_seed_stock }
+		check_variable = { num_equipment_in_armies@heavy_tank_destroyer_chassis > constant:wa_ai_production.army_composition.variant_component_seed_stock }
+		WA_AI_EQUIPMENT_can_absorb_chromium_shock_small = yes
+		NOT = { WA_AI_RESOURCE_is_major_shortage_chromium = yes }
+	}
+}
+
+WA_AI_TEMPLATES_use_modern_td_armor = {
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_TEMPLATES_has_modern_td_unlocked = yes
+	OR = {
+		check_variable = { num_equipment@modern_tank_destroyer_chassis > constant:wa_ai_production.army_composition.variant_component_seed_stock }
+		check_variable = { num_equipment_in_armies@modern_tank_destroyer_chassis > constant:wa_ai_production.army_composition.variant_component_seed_stock }
+		WA_AI_EQUIPMENT_can_absorb_chromium_shock_small = yes
+		NOT = { WA_AI_RESOURCE_is_major_shortage_chromium = yes }
+	}
+}
+
+WA_AI_TEMPLATES_use_light_assault_armor = {
+	OR = {
+		WA_AI_TEMPLATES_use_light_armor_templates = yes
+		NOT = { WA_AI_TEMPLATES_has_medium_assault_unlocked = yes }
+	}
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_TEMPLATES_has_light_assault_unlocked = yes
+	NOT = { WA_AI_TEMPLATES_has_light_spg_unlocked = yes }
+	NOT = { WA_AI_TEMPLATES_has_medium_spg_unlocked = yes }
+	OR = {
+		check_variable = { num_equipment@light_assault_tank_chassis > constant:wa_ai_production.army_composition.variant_component_seed_stock }
+		check_variable = { num_equipment_in_armies@light_assault_tank_chassis > constant:wa_ai_production.army_composition.variant_component_seed_stock }
+		WA_AI_EQUIPMENT_can_absorb_chromium_shock_small = yes
+		NOT = { WA_AI_RESOURCE_is_major_shortage_chromium = yes }
+	}
+}
+
+WA_AI_TEMPLATES_use_medium_assault_armor = {
+	OR = {
+		WA_AI_TEMPLATES_use_medium_armor_templates = yes
+		NOT = { WA_AI_TEMPLATES_has_modern_assault_unlocked = yes }
+	}
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_TEMPLATES_has_medium_assault_unlocked = yes
+	NOT = { WA_AI_TEMPLATES_has_light_spg_unlocked = yes }
+	NOT = { WA_AI_TEMPLATES_has_medium_spg_unlocked = yes }
+	OR = {
+		check_variable = { num_equipment@medium_assault_tank_chassis > constant:wa_ai_production.army_composition.variant_component_seed_stock }
+		check_variable = { num_equipment_in_armies@medium_assault_tank_chassis > constant:wa_ai_production.army_composition.variant_component_seed_stock }
+		WA_AI_EQUIPMENT_can_absorb_chromium_shock_small = yes
+		NOT = { WA_AI_RESOURCE_is_major_shortage_chromium = yes }
+	}
+}
+
+WA_AI_TEMPLATES_use_heavy_assault_armor = {
+	WA_AI_TEMPLATES_use_heavy_armor_templates = yes
+	WA_AI_TEMPLATES_has_heavy_assault_unlocked = yes
+	NOT = { WA_AI_TEMPLATES_has_light_spg_unlocked = yes }
+	NOT = { WA_AI_TEMPLATES_has_medium_spg_unlocked = yes }
+	NOT = { WA_AI_TEMPLATES_has_heavy_spg_unlocked = yes }
+	OR = {
+		check_variable = { num_equipment@heavy_assault_tank_chassis > constant:wa_ai_production.army_composition.variant_component_seed_stock }
+		check_variable = { num_equipment_in_armies@heavy_assault_tank_chassis > constant:wa_ai_production.army_composition.variant_component_seed_stock }
+		WA_AI_EQUIPMENT_can_absorb_chromium_shock_small = yes
+		NOT = { WA_AI_RESOURCE_is_major_shortage_chromium = yes }
+	}
+}
+
+WA_AI_TEMPLATES_use_modern_assault_armor = {
+	WA_AI_TEMPLATES_use_modern_armor = yes
+	WA_AI_TEMPLATES_has_modern_assault_unlocked = yes
+	NOT = { WA_AI_TEMPLATES_has_modern_spg_unlocked = yes }
+	OR = {
+		check_variable = { num_equipment@modern_assault_tank_chassis > constant:wa_ai_production.army_composition.variant_component_seed_stock }
+		check_variable = { num_equipment_in_armies@modern_assault_tank_chassis > constant:wa_ai_production.army_composition.variant_component_seed_stock }
+		WA_AI_EQUIPMENT_can_absorb_chromium_shock_small = yes
+		NOT = { WA_AI_RESOURCE_is_major_shortage_chromium = yes }
+	}
+}
+
+WA_AI_TEMPLATES_use_light_inf_support_armor = {
+	#OR = {
+	#	WA_AI_TEMPLATES_use_light_armor_templates = yes
+	#	NOT = { WA_AI_TEMPLATES_has_medium_inf_support_unlocked = yes }
+	#}
+	#WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_TEMPLATES_use_light_armor_templates = yes
+	WA_AI_TEMPLATES_has_light_inf_support_unlocked = yes
+	#NOT = { WA_AI_TEMPLATES_has_medium_inf_support_unlocked = yes }
+	#NOT = { WA_AI_TEMPLATES_has_light_spg_unlocked = yes }
+	#NOT = { WA_AI_TEMPLATES_has_medium_spg_unlocked = yes }
+	OR = {
+		check_variable = { num_equipment@light_infantry_support_tank_chassis > constant:wa_ai_production.army_composition.variant_component_seed_stock }
+		check_variable = { num_equipment_in_armies@light_infantry_support_tank_chassis > constant:wa_ai_production.army_composition.variant_component_seed_stock }
+		WA_AI_EQUIPMENT_can_absorb_chromium_shock_small = yes
+		NOT = { WA_AI_RESOURCE_is_major_shortage_chromium = yes }
+	}
+}
+
+WA_AI_TEMPLATES_use_medium_inf_support_armor = {
+	#OR = {
+	#	WA_AI_TEMPLATES_use_medium_armor_templates = yes
+	#	NOT = { WA_AI_TEMPLATES_has_modern_inf_support_unlocked = yes }
+	#}
+	#WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_TEMPLATES_use_medium_armor_templates = yes
+	WA_AI_TEMPLATES_has_medium_inf_support_unlocked = yes
+	#NOT = { WA_AI_TEMPLATES_has_light_spg_unlocked = yes }
+	#NOT = { WA_AI_TEMPLATES_has_medium_spg_unlocked = yes }
+	OR = {
+		check_variable = { num_equipment@medium_infantry_support_tank_chassis > constant:wa_ai_production.army_composition.variant_component_seed_stock }
+		check_variable = { num_equipment_in_armies@medium_infantry_support_tank_chassis > constant:wa_ai_production.army_composition.variant_component_seed_stock }
+		WA_AI_EQUIPMENT_can_absorb_chromium_shock_small = yes
+		NOT = { WA_AI_RESOURCE_is_major_shortage_chromium = yes }
+	}
+}
+
+WA_AI_TEMPLATES_use_heavy_inf_support_armor = {
+	WA_AI_TEMPLATES_use_heavy_armor_templates = yes
+	WA_AI_TEMPLATES_has_heavy_inf_support_unlocked = yes
+	#NOT = { WA_AI_TEMPLATES_has_light_spg_unlocked = yes }
+	#NOT = { WA_AI_TEMPLATES_has_medium_spg_unlocked = yes }
+	#NOT = { WA_AI_TEMPLATES_has_heavy_spg_unlocked = yes }
+	OR = {
+		check_variable = { num_equipment@heavy_infantry_support_tank_chassis > constant:wa_ai_production.army_composition.variant_component_seed_stock }
+		check_variable = { num_equipment_in_armies@heavy_infantry_support_tank_chassis > constant:wa_ai_production.army_composition.variant_component_seed_stock }
+		WA_AI_EQUIPMENT_can_absorb_chromium_shock_small = yes
+		NOT = { WA_AI_RESOURCE_is_major_shortage_chromium = yes }
+	}
+}
+
+WA_AI_TEMPLATES_use_modern_inf_support_armor = {
+	WA_AI_TEMPLATES_use_modern_armor = yes
+	WA_AI_TEMPLATES_has_modern_inf_support_unlocked = yes
+	#NOT = { WA_AI_TEMPLATES_has_modern_spg_unlocked = yes }
+	OR = {
+		check_variable = { num_equipment@modern_infantry_support_tank_chassis > constant:wa_ai_production.army_composition.variant_component_seed_stock }
+		check_variable = { num_equipment_in_armies@modern_infantry_support_tank_chassis > constant:wa_ai_production.army_composition.variant_component_seed_stock }
+		WA_AI_EQUIPMENT_can_absorb_chromium_shock_small = yes
+		NOT = { WA_AI_RESOURCE_is_major_shortage_chromium = yes }
+	}
+}
+
+WA_AI_TEMPLATES_use_mechanized_rocket_artillery_armor = {
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_TEMPLATES_has_mechanized_rocket_artillery_unlocked = yes
+}
+
+WA_AI_TEMPLATES_use_tank_rocket_artillery_armor = {
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_TEMPLATES_has_tank_rocket_artillery_unlocked = yes
+}
+
+WA_AI_TEMPLATES_use_mechanized_spg_armor = {
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_TEMPLATES_has_mechanized_spg_unlocked = yes
+}
+
+WA_AI_TEMPLATES_use_light_spg_armor = {
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_TEMPLATES_has_light_spg_unlocked = yes
+	OR = {
+		check_variable = { num_equipment@light_tank_artillery_chassis > constant:wa_ai_production.army_composition.variant_component_seed_stock }
+		check_variable = { num_equipment_in_armies@light_tank_artillery_chassis > constant:wa_ai_production.army_composition.variant_component_seed_stock }
+		WA_AI_EQUIPMENT_can_absorb_chromium_shock_small = yes
+		NOT = { WA_AI_RESOURCE_is_major_shortage_chromium = yes }
+	}
+}
+
+WA_AI_TEMPLATES_use_medium_spg_armor = {
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_TEMPLATES_has_medium_spg_unlocked = yes
+	OR = {
+		check_variable = { num_equipment@medium_tank_artillery_chassis > constant:wa_ai_production.army_composition.variant_component_seed_stock }
+		check_variable = { num_equipment_in_armies@medium_tank_artillery_chassis > constant:wa_ai_production.army_composition.variant_component_seed_stock }
+		WA_AI_EQUIPMENT_can_absorb_chromium_shock_small = yes
+		NOT = { WA_AI_RESOURCE_is_major_shortage_chromium = yes }
+	}
+}
+
+WA_AI_TEMPLATES_use_heavy_spg_armor = {
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_TEMPLATES_has_heavy_spg_unlocked = yes
+	WA_AI_CONFIG_DIVISIONS_use_heavy_self_propelled_gun = yes
+	OR = {
+		check_variable = { num_equipment@heavy_tank_artillery_chassis > constant:wa_ai_production.army_composition.variant_component_seed_stock }
+		check_variable = { num_equipment_in_armies@heavy_tank_artillery_chassis > constant:wa_ai_production.army_composition.variant_component_seed_stock }
+		WA_AI_EQUIPMENT_can_absorb_chromium_shock_small = yes
+		NOT = { WA_AI_RESOURCE_is_major_shortage_chromium = yes }
+	}
+}
+
+WA_AI_TEMPLATES_use_modern_spg_armor = {
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_TEMPLATES_has_modern_spg_unlocked = yes
+	OR = {
+		check_variable = { num_equipment@modern_tank_artillery_chassis > constant:wa_ai_production.army_composition.variant_component_seed_stock }
+		check_variable = { num_equipment_in_armies@modern_tank_artillery_chassis > constant:wa_ai_production.army_composition.variant_component_seed_stock }
+		WA_AI_EQUIPMENT_can_absorb_chromium_shock_small = yes
+		NOT = { WA_AI_RESOURCE_is_major_shortage_chromium = yes }
+	}
+}
+
+WA_AI_TEMPLATES_use_mechanized_spaa_armor = {
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_TEMPLATES_has_mechanized_spaa_unlocked = yes
+}
+
+WA_AI_TEMPLATES_use_light_spaa_armor = {
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_TEMPLATES_has_light_spaa_unlocked = yes
+	OR = {
+		check_variable = { num_equipment@light_spaa_tank_chassis > constant:wa_ai_production.army_composition.variant_component_seed_stock }
+		check_variable = { num_equipment_in_armies@light_spaa_tank_chassis > constant:wa_ai_production.army_composition.variant_component_seed_stock }
+		WA_AI_EQUIPMENT_can_absorb_chromium_shock_small = yes
+		NOT = { WA_AI_RESOURCE_is_major_shortage_chromium = yes }
+	}
+}
+
+WA_AI_TEMPLATES_use_medium_spaa_armor = {
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_TEMPLATES_has_medium_spaa_unlocked = yes
+	OR = {
+		check_variable = { num_equipment@medium_spaa_tank_chassis > constant:wa_ai_production.army_composition.variant_component_seed_stock }
+		check_variable = { num_equipment_in_armies@medium_spaa_tank_chassis > constant:wa_ai_production.army_composition.variant_component_seed_stock }
+		WA_AI_EQUIPMENT_can_absorb_chromium_shock_small = yes
+		NOT = { WA_AI_RESOURCE_is_major_shortage_chromium = yes }
+	}
+}
+
+WA_AI_TEMPLATES_use_modern_spaa_armor = {
+	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_TEMPLATES_has_modern_spaa_unlocked = yes
+	OR = {
+		check_variable = { num_equipment@modern_spaa_tank_chassis > constant:wa_ai_production.army_composition.variant_component_seed_stock }
+		check_variable = { num_equipment_in_armies@modern_spaa_tank_chassis > constant:wa_ai_production.army_composition.variant_component_seed_stock }
+		WA_AI_EQUIPMENT_can_absorb_chromium_shock_small = yes
+		NOT = { WA_AI_RESOURCE_is_major_shortage_chromium = yes }
+	}
+}
+
+# [modern-chassis-tier] The medium ladder's component slots, validated at the tier the mirror will
+# actually field. The +500 twin steps up the HULL only (tools/gen/gen_ai_medium_modern_mirror.py), so
+# a slot is validated at its own tier whether or not the modern chassis owns the role - each
+# _tiered trigger is its plain component trigger. The names stay: the ladder reads them at 30
+# sites, and the seam is where a future re-tiering lands.
+WA_AI_TEMPLATES_use_light_spg_armor_tiered = {
+	WA_AI_TEMPLATES_use_light_spg_armor = yes
+}
+
+WA_AI_TEMPLATES_use_medium_spg_armor_tiered = {
+	WA_AI_TEMPLATES_use_medium_spg_armor = yes
+}
+
+WA_AI_TEMPLATES_use_light_spaa_armor_tiered = {
+	WA_AI_TEMPLATES_use_light_spaa_armor = yes
+}
+
+WA_AI_TEMPLATES_use_medium_spaa_armor_tiered = {
+	WA_AI_TEMPLATES_use_medium_spaa_armor = yes
+}
+
+WA_AI_TEMPLATES_use_medium_td_armor_tiered = {
+	WA_AI_TEMPLATES_use_medium_td_armor = yes
+}
+
+WA_AI_TEMPLATES_use_light_assault_armor_tiered = {
+	WA_AI_TEMPLATES_use_light_assault_armor = yes
+}
+
+WA_AI_TEMPLATES_use_medium_assault_armor_tiered = {
+	WA_AI_TEMPLATES_use_medium_assault_armor = yes
+}
+
+WA_AI_TEMPLATES_use_light_inf_support_armor_tiered = {
+	WA_AI_TEMPLATES_use_light_inf_support_armor = yes
+}
+
+WA_AI_TEMPLATES_use_medium_inf_support_armor_tiered = {
+	WA_AI_TEMPLATES_use_medium_inf_support_armor = yes
+}
+
+# Gates the infantry / marines / suppression target templates
+# (WA_AI_TEMPLATES_calculate_all_templates). Without it a country holds no WA_*_TEMPLATE flag,
+# the only enabled ai_template is WA_infantry_fallback whose ROLE-level upgrade_prio is 0, and
+# its 1936 templates never change again - measured on 320 of 334 countries in campaign 2f8cbd51.
+#
+# [templates-admission] admission gate into the AI template system. Gate on the hidden TECH each
+# country-tree design focus sets, never the paired spirit (strippable by
+# WA_AI_TEMPLATES_remove_wrong_army_spirits) and never a focus list (misses trees, e.g. RAJ).
+# Shared-tree entries grant NO free-design spirit on purpose (it would buff human players).
+# The deadline flag admits countries whose design focus is unreachable - they pay full XP.
+WA_AI_TEMPLATES_has_infantry_focus_completed = {
+	OR = {
+		has_idea = GER_okw # RCZ garrison country (ger_armor.999) - no focus tree, joins the template system via the OKW idea
+
+		has_tech = infantry_modernization_tech # set by the free-design focus of every country tree
+
+		# Shared / generic focus trees - target template only, no free-design spirit.
+		has_completed_focus = army_effort # generic.txt - 49 countries had it in campaign 2f8cbd51
+		has_completed_focus = SOUTH_AMERICA_expand_army # south_america_generic.txt - 19 countries
+		has_completed_focus = NORDIC_nordic_army # nordic_shared.txt - joint tree, never reached in that campaign
+		has_completed_focus = BALTIC_arm_the_nation # baltic_shared.txt - same, kept so the path exists off the historical rails
+
+		has_country_flag = WA_AI_TEMPLATES_design_deadline_passed
+	}
+}
+
+# Checking for multiple focuses if a country requires multiple focuses before designing infantry templates.
+WA_AI_TEMPLATES_has_required_infantry_design_focuses = {
+	OR = {
+		AND = {
+			has_completed_focus = ITA_infantry_modernization
+			has_completed_focus = ITA_artillery_modernization
+		}
+	}
+}
+
+WA_AI_TEMPLATES_can_design_infantry = {
+	WA_AI_TEMPLATES_has_infantry_focus_completed = yes
+	OR = {
+		WA_AI_CONFIG_DIVISIONS_requires_two_template_focuses = no
+		WA_AI_TEMPLATES_has_required_infantry_design_focuses = yes
+	}
+}
+
+# [templates-admission] same gate for the mobile/armor half: the hidden tech every country-tree
+# tank focus sets (the paired spirit is strippable, the tech is not). The deadline flag also
+# admits generic-tree countries, which the old list excluded entirely; the armor templates stay
+# gated by the chassis-tech unlock triggers below.
+WA_AI_TEMPLATES_has_tank_focus_completed = {
+	OR = {
+		has_tech = mobile_warfare_drive_tech # set by the tank/mobile focus of every country tree
+
+		has_country_flag = WA_AI_TEMPLATES_design_deadline_passed
+	}
+}
+
+############################################################################################################
+# Equipment / chassis unlock triggers - NAMES ONLY, the answer lives in the TECH TREE layer.
+#
+# [techtree-capability] Each of these is one line: the matching WA_AI_TECHTREE_has_* gate of
+# common/scripted_triggers/WA_AI_TECHTREE_gates.txt (GENERATED from tools/techtree_registry.json).
+# What moved is the BOOKKEEPING, not the verdict: the gate is still a flat OR over every tree's
+# rungs and every country's answer is unchanged (rung sets verified identical, 33/33).
+#
+# It does NOT ask the rung inside the country's own tree, and it must not be made to. A tech you
+# hold is a tech you hold: MEASURED, 40 sites grant a national-tree rung to a country outside that
+# folder without setting the tree flag - common/national_focus/finland.txt alone grants Finland one
+# rung from each of seven foreign trees, and bulgaria / canada / sweden / japan / turkey / uk,
+# history/countries/CHI, ROM, RIT, USP, FSM and the French colonies do the same. ANDing tree
+# membership in here would delete those countries' armour templates. Membership answers the OTHER
+# question, WA_AI_TECHTREE_has_branch_* ("could this country ever reach the branch"), which is what
+# replaced the tag lists in WA_AI_CONFIG.
+#
+# To add or retire a rung, edit tools/techtree_registry.json and regenerate - not this file.
+# The kept names are the call-site vocabulary (100+ read sites in the ladders); do not inline them.
+
+# Light Armor - Any light tank chassis unlocked (non-NSB or NSB)
+WA_AI_TEMPLATES_has_light_support_armor_unlocked = {
+	WA_AI_TECHTREE_has_light_support_armor = yes
+}
+
+WA_AI_TEMPLATES_has_light_armor_unlocked = {
+	WA_AI_TECHTREE_has_light_armor = yes
+}
+
+WA_AI_TEMPLATES_has_medium_support_armor_unlocked = {
+	WA_AI_TECHTREE_has_medium_support_armor = yes
+}
+
+# Medium Armor - Any main medium tank chassis unlocked (excludes infantry support mediums)
+WA_AI_TEMPLATES_has_medium_armor_unlocked = {
+	WA_AI_TECHTREE_has_medium_armor = yes
+}
+
+# Heavy Armor - Any heavy tank chassis unlocked
+WA_AI_TEMPLATES_has_heavy_armor_unlocked = {
+	WA_AI_TECHTREE_has_heavy_armor = yes
+}
+
+# Modern Armor - Any modern tank chassis unlocked
+WA_AI_TEMPLATES_has_modern_armor_unlocked = {
+	WA_AI_TECHTREE_has_modern_armor = yes
+}
+
+# Mechanized - Any mechanized infantry equipment unlocked
+WA_AI_TEMPLATES_has_mechanized_unlocked = {
+	WA_AI_TECHTREE_has_mechanized = yes
+}
+
+# Amphibious Mechanized - Any amphibious mechanized equipment unlocked
+WA_AI_TEMPLATES_has_amphibious_mechanized_unlocked = {
+	WA_AI_TECHTREE_has_amphibious_mechanized = yes
+}
+
+############################################################################################################
+# Equipment Unlock Triggers
+# These triggers check if a nation has researched any technology that unlocks specific equipment types.
+# Used to determine if certain equipment variants are available for template creation.
+
+# Heavy Anti-Tank Equipment
+WA_AI_TEMPLATES_has_heavy_at_unlocked = {
+	WA_AI_TECHTREE_has_heavy_at = yes
+}
+
+# Heavy Anti-Air Equipment
+WA_AI_TEMPLATES_has_heavy_aa_unlocked = {
+	WA_AI_TECHTREE_has_heavy_aa = yes
+}
+
+# Mechanized Anti-Tank Equipment
+WA_AI_TEMPLATES_has_mechanized_at_unlocked = {
+	WA_AI_TECHTREE_has_mechanized_at = yes
+}
+
+# Mechanized Anti-Air Equipment
+WA_AI_TEMPLATES_has_mechanized_spaa_unlocked = {
+	WA_AI_TECHTREE_has_mechanized_spaa = yes
+}
+
+# Mechanized Tank Destroyer Equipment
+WA_AI_TEMPLATES_has_mechanized_td_unlocked = {
+	WA_AI_TECHTREE_has_mechanized_td = yes
+}
+
+# Light Tank Destroyer Equipment
+WA_AI_TEMPLATES_has_light_td_unlocked = {
+	WA_AI_TECHTREE_has_light_td = yes
+}
+
+# Medium Tank Destroyer Equipment
+WA_AI_TEMPLATES_has_medium_td_unlocked = {
+	WA_AI_TECHTREE_has_medium_td = yes
+}
+
+# Heavy Tank Destroyer Equipment
+WA_AI_TEMPLATES_has_heavy_td_unlocked = {
+	WA_AI_TECHTREE_has_heavy_td = yes
+}
+
+# Modern Tank Destroyer Equipment
+WA_AI_TEMPLATES_has_modern_td_unlocked = {
+	WA_AI_TECHTREE_has_modern_td = yes
+}
+
+# Light Infantry Support Equipment
+WA_AI_TEMPLATES_has_light_inf_support_unlocked = {
+	WA_AI_TECHTREE_has_light_inf_support = yes
+}
+
+# Medium Infantry Support Equipment
+WA_AI_TEMPLATES_has_medium_inf_support_unlocked = {
+	WA_AI_TECHTREE_has_medium_inf_support = yes
+}
+
+# Heavy Infantry Support Equipment
+WA_AI_TEMPLATES_has_heavy_inf_support_unlocked = {
+	WA_AI_TECHTREE_has_heavy_inf_support = yes
+}
+
+# [techtree-capability] Modern Infantry Support Equipment - FALSE FOR EVERYONE, and that is a fact
+# about the tech trees, not an oversight: no technology anywhere in common/technologies/ unlocks a
+# modern_infantry_support_tank chassis, so tools/techtree_registry.json has no entry to build a
+# gate from. It was written as an empty `OR = { }`, which reads as a hole someone forgot to fill.
+# ASSUMED that an empty `OR = { }` already evaluated to false - HOI4's truth value for it is not
+# measured anywhere in this repo, and the 2026-09-04 harness covers `if`, not empty OR. The change
+# is inert either way: the chain use_modern_inf_support_armor -> build_modern_armor_inf_support
+# (WA_AI_PRODUCTION_tanks.txt) ends at a block commented out in
+# common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_tanks.txt, and no ai_template enable reads it. If a
+# modern infantry-support chassis is ever added, put its rungs in the registry and point this at
+# WA_AI_TECHTREE_has_modern_inf_support like its siblings.
+WA_AI_TEMPLATES_has_modern_inf_support_unlocked = {
+	always = no
+}
+
+# Mechanized Rocket Artillery
+WA_AI_TEMPLATES_has_mechanized_rocket_artillery_unlocked = {
+	WA_AI_TECHTREE_has_mechanized_rocket_artillery = yes
+}
+
+# Tank Rocket Artillery
+WA_AI_TEMPLATES_has_tank_rocket_artillery_unlocked = {
+	WA_AI_TECHTREE_has_tank_rocket_artillery = yes
+}
+
+# Light Assault Equipment
+WA_AI_TEMPLATES_has_light_assault_unlocked = {
+	WA_AI_TECHTREE_has_light_assault = yes
+}
+
+# Medium Assault Equipment
+WA_AI_TEMPLATES_has_medium_assault_unlocked = {
+	WA_AI_TECHTREE_has_medium_assault = yes
+}
+
+# Heavy Assault Equipment
+WA_AI_TEMPLATES_has_heavy_assault_unlocked = {
+	WA_AI_TECHTREE_has_heavy_assault = yes
+}
+
+# Modern Assault Equipment
+WA_AI_TEMPLATES_has_modern_assault_unlocked = {
+	WA_AI_TECHTREE_has_modern_assault = yes
+}
+
+# Mechanized Self-Propelled Gun Equipment
+WA_AI_TEMPLATES_has_mechanized_spg_unlocked = {
+	WA_AI_TECHTREE_has_mechanized_spg = yes
+}
+
+# Light Self-Propelled Gun Equipment
+WA_AI_TEMPLATES_has_light_spg_unlocked = {
+	WA_AI_TECHTREE_has_light_spg = yes
+}
+
+# Medium Self-Propelled Gun Equipment
+WA_AI_TEMPLATES_has_medium_spg_unlocked = {
+	WA_AI_TECHTREE_has_medium_spg = yes
+}
+
+# Heavy Self-Propelled Gun Equipment
+WA_AI_TEMPLATES_has_heavy_spg_unlocked = {
+	WA_AI_TECHTREE_has_heavy_spg = yes
+}
+
+# Modern Self-Propelled Gun Equipment
+WA_AI_TEMPLATES_has_modern_spg_unlocked = {
+	WA_AI_TECHTREE_has_modern_spg = yes
+}
+
+# Light Self-Propelled Anti-Air Equipment
+WA_AI_TEMPLATES_has_light_spaa_unlocked = {
+	WA_AI_TECHTREE_has_light_spaa = yes
+}
+
+# Medium Self-Propelled Anti-Air Equipment
+WA_AI_TEMPLATES_has_medium_spaa_unlocked = {
+	WA_AI_TECHTREE_has_medium_spaa = yes
+}
+
+# Modern Self-Propelled Anti-Air Equipment
+WA_AI_TEMPLATES_has_modern_spaa_unlocked = {
+	WA_AI_TECHTREE_has_modern_spaa = yes
+}
+
+############################################################################################################
+# Spirit Selection Gate Triggers
+# These triggers check if the country has selected the required army command spirits
+# before allowing template creation when T1 doctrine is researched.
+
+WA_AI_TEMPLATES_has_any_academy_spirit = {
+	OR = {
+		has_idea = great_war_legacy_spirit
+		has_idea = bold_attack_spirit
+		has_idea = tenacious_defense_spirit
+		has_idea = meticulous_preparation_spirit
+		has_idea = best_of_the_best_spirit
+		has_idea = academy_scholarships_spirit
+		has_idea = political_loyalty_spirit
+		has_idea = inventive_leadership_spirit
+		has_idea = theatre_training_spirit
+		has_idea = mobile_warfare_academy_spirit
+		has_idea = superior_firepower_academy_spirit
+		has_idea = mass_assault_academy_spirit
+	}
+}
+
+WA_AI_TEMPLATES_has_required_spirits = {
+	# Check army_spirit - must be the SPECIFIC ideology-correct one
+	OR = {
+		AND = {
+			has_government = democratic
+			has_idea = relief_of_command_spirit
+		}
+		AND = {
+			OR = {
+				has_government = fascism
+				has_government = neutrality
+			}
+			has_idea = professional_officer_corps_spirit
+		}
+		# Italy fallback: accept state_serves_the_military until reforms are done
+		AND = {
+			tag = ITA
+			has_government = fascism
+			NOT = { has_country_flag = adequate_army }
+			has_idea = state_serves_the_military_spirit
+		}
+		AND = {
+			has_government = communism
+			has_idea = ideological_loyalty_spirit
+		}
+	}
+	# Check academy_spirit - ANY academy spirit is valid
+	WA_AI_TEMPLATES_has_any_academy_spirit = yes
+}
+
+# ============================================================================
+# ARMY HQ - composed from the WA_AI_CONFIG division identities
+# ============================================================================
+
+# Army HQ (TAOG) line-battalion type.
+# Rule: a country that fields motorized, mechanized or armored divisions gets a
+# motorized army HQ so the staff keeps up with the spearhead; everyone else gets
+# an infantry HQ. Consumed by history/general/taog_hq_template.txt and by
+# common/ai_templates/WA_AI_TEMPLATES_hq.txt, which gates the matching HQ role target.
+WA_AI_TEMPLATES_has_motorized_hq = {
+	OR = {
+		WA_AI_CONFIG_DIVISIONS_use_armored_divisions = yes
+		WA_AI_CONFIG_DIVISIONS_use_motorized_divisions = yes
+		WA_AI_CONFIG_DIVISIONS_use_mechanized_divisions = yes
+	}
+}
