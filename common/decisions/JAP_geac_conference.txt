@@ -1,32 +1,5 @@
 JAP_geac_conference = {
 
-	JAP_geac_plan_conference = {
-		icon = generic_nationalism
-		allowed = {
-			tag = JAP
-		}
-		visible = {
-			has_completed_focus = JAP_the_greater_east_asia_conference
-			JAP_imperial_government_trigger = yes
-			num_subjects > 0
-		}
-		available = {
-			NOT = { has_active_mission = JAP_geac_timer }
-			NOT = { has_active_mission = JAP_geac_window }
-			NOT = { has_country_flag = JAP_geac_window_flag }
-		}
-		cost = 50
-		ai_will_do = {
-			factor = 20
-		}
-		complete_effect = {
-			custom_effect_tooltip = JAP_geac_plan_conference_tt
-			hidden_effect = {
-				activate_mission = JAP_geac_timer
-			}
-		}
-	}
-
 	JAP_geac_timer = {
 		icon = generic_political_discourse
 		allowed = {
@@ -36,20 +9,25 @@ JAP_geac_conference = {
 			hidden_trigger = { always = no }
 		}
 		visible = {
-			num_subjects > 0
+			OR = {
+				num_subjects > 0
+				any_allied_country = {
+					JAP_geac_is_conference_member = yes
+				}
+			}
 		}
 		days_mission_timeout = 180
 		is_good = yes
-		fire_only_once = no
+		fire_only_once = yes
 		activation = {
-			always = no #Triggered from effect
+			always = no # Triggered from JAP_the_greater_east_asia_conference
 		}
 		timeout_effect = {
 			every_country = {
 				limit = {
 					OR = {
 						tag = JAP
-						is_subject_of = ROOT
+						JAP_geac_is_conference_member = yes
 					}
 				}
 				country_event = { id = jap_rework.10 hours = 6 }
@@ -85,16 +63,34 @@ JAP_geac_conference = {
 		timeout_effect = {
 			custom_effect_tooltip = JAP_geac_ends_tt
 			hidden_effect = {
+				# Unaddressed agendas count as hardline so ignoring all 4 agendas cannot dodge the count
+				if = {
+					limit = { NOT = { has_country_flag = JAP_geac_defense_discussed } }
+					add_to_variable = { JAP_geac_hardline_count = 1 }
+				}
+				if = {
+					limit = { NOT = { has_country_flag = JAP_geac_economy_discussed } }
+					add_to_variable = { JAP_geac_hardline_count = 1 }
+				}
+				if = {
+					limit = { NOT = { has_country_flag = JAP_geac_resources_discussed } }
+					add_to_variable = { JAP_geac_hardline_count = 1 }
+				}
+				if = {
+					limit = { NOT = { has_country_flag = JAP_geac_declaration_discussed } }
+					add_to_variable = { JAP_geac_hardline_count = 1 }
+				}
 				news_event = { id = jap_rework.37 hours = 6 }
 				set_country_flag = JAP_geac_conference_held
-				clr_country_flag = JAP_geac_window_flag    # so that the mission cannot start again from a flag that outlives it
-				clr_country_flag = JAP_geac_discussion_in_progress
-				clr_country_flag = JAP_geac_pressure_flag
-				clr_country_flag = JAP_geac_extensive_pressure_flag
-				clr_country_flag = JAP_geac_defense_flag
-				clr_country_flag = JAP_geac_economy_flag
-				clr_country_flag = JAP_geac_resources_flag
-				clr_country_flag = JAP_geac_amity_flag
+				clr_country_flag = JAP_geac_missed_deadline
+				clr_country_flag = JAP_geac_window_flag # so that the mission cannot start again from a flag that outlives it
+				JAP_PUP_unrest_sync_all_subjects_effect = yes
+				every_country = {
+					limit = {
+						is_subject_of = ROOT
+					}
+					mark_focus_tree_layout_dirty = yes
+				}
 			}
 			if = {
 				limit = {
@@ -111,17 +107,18 @@ JAP_geac_conference = {
 			tag = JAP
 		}
 		available = {
-			NOT = { has_country_flag = JAP_geac_discussion_in_progress }
+			NOT = { has_country_flag = JAP_geac_defense_discussed }
 		}
 		cost = 10
-		days_re_enable = 360
+		fire_only_once = yes
 		visible = {
 			has_country_flag = JAP_geac_window_flag
+			NOT = { has_country_flag = JAP_geac_defense_discussed }
 			is_ai = no
 		}
 		complete_effect = {
-			country_event = { id = jap_rework.11 hours = 6 }
-			set_country_flag = JAP_geac_discussion_in_progress
+			set_country_flag = JAP_geac_defense_discussed
+			country_event = { id = jap_rework.51 }
 		}
 		ai_will_do = {
 			factor = 500
@@ -134,17 +131,18 @@ JAP_geac_conference = {
 			tag = JAP
 		}
 		available = {
-			NOT = { has_country_flag = JAP_geac_discussion_in_progress }
+			NOT = { has_country_flag = JAP_geac_defense_discussed }
 		}
 		cost = 0
-		days_re_enable = 360
+		fire_only_once = yes
 		visible = {
 			has_country_flag = JAP_geac_window_flag
+			NOT = { has_country_flag = JAP_geac_defense_discussed }
 			is_ai = yes
 		}
 		complete_effect = {
-			country_event = { id = jap_rework.11 hours = 6 }
-			set_country_flag = JAP_geac_discussion_in_progress
+			set_country_flag = JAP_geac_defense_discussed
+			country_event = { id = jap_rework.51 }
 		}
 		ai_will_do = {
 			factor = 500
@@ -157,17 +155,18 @@ JAP_geac_conference = {
 			tag = JAP
 		}
 		available = {
-			NOT = { has_country_flag = JAP_geac_discussion_in_progress }
+			NOT = { has_country_flag = JAP_geac_economy_discussed }
 		}
 		cost = 10
-		days_re_enable = 360
+		fire_only_once = yes
 		visible = {
 			has_country_flag = JAP_geac_window_flag
+			NOT = { has_country_flag = JAP_geac_economy_discussed }
 			is_ai = no
 		}
 		complete_effect = {
-			country_event = { id = jap_rework.15 hours = 6 }
-			set_country_flag = JAP_geac_discussion_in_progress
+			set_country_flag = JAP_geac_economy_discussed
+			country_event = { id = jap_rework.53 }
 		}
 		ai_will_do = {
 			factor = 500
@@ -180,17 +179,18 @@ JAP_geac_conference = {
 			tag = JAP
 		}
 		available = {
-			NOT = { has_country_flag = JAP_geac_discussion_in_progress }
+			NOT = { has_country_flag = JAP_geac_economy_discussed }
 		}
 		cost = 0
-		days_re_enable = 360
+		fire_only_once = yes
 		visible = {
 			has_country_flag = JAP_geac_window_flag
+			NOT = { has_country_flag = JAP_geac_economy_discussed }
 			is_ai = yes
 		}
 		complete_effect = {
-			country_event = { id = jap_rework.15 hours = 6 }
-			set_country_flag = JAP_geac_discussion_in_progress
+			set_country_flag = JAP_geac_economy_discussed
+			country_event = { id = jap_rework.53 }
 		}
 		ai_will_do = {
 			factor = 500
@@ -203,17 +203,18 @@ JAP_geac_conference = {
 			tag = JAP
 		}
 		available = {
-			NOT = { has_country_flag = JAP_geac_discussion_in_progress }
+			NOT = { has_country_flag = JAP_geac_resources_discussed }
 		}
 		cost = 10
-		days_re_enable = 360
+		fire_only_once = yes
 		visible = {
 			has_country_flag = JAP_geac_window_flag
+			NOT = { has_country_flag = JAP_geac_resources_discussed }
 			is_ai = no
 		}
 		complete_effect = {
-			country_event = { id = jap_rework.19 hours = 6 }
-			set_country_flag = JAP_geac_discussion_in_progress
+			set_country_flag = JAP_geac_resources_discussed
+			country_event = { id = jap_rework.55 }
 		}
 		ai_will_do = {
 			factor = 500
@@ -226,66 +227,166 @@ JAP_geac_conference = {
 			tag = JAP
 		}
 		available = {
-			NOT = { has_country_flag = JAP_geac_discussion_in_progress }
+			NOT = { has_country_flag = JAP_geac_resources_discussed }
 		}
 		cost = 0
-		days_re_enable = 360
+		fire_only_once = yes
 		visible = {
 			has_country_flag = JAP_geac_window_flag
+			NOT = { has_country_flag = JAP_geac_resources_discussed }
 			is_ai = yes
 		}
 		complete_effect = {
-			country_event = { id = jap_rework.19 hours = 6 }
-			set_country_flag = JAP_geac_discussion_in_progress
+			set_country_flag = JAP_geac_resources_discussed
+			country_event = { id = jap_rework.55 }
 		}
 		ai_will_do = {
 			factor = 500
 		}
 	}
 
-	JAP_geac_discuss_amity = {
+	JAP_geac_discuss_declaration = {
 		icon = generic_nationalism
 		allowed = {
 			tag = JAP
 		}
 		available = {
-			NOT = { has_country_flag = JAP_geac_discussion_in_progress }
+			NOT = { has_country_flag = JAP_geac_declaration_discussed }
 		}
 		cost = 10
-		days_re_enable = 360
+		fire_only_once = yes
 		visible = {
 			has_country_flag = JAP_geac_window_flag
+			NOT = { has_country_flag = JAP_geac_declaration_discussed }
 			is_ai = no
 		}
 		complete_effect = {
-			country_event = { id = jap_rework.23 hours = 6 }
-			set_country_flag = JAP_geac_discussion_in_progress
+			set_country_flag = JAP_geac_declaration_discussed
+			country_event = { id = jap_rework.56 }
 		}
 		ai_will_do = {
 			factor = 500
 		}
 	}
 
-	JAP_geac_discuss_amity_ai = {
+	JAP_geac_discuss_declaration_ai = {
 		icon = generic_nationalism
 		allowed = {
 			tag = JAP
 		}
 		available = {
-			NOT = { has_country_flag = JAP_geac_discussion_in_progress }
+			NOT = { has_country_flag = JAP_geac_declaration_discussed }
 		}
 		cost = 0
-		days_re_enable = 360
+		fire_only_once = yes
 		visible = {
 			has_country_flag = JAP_geac_window_flag
+			NOT = { has_country_flag = JAP_geac_declaration_discussed }
 			is_ai = yes
 		}
 		complete_effect = {
-			country_event = { id = jap_rework.23 hours = 6 }
-			set_country_flag = JAP_geac_discussion_in_progress
+			set_country_flag = JAP_geac_declaration_discussed
+			country_event = { id = jap_rework.56 }
 		}
 		ai_will_do = {
 			factor = 500
+		}
+	}
+
+	# Emergency independence: only unlocked once Japan's war situation deteriorates
+	JAP_geac_grant_protectorate_independence = {
+		icon = generic_nationalism
+		allowed = {
+			tag = JAP
+		}
+		target_array = subjects
+		target_trigger = {
+			FROM = {
+				is_subject_of = ROOT
+				has_autonomy_state = autonomy_wtt_imperial_protectorate
+				NOT = { JAP_is_indonesian_military_administration = yes }
+			}
+		}
+		visible = {
+			OR = {
+				has_completed_focus = JAP_the_greater_east_asia_conference
+				has_completed_focus = JAP_greater_east_asia_settlement
+				has_country_flag = JAP_geac_conference_held
+				has_country_flag = JAP_geac_window_flag
+			}
+		}
+		available = {
+			JAP_geac_war_worsened = yes
+		}
+		cost = 25
+		fire_only_once = yes
+		complete_effect = {
+			custom_effect_tooltip = JAP_geac_grant_protectorate_independence_tt
+			hidden_effect = {
+				FROM = {
+					JAP_geac_grant_emergency_independence_effect = yes
+				}
+			}
+		}
+		ai_will_do = {
+			factor = 0
+			modifier = {
+				add = 50
+				FROM = {
+					JAP_PUP_res_has_any_idea = yes
+				}
+			}
+		}
+	}
+
+	# Emergency independence for unmerged East Indies military administrations (merges JVA/SMT/NCG into IPI and grants independence)
+	JAP_geac_grant_east_indies_independence = {
+		icon = generic_nationalism
+		allowed = {
+			tag = JAP
+		}
+		visible = {
+			OR = {
+				has_completed_focus = JAP_the_greater_east_asia_conference
+				has_completed_focus = JAP_greater_east_asia_settlement
+				has_country_flag = JAP_geac_conference_held
+				has_country_flag = JAP_geac_window_flag
+			}
+			NOT = { country_exists = IPI }
+			JAP_has_indonesian_military_administration = yes
+		}
+		available = {
+			JAP_geac_war_worsened = yes
+			custom_trigger_tooltip = {
+				tooltip = JAP_indonesian_administrations_in_hand_tt
+				NOT = {
+					any_country = {
+						JAP_is_indonesian_military_administration = yes
+						NOT = { is_subject_of = ROOT }
+					}
+				}
+			}
+		}
+		cost = 50
+		fire_only_once = yes
+		complete_effect = {
+			custom_effect_tooltip = JAP_geac_grant_east_indies_independence_tt
+			hidden_effect = {
+				JAP_unify_indonesian_military_administrations_effect = yes
+				IPI = {
+					JAP_geac_grant_emergency_independence_effect = yes
+				}
+			}
+		}
+		ai_will_do = {
+			factor = 0
+			modifier = {
+				add = 50
+				any_subject_country = {
+					JAP_is_indonesian_military_administration = yes
+					JAP_PUP_res_has_any_idea = yes
+				}
+			}
 		}
 	}
 

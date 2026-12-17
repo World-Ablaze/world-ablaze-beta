@@ -1,0 +1,97 @@
+# Weekly watcher on Japan that autonomously advances (or cancels) the separate
+# 7-focus anti-Japanese resistance tree of eligible Imperial Protectorates.
+on_actions = {
+	on_weekly_JAP = {
+		effect = {
+			every_subject_country = {
+				limit = {
+					NOT = { original_tag = PGC }
+					NOT = { original_tag = REF }
+					OR = {
+						original_tag = IPP
+						original_tag = IPI
+						original_tag = JVA
+						original_tag = SMT
+						original_tag = NCG
+						original_tag = IPM
+						original_tag = IPB
+						original_tag = IPV
+						original_tag = IPC
+						original_tag = IPL
+						original_tag = IPR
+						original_tag = IPS
+						original_tag = IPA
+						original_tag = IPN
+					}
+				}
+				# Backfill timestamp if Cooperate with the Military Administration was already completed before this flag existed
+				if = {
+					limit = {
+						NOT = { has_country_flag = JAP_PUP_military_admin_started }
+						has_completed_focus = JAP_PUP_cooperate_with_the_military_administration
+					}
+					set_country_flag = JAP_PUP_military_admin_started
+				}
+
+				# If Japan won the Pacific War or the subject is no longer an Imperial Protectorate, stop and remove all spirits
+				if = {
+					limit = {
+						OR = {
+							JAP = { has_country_flag = final_victory_achieved }
+							NOT = { has_autonomy_state = autonomy_wtt_imperial_protectorate }
+						}
+					}
+					JAP_PUP_res_cancel_all_shines_effect = yes
+					JAP_PUP_res_clear_ideas_effect = yes
+					JAP_PUP_unrest_clear_ideas_effect = yes
+				}
+				else = {
+					# Sync the occupation unrest spirit (0..6) first so JAP_PUP_res_can_advance reads the latest stage
+					JAP_PUP_unrest_apply_current_level_effect = yes
+
+					# If conditions no longer hold (e.g., Philippines swept organized guerrillas, or unrest dropped), pause progress
+					if = {
+						limit = {
+							NOT = { JAP_PUP_res_can_advance = yes }
+						}
+						JAP_PUP_res_cancel_all_shines_effect = yes
+					}
+					# Otherwise, advance the next uncompleted focus in order (one shining at a time)
+					else_if = {
+						limit = {
+							NOT = { JAP_PUP_res_any_focus_in_progress = yes }
+						}
+						if = {
+							limit = { NOT = { has_completed_focus = JAP_PUP_res_underground_network } }
+							country_event = { id = jap_pup_res.1 }
+						}
+						else_if = {
+							limit = { NOT = { has_completed_focus = JAP_PUP_res_anti_japanese_propaganda } }
+							country_event = { id = jap_pup_res.3 }
+						}
+						else_if = {
+							limit = { NOT = { has_completed_focus = JAP_PUP_res_arms_smuggling } }
+							country_event = { id = jap_pup_res.5 }
+						}
+						else_if = {
+							limit = { NOT = { has_completed_focus = JAP_PUP_res_disrupt_transport } }
+							country_event = { id = jap_pup_res.7 }
+						}
+						else_if = {
+							limit = { NOT = { has_completed_focus = JAP_PUP_res_paralyze_administration } }
+							country_event = { id = jap_pup_res.9 }
+						}
+						else_if = {
+							limit = { NOT = { has_completed_focus = JAP_PUP_res_sabotage_industry } }
+							country_event = { id = jap_pup_res.11 }
+						}
+						else_if = {
+							limit = { NOT = { has_completed_focus = JAP_PUP_res_organized_resistance } }
+							country_event = { id = jap_pup_res.13 }
+						}
+					}
+				}
+			}
+		}
+	}
+}

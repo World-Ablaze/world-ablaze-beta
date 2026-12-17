@@ -28,15 +28,19 @@ focus_tree = {
 	}
 
 	initial_show_position = {
-		x = 2
+		x = 3
 	}
 
 	default = no
 
+	###########################################################################
+	# ADMINISTRATION / COOPERATION & STATEHOOD TREE (x = 1..5, country wings at x = 0 / x = 6)
+	###########################################################################
+
 	focus = {
 		id = JAP_PUP_cooperate_with_the_military_administration
 		icon = GFX_goal_generic_forceful_treaty
-		x = 2
+		x = 3
 		y = 0
 
 		cost = 5
@@ -48,14 +52,17 @@ focus_tree = {
 		completion_reward = {
 			add_stability = 0.10
 			add_political_power = 60
+			hidden_effect = {
+				set_country_flag = JAP_PUP_military_admin_started
+			}
 		}
 	}
 
 	focus = {
 		id = JAP_PUP_local_volunteer_corps
-		icon = GFX_goal_generic_allies_build_infantry
+		icon = GFX_goal_generic_light_infantry
 		prerequisite = { focus = JAP_PUP_cooperate_with_the_military_administration }
-		x = 0
+		x = 1
 		y = 1
 
 		cost = 7
@@ -81,9 +88,9 @@ focus_tree = {
 
 	focus = {
 		id = JAP_PUP_form_the_gakutotai
-		icon = GFX_goal_ENG_military_training_act
+		icon = GFX_goal_generic_military_academy
 		prerequisite = { focus = JAP_PUP_local_volunteer_corps }
-		x = 0
+		x = 1
 		y = 2
 
 		cost = 7
@@ -105,7 +112,7 @@ focus_tree = {
 		id = JAP_PUP_industrial_investment
 		icon = GFX_goal_generic_construct_civ_factory
 		prerequisite = { focus = JAP_PUP_cooperate_with_the_military_administration }
-		x = 2
+		x = 3
 		y = 1
 
 		cost = 7
@@ -130,7 +137,7 @@ focus_tree = {
 		id = JAP_PUP_reopen_the_arsenals
 		icon = GFX_goal_generic_construct_mil_factory
 		prerequisite = { focus = JAP_PUP_industrial_investment }
-		x = 2
+		x = 3
 		y = 2
 
 		cost = 7
@@ -155,7 +162,7 @@ focus_tree = {
 		id = JAP_PUP_restore_the_transport_network
 		icon = GFX_goal_generic_construct_infrastructure
 		prerequisite = { focus = JAP_PUP_cooperate_with_the_military_administration }
-		x = 4
+		x = 5
 		y = 1
 
 		cost = 7
@@ -177,9 +184,9 @@ focus_tree = {
 
 	focus = {
 		id = JAP_PUP_security_cooperation
-		icon = GFX_goal_FRA_ministry_of_police
+		icon = GFX_goal_generic_military_police
 		prerequisite = { focus = JAP_PUP_restore_the_transport_network }
-		x = 4
+		x = 5
 		y = 2
 
 		cost = 7
@@ -193,76 +200,7 @@ focus_tree = {
 		}
 	}
 
-	# Terminal branch A - placeholder while the GEAC settlement is undecided
-	focus = {
-		id = JAP_PUP_course_undecided
-		icon = GFX_goal_JAP_greater_east_asian_co_prosperity_sphere
-		prerequisite = { focus = JAP_PUP_reopen_the_arsenals }
-		x = 2
-		y = 3
-
-		cost = 7
-
-		allow_branch = {
-			NOT = {
-				JAP = { has_country_flag = JAP_geac_exploitation_path }
-			}
-			NOT = {
-				JAP = { has_country_flag = JAP_geac_independence_path }
-			}
-		}
-
-		ai_will_do = {
-			factor = 0
-		}
-
-		available = {
-			hidden_trigger = { always = no }
-		}
-
-		completion_reward = {
-			custom_effect_tooltip = JAP_geas_if_exploitation_tt
-			custom_effect_tooltip = JAP_PUP_extraction_preview_tt
-			custom_effect_tooltip = JAP_geas_if_independence_tt
-			custom_effect_tooltip = JAP_PUP_nationhood_preview_tt
-		}
-	}
-
-	focus = {
-		id = JAP_PUP_course_undecided_2
-		icon = GFX_goal_generic_self_dependancy
-		prerequisite = { focus = JAP_PUP_course_undecided }
-		x = 2
-		y = 4
-
-		cost = 10
-
-		allow_branch = {
-			NOT = {
-				JAP = { has_country_flag = JAP_geac_exploitation_path }
-			}
-			NOT = {
-				JAP = { has_country_flag = JAP_geac_independence_path }
-			}
-		}
-
-		ai_will_do = {
-			factor = 0
-		}
-
-		available = {
-			hidden_trigger = { always = no }
-		}
-
-		completion_reward = {
-			custom_effect_tooltip = JAP_geas_if_exploitation_tt
-			custom_effect_tooltip = JAP_PUP_fatigue_preview_tt
-			custom_effect_tooltip = JAP_geas_if_independence_tt
-			custom_effect_tooltip = JAP_PUP_proclaim_preview_tt
-		}
-	}
-
-	# Terminal branch B - exploitation course
+	# Left branch: wartime cooperation (while protectorate and resistance is not advancing)
 	focus = {
 		id = JAP_PUP_intensified_extraction
 		icon = GFX_goal_generic_occupy_states_ongoing_war
@@ -272,16 +210,17 @@ focus_tree = {
 
 		cost = 7
 
-		allow_branch = {
-			JAP = { has_country_flag = JAP_geac_exploitation_path }
-		}
-
 		ai_will_do = {
 			factor = 10
 		}
 
 		available = {
-			is_subject = yes
+			is_subject_of = JAP
+			has_autonomy_state = autonomy_wtt_imperial_protectorate
+			custom_trigger_tooltip = {
+				tooltip = JAP_PUP_resistance_not_active_tt
+				NOT = { JAP_PUP_res_can_advance = yes }
+			}
 		}
 
 		completion_reward = {
@@ -306,16 +245,17 @@ focus_tree = {
 
 		cost = 10
 
-		allow_branch = {
-			JAP = { has_country_flag = JAP_geac_exploitation_path }
-		}
-
 		ai_will_do = {
 			factor = 10
 		}
 
 		available = {
-			is_subject = yes
+			is_subject_of = JAP
+			has_autonomy_state = autonomy_wtt_imperial_protectorate
+			custom_trigger_tooltip = {
+				tooltip = JAP_PUP_resistance_not_active_tt
+				NOT = { JAP_PUP_res_can_advance = yes }
+			}
 		}
 
 		completion_reward = {
@@ -326,71 +266,559 @@ focus_tree = {
 		}
 	}
 
-	# Independence course - only unlocked when Japan resolved the GEAC settlement in favour of the sphere
+	# Right branch: post-independence nationhood (unlocked once Japan grants emergency independence or subject leaves protectorate status)
 	focus = {
-		id = JAP_PUP_prepare_for_nationhood
+		id = JAP_PUP_proclaim_the_nation
 		icon = GFX_goal_generic_national_unity
 		prerequisite = { focus = JAP_PUP_reopen_the_arsenals }
-		x = 2
+		x = 4
 		y = 3
 
 		cost = 7
 
-		allow_branch = {
-			JAP = { has_country_flag = JAP_geac_independence_path }
-		}
-
 		ai_will_do = {
-			factor = 10
+			factor = 50
 		}
 
 		available = {
-			is_subject = yes
-			JAP = { has_country_flag = JAP_geac_independence_path }
+			NOT = { has_autonomy_state = autonomy_wtt_imperial_protectorate }
 		}
 
 		completion_reward = {
-			add_autonomy_score = {
-				value = 300
-				localization = JAP_PUP_nationhood_autonomy_gain
-			}
-			if = {
-				limit = { has_idea = JAP_PUP_path_to_autonomy }
-				swap_ideas = {
-					remove_idea = JAP_PUP_path_to_autonomy
-					add_idea = JAP_PUP_path_to_autonomy_2
+			add_stability = 0.10
+			add_war_support = 0.10
+			add_political_power = 100
+			JAP_PUP_res_cancel_all_shines_effect = yes
+			JAP_PUP_res_clear_ideas_effect = yes
+			JAP_PUP_unrest_clear_ideas_effect = yes
+			every_owned_state = {
+				limit = {
+					NOT = { is_core_of = ROOT }
 				}
-			}
-			else = {
-				add_ideas = JAP_PUP_path_to_autonomy_2
+				add_core_of = ROOT
 			}
 		}
 	}
 
 	focus = {
-		id = JAP_PUP_proclaim_the_nation
-		icon = GFX_goal_generic_demand_territory
-		prerequisite = { focus = JAP_PUP_prepare_for_nationhood }
-		x = 2
+		id = JAP_PUP_homeland_defense
+		icon = GFX_focus_generic_home_defense
+		prerequisite = { focus = JAP_PUP_proclaim_the_nation }
+		x = 4
 		y = 4
 
 		cost = 10
 
-		allow_branch = {
-			JAP = { has_country_flag = JAP_geac_independence_path }
-		}
-
 		ai_will_do = {
-			factor = 10
+			factor = 50
 		}
 
 		available = {
-			is_subject = no
+			NOT = { has_autonomy_state = autonomy_wtt_imperial_protectorate }
+		}
+
+		completion_reward = {
+			add_ideas = JAP_PUP_homeland_defense_idea
+		}
+	}
+
+	###########################################################################
+	# SEPARATE ANTI-JAPANESE RESISTANCE TREE (7 focuses, x = 9..13, autonomous)
+	# Taken automatically by the underground via common/on_actions/JAP_puppet_resistance_on_actions.txt
+	###########################################################################
+
+	focus = {
+		id = JAP_PUP_res_underground_network
+		icon = GFX_focus_generic_infiltration
+		x = 11
+		y = 0
+
+		cost = 7
+
+		allow_branch = {
+			NOT = { original_tag = PGC }
+			NOT = { original_tag = REF }
+		}
+
+		ai_will_do = {
+			factor = 0
+		}
+
+		available = {
+			if = {
+				limit = { has_country_flag = JAP_PUP_res_underground_network_in_progress_flag }
+				set_temp_variable = { temp_focus_days = 49 }
+				custom_override_tooltip = {
+					tooltip = {
+						localization_key = JAP_focus_army_in_progress_tt
+						ARMY = JAP_PUP_underground_originator
+						FLAG_DAYS = [?JAP_PUP_res_underground_network_in_progress_flag:days]
+					}
+					always = no
+				}
+			}
+			else = {
+				custom_override_tooltip = {
+					tooltip = {
+						localization_key = JAP_pol_focus_taken_by_tt
+						ARMY = JAP_PUP_underground_originator
+					}
+					always = no
+				}
+				JAP_PUP_res_display_conditions = yes
+			}
 		}
 
 		completion_reward = {
 			every_owned_state = {
-				add_core_of = ROOT
+				limit = { NOT = { is_core_of = ROOT } }
+				add_compliance = -15
+				add_resistance = 10
+			}
+			add_ideas = JAP_PUP_res_idea_1
+		}
+	}
+
+	focus = {
+		id = JAP_PUP_res_anti_japanese_propaganda
+		icon = GFX_goal_generic_propaganda
+		prerequisite = { focus = JAP_PUP_res_underground_network }
+		x = 9
+		y = 1
+
+		cost = 7
+
+		allow_branch = {
+			NOT = { original_tag = PGC }
+			NOT = { original_tag = REF }
+		}
+
+		ai_will_do = {
+			factor = 0
+		}
+
+		available = {
+			if = {
+				limit = { has_country_flag = JAP_PUP_res_anti_japanese_propaganda_in_progress_flag }
+				set_temp_variable = { temp_focus_days = 49 }
+				custom_override_tooltip = {
+					tooltip = {
+						localization_key = JAP_focus_army_in_progress_tt
+						ARMY = JAP_PUP_underground_originator
+						FLAG_DAYS = [?JAP_PUP_res_anti_japanese_propaganda_in_progress_flag:days]
+					}
+					always = no
+				}
+			}
+			else = {
+				custom_override_tooltip = {
+					tooltip = {
+						localization_key = JAP_pol_focus_taken_by_tt
+						ARMY = JAP_PUP_underground_originator
+					}
+					always = no
+				}
+				JAP_PUP_res_display_conditions = yes
+			}
+		}
+
+		completion_reward = {
+			add_stability = -0.05
+			every_owned_state = {
+				limit = { NOT = { is_core_of = ROOT } }
+				add_compliance = -15
+			}
+			effect_tooltip = {
+				swap_ideas = {
+					remove_idea = JAP_PUP_res_idea_1
+					add_idea = JAP_PUP_res_idea_2
+				}
+			}
+			hidden_effect = {
+				if = {
+					limit = { has_idea = JAP_PUP_res_idea_1 }
+					swap_ideas = {
+						remove_idea = JAP_PUP_res_idea_1
+						add_idea = JAP_PUP_res_idea_2
+					}
+				}
+				else = {
+					JAP_PUP_res_clear_ideas_effect = yes
+					add_ideas = JAP_PUP_res_idea_2
+				}
+			}
+		}
+	}
+
+	focus = {
+		id = JAP_PUP_res_arms_smuggling
+		icon = GFX_goal_generic_small_arms
+		prerequisite = { focus = JAP_PUP_res_underground_network }
+		x = 11
+		y = 1
+
+		cost = 7
+
+		allow_branch = {
+			NOT = { original_tag = PGC }
+			NOT = { original_tag = REF }
+		}
+
+		ai_will_do = {
+			factor = 0
+		}
+
+		available = {
+			if = {
+				limit = { has_country_flag = JAP_PUP_res_arms_smuggling_in_progress_flag }
+				set_temp_variable = { temp_focus_days = 49 }
+				custom_override_tooltip = {
+					tooltip = {
+						localization_key = JAP_focus_army_in_progress_tt
+						ARMY = JAP_PUP_underground_originator
+						FLAG_DAYS = [?JAP_PUP_res_arms_smuggling_in_progress_flag:days]
+					}
+					always = no
+				}
+			}
+			else = {
+				custom_override_tooltip = {
+					tooltip = {
+						localization_key = JAP_pol_focus_taken_by_tt
+						ARMY = JAP_PUP_underground_originator
+					}
+					always = no
+				}
+				JAP_PUP_res_display_conditions = yes
+			}
+		}
+
+		completion_reward = {
+			add_equipment_to_stockpile = {
+				type = infantry_equipment
+				amount = -1500
+			}
+			effect_tooltip = {
+				swap_ideas = {
+					remove_idea = JAP_PUP_res_idea_2
+					add_idea = JAP_PUP_res_idea_3
+				}
+			}
+			hidden_effect = {
+				if = {
+					limit = { has_idea = JAP_PUP_res_idea_2 }
+					swap_ideas = {
+						remove_idea = JAP_PUP_res_idea_2
+						add_idea = JAP_PUP_res_idea_3
+					}
+				}
+				else = {
+					JAP_PUP_res_clear_ideas_effect = yes
+					add_ideas = JAP_PUP_res_idea_3
+				}
+			}
+		}
+	}
+
+	focus = {
+		id = JAP_PUP_res_disrupt_transport
+		icon = GFX_focus_generic_railroad
+		prerequisite = { focus = JAP_PUP_res_underground_network }
+		x = 13
+		y = 1
+
+		cost = 7
+
+		allow_branch = {
+			NOT = { original_tag = PGC }
+			NOT = { original_tag = REF }
+		}
+
+		ai_will_do = {
+			factor = 0
+		}
+
+		available = {
+			if = {
+				limit = { has_country_flag = JAP_PUP_res_disrupt_transport_in_progress_flag }
+				set_temp_variable = { temp_focus_days = 49 }
+				custom_override_tooltip = {
+					tooltip = {
+						localization_key = JAP_focus_army_in_progress_tt
+						ARMY = JAP_PUP_underground_originator
+						FLAG_DAYS = [?JAP_PUP_res_disrupt_transport_in_progress_flag:days]
+					}
+					always = no
+				}
+			}
+			else = {
+				custom_override_tooltip = {
+					tooltip = {
+						localization_key = JAP_pol_focus_taken_by_tt
+						ARMY = JAP_PUP_underground_originator
+					}
+					always = no
+				}
+				JAP_PUP_res_display_conditions = yes
+			}
+		}
+
+		completion_reward = {
+			every_owned_state = {
+				limit = { infrastructure > 0 }
+				damage_building = {
+					type = infrastructure
+					damage = 1
+				}
+			}
+			effect_tooltip = {
+				swap_ideas = {
+					remove_idea = JAP_PUP_res_idea_3
+					add_idea = JAP_PUP_res_idea_4
+				}
+			}
+			hidden_effect = {
+				if = {
+					limit = { has_idea = JAP_PUP_res_idea_3 }
+					swap_ideas = {
+						remove_idea = JAP_PUP_res_idea_3
+						add_idea = JAP_PUP_res_idea_4
+					}
+				}
+				else = {
+					JAP_PUP_res_clear_ideas_effect = yes
+					add_ideas = JAP_PUP_res_idea_4
+				}
+			}
+		}
+	}
+
+	focus = {
+		id = JAP_PUP_res_paralyze_administration
+		icon = GFX_focus_generic_conspiracy
+		prerequisite = { focus = JAP_PUP_res_anti_japanese_propaganda }
+		x = 9
+		y = 2
+
+		cost = 7
+
+		allow_branch = {
+			NOT = { original_tag = PGC }
+			NOT = { original_tag = REF }
+		}
+
+		ai_will_do = {
+			factor = 0
+		}
+
+		available = {
+			if = {
+				limit = { has_country_flag = JAP_PUP_res_paralyze_administration_in_progress_flag }
+				set_temp_variable = { temp_focus_days = 49 }
+				custom_override_tooltip = {
+					tooltip = {
+						localization_key = JAP_focus_army_in_progress_tt
+						ARMY = JAP_PUP_underground_originator
+						FLAG_DAYS = [?JAP_PUP_res_paralyze_administration_in_progress_flag:days]
+					}
+					always = no
+				}
+			}
+			else = {
+				custom_override_tooltip = {
+					tooltip = {
+						localization_key = JAP_pol_focus_taken_by_tt
+						ARMY = JAP_PUP_underground_originator
+					}
+					always = no
+				}
+				JAP_PUP_res_display_conditions = yes
+			}
+		}
+
+		completion_reward = {
+			if = {
+				limit = { has_idea = JAP_PUP_security_cooperation_idea }
+				remove_ideas = JAP_PUP_security_cooperation_idea
+			}
+			every_owned_state = {
+				limit = { NOT = { is_core_of = ROOT } }
+				add_resistance = 15
+			}
+			effect_tooltip = {
+				swap_ideas = {
+					remove_idea = JAP_PUP_res_idea_4
+					add_idea = JAP_PUP_res_idea_5
+				}
+			}
+			hidden_effect = {
+				if = {
+					limit = { has_idea = JAP_PUP_res_idea_4 }
+					swap_ideas = {
+						remove_idea = JAP_PUP_res_idea_4
+						add_idea = JAP_PUP_res_idea_5
+					}
+				}
+				else = {
+					JAP_PUP_res_clear_ideas_effect = yes
+					add_ideas = JAP_PUP_res_idea_5
+				}
+			}
+		}
+	}
+
+	focus = {
+		id = JAP_PUP_res_sabotage_industry
+		icon = GFX_goal_generic_dangerous_deal
+		prerequisite = { focus = JAP_PUP_res_disrupt_transport }
+		x = 13
+		y = 2
+
+		cost = 7
+
+		allow_branch = {
+			NOT = { original_tag = PGC }
+			NOT = { original_tag = REF }
+		}
+
+		ai_will_do = {
+			factor = 0
+		}
+
+		available = {
+			if = {
+				limit = { has_country_flag = JAP_PUP_res_sabotage_industry_in_progress_flag }
+				set_temp_variable = { temp_focus_days = 49 }
+				custom_override_tooltip = {
+					tooltip = {
+						localization_key = JAP_focus_army_in_progress_tt
+						ARMY = JAP_PUP_underground_originator
+						FLAG_DAYS = [?JAP_PUP_res_sabotage_industry_in_progress_flag:days]
+					}
+					always = no
+				}
+			}
+			else = {
+				custom_override_tooltip = {
+					tooltip = {
+						localization_key = JAP_pol_focus_taken_by_tt
+						ARMY = JAP_PUP_underground_originator
+					}
+					always = no
+				}
+				JAP_PUP_res_display_conditions = yes
+			}
+		}
+
+		completion_reward = {
+			capital_scope = {
+				damage_building = {
+					type = industrial_complex
+					damage = 1
+				}
+				damage_building = {
+					type = arms_factory
+					damage = 1
+				}
+			}
+			effect_tooltip = {
+				swap_ideas = {
+					remove_idea = JAP_PUP_res_idea_5
+					add_idea = JAP_PUP_res_idea_6
+				}
+			}
+			hidden_effect = {
+				if = {
+					limit = { has_idea = JAP_PUP_res_idea_5 }
+					swap_ideas = {
+						remove_idea = JAP_PUP_res_idea_5
+						add_idea = JAP_PUP_res_idea_6
+					}
+				}
+				else = {
+					JAP_PUP_res_clear_ideas_effect = yes
+					add_ideas = JAP_PUP_res_idea_6
+				}
+			}
+		}
+	}
+
+	focus = {
+		id = JAP_PUP_res_organized_resistance
+		icon = GFX_goal_generic_occupy_start_war
+		prerequisite = { focus = JAP_PUP_res_paralyze_administration }
+		prerequisite = { focus = JAP_PUP_res_arms_smuggling }
+		prerequisite = { focus = JAP_PUP_res_sabotage_industry }
+		x = 11
+		y = 3
+
+		cost = 7
+
+		allow_branch = {
+			NOT = { original_tag = PGC }
+			NOT = { original_tag = REF }
+		}
+
+		ai_will_do = {
+			factor = 0
+		}
+
+		available = {
+			if = {
+				limit = { has_country_flag = JAP_PUP_res_organized_resistance_in_progress_flag }
+				set_temp_variable = { temp_focus_days = 49 }
+				custom_override_tooltip = {
+					tooltip = {
+						localization_key = JAP_focus_army_in_progress_tt
+						ARMY = JAP_PUP_underground_originator
+						FLAG_DAYS = [?JAP_PUP_res_organized_resistance_in_progress_flag:days]
+					}
+					always = no
+				}
+			}
+			else = {
+				custom_override_tooltip = {
+					tooltip = {
+						localization_key = JAP_pol_focus_taken_by_tt
+						ARMY = JAP_PUP_underground_originator
+					}
+					always = no
+				}
+				JAP_PUP_res_display_conditions = yes
+			}
+		}
+
+		completion_reward = {
+			every_owned_state = {
+				limit = { NOT = { is_core_of = ROOT } }
+				add_compliance = -20
+				add_resistance = 15
+			}
+			every_owned_state = {
+				limit = { infrastructure > 0 }
+				damage_building = {
+					type = infrastructure
+					damage = 1
+				}
+			}
+			effect_tooltip = {
+				swap_ideas = {
+					remove_idea = JAP_PUP_res_idea_6
+					add_idea = JAP_PUP_res_idea_7
+				}
+			}
+			hidden_effect = {
+				if = {
+					limit = { has_idea = JAP_PUP_res_idea_6 }
+					swap_ideas = {
+						remove_idea = JAP_PUP_res_idea_6
+						add_idea = JAP_PUP_res_idea_7
+					}
+				}
+				else = {
+					JAP_PUP_res_clear_ideas_effect = yes
+					add_ideas = JAP_PUP_res_idea_7
+				}
 			}
 		}
 	}

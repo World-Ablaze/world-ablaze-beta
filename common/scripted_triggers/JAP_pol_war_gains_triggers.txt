@@ -51,3 +51,118 @@ JAP_pol_holds_the_war_gains = {
 	JAP_pol_holds_philippines = yes
 	JAP_pol_holds_indonesia = yes
 }
+
+# Member states attending the Greater East Asia Conference (subjects + Asian/Pacific faction allies)
+JAP_geac_is_conference_member = {
+	NOT = { tag = JAP }
+	exists = yes
+	NOT = { has_war_with = JAP }
+	OR = {
+		is_subject_of = JAP
+		AND = {
+			is_in_faction_with = JAP
+			capital_scope = {
+				OR = {
+					is_on_continent = asia
+					is_on_continent = australia
+				}
+			}
+		}
+	}
+}
+
+# Severe war deterioration (Suzuki cabinet / Okinawa fallen / home islands threatened)
+JAP_geac_war_critical = {
+	JAP = {
+		has_war = yes
+		OR = {
+			has_completed_focus = JAP_pol_suzuki_cabinet
+			custom_trigger_tooltip = {
+				tooltip = JAP_geac_okinawa_lost_tt
+				any_enemy_country = { controls_province = 11932 }
+			}
+			surrender_progress > 0.05
+		}
+	}
+}
+
+# War deterioration (Koiso cabinet, which bypass-completes if skipped)
+JAP_geac_war_worsened = {
+	JAP = {
+		has_completed_focus = JAP_pol_koiso_cabinet
+	}
+}
+
+# Occupation unrest stage threshold (evaluated on an Imperial Protectorate)
+JAP_PUP_unrest_at_least_6 = {
+	custom_trigger_tooltip = {
+		tooltip = JAP_PUP_unrest_at_least_6_tt
+		has_idea = JAP_PUP_unrest_6
+	}
+}
+
+# Eligible protectorate for the autonomous anti-Japanese resistance tree (excludes PGC/REF)
+JAP_PUP_res_is_eligible_country = {
+	is_subject_of = JAP
+	has_autonomy_state = autonomy_wtt_imperial_protectorate
+	NOT = { original_tag = PGC }
+	NOT = { original_tag = REF }
+}
+
+# At least 360 days have passed since completing Cooperate with the Military Administration
+JAP_PUP_res_military_admin_elapsed = {
+	custom_trigger_tooltip = {
+		tooltip = JAP_PUP_res_military_admin_elapsed_tt
+		OR = {
+			has_country_flag = { flag = JAP_PUP_military_admin_started days > 360 }
+			has_country_flag = JAP_PUP_res_debug_bypass_days
+		}
+	}
+}
+
+# Whether the subject currently holds any stage of the anti-Japanese resistance spirit
+JAP_PUP_res_has_any_idea = {
+	OR = {
+		has_idea = JAP_PUP_res_idea_1
+		has_idea = JAP_PUP_res_idea_2
+		has_idea = JAP_PUP_res_idea_3
+		has_idea = JAP_PUP_res_idea_4
+		has_idea = JAP_PUP_res_idea_5
+		has_idea = JAP_PUP_res_idea_6
+		has_idea = JAP_PUP_res_idea_7
+	}
+}
+
+# Whether any focus in the autonomous anti-Japanese resistance tree is currently shining (in progress)
+JAP_PUP_res_any_focus_in_progress = {
+	OR = {
+		has_shine_effect_on_focus = JAP_PUP_res_underground_network
+		has_shine_effect_on_focus = JAP_PUP_res_anti_japanese_propaganda
+		has_shine_effect_on_focus = JAP_PUP_res_arms_smuggling
+		has_shine_effect_on_focus = JAP_PUP_res_disrupt_transport
+		has_shine_effect_on_focus = JAP_PUP_res_paralyze_administration
+		has_shine_effect_on_focus = JAP_PUP_res_sabotage_industry
+		has_shine_effect_on_focus = JAP_PUP_res_organized_resistance
+	}
+}
+
+# Unified unlock condition for autonomous anti-Japanese resistance progression.
+# Country differences live in the base unrest level (ANZ = 6, PHI = 4 / +2 with guerrillas, MAL = 2, others = 0).
+JAP_PUP_res_can_advance = {
+	NOT = { JAP = { has_country_flag = final_victory_achieved } }
+	JAP_PUP_res_is_eligible_country = yes
+	JAP_PUP_res_military_admin_elapsed = yes
+	JAP_PUP_unrest_at_least_6 = yes
+}
+
+# Tooltip-clean display of the unlock conditions shown inside each resistance focus's available block
+JAP_PUP_res_display_conditions = {
+	is_subject_of = JAP
+	has_autonomy_state = autonomy_wtt_imperial_protectorate
+	JAP_PUP_res_military_admin_elapsed = yes
+	custom_trigger_tooltip = {
+		tooltip = JAP_PUP_res_japan_not_won_tt
+		NOT = { JAP = { has_country_flag = final_victory_achieved } }
+	}
+	JAP_PUP_unrest_at_least_6 = yes
+}
