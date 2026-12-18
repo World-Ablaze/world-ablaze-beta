@@ -62,7 +62,7 @@ Every country and every faction with content in more than one domain is split in
 | --- | --- | --- |
 | Front | `_FRONT` | `front_unit_request`, `front_control`, `front_armor_score`, `force_concentration_front_factor`, `force_concentration_target_weight`, `garrison` (small/normal cases). **`force_ratio` and `infantry` are NOT `ai_strategy` types** and were removed from this list 2026-08-18 - see the note under §4 |
 | Invasion | `_INVASION` | `invasion_unit_request`, `invade`, `naval_invasion_focus` |
-| Naval | `WA_AI_NAVAL_*` | `naval_avoid_region`, `naval_convoy_raid_region`, `naval_dominance`, `naval_mission_threshold`, `strike_force_home_base`, `naval_invasion_dominance_weight`, `naval_invasion_support_priority`, `strategic_air_importance` (when the rule is sea-facing) |
+| Naval | `WA_AI_NAVAL_*` | `naval_avoid_region`, `naval_convoy_raid_region`, `naval_dominance`, `naval_invasion_dominance_weight`, `naval_invasion_support_priority`, `strategic_air_importance` (when the rule is sea-facing) |
 | Air | `_AIR` | `strategic_air_importance` (when the rule is land-theatre-facing). **The type ranks regions for the planes the engine already requests; it does not create demand** — requests come from own combats/armies, enemy planes in a combat region, enemy factories, ships (verified `a232d96c`, checklist R15 RECUT 2026-08-16), so a pull decides where wanted planes go and cannot stage an air force ahead of the ground war. **The demand side is the `NDefines.NAI` air block of `common/defines/05_defines.lua`, and WA overrides it.** Since 2026-08-18 that includes two request FLOORS: `NAVAL_MIN_EXCORT_PLANES = 100` (vanilla **0** - a floor where the engine had none) and `LAND_COMBAT_MIN_EXCORT_PLANES = 200` (vanilla **80**), alongside the older `STR_BOMB_MIN_EXCORT_PLANES = 500` (vanilla 200), `LAND_COMBAT_CAS_PER_COMBAT = 300` (vanilla 60) and `LAND_COMBAT_BOMBERS_PER_LAND_FORT_LEVEL = 30` (vanilla 6). A define is **global**: unlike an `ai_strategy` type it reaches every country at engine cadence and cannot be gated, so it is the wrong instrument whenever a type would do. None of these numbers is campaign-calibrated - they are **ASSUMED**. Generic theatre pulls live in `WA_AI_MILITARY_DEFAULT_AIR_theatres.txt`; coalition policy in `WA_AI_MILITARY_FACTION_ALLIES_AIR.txt` — the Reich ladder (gated on deployed strategic-bomber count rather than dates) and, since Phase 7d, the whole former ENG.txt Allied family (Channel-coast push/avoidance, Sicily push, home-islands threat/lost, occupied-Europe and out-of-theatre avoidance) gated on `WA_AI_MILITARY_is_allies_member` plus state triggers (staging armies, footholds, human enemy on the far shore) instead of tag lists and dates — all switches in `WA_AI_MILITARY_triggers.txt`; Phase 7e did the same for the GER.txt family: Axis-wide avoidance (front not open, unfronted France, British Isles outside the Battle-of-Britain window) in `WA_AI_MILITARY_FACTION_AXIS_AIR.txt`, the Reich air-defence pull in `WA_AI_MILITARY_COUNTRY_GER_AIR.txt` (the +100k schwerpunkt push was not carried over: the +50k contested pull composed with the -40k unfronted-France suppression already yields the north/south differential); contest detection in `WA_AI_MILITARY_AIR_theatre_contested_*` (`WA_AI_MILITARY_triggers.txt`). The companion state-membership triggers `WA_AI_MILITARY_AIR_theatre_state_*` (same file, must-match the contested lists) feed `WA_AI_build_theatre_air_bases` in the construction system, which builds the air-base capacity the pulls need — a pull with no friendly basing in range is inert. **Membership is a geographic block, not a target list:** since **Fix 114** (2026-08-20) that builder walks its ladder twice, admitting only states on the contested edge (`WA_AI_PC_state_is_near_contested_edge`, two neighbour rings from enemy-held ground) before falling back to the whole theatre, because campaign `3d68a183` put three of four North African air-base projects in Morocco while front-line Constantine ran at 150 % of nominal capacity. Probe: `WA_TLM_r114_thair_near_n` / `_far_n`, checklist R78. |
 | Diplomacy | `_DIPLOMACY` | `conquer`, `antagonize`, `prepare_for_war`, `protect`, `contain`, `ignore`, `ignore_claim`, `declare_war`, `diplo_action_desire`, `diplo_action_acceptance`, `dont_defend_ally_borders`, `force_defend_ally_borders` |
 | Theatre | `_THEATRE` | `theatre_distribution_demand_increase`, `area_priority`, `put_unit_buffers`, `spare_unit_factor` |
@@ -113,7 +113,7 @@ This is the master legend. For each `ai_strategy` `type` currently in use, it st
 | `ignore_claim` | **I** - Boolean per target | **Exclusive per target** | Country > Faction > Default | bool |
 | `contain` | **I** - Boolean per target | **Exclusive per target** | Country > Faction > Default | bool |
 | `naval_invasion_focus` | **I** - Boolean | **Exclusive** | Country > Faction > Default | bool |
-| `strike_force_home_base` | **I** - token listed, no engine section | **Exclusive per region** | Country > Faction > Default | bool |
+| `strike_force_home_base` | **Parsed, no engine reader in 1.20.2.0 (decompile 2026-12-18): inert, do not use.** Removed from WA 2026-12-18 | n/a | n/a | n/a |
 | `dont_defend_ally_borders` | **E** per block: binary, ">0 activates, <=0 deactivates" (`documentation.info` section `dont_defend_ally_borders`). **Engine silent on multi-writer resolution** - "highest value wins" was an inference and is withdrawn; if the engine sums first, a -100 and a +100 cancel | **Exclusive per ally** | Country > Faction > Default | bool |
 | `force_defend_ally_borders` | **I** - no engine section; assumed to mirror `dont_defend_ally_borders` | **Exclusive per ally** | Country > Faction > Default | bool |
 | `invasion_unit_request` | **I** - Sums | Additive | n/a | 0 to 50 |
@@ -125,7 +125,7 @@ This is the master legend. For each `ai_strategy` `type` currently in use, it st
 | `naval_avoid_region` | **I** - no engine section; the signed convention below is grounded in a 402-entry measurement, not in engine text | Additive per region | n/a | -10000 to +2000 — see the convention note below |
 | `naval_convoy_raid_region` | **I** - token listed, no engine section | Additive per region | n/a | -1000 to +1000 (negative = suppress raiding there) |
 | `naval_dominance` | **E** - "used to **set** the naval dominance for an AI area", `value` a "Percentage between 0 and 100" (`documentation.info` section `naval_dominance`). The engine states no additive behaviour; "Additive" is an inference | Additive per region | n/a | 70 - 100 (Atlantic corridors 70 / 80, Mediterranean Fleet 100) |
-| `naval_mission_threshold` | **I** - token listed, no engine section | Additive | n/a | -100 to +100 |
+| `naval_mission_threshold` | **Parsed, no engine reader in 1.20.2.0 (decompile 2026-12-18): inert, do not use.** Removed from WA 2026-12-18 | n/a | n/a | n/a |
 | `naval_invasion_dominance_weight` | **I** - Sums | Additive | n/a | 0 to +100 |
 | `naval_invasion_support_priority` | **Real type, undocumented.** Absent from both editions of `documentation.info`, but the literal string is present in `hoi4.exe` (1.19.2) and vanilla's own `ENG.txt` writes 7 entries of it. Combination and range: **I**, and untested - **WA has zero uses** | Additive per region | n/a | vanilla uses 200 / 25 / -100 keyed by `id = <strategic region>` |
 | `put_unit_buffers` | **E** - `ratio` is a **fraction of the country's whole army**; blocks sharing an `order_id` **share** one ratio rather than summing; `states` places the garrison order, `area` chooses which orders may draw on the pool (`documentation.info` section `put_unit_buffers`). Combination across *different* order_ids: engine silent | Additive per **order** | n/a | 0.01 to 1.0. `1.0` is deliberate in the five "everything home" blocks (`ENG_germany_has_won`, `FRA_paris_commune_sit_tight`, `MAN_pacify_part_1`, `USA_oh_shit`, `ALLIES_commonwealth_stage_usa_east`) |
@@ -195,7 +195,7 @@ There are two mechanisms in play, and they are not interchangeable.
 `front_control` carries a native integer: `priority = 0  # Default 0, higher prio strats will
 override lower` (`common/ai_strategy/documentation.info` section `front_control`). It is the only
 Exclusive type in this mod's vocabulary that has one - `protect`, `ignore`, `ignore_claim`,
-`contain`, `naval_invasion_focus`, `strike_force_home_base`, `dont_defend_ally_borders` and
+`contain`, `naval_invasion_focus`, `dont_defend_ally_borders` and
 `force_defend_ally_borders` have no `priority` parameter in either documentation edition. That is
 why the scripted gates cannot be replaced by the engine field: they carry 42 of their 49 slugs for
 types the engine gives no precedence field at all.
@@ -268,7 +268,7 @@ posture block at 300 outranks a Country block at 100 or 0. Do not "fix" this by 
 layer - the single integer is already carrying the brake/posture/routine meaning, and a layer
 scheme written into the same field would silently disarm the brakes.
 
-### 6.2 The scripted ownership gates - all nine Exclusive types
+### 6.2 The scripted ownership gates - all eight Exclusive types
 
 For Exclusive-policy types, scripted triggers guard layers so that the Country layer takes
 precedence over Faction, and Faction over Default, on a per-key basis (per target, per area, per
@@ -285,7 +285,6 @@ Additive types are never gated by these triggers. The slug inventory as shipped:
 | `ddab_<TAG>` | `dont_defend_ally_borders` | 36 | no |
 | `fc_area_<area>` / `fc_state_<id>` | `front_control` | 7 | yes - see 6.1 |
 | `fdab_<TAG>` / `fdab_target_<area>` | `force_defend_ally_borders` | 4 | no |
-| `sfhb_<region>` | `strike_force_home_base` | 2 | no |
 | `contain_<TAG>` | `contain` | 1 | no |
 
 A slug encodes **ownership, not intention**: add a tag to a trigger only when a Country-layer block
@@ -1395,7 +1394,7 @@ dent over three years of running the entire Libyan supply line, while 35-42 Ital
 
 | Piece | File |
 | --- | --- |
-| Faction blocks | `common/ai_strategy/WA_AI_NAVAL_FACTION_ALLIES.txt`: `WA_AI_NAVAL_FACTION_ALLIES_med_lifeline_raid` (29 + 269 at +250, `naval_avoid_region` -250, `naval_mission_threshold "MISSION_CONVOY_RAIDING" -100`) and `_tobruk_route_raid` (327 at +250, avoid -250) |
+| Faction blocks | `common/ai_strategy/WA_AI_NAVAL_FACTION_ALLIES.txt`: `WA_AI_NAVAL_FACTION_ALLIES_med_lifeline_raid` (29 + 269 at +250, `naval_avoid_region` -250) and `_tobruk_route_raid` (327 at +250, avoid -250) |
 | Switches (control panel) | `WA_AI_MILITARY_triggers.txt`, the Fix 122 section next to the NAVAL corridor triggers: `WA_AI_MILITARY_NAVAL_med_raid_base_held` (Malta 116, Tunis 458 or Bizerte 1061 held by our side), `_axis_african_lifeline_active` (an enemy holds 448/450/451/458/1061 - the convoys exist), `_tobruk_held_by_enemy` (state 451). Same PREV.PREV "our side" idiom as the Fix 99 family |
 | Capability gate | `WA_AI_MILITARY_has_ocean_going_fleet` (`has_navy_size = { size > 100 }`) in each block's `enable` - **owner ruling 2026-08-21: only large, major navies raid the narrows**. MEASURED 1941.6: ENG 494 hulls and USA 476 pass; AST 11, FRA 21, NZL 7, CAN 2, RAJ 1, SAF 0 do not |
 | Probe | checklist R83 |
@@ -1406,17 +1405,10 @@ dent over three years of running the entire Libyan supply line, while 35-42 Ital
   already decided to raid in; it cannot stage a task force that is committed elsewhere. **ASSUMED**, by
   analogy with the documented behaviour of `strategic_air_importance` (section 18). R83 leg 1 measures
   the outcome (the Italian convoy pool) precisely because the arming is not observable.
-- **The surface-fleet lever is `naval_mission_threshold "MISSION_CONVOY_RAIDING"`**, which lowers the
-  strength ratio the AI demands before committing a task force to that mission. The magnitude `-100`
-  copies vanilla's own `MISSION_PATROL -100` (`ENG.txt:1378`) and is ASSUMED. Removing that one line
-  turns the interdiction back into a submarine campaign.
-  **The key is `MISSION_CONVOY_RAIDING`, and `MISSION_CONVOY_RAID` shipped here first and was rejected
-  at boot** — `Error: "bad mission type: MISSION_CONVOY_RAID, near line: 860"`. It had been "verified
-  present in `hoi4.exe`" with `grep -c` plus a negative control, and **grep matches substrings**, so
-  the hit was the longer name. The mission enum is named in the install's `common/defines/00_defines.lua`
-  `MISSION_FUEL_COSTS` comment block (HOLD, PATROL, STRIKE FORCE, CONVOY RAIDING, CONVOY ESCORT, MINES
-  PLANTING, MINES SWEEPING, TRAIN, RESERVE_FLEET, NAVAL_INVASION_SUPPORT), and the exact literals come
-  out of the binary by extracting whole `MISSION_[A-Z_]+` matches, never by counting substring hits.
+- **There is no surface-fleet mission lever.** The block once carried
+  `naval_mission_threshold "MISSION_CONVOY_RAIDING" -100`; that type is parsed but has no engine reader
+  in 1.20.2.0 (decompile 2026-12-18), so it was inert and was removed. The substring-grep lesson it
+  produced (`MISSION_CONVOY_RAID` rejected at boot) stays in `wa-lessons-learned`.
 - **It does not fight `ENG_med_is_lost`.** That legacy block writes `naval_avoid_region 29 = +2000`, but
   it needs Malta **lost**, and `med_raid_base_held` needs Malta or a Tunisian port **held**. Lose Malta
   with no Tunisian port and this block aborts in the same pass the other arms. MEASURED on `8c0fea4c`:
@@ -1503,9 +1495,10 @@ heavy cruiser / carrier). Where every one of them was:
 the other 21 sat in port in fleets with no admiral. The Mediterranean was a destroyer-and-submarine
 war.
 
-**The script line.** ENG's `strike_force_home_base` set is `{ 16 North Sea, 365 Southern Bight,
-18 English Channel, 112 Azores, 249 Alboran }` (`WA_AI_NAVAL_COUNTRY_ENG.txt:105-270`). **Nothing in
-the mod based a strike force east of Gibraltar**, and a census of `common/ai_strategy/` finds **no
+**The script line.** ENG's `strike_force_home_base` set was `{ 16 North Sea, 365 Southern Bight,
+18 English Channel, 112 Azores, 249 Alboran }` - nothing east of Gibraltar. (That type is parsed but
+has no engine reader in 1.20.2.0, decompile 2026-12-18, so the set never did anything; every
+`strike_force_home_base` was removed from WA on 2026-12-18.) A census of `common/ai_strategy/` finds **no
 `naval_dominance` on 29 / 269 / 327 / 69 anywhere** - Allied sea-control blocks cover the Atlantic
 corridors (43/55/50/247/243/244/44 at 80; 54/57/112/47/48/61/356/371/370/53 at 70) and, in the Med,
 only 249 Alboran and 68 Algerian Coast at 70.
@@ -1516,7 +1509,7 @@ Mediterranean Fleet HQ), against **259** for the nearest province of any other M
 
 | Piece | File |
 | --- | --- |
-| Faction blocks | `common/ai_strategy/WA_AI_NAVAL_FACTION_ALLIES.txt`: `WA_AI_NAVAL_FACTION_ALLIES_med_fleet_alexandria` (`strike_force_home_base 69`, `naval_dominance` 69 / 327 at 100, `naval_avoid_region` -1000 on both) and `_med_narrows_sea_control` (`naval_dominance` 269 / 29 at 100, `naval_avoid_region` -1000 on both). 100 is the documented 0-100 ceiling of the type; the code carried 500 before `[naval-invasion-discipline]` normalised it |
+| Faction blocks | `common/ai_strategy/WA_AI_NAVAL_FACTION_ALLIES.txt`: `WA_AI_NAVAL_FACTION_ALLIES_med_fleet_alexandria` (`naval_dominance` 69 / 327 at 100, `naval_avoid_region` -1000 on both) and `_med_narrows_sea_control` (`naval_dominance` 269 / 29 at 100, `naval_avoid_region` -1000 on both). 100 is the documented 0-100 ceiling of the type; the code carried 500 before `[naval-invasion-discipline]` normalised it |
 | Switch (control panel) | `WA_AI_MILITARY_triggers.txt`, Fix 136 section: `WA_AI_MILITARY_NAVAL_med_fleet_base_held` = `controls_state = 447` |
 | Capability gate | `WA_AI_MILITARY_has_ocean_going_fleet`, the same Fix 122 owner ruling |
 | Probe | checklist R97 |
@@ -1525,9 +1518,9 @@ Mediterranean Fleet HQ), against **259** for the nearest province of any other M
 
 - **`controls_state = 447` is the tag-free way to mean "the Royal Navy".** MEASURED 1941.6: ENG 494
   hulls and USA 476 both clear `is_major_naval`, but only Britain holds Alexandria - so only Britain
-  gets told to keep a strike force there, and the block releases by itself the day Egypt falls. This
-  is deliberate: a `strike_force_home_base` handed to the USN at Alexandria would pull the fleet that
-  has to invade Sicily out of the western basin.
+  gets the eastern-basin dominance, and the block releases by itself the day Egypt falls. This is
+  deliberate: handing that pull to the USN would draw the fleet that has to invade Sicily out of the
+  western basin.
 - **The two blocks have different lives on purpose.** The eastern pair keys on Alexandria; the
   narrows pair keys on the Fix 122 raid gate (Malta 116, or Tunis 458 / Bizerte 1061). Losing Malta
   must stop the push into the narrows without evicting the fleet from its own base.
@@ -1537,14 +1530,12 @@ Mediterranean Fleet HQ), against **259** for the nearest province of any other M
   -1000 plus Fix 122's -250 = -1250 while its gates hold. `ENG_med_is_lost`'s +2000 on 29 cannot be
   live at the same time as the narrows block (it needs Malta **lost**, `_med_raid_base_held` needs
   Malta or Tunis **held**).
-- **What neither type can do. ASSUMED**, and it is the same honesty Fix 122 owes: `strike_force_home_base`
-  is a boolean with no engine documentation section, and `naval_dominance` is documented only as
-  "used to set the naval dominance for an AI area", value "a Percentage between 0 and 100". Neither
-  recruits a task force out of a fleet with no admiral - and 21 of ENG's 46 heavy hulls were exactly
-  that. If R97 comes back with the base taken and the heavies still in port, the next lever is
-  `naval_mission_threshold "MISSION_STRIKE_FORCE"`, **not** more dominance. That literal was verified
-  as a whole `MISSION_[A-Z_]+` token extracted from `hoi4.exe` 1.19.2, never by a substring count -
-  see section 19 for the boot error a substring count already shipped once.
+- **What the type cannot do. ASSUMED**, and it is the same honesty Fix 122 owes: `naval_dominance` is
+  documented only as "used to set the naval dominance for an AI area", value "a Percentage between 0
+  and 100". It does not recruit a task force out of a fleet with no admiral - and 21 of ENG's 46 heavy
+  hulls were exactly that. Neither `strike_force_home_base` (once on 69 here) nor
+  `naval_mission_threshold "MISSION_STRIKE_FORCE"` is a fallback lever: both are parsed with no engine
+  reader in 1.20.2.0 (decompile 2026-12-18) and were removed from WA.
 
 **Known residual, recorded rather than silently edited.**
 `WA_AI_NAVAL_COUNTRY_ENG_legacy_ENG_try_to_avoid_the_med` still writes `naval_avoid_region 218`

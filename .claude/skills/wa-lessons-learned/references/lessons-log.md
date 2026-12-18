@@ -1355,6 +1355,10 @@ process caveats (stale process, and the absence of a load-time hook).
 
 ### `naval_mission_threshold` is a bar, not a priority — positive SUPPRESSES the mission
 
+- **Historical (2026-12-18):** the type is inert in 1.20.2.0 - parsed, no engine reader
+  (decompile 2026-12-18) - so this sign reading never reached the AI, and WA removed every use.
+  See "two naval ai_strategy types have no engine reader". The duplicate-ids-sum rule still
+  holds for the Additive types that ARE read.
 - **Symptom:** WA's Atlantic escort plan
   (`WA_AI_NAVAL_FACTION_ALLIES_atlantic_north_corridor`) ended with
   `naval_mission_threshold MISSION_CONVOY_ESCORT value = 5000` — a block whose entire
@@ -2922,3 +2926,20 @@ process caveats (stale process, and the absence of a load-time hook).
 - **Cause:** MEASURED (`1943.7_Jul.hoi4:758987-758991`): `WA_AI_LANDING_claim_47_0` and `WA_AI_LANDING_claim_5_0` serialized with `value=0` and `days=5`, because `tools/gen/gen_ai_landing_support.py:244` emitted `set_country_flag = { flag = ... days = 8 }` without `value = 1`. DERIVED (by elimination on `AND = { has_country_flag = WA_AI_LANDING_claim_47_0 ENG = { WA_AI_LANDING_has_pending_47 = yes } }`): a timed flag written with `value = 0` evaluates `has_country_flag` as FALSE, silently disabling every reader. Every working timed flag in WA (`WA_AI_NAVAL_posture_pulse`, `WA_AI_LANDING_beachhead_pulse`, `WA_AI_EQUIPMENT_*`, `WA_AI_PC_*`) passes `value = 1` explicitly.
 - **Rule:** always write `value = 1` in every timed block-form `set_country_flag` / `set_global_flag` / `set_state_flag` (`{ flag = X value = 1 days = N }`). Never rely on an implicit default value in the block form.
 - **Evidence:** WORK.md `scripted-landing-support` harness run 1; `tools/gen/gen_ai_landing_support.py:244`.
+
+### Two naval ai_strategy types have no engine reader
+
+- **Date:** 2026-12-18
+- **Symptom:** WA tuned `naval_mission_threshold` (5 entries) and `strike_force_home_base` (26 entries,
+  plus 2 ownership slugs and their mirror trigger) for months - sign audits, Exclusive-per-region
+  ownership, "next lever" comments - with no campaign ever showing an effect attributable to either.
+- **Cause:** MEASURED (two independent decompile searches of hoi4.exe 1.20.2.0; code stays local): the
+  `ai_strategy` parser stores both types (type ids 0x38 and 0x3d), but no AI code reads them - the
+  second search covered every indirect call with the type id passed in a register, the parser's
+  storage and the per-type aggregation pass. Both are in the documented token list, which proves only
+  that they parse.
+- **Rule:** a token listed in `documentation.info` with no engine section is a parse-level fact, not a
+  behaviour. Before building a system on such a type, confirm a reader (decompile, or a save/imgui
+  measurement of the effect). Both types are now marked "inert, do not use" in the WA docs.
+- **Evidence:** removal of every use from `common/ai_strategy/WA_AI_NAVAL_*` (2026-12-18);
+  `WA_AI_MILITARY_SYSTEM.md` section 4; `WA_AI_MILITARY_TYPES_REFERENCE.md`.

@@ -21,10 +21,10 @@ This is the **single source of truth** for which domain file every `ai_strategy`
 | `naval_avoid_region` | NAVAL | `WA_AI_NAVAL_*` | Sea regions the fleet should avoid. |
 | `naval_convoy_raid_region` | NAVAL | `WA_AI_NAVAL_*` | Sea regions where convoy raiding should be emphasised. |
 | `naval_dominance` | NAVAL | `WA_AI_NAVAL_*` | Sea-region or AI-area naval dominance objective. |
-| `naval_mission_threshold` | NAVAL | `WA_AI_NAVAL_*` | Generic naval mission threshold tuning. |
+| `naval_mission_threshold` | NAVAL | `WA_AI_NAVAL_*` | **Parsed, no engine reader in 1.20.2.0 (decompile 2026-12-18): inert, do not use.** Removed from WA 2026-12-18. |
 | `naval_invasion_dominance_weight` | NAVAL | `WA_AI_NAVAL_*` | Fleet emphasis on supremacy along active invasion paths. First use 2026-08-31: `WA_AI_NAVAL_DEFAULT.txt` `invasion_path_supremacy`, value 50, every belligerent (`[naval-invasion-dominance]`); second writer `invasion_path_supremacy_organic` +50 while organic invasions are permitted (`[naval-invasion-discipline]`, §27). |
 | `naval_invasion_support_priority` | NAVAL | `WA_AI_NAVAL_*` | Ranks sea regions for invasion support. **Real but undocumented** (string present in `hoi4.exe` 1.19.2; absent from both editions of `documentation.info`). **Zero uses in WA** - see the unused-lever note below. |
-| `strike_force_home_base` | NAVAL | `WA_AI_NAVAL_*` | Designates a base as fleet home. |
+| `strike_force_home_base` | NAVAL | `WA_AI_NAVAL_*` | **Parsed, no engine reader in 1.20.2.0 (decompile 2026-12-18): inert, do not use.** Removed from WA 2026-12-18. |
 | `strategic_air_importance` | NAVAL / AIR | `WA_AI_NAVAL_*` (sea-facing) or `_AIR` (land-theatre-facing) | Strategic air emphasis per strategic region. |
 | `conquer` | DIPLOMACY | `_DIPLOMACY` | Inter-country posture: targets to subdue. |
 | `antagonize` | DIPLOMACY | `_DIPLOMACY` | Inter-country posture: increase friction. |
@@ -227,16 +227,12 @@ suppression of everything outside the intended target set.
 - Target: Country (DIPLOMACY domain).
 - Policy: **Exclusive per target**.
 
-### `strike_force_home_base` (26)
+### `strike_force_home_base` (0)
 
-- Currently in: USA 6, ENG 5, ITA 4, JAP 4, **FACTION_ALLIES 4**, FRA 3.
-- Target: Country (NAVAL domain), with a sanctioned Faction-layer use for coalition-wide anchorages.
-- Policy: **Exclusive per region**.
-- The Faction entries are the Atlantic-corridor anchorage family and, since Fix 136, `id = 69`
-  (Levantine Sea / Alexandria) in `WA_AI_NAVAL_FACTION_ALLIES_med_fleet_alexandria`. That one is
-  gated on `controls_state = 447`, which is how it stays tag-free and still reaches only Britain -
-  see `WA_AI_MILITARY_SYSTEM.md` section 21. No region carries two writers.
-- Recounted 2026-08-21 (the previous "ITA 4" counted one file).
+- **Parsed, no engine reader in 1.20.2.0 (decompile 2026-12-18): inert, do not use.** Removed from WA 2026-12-18.
+- The 26 former entries (USA 6, ENG 5, ITA 4, JAP 4, FACTION_ALLIES 4, FRA 3) and their gates and
+  ownership slugs were deleted; `naval_mission_threshold` (5 entries: DEFAULT 2, ALLIES 2, JAP 1)
+  went with them. Do not re-add either type: neither has an engine reader.
 
 ### `contain` (3)
 
