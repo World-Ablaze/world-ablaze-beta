@@ -2943,3 +2943,10 @@ process caveats (stale process, and the absence of a load-time hook).
   measurement of the effect). Both types are now marked "inert, do not use" in the WA docs.
 - **Evidence:** removal of every use from `common/ai_strategy/WA_AI_NAVAL_*` (2026-12-18);
   `WA_AI_MILITARY_SYSTEM.md` section 4; `WA_AI_MILITARY_TYPES_REFERENCE.md`.
+- **Same day, same failure in defines:** `NAI.MAX_MISSION_PER_TASKFORCE` (incl. Fix 53b's escort
+  value), `NAI.MAX_PATROL_TO_STRIKE_FORCE_RATIO`, `NAI.STRIKE_FORCE_TARGET_RECALC_DAYS` and
+  `NAI.NAVAL_STRIKE_FORCE_OBJECTIVE_IMPORTANCE` are loaded but never read (MEASURED: only loader,
+  destructor and static init touch the globals and their neighbours; the `NAI::` name getter is
+  referenced only by the define registry). WA's overrides were removed; the deprecated list sits at
+  the top of `common/defines/05_defines.lua`. A define comment says what Paradox meant, not what the
+  binary does.
