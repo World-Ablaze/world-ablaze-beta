@@ -69,17 +69,6 @@ on_actions = {
 	on_weekly = {
 		effect = {
 
-			# [sov-hub-defense] Run cleanup even after peace, a player takeover or the date cutoff.
-			if = {
-				limit = {
-					OR = {
-						WA_AI_MILITARY_should_defend_sov_hubs = yes
-						check_variable = { WA_AI_sov_hub_states^num > 0 }
-					}
-				}
-				WA_AI_MILITARY_refresh_sov_hubs = yes
-			}
-
 			if = { limit = { check_variable = { WA_AI_prepare_for_war_targets^num > 0 } }
 
 				for_each_scope_loop = { array = WA_AI_prepare_for_war_targets
@@ -193,6 +182,19 @@ on_actions = {
 					# the engine's native lend-lease. Cost: <= 1 A* per starving recipient per week.
 					WA_AI_LEND_LEASE_request_surplus_relief = yes
 				}
+			}
+
+			# [sov-hub-defense] Use this week's posture. Keep cleanup outside the AI and capitulation gates.
+			if = {
+				limit = {
+					OR = {
+						WA_AI_MILITARY_can_plan_hubs = yes
+						check_variable = { WA_AI_sov_hub_states^num > 0 }
+						check_variable = { WA_AI_fra_hub_states^num > 0 }
+						check_variable = { WA_AI_chi_hub_states^num > 0 }
+					}
+				}
+				WA_AI_MILITARY_refresh_hubs = yes
 			}
 
 			### AI Force Concentration - weekly sector maintenance

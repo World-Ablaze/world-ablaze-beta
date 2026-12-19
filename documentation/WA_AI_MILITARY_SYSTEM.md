@@ -2074,29 +2074,121 @@ the air file also cancels, for the beneficiary only, every negative air writer o
 `documentation/WA_AI_SCRIPTED_LANDING_SUPPORT_SPEC.md` §7 and `WA_AI_SCRIPTED_LANDING_SUPPORT_CATALOGUE.md`.
 **Probe**: `events/wa_test_explain_landing_support.txt` (`--interpret landing`).
 
-## 29. Soviet hub defence (`[sov-hub-defense]`)
+## 29. Home supply hub defence (`[sov-hub-defense]`)
 
-**MEASURED** — `WA_AI_MILITARY_should_defend_sov_hubs` in
-`WA_AI_MILITARY_THEATRE_gate_triggers.txt` requires AI SOV, before 1 January 1942,
-war with any major and surrender progress strictly above 1%. The same window
-applies against Germany or an ahistorical major. The geography stays fixed.
+**MEASURED** The three `WA_AI_CONFIG_uses_<profile>_hub_defense` switches in
+`WA_AI_CONFIG.txt` select the current country independently of construction or
+doctrine. Change the corresponding `always = yes` to `always = no` to disable one.
+The three plans require an AI that has not capitulated and war with any major.
+SOV and CHI require surrender progress strictly above 1%. France arms on an OR of
+three conditions: (1) own surrender progress strictly above 2% (`fra_hubs.surrender`),
+(2) its Belgian glacis (`WA_AI_CONFIG_is_fra_hub_glacis` = `BEL`) fighting a common
+enemy with surrender progress strictly above 20% (`fra_hubs.bel_surrender`) and
+enemy-controlled Belgian core soil (`WA_AI_MILITARY_is_fra_glacis_collapsing` — live
+surrender and territory control, never `has_capitulated`, so post-liberation recovery
+disarms it), or (3) historical setup in calendar year 1940
+(`WA_AI_CONFIG_is_fra_hub_historical_1940`: `is_historical_focus_on = yes`,
+`1940.1.1`–`1940.12.31`). The two dynamic branches keep ahistorical coverage intact.
 
-**MEASURED** — `THEATRE` in `tools/gen/gen_sov_hub_defense.py` lists 83 states
-along the Baltic–Leningrad, Minsk–Moscow and Ukraine–Rostov axes, including
-Crimea. The rear margin extends to Yaroslavl, Ivanovo, Vladimir, Ryazan, Tambov,
-the lower Don, Stalingrad and Krasnodar. The same list defines the weekly walk,
-live handover, generated orders and console test. Northern Finland and the
-Far East are outside this list.
+**MEASURED** The maps in `tools/gen/gen_sov_hub_defense.py` and the groups
+`sov_hubs`, `fra_hubs` and `chi_hubs` in `common/script_constants/wa_ai_theatre.txt`
+define the following requests. Depth counts state borders behind contact.
 
-**MEASURED** — `on_weekly` in `WA_AI_misc_on_actions.txt` calls
-`WA_AI_MILITARY_refresh_sov_hubs` in `WA_AI_MILITARY_sov_hubs.txt`. It clears the
-previous plan through the country's saved state references, including lost states.
-Depth zero means a passable, Soviet-controlled state in the theatre next to a
-passable enemy-controlled state, which may be outside it. Two more steps
-through Soviet-controlled states stay inside the theatre, even in transit
-states without hubs. The scan does not detect a front entirely
-inside one state. Within a depth, first discovery wins. Only held provinces
-with a supply node count, including new construction. A port alone does not count.
+| Profile | Eligible geography | Rear depth | Per held land node | Total request ceiling | Nodes per state |
+|---|---|---:|---:|---:|---:|
+| SOV | 123 states from the western approaches through the Volga to Perm, Sverdlovsk, Chelyabinsk and Magnitogorsk. Excludes Tyumen and the Far East | 2 | 3% | 150% | 4 |
+| FRA | 24 mainland states including Paris (32 starting nodes; state 28 Alsace-Lorraine is transit-only and excluded from hub funding), excluding Corsica (no land links) and colonies | 1 | 4.5% | 150% | 3 |
+| CHI | 74 states in north, central, southern and inland China (23 starting nodes). Excludes Manchuria, Xinjiang, Hainan and Taiwan | 2 | 5.5% | 150% | 2 |
+
+**DERIVED / ASSUMED** France's 4.5% (`45/1000`) share is calibrated on four May 1940
+BHU saves (102–105 FRA divisions) and June 1940 campaigns (98–101 divisions) so the
+engine's initial minimum request `int(N × 0.045 × 0.5)` stays `>= 2` divisions per hub
+down to 89 divisions (2/4/6–7 divs for 1/2/3-hub states). `budget_permille = 1500`
+(33 hubs > 29 fundable mainland nodes) removes any artificial budget cutoff across the
+mainland states; state `28` (Alsace-Lorraine, 3 nodes) stays in `is_fra_hub_state` for
+Ring-0 contact and traversal into `17`/`18` but is skipped unconditionally by
+`WA_AI_MILITARY_should_keep_fra_reserve` so hub buffers do not stack on top of active
+Maginot front divisions. `rear_depth = 1` keeps orders focused on the active contact
+ring plus one state behind (5 hubs / 22.5% in Phoney War → 10–11 hubs / 45–49.5% during
+Fall Gelb → 16 hubs / 72% if Italy joins). **ASSUMED** Where the 6 buffer divisions
+freed from `28` reallocate, actual assigned divisions per hub, and front-line drain
+under GER+ITA remain unmeasured until verified with `plans.py` on a live May–June 1940
+campaign save. China's 5.5% (`55/1000`) share and `budget_permille = 1500` (27 hubs >
+23 starting nodes) are calibrated on BHU `753b1a53` (125–164 CHI divisions in 1937–1938,
+73–79 divisions in 1939–1944) so the engine initial minimum `int(N × 0.055 × 0.5)` stays
+`>= 2` divisions per hub down to 73 divisions; actual assigned placement and front-line
+drain after warlord absorption remain **ASSUMED** until measured in `plans.py`.
+
+**MEASURED** In `WA_AI_misc_on_actions.txt`, the weekly `WA_AI_MILITARY_refresh_hubs`
+runs after `WA_AI_MILITARY_update_posture`. Its cleanup stays outside the AI and
+capitulation checks. It clears each country's saved state references and its own
+profile's state markers, including lost states. A current or former participant
+with markers is revisited even after peace, disablement or player takeover.
+
+**MEASURED** In `WA_AI_MILITARY_THEATRE_gate_triggers.txt` and
+`WA_AI_MILITARY_sov_hubs.txt`, depth zero starts at a passable controlled state
+in the map bordering a passable enemy-controlled state, even beyond the map.
+The walk extends through directly controlled states, including transit states
+without hubs. Allied or warlord control does not count. A breakthrough entirely
+within one state can escape detection. Each depth is visited before the next,
+with first discovery breaking ties. Only held land nodes count, including new
+construction. A port alone does not count.
+
+**MEASURED** France, China and pre-1942 SOV accept all such contacts. Starting
+on 1 January 1942, `WA_AI_MILITARY_is_defensive_hub_contact` accepts a Soviet
+contact only against a non-capitulated enemy with a published hold (0). For
+a major or an enemy controlling more than four states it reads the rating
+against that controller. Smaller minors use the overall rating because the
+writer can leave old individual ratings behind. An absent rating fails. Keep
+`unrated_max_states` aligned with the filter in `WA_AI_MILITARY_posture_effects.txt`.
+The planner remains eligible with an empty list. After 1941, suspension of the
+old national reserves also requires a funded list from the weekly walk.
+
+**DERIVED** From the weekly writer and the contact filter, a change from hold to
+levels 1–4 removes that enemy's starting states on the next refresh. A second
+defensive front can still cover shared states. Returning to hold can restart
+from zero. A Soviet push against Japan alone cannot cancel a hold against a
+rated European opponent. A minor without an individual rating does inherit
+the effect of offensives elsewhere. The rating represents WA's decision,
+not proof of a counterattack or the direction the front actually moved.
+
+**MEASURED** Existing French and Chinese orders take priority during allocation
+and live checks when active. For France, once `WA_AI_MILITARY_should_defend_fra_hubs`
+is true, metropolitan buffer reserves (`WA_AI_MILITARY_FRA_garrison_the_maginot` on
+17/18/28 and `WA_AI_MILITARY_FRA_pre_fall_rot_THEATRE` on 785 via
+`WA_AI_MILITARY_should_fra_pre_fall_rot_reserve`, leaving `pre_fall_rot_FRONT`
+untouched) cancel immediately (`abort_when_not_enabled = yes`), and
+`WA_AI_MILITARY_COUNTRY_FRA_FRONT_hub_defense_release_garrison` writes `garrison = -5000`
+(bare and `id = "FRA"`) so metropolitan area-defence divisions release into active
+fronts and the hub `put_unit_buffers` (which serve as catcher buffers). The civil-war
+Commune enclave (`855`/`16`) stays independent. **DERIVED** Real-cadence timeline for France on the historical 1940 path (`t0`/`t1`/`t2`):
+
+| Step | Cadence | Active reserves & garrison release | Hub markers (`rear_depth = 1`) |
+|---|---|---|---|
+| `t0` (`1940.1.1`) | Immediate (`enable`) | Maginot (17/18/28) and Picardy (785) buffers cancel; `garrison = -5000` arms | 0 markers until next `on_weekly` (0–6 days); live fronts hold |
+| `t1` (`1940.1.2`–`.8`) | First `on_weekly` | Same; Picardy (785) stays unbuffered while BEL is neutral (by owner design); `28` transit-only | 17 (2), 18 (3) = **5 hubs** (22.5% requested; ~10 min divs at N=105) |
+| `t2` (Fall Gelb `1940.5.10+`) | Weekly after GER takes BEL/LUX states | Same; `bel_glacis` (> 20%) and `surrender > 2%` reinforce the gate | 10 hubs (45%, covers 855 Paris & 1016 Normandy) → 11 hubs (49.5%) on `1940.6` → 16 hubs (72%) with ITA war |
+
+**MEASURED** For China, once `WA_AI_MILITARY_should_defend_chi_hubs` is true, all seven
+inland city garrison orders (`kunming` 325, `nanning` 594, `wuhan` 620,
+`changde_changsha` 750/602, `chonqing` 605/928, `chengdu` 929, `sichuan` 1076) cancel
+immediately (`abort_when_not_enabled = yes`), and `WA_AI_MILITARY_CHI_garrison`
+(`garrison = -5000`) is already always-on. The coastal anti-landing port guard
+(`WA_AI_MILITARY_CHI_guard_ports` at 3% across `596`/`613`/`595`/`593`/`592`), Hainan
+(`591`) and Taiwan (`524`) stay independent: while `guard_ports` is active, coastal hub
+states `596`/`613`/`592` remain yielded to `guard_ports` (0.03 shared across 5 states,
+accepted trade-off to keep coastal anti-landing cover). **DERIVED** Real-cadence
+timeline for China (`t0`/`t1`/`t2`):
+
+| Step | Cadence | Active reserves & limits | Hub markers (`rear_depth = 2`, 5.5%/hub) |
+|---|---|---|---|
+| `t0` (`surrender > 1 %`) | Immediate (`enable`) | 7 inland city reserves cancel (`594`/`750`/`602`/`928`/`1076` have 0 starting hubs and rely on fronts); `guard_ports` stays on | 0 markers until next `on_weekly` (0–6 days); inland city triggers have not armed yet at 1% surrender |
+| `t1` (1938, N≈153) | Weekly `on_weekly` | Warlord-controlled states (`SHX`/`YUN`/`XSM`/`PRC`) cannot be crossed by `every_controlled_state` | Directly held hubs in depth 0..2 (e.g. `743`, `620`, `605`, `929`: 2–4 hubs = 11%–22% requested; ~8–16 min divs, **ASSUMED**) |
+| `t2` (1939–1944, N≈73–79) | Weekly after interior retreat / warlord absorption | Same; if CHI absorbs more warlord hubs, `budget_permille = 1500` lets requests grow uncapped | 3 held hubs (`620`, `605`, `929` = 16.5% requested; ~6 min divs = 2/hub at N=73, **ASSUMED**) |
+
+The walk can continue past a reserved state.
+Each profile keeps its own `WA_AI_<profile>_hub_states` and
+`WA_AI_<profile>_hub_count`, retaining the Soviet save keys.
 
 **DERIVED** — In campaign `6a16d58d-c4ea-4c01-9f51-31fa7386ce3b`, the SOV
 deployed divisions in `1940.9_Sep.hoi4` and `1941.9_Sep.hoi4` numbered 235
@@ -2109,8 +2201,7 @@ after the engine assigned only about the minimum (half the request) per state.
 
 **DERIVED** — From `wa_ai_theatre.sov_hubs`, each funded hub costs 30/1000
 of the army, regardless of current army size. `budget_permille = 1500` only
-stops the request at 50 hubs, above the army on purpose; at most 36 held hubs were eligible
-at once, so every eligible hub is funded. A replay of the weekly walk on the
+stops the request at 50 hubs, above the army on purpose; the old western-map trial saw up to 36 held hubs at once. The wider map can exhaust this budget. A replay of the weekly walk on the
 1941.8.1 autosave found 32 hubs on the front and two rear states: a requested
 ratio sum of 0.96 at 3% on top of the surviving city and Stalin Line orders. What the
 engine assigns when buffers and fronts compete is unmeasured. Two funded hubs
@@ -2123,7 +2214,7 @@ limited by that cap and the number of provinces (`supply_node` has
 **MEASURED** — In `WA_AI_MILITARY_THEATRE_gate_triggers.txt`,
 `WA_AI_MILITARY_should_sov_defense_of_stalingrad` suspends the old 14% city
 reserve (order 2) whenever `WA_AI_MILITARY_should_defend_sov_hubs` is true.
-This includes a war against any major even when no western hub qualifies.
+Through 1941 this includes a war against any major even when no western hub qualifies.
 State 217 can still qualify for the ordinary hub order 10217. Outside the
 window the original pre-October 1942 and Leningrad conditions apply again.
 If the front is far away, Stalingrad can lose its dedicated cover.
@@ -2158,10 +2249,10 @@ The effect appends entries and the reserve consumer reads a separate data record
 There is no verified inverse for that operation. Keep the switchable static orders
 until a replacement can retire them. See `wa-engine-decompile`, known entry points,
 “AI state reserves”. Each generated gate tests the funded count before the live
-checks shared with the old reserves in `WA_AI_MILITARY_can_hold_sov_hub`.
+checks shared with the old reserves in `WA_AI_MILITARY_can_hold_sov_hub` for SOV.
 
 **DERIVED** — The 1.20.2.0 pool calculation checks the two subtraction flags
-inside a loop over declared AI areas. The 323 hub variants declare none. The
+inside a loop over declared AI areas. The generated hub variants declare none. The
 front subtraction switch alone therefore cannot recover missing hub divisions
 in that pass. The allocator processes minimum, desired and maximum requests
 per accessible pool. See the "Buffer requests and distribution" entry in
@@ -2188,8 +2279,10 @@ port or supply node may leave an order with no candidate. Unmeasured outside SOV
 **ASSUMED** — Actual assignment, time to arrive and distribution between hub
 provinces require a campaign check. The main risks are weaker city defence,
 front thinning, and the cost of evaluating the generated orders. From another
-country fire `event wa_sov_hubs.1 SOV` after a weekly tick. Read
-`python tools/read_harness_log.py --marker "SOV HUBS" --errors`. During the
-window require `city_gate=0` regardless of `hub_217_eligible`. These fields
+country fire `event wa_sov_hubs.1 SOV` after a weekly tick and repeat for FRA and CHI.
+Use `event wa_sov_hubs.2 SOV` (or FRA or CHI) to rebuild from the last published
+posture and distinguish old markers from an allocation error. Read
+`python tools/read_harness_log.py --marker "HOME HUBS" --errors`. During the
+Soviet window require `city_gate=0` regardless of `hub_217_eligible`. These fields
 test script conditions only. Compare the province IDs on the map with the
 state totals, which include ordinary front units.
