@@ -164,10 +164,63 @@ WA_AI_CONFIG_is_deep_battle = {
 	original_tag = SOV
 }
 
-# [sov-preparation-1941] Current controller for hub orders, priority construction
+# [sov-preparation-1941] Current controller for priority construction
 # and defensive buildup. Preserve origin-based doctrine and tank programme checks.
 WA_AI_CONFIG_uses_soviet_custom_build = {
 	tag = SOV
+}
+
+# [sov-hub-defense] Independent home theatres. Set the relevant switch to always = no
+# to disable new orders without changing construction, doctrine or legacy city reserves.
+WA_AI_CONFIG_is_sov_hub_owner = {
+	tag = SOV
+}
+
+WA_AI_CONFIG_uses_sov_hub_defense = {
+	WA_AI_CONFIG_is_sov_hub_owner = yes
+	always = yes
+}
+
+WA_AI_CONFIG_is_fra_hub_owner = {
+	tag = FRA
+}
+
+WA_AI_CONFIG_uses_fra_hub_defense = {
+	WA_AI_CONFIG_is_fra_hub_owner = yes
+	always = yes
+}
+
+# [sov-hub-defense] Glacis country whose collapse (> bel_surrender) pre-arms FRA hub defense.
+WA_AI_CONFIG_is_fra_hub_glacis = {
+	tag = BEL
+}
+
+# [sov-hub-defense] Historical 1940 window pre-arming FRA hub defense. Protects mainland
+# hubs before Fall Gelb on the WW2 setup axis (vanilla is_historical_focus_on, AGENTS.md P1,
+# so Competitive AI with historical focuses also pre-arms); assumes FRA is preparing for the
+# 1940 western campaign; falsifier: harness hist_1940=1 outside 1940 or with historical focuses off.
+WA_AI_CONFIG_is_fra_hub_historical_1940 = {
+	is_historical_focus_on = yes
+	date > 1939.12.31
+	date < 1941.1.1
+}
+
+WA_AI_CONFIG_is_chi_hub_owner = {
+	tag = CHI
+}
+
+WA_AI_CONFIG_uses_chi_hub_defense = {
+	WA_AI_CONFIG_is_chi_hub_owner = yes
+	always = yes
+}
+
+# [sov-hub-defense] These older city orders follow origin even after a tag change.
+WA_AI_CONFIG_has_french_picardy_reserve = {
+	original_tag = FRA
+}
+
+WA_AI_CONFIG_has_chinese_city_reserves = {
+	original_tag = CHI
 }
 
 # [historical-tank-park] The country whose AI must field its historical tank park (the
@@ -1519,6 +1572,25 @@ WA_AI_CONFIG_PC_is_disabled = {
 		AND = {
 			tag = ITA
 			has_war_with = ETH
+		}
+	}
+}
+
+# ============================================================================
+# LEND-LEASE EXPORT BLOCK CONFIGURATION
+# ============================================================================
+# [lend-lease-export-block] THIS = donor country. Declares countries/windows whose AI
+# must not export equipment via lend-lease (native offers, incoming requests, WA relief).
+# Protects stockpiles during pre-war/campaign windows on the WW2 setup axis
+# (is_historical_focus_on); assumes 1940-1944 covers SOV's Barbarossa window.
+# Falsifier: console harness wa_llb.2 prints blocked=1 outside 1940-1943 or ahistorical.
+WA_AI_CONFIG_LEND_LEASE_is_export_blocked = {
+	OR = {
+		AND = {
+			original_tag = SOV
+			is_historical_focus_on = yes
+			date > 1939.12.31
+			date < 1944.1.1
 		}
 	}
 }

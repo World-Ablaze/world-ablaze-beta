@@ -35,6 +35,8 @@ WA_AI_MILITARY_should_chi_guard_ports = {
 
 # gate of WA_AI_MILITARY_CHI_guard_sichuan (WA_AI_MILITARY_COUNTRY_CHI_THEATRE.txt)
 WA_AI_MILITARY_should_chi_guard_sichuan = {
+		# [sov-hub-defense] Cancel inland city reserve while CHI hub defense is armed.
+		NOT = { WA_AI_MILITARY_should_defend_chi_hubs = yes }
 		has_war_with = JAP
 		controls_state = 1076
 		OR = {
@@ -62,6 +64,8 @@ WA_AI_MILITARY_should_chi_guard_sichuan = {
 
 # gate of WA_AI_MILITARY_CHI_guard_chengdu (WA_AI_MILITARY_COUNTRY_CHI_THEATRE.txt)
 WA_AI_MILITARY_should_chi_guard_chengdu = {
+		# [sov-hub-defense] Cancel inland city reserve while CHI hub defense is armed.
+		NOT = { WA_AI_MILITARY_should_defend_chi_hubs = yes }
 		has_war_with = JAP
 		controls_state = 929
 		OR = {
@@ -89,6 +93,8 @@ WA_AI_MILITARY_should_chi_guard_chengdu = {
 
 # gate of WA_AI_MILITARY_CHI_guard_chonqing (WA_AI_MILITARY_COUNTRY_CHI_THEATRE.txt)
 WA_AI_MILITARY_should_chi_guard_chonqing = {
+		# [sov-hub-defense] Cancel inland city reserve while CHI hub defense is armed.
+		NOT = { WA_AI_MILITARY_should_defend_chi_hubs = yes }
 		has_war_with = JAP
 		OR = {
 			surrender_progress > 0.5
@@ -160,6 +166,8 @@ WA_AI_MILITARY_should_chi_guard_chonqing = {
 
 # gate of WA_AI_MILITARY_CHI_guard_changde_changsha (WA_AI_MILITARY_COUNTRY_CHI_THEATRE.txt)
 WA_AI_MILITARY_should_chi_guard_changde_changsha = {
+		# [sov-hub-defense] Cancel inland city reserve while CHI hub defense is armed.
+		NOT = { WA_AI_MILITARY_should_defend_chi_hubs = yes }
 		has_war_with = JAP
 		OR = {
 			620 = {
@@ -185,6 +193,8 @@ WA_AI_MILITARY_should_chi_guard_changde_changsha = {
 
 # gate of WA_AI_MILITARY_CHI_guard_wuhan (WA_AI_MILITARY_COUNTRY_CHI_THEATRE.txt)
 WA_AI_MILITARY_should_chi_guard_wuhan = {
+		# [sov-hub-defense] Cancel inland city reserve while CHI hub defense is armed.
+		NOT = { WA_AI_MILITARY_should_defend_chi_hubs = yes }
 		has_war_with = JAP
 		controls_state = 620
 		OR = {
@@ -223,6 +233,8 @@ WA_AI_MILITARY_should_chi_guard_wuhan = {
 
 # gate of WA_AI_MILITARY_CHI_guard_nanning (WA_AI_MILITARY_COUNTRY_CHI_THEATRE.txt)
 WA_AI_MILITARY_should_chi_guard_nanning = {
+		# [sov-hub-defense] Cancel inland city reserve while CHI hub defense is armed.
+		NOT = { WA_AI_MILITARY_should_defend_chi_hubs = yes }
 		has_war_with = JAP
 		controls_state = 594
 		OR = {
@@ -258,6 +270,8 @@ WA_AI_MILITARY_should_chi_guard_nanning = {
 
 # gate of WA_AI_MILITARY_CHI_guard_kunming (WA_AI_MILITARY_COUNTRY_CHI_THEATRE.txt)
 WA_AI_MILITARY_should_chi_guard_kunming = {
+		# [sov-hub-defense] Cancel inland city reserve while CHI hub defense is armed.
+		NOT = { WA_AI_MILITARY_should_defend_chi_hubs = yes }
 		has_war_with = JAP
 		controls_state = 325
 		OR = {
@@ -491,8 +505,18 @@ WA_AI_MILITARY_should_fra_paris_commune_sit_tight_allowed = {
 		has_country_flag = fra_communist_france_flag
 }
 
+# gate of WA_AI_MILITARY_FRA_pre_fall_rot_THEATRE (WA_AI_MILITARY_COUNTRY_FRA_THEATRE.txt)
+WA_AI_MILITARY_should_fra_pre_fall_rot_reserve = {
+	# [sov-hub-defense] Cancel metropolitan Picardy buffer while hub defense is armed so divisions
+	# feed fronts and hub reserves instead.
+	NOT = { WA_AI_MILITARY_should_defend_fra_hubs = yes }
+	WA_AI_MILITARY_should_fra_pre_fall_rot = yes
+}
+
 # gate of WA_AI_MILITARY_FRA_garrison_the_maginot (WA_AI_MILITARY_COUNTRY_FRA_THEATRE.txt)
 WA_AI_MILITARY_should_fra_garrison_the_maginot = {
+		# [sov-hub-defense] Cancel metropolitan Maginot buffers while hub defense is armed.
+		NOT = { WA_AI_MILITARY_should_defend_fra_hubs = yes }
 		controls_state = 28
 		NOT = {
 			AND = {
@@ -1000,13 +1024,138 @@ WA_AI_MILITARY_should_sov_barbarossa_preparation_theatre = {
 		}
 }
 
-# [sov-hub-defense] COUNTRY. Any major opponent opens the window in the western theatre.
-WA_AI_MILITARY_should_defend_sov_hubs = {
-	WA_AI_CONFIG_uses_soviet_custom_build = yes
+# [sov-hub-defense] COUNTRY. The planner must be able to restart from an empty list.
+WA_AI_MILITARY_can_plan_sov_hubs = {
+	WA_AI_CONFIG_uses_sov_hub_defense = yes
 	is_ai = yes
-	WA_AI_CONFIG_before_global_war_begins = yes
+	has_capitulated = no
 	surrender_progress > constant:wa_ai_theatre.sov_hubs.surrender
 	has_war_with_major = yes
+	OR = {
+		WA_AI_CONFIG_before_global_war_begins = yes
+		WA_AI_MILITARY_should_update_posture = yes
+	}
+}
+
+# [sov-hub-defense] Keep the original suspension through 1941. Afterwards release the
+# city orders unless the weekly defensive walk actually found hubs to protect.
+WA_AI_MILITARY_should_defend_sov_hubs = {
+	WA_AI_MILITARY_can_plan_sov_hubs = yes
+	OR = {
+		WA_AI_CONFIG_before_global_war_begins = yes
+		check_variable = { WA_AI_sov_hub_states^num > 0 }
+	}
+}
+
+# [sov-hub-defense] Enemy CONTROLLER. Inside ROOT, PREV names the enemy as in the posture writer.
+# Ignore old per-enemy ratings for minors that have fallen below its publication threshold.
+WA_AI_MILITARY_is_rated_hub_enemy = {
+	OR = {
+		is_major = yes
+		num_of_controlled_states > constant:wa_ai_theatre.sov_hubs.unrated_max_states
+	}
+}
+
+WA_AI_MILITARY_is_defensive_hub_contact = {
+	has_war_with = ROOT
+	OR = {
+		ROOT = { WA_AI_CONFIG_uses_sov_hub_defense = no }
+		ROOT = { WA_AI_CONFIG_before_global_war_begins = yes }
+		AND = {
+			has_capitulated = no
+			WA_AI_MILITARY_is_rated_hub_enemy = yes
+			ROOT = {
+				has_variable = WA_AI_MILITARY_posture_vs_@PREV
+				check_variable = { WA_AI_MILITARY_posture_vs_@PREV = 0 }
+			}
+		}
+		AND = {
+			has_capitulated = no
+			WA_AI_MILITARY_is_rated_hub_enemy = no
+			ROOT = {
+				has_variable = WA_AI_MILITARY_posture
+				check_variable = { WA_AI_MILITARY_posture = 0 }
+			}
+		}
+	}
+}
+
+# [sov-hub-defense] COUNTRY (FRA). True when the Belgian glacis fights a common enemy,
+# exceeds bel_surrender and an enemy of ROOT controls Belgian core soil (never relies on
+# has_capitulated, which sticks after liberation). Protects northern France before the
+# breakthrough crosses the border; assumes surrender_progress reflects live core VP control;
+# falsifier: harness bel_glacis=1 after Belgian soil is liberated.
+WA_AI_MILITARY_is_fra_glacis_collapsing = {
+	OR = {
+		any_allied_country = {
+			WA_AI_CONFIG_is_fra_hub_glacis = yes
+			has_war = yes
+			NOT = { has_war_with = ROOT }
+			any_enemy_country = { has_war_with = ROOT }
+			surrender_progress > constant:wa_ai_theatre.fra_hubs.bel_surrender
+			any_owned_state = {
+				is_core_of = PREV
+				CONTROLLER = { has_war_with = ROOT }
+			}
+		}
+		any_neighbor_country = {
+			WA_AI_CONFIG_is_fra_hub_glacis = yes
+			has_war = yes
+			NOT = { has_war_with = ROOT }
+			any_enemy_country = { has_war_with = ROOT }
+			surrender_progress > constant:wa_ai_theatre.fra_hubs.bel_surrender
+			any_owned_state = {
+				is_core_of = PREV
+				CONTROLLER = { has_war_with = ROOT }
+			}
+		}
+	}
+}
+
+WA_AI_MILITARY_should_defend_fra_hubs = {
+	WA_AI_CONFIG_uses_fra_hub_defense = yes
+	is_ai = yes
+	has_capitulated = no
+	has_war_with_major = yes
+	OR = {
+		surrender_progress > constant:wa_ai_theatre.fra_hubs.surrender
+		WA_AI_MILITARY_is_fra_glacis_collapsing = yes
+		WA_AI_CONFIG_is_fra_hub_historical_1940 = yes
+	}
+}
+
+WA_AI_MILITARY_should_defend_chi_hubs = {
+	WA_AI_CONFIG_uses_chi_hub_defense = yes
+	is_ai = yes
+	has_capitulated = no
+	surrender_progress > constant:wa_ai_theatre.chi_hubs.surrender
+	has_war_with_major = yes
+}
+
+WA_AI_MILITARY_can_plan_hubs = {
+	OR = {
+		WA_AI_MILITARY_can_plan_sov_hubs = yes
+		WA_AI_MILITARY_should_defend_fra_hubs = yes
+		WA_AI_MILITARY_should_defend_chi_hubs = yes
+	}
+}
+
+# [sov-hub-defense] STATE, ROOT = country. Include transit states without a node.
+WA_AI_MILITARY_is_home_hub_state = {
+	OR = {
+		AND = {
+			ROOT = { WA_AI_CONFIG_uses_sov_hub_defense = yes }
+			WA_AI_MILITARY_is_sov_hub_state = yes
+		}
+		AND = {
+			ROOT = { WA_AI_CONFIG_uses_fra_hub_defense = yes }
+			WA_AI_MILITARY_is_fra_hub_state = yes
+		}
+		AND = {
+			ROOT = { WA_AI_CONFIG_uses_chi_hub_defense = yes }
+			WA_AI_MILITARY_is_chi_hub_state = yes
+		}
+	}
 }
 
 # [sov-hub-defense] STATE, ROOT = country. Keep order 6 independent of hub funding.
@@ -1016,9 +1165,93 @@ WA_AI_MILITARY_should_keep_city_reserve = {
 	ROOT = { WA_AI_MILITARY_should_sov_defense_of_leningrad = yes }
 }
 
+# [sov-hub-defense] STATE. Skip active legacy reserves and exclude Alsace-Lorraine (28, Maginot)
+# unconditionally so hub buffers never double-stack on Maginot forts; assumes front orders cover
+# 28 while 28 stays in is_fra_hub_state as a Ring-0 transit state into 17/18; falsifier: 28 left
+# unguarded in a save or 17/18 unreachable in Phoney War.
+WA_AI_MILITARY_should_keep_fra_reserve = {
+	OR = {
+		state = 28
+		AND = {
+			OR = { state = 17 state = 18 }
+			ROOT = { WA_AI_MILITARY_should_fra_garrison_the_maginot = yes }
+		}
+		AND = {
+			state = 785
+			ROOT = {
+				WA_AI_CONFIG_has_french_picardy_reserve = yes
+				WA_AI_MILITARY_should_fra_pre_fall_rot_reserve = yes
+			}
+		}
+		AND = {
+			OR = { state = 855 state = 16 }
+			ROOT = {
+				WA_AI_MILITARY_should_fra_paris_commune_sit_tight_allowed = yes
+				has_civil_war = yes
+			}
+		}
+	}
+}
+
+WA_AI_MILITARY_should_keep_chi_reserve = {
+	ROOT = { WA_AI_CONFIG_has_chinese_city_reserves = yes }
+	OR = {
+		AND = { state = 325 ROOT = { WA_AI_MILITARY_should_chi_guard_kunming = yes } }
+		AND = { state = 594 ROOT = { WA_AI_MILITARY_should_chi_guard_nanning = yes } }
+		AND = { state = 620 ROOT = { WA_AI_MILITARY_should_chi_guard_wuhan = yes } }
+		AND = {
+			OR = { state = 750 state = 602 }
+			ROOT = { WA_AI_MILITARY_should_chi_guard_changde_changsha = yes }
+		}
+		AND = {
+			OR = { state = 605 state = 928 }
+			ROOT = { WA_AI_MILITARY_should_chi_guard_chonqing = yes }
+		}
+		AND = { state = 929 ROOT = { WA_AI_MILITARY_should_chi_guard_chengdu = yes } }
+		AND = { state = 1076 ROOT = { WA_AI_MILITARY_should_chi_guard_sichuan = yes } }
+		AND = {
+			OR = { state = 596 state = 613 state = 595 state = 593 state = 592 }
+			ROOT = { WA_AI_MILITARY_should_chi_guard_ports = yes }
+		}
+	}
+}
+
+WA_AI_MILITARY_should_keep_hub_reserve = {
+	OR = {
+		AND = {
+			ROOT = { WA_AI_CONFIG_uses_sov_hub_defense = yes }
+			WA_AI_MILITARY_should_keep_city_reserve = yes
+		}
+		AND = {
+			ROOT = { WA_AI_CONFIG_uses_fra_hub_defense = yes }
+			WA_AI_MILITARY_should_keep_fra_reserve = yes
+		}
+		AND = {
+			ROOT = { WA_AI_CONFIG_uses_chi_hub_defense = yes }
+			WA_AI_MILITARY_should_keep_chi_reserve = yes
+		}
+	}
+}
+
+WA_AI_MILITARY_can_hold_fra_hub = {
+	WA_AI_MILITARY_is_fra_hub_state = yes
+	is_controlled_by = ROOT
+	supply_node > 0
+	ROOT = { WA_AI_MILITARY_should_defend_fra_hubs = yes }
+	WA_AI_MILITARY_should_keep_fra_reserve = no
+}
+
+WA_AI_MILITARY_can_hold_chi_hub = {
+	WA_AI_MILITARY_is_chi_hub_state = yes
+	is_controlled_by = ROOT
+	supply_node > 0
+	ROOT = { WA_AI_MILITARY_should_defend_chi_hubs = yes }
+	WA_AI_MILITARY_should_keep_chi_reserve = no
+}
+
 # [sov-hub-defense] STATE, ROOT = country. Both sides of the handover use the same live checks.
 WA_AI_MILITARY_can_hold_sov_hub = {
-	WA_AI_MILITARY_is_barbarossa_hub_state = yes
+	WA_AI_MILITARY_is_sov_hub_state = yes
 	is_controlled_by = ROOT
 	supply_node > 0
 	ROOT = { WA_AI_MILITARY_should_defend_sov_hubs = yes }

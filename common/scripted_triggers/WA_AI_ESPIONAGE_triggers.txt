@@ -66,13 +66,35 @@ WA_AI_ESPIONAGE_has_crypto_foundation = {
 # DECISION
 ############################################################################################################
 
-# [intel-adversary-targeting] COUNTRY scope. Gates of the primary intel network pair: 3 operatives
-# while it is not built (clears WA's maxed agency defense without touching defines), 1 once it is;
-# both yield to a running rescue.
+# [espionage-priorities] COUNTRY scope. Primary-network build/keep gates (yield to rescue).
+# Build splits into 3/2/1 operative tiers because the engine skips operative_mission blocks whose
+# num_operatives exceeds available agents, which left 1-2 op agencies sending spies to target_2.
+# Uses total num_of_operatives (1-2 op AIs stay in build mode vs maxed defense until slot 3);
+# obsolete only if the engine assigns partial operative_mission slates below num_operatives.
 WA_AI_ESPIONAGE_should_build_primary_network = {
 	has_variable = WA_AI_intel_target_1
 	NOT = { has_variable = WA_AI_rescue_operative_target }
 	NOT = { WA_AI_ESPIONAGE_is_primary_network_built = yes }
+}
+
+WA_AI_ESPIONAGE_should_build_primary_network_3 = {
+	WA_AI_ESPIONAGE_should_build_primary_network = yes
+	set_temp_variable = { _esp_ops = num_of_operatives }
+	NOT = { check_variable = { _esp_ops < constant:wa_ai_espionage.operations.primary_build_operatives } }
+}
+
+WA_AI_ESPIONAGE_should_build_primary_network_2 = {
+	WA_AI_ESPIONAGE_should_build_primary_network = yes
+	set_temp_variable = { _esp_ops = num_of_operatives }
+	check_variable = { _esp_ops < constant:wa_ai_espionage.operations.primary_build_operatives }
+	NOT = { check_variable = { _esp_ops < constant:wa_ai_espionage.operations.primary_build_operatives_mid } }
+}
+
+WA_AI_ESPIONAGE_should_build_primary_network_1 = {
+	WA_AI_ESPIONAGE_should_build_primary_network = yes
+	set_temp_variable = { _esp_ops = num_of_operatives }
+	check_variable = { _esp_ops > 0 }
+	check_variable = { _esp_ops < constant:wa_ai_espionage.operations.primary_build_operatives_mid }
 }
 
 WA_AI_ESPIONAGE_should_keep_primary_network = {
@@ -151,6 +173,21 @@ WA_AI_ESPIONAGE_should_defer_diplo_training = {
 WA_AI_ESPIONAGE_should_defer_naval_department = {
 	WA_AI_ESPIONAGE_should_deprioritise_naval_intel = yes
 	NOT = { WA_AI_ESPIONAGE_has_crypto_foundation = yes }
+}
+
+# [espionage-priorities] COUNTRY scope. Fighting a major enemy on our home-area land border with
+# upgrade_army_department still incomplete: rush the 4 cheap 5-civ army intel levels ahead of
+# defense/crypto (covers late-starting FRA in 1940, CHI vs JAP, ITA vs FRA, and ahistorical major
+# continental wars). Assumes weighted draw on agency ai_will_do and has_done_agency_upgrade
+# checking max level; retires automatically once level 4 finishes or peace returns.
+WA_AI_ESPIONAGE_should_prioritise_army_department_first = {
+	has_war = yes
+	NOT = { has_done_agency_upgrade = upgrade_army_department }
+	any_home_area_neighbor_country = {
+		has_war_with = PREV
+		is_major = yes
+		has_capitulated = no
+	}
 }
 
 # [espionage-priorities] COUNTRY scope. Secondary network yields to rescue, or to army-first deferral
@@ -253,4 +290,18 @@ WA_AI_ESPIONAGE_can_infiltrate_primary_civilian = {
 		}
 		is_running_operation = { target = var:WA_AI_intel_target_1 operation = operation_infiltrate_civilian }
 	}
+}
+
+# [phoney-war-no-reich-bombing] COUNTRY scope (AI, on_weekly). True while the Reich air blackout
+# prevents deployed scout_plane wings from reconning a bordering enemy before WEU is contested.
+# Assumes strategic_air_importance lacks a mission/aircraft filter; uses global scout_plane > 0
+# proxy and blackout enable bar (450, not 700 abort hysteresis). Obsolete if filter added or blackout removed.
+WA_AI_ESPIONAGE_should_compensate_blackout_recon = {
+	is_ai = yes
+	has_capitulated = no
+	has_war = yes
+	WA_AI_MILITARY_AIR_should_avoid_reich = yes
+	WA_AI_MILITARY_AIR_should_black_out_reich = yes
+	NOT = { WA_AI_MILITARY_AIR_theatre_contested_western_europe = yes }
+	has_deployed_air_force_size = { size > 0 type = scout_plane }
 }
