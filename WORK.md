@@ -22,6 +22,35 @@ commits, code comments (`# [slug] ...`), console harness, campaign probe. Rules:
 
 ## OPEN
 
+### lend-lease-export-block — SHIPPED-UNTESTED (2026-12-19)
+- Owner order 2026-12-19: "une config qui bloque les pays qui matchent, et on va mettre SOV entre 1940 et 1944 en historique".
+- Intended behaviour: a single `WA_AI_CONFIG` trigger declares countries/windows whose AI must not export equipment via lend-lease across all four channels (native outgoing offers, native incoming requests, WA overland surplus relief, WA convoy relief). Initial entry: `original_tag = SOV`, `is_historical_focus_on = yes`, `date > 1939.12.31` and `date < 1944.1.1` (`[1940.1.1, 1944.1.1)`). Human players as donor are never blocked.
+- Mechanism, **MEASURED** (`hoi4.exe` 1.20.2.1): `CLendLeaseAction::GetAIDesire` (`FUN_1415a1f80:42-44`) calls slot 39 → `DIPLOMACY_LEND_LEASE_ENABLE_TRIGGER` (`ROOT` = donor) before reading `send_lend_lease_desire` and returns `0` when false; `FUN_141384c50:69-84` then switches any existing native deal to cancel mode (`FUN_141388a30`), which cancels once deal age ≥ `min(NAI.DIPLOMACY_REJECTED_WAIT_MONTHS_BASE, NAI.DIPLOMACY_LEND_LEASE_MONTHS_TO_CANCEL)` = `min(4, 6)` = **4 months** (`00_defines.lua:2382`, `05_defines.lua:1068`). `CIncomingLendLeaseAction` reads `DIPLOMACY_INCOMING_LEND_LEASE_ENABLE_TRIGGER` (`FROM` = donor).
+- Change:
+  1. Layer 1 declaration `WA_AI_CONFIG_LEND_LEASE_is_export_blocked` (`common/scripted_triggers/WA_AI_CONFIG.txt`): extensible `OR` block; initial branch = `original_tag = SOV` + `is_historical_focus_on = yes` + `1940.1.1`..`1943.12.31`.
+  2. Layer 3 decision `WA_AI_LEND_LEASE_should_block_outgoing` (`common/scripted_triggers/WA_AI_LEND_LEASE_triggers.txt`): `is_ai = yes` + `WA_AI_CONFIG_LEND_LEASE_is_export_blocked = yes`.
+  3. Layer 4 consumers: `DIPLOMACY_LEND_LEASE_ENABLE_TRIGGER` (`NOT = { WA_AI_LEND_LEASE_should_block_outgoing = yes }`) and `DIPLOMACY_INCOMING_LEND_LEASE_ENABLE_TRIGGER` (`FROM = { WA_AI_LEND_LEASE_should_block_outgoing = yes }` → `always = no` with tooltip `WA_AI_LEND_LEASE_EXPORT_BLOCKED_TT` in `localisation/replace/afo_other_l_english.yml`); `WA_AI_LEND_LEASE_relief_pair_is_valid`, `WA_AI_LEND_LEASE_convoy_pair_is_valid`, and `WA_AI_lend_lease` (donor scope `NOT = { WA_AI_LEND_LEASE_should_block_outgoing = yes }`).
+  4. Console harness: `common/scripted_effects/WA_TEST_lend_lease_block.txt` + `events/wa_test_lend_lease_block.txt` (`harness-contract: v1`, `wa_llb.1` / `wa_llb.2` / `wa_llb.3`).
+- Regression risk, **DERIVED**:
+  - Historical path (`is_historical_focus_on = yes`, both Historical and Competitive WA difficulties): AI SOV sends zero new native lend-lease and zero WA overland/convoy relief during 1940–1943 (affects PRC, CHI, MON, TAN, ENG, etc.), and human players cannot request lend-lease from AI SOV during that window (tooltip explains why). 1936–1939 SCW/China aid and 1944+ exports are unaffected.
+  - Ahistorical path (`is_historical_focus_on = no`): trigger is false, zero behaviour change.
+  - Player-coordinated branch (`WA_AI_lend_lease_effects.txt:10-34`) can still stamp `WA_AI_lend_lease_from_SOV`, harmless because all four export consumers block directly.
+  - Telemetry honesty preserved: `WA_AI_LEND_LEASE_is_starving_any` untouched; blocking sits on pair validity.
+- Residual timeline (pre-1940 active native lend-lease deals, e.g. `SOV_lend_lease_prc` opened in 1937–1939), **DERIVED** from real cadences (engine AI diplomacy pass cadence **ASSUMED** daily/periodic, `WA_AI_update_lend_lease_targets` ~2d MTTH / 7d perf mode, WA relief 7d `on_weekly`):
+
+  | t | Event | New offers / requests / WA relief | Pre-1940 native deal | `WA_AI_lend_lease_from_SOV` |
+  | --- | --- | --- | --- | --- |
+  | `t0 = 1940.1.1` | Window opens (`L1=1`, `L3=1`) | Blocked immediately (0 new offers, 0 requests, 0 relief pulls) | Desire drops to 0; deals aged ≥ 4 months eligible for cancel on next AI diplo pass | Still set until next background pulse |
+  | `t0 + ≤2d` (≤7d perf) | `WA_AI_update_lend_lease_targets` runs | Blocked | Deals opened ≤ 1939.9.1 cancelled; deals opened Sep–Dec 1939 wait for 4-month age | Cleared on normal path |
+  | `t0 + ≤4 months` | Late-1939 deal reaches `min(4, 6)` months | Blocked | Cancelled by `FUN_141388a30` | Clear |
+  | `t1 = 1944.1.1` | Window closes (`L1=0`, `L3=0`) | Normal eligibility restored | N/A | Re-evaluated on next pulse |
+
+- Reviews 2026-12-19: `wa-lessons-reviewer` CONCERNS (4 items, all applied: gate headers, `NOT = { ... }` in tooltip-less outgoing trigger, BOM verified, cadence table with measured define `DIPLOMACY_REJECTED_WAIT_MONTHS_BASE = 4`); `wa-architecture-reviewer` CONCERNS (3 items, all applied: cadence table, no raw `date` literals in `WA_TEST_lend_lease_block.txt` so 0 new `DATE-LEAK`, headers + BOM verified).
+- Console verification (owner, cold boot, from any non-SOV tag, e.g. `observe` or `GER`):
+  - On a historical 1940–1943 save: `event wa_llb.2` → every block prints `scope : always=1 I-am-ROOT=1 I-am-THIS=1 ROOT-scope-usable=1 control-false=0`; SOV shows `L1_cfg=1 L3_block=1 diplo_out=0 wa_relief_n=0 wa_convoy_n=0 wa_ll_n=0 PASS? indep_match=1 channels_blocked_if_L3=1` and `incom` line `FROM_L3_block=1 diplo_in_enabled=0 PASS?=1`; controls GER/ENG/USA show `L1_cfg=0 L3_block=0`.
+  - On a historical 1936–1939 or 1944.2+ save: `event wa_llb.1 SOV` → `L1_cfg=0 L3_block=0`.
+- Closed when: the console run above passes on a historical 1940–1943 save AND one historical campaign shows zero SOV outgoing lend-lease agreements and zero SOV `llr_sent_n` transfers during 1940.5–1943.12.
+
 ### aifc-fortress-line — SHIPPED-UNTESTED (2026-12-19)
 - Owner reports 2026-12-19 "testé en local" (console run on the local build); the
   `AIFC SECTOR TEST` log is not pasted here yet - paste it to move this subject to TESTED.

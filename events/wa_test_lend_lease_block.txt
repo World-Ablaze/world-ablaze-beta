@@ -1,0 +1,62 @@
+############################################################################################################
+#	LEND-LEASE EXPORT BLOCK - console harness ([lend-lease-export-block]).
+#	Effects: common/scripted_effects/WA_TEST_lend_lease_block.txt
+#
+#	CONSOLE (cold boot, from any tag — do NOT run after script reload):
+#	    event wa_llb.2      # sweeps SOV, GER, ENG, USA each in its own scope
+#	    event wa_llb.1 SOV  # single-country report on SOV (do not tag into SOV, or is_ai=0)
+#	Then read logs/game.log and search for "LEND-LEASE EXPORT BLOCK TEST".
+#
+#	EXPECTED (historical focuses ON, SOV AI):
+#	  - 1936-1939: SOV L1_cfg=0 L3_block=0; GER/ENG/USA L1_cfg=0 L3_block=0.
+#	  - 1940-1943: SOV L1_cfg=1 L3_block=1 diplo_out=0 wa_relief_n=0 wa_convoy_n=0 wa_ll_n=0
+#	               and incom line diplo_in_enabled=0 PASS?=1; controls GER/ENG/USA L3_block=0.
+#	  - 1944.1.2+: SOV L1_cfg=0 L3_block=0 (window released; on exact 1944.1.1 indep_expect
+#	               reads 1 because WA_AI_CONFIG_after_1944 is strict > 1944.1.1, while L1_cfg=0).
+#	  - Every block must show `scope : always=1 I-am-ROOT=1 I-am-THIS=1 ROOT-scope-usable=1 control-false=0`.
+############################################################################################################
+
+add_namespace = wa_llb
+
+country_event = {
+	id = wa_llb.1
+
+	hidden = yes
+	is_triggered_only = yes
+
+	immediate = {
+		WA_TEST_LLB_report = yes
+	}
+
+	option = {}
+}
+
+country_event = {
+	id = wa_llb.2
+
+	hidden = yes
+	is_triggered_only = yes
+
+	immediate = {
+		log = "########## LEND-LEASE EXPORT BLOCK TEST - sweep (SOV / GER / ENG / USA) ##########"
+		if = { limit = { SOV = { exists = yes } } SOV = { country_event = { id = wa_llb.1 } } }
+		if = { limit = { GER = { exists = yes } } GER = { country_event = { id = wa_llb.1 } } }
+		if = { limit = { ENG = { exists = yes } } ENG = { country_event = { id = wa_llb.1 } } }
+		if = { limit = { USA = { exists = yes } } USA = { country_event = { id = wa_llb.1 } } }
+	}
+
+	option = {}
+}
+
+country_event = {
+	id = wa_llb.3
+
+	hidden = yes
+	is_triggered_only = yes
+
+	immediate = {
+		WA_TEST_LLB_report_incoming = yes
+	}
+
+	option = {}
+}

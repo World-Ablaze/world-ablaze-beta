@@ -14,6 +14,7 @@ WA_AI_lend_lease = {
 
 	ROOT = {
 		has_capitulated = no
+		NOT = { WA_AI_LEND_LEASE_should_block_outgoing = yes }
 
 		# (a WA_AI_supports_@<target> escape-hatch flag used to sit in this OR; it was never
 		# set anywhere in the mod, so the branch was dead - removed)
@@ -785,6 +786,16 @@ WA_AI_LEND_LEASE_has_exportable_surplus_convoys = {
 	}
 }
 
+# [lend-lease-export-block] THIS = donor country (layer 3 decision). Blocks AI outgoing
+# lend-lease across native offers, incoming requests, and WA relief for countries matched
+# by WA_AI_CONFIG_LEND_LEASE_is_export_blocked; human players are never gated.
+# Assumes all four export channels read this trigger; falsifier: wa_llb.2 shows a channel
+# open while blocked=1.
+WA_AI_LEND_LEASE_should_block_outgoing = {
+	is_ai = yes
+	WA_AI_CONFIG_LEND_LEASE_is_export_blocked = yes
+}
+
 # THIS = convoy recipient, PREV = donor. Unlike the nine overland legs, this branch is
 # deliberately maritime and never pathfinds. Same faction, a common enemy, or the existing
 # explicit lend-lease target flag is enough; both sides must be living AIs with maritime use.
@@ -798,6 +809,7 @@ WA_AI_LEND_LEASE_convoy_pair_is_valid = {
 		exists = yes
 		is_ai = yes
 		has_capitulated = no
+		NOT = { WA_AI_LEND_LEASE_should_block_outgoing = yes }
 		WA_AI_LEND_LEASE_can_use_convoys = yes
 	}
 	OR = {
@@ -924,6 +936,7 @@ WA_AI_LEND_LEASE_relief_pair_is_valid = {
 	PREV = {
 		is_ai = yes
 		has_capitulated = no
+		NOT = { WA_AI_LEND_LEASE_should_block_outgoing = yes }
 	}
 	OR = {
 		# A common enemy suffices - requiring same-faction excluded co-belligerents

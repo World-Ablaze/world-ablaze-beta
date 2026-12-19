@@ -1,0 +1,120 @@
+############################################################################################################
+#	LEND-LEASE EXPORT BLOCK - console harness ([lend-lease-export-block]).
+#	Events: events/wa_test_lend_lease_block.txt (wa_llb.1 one country, wa_llb.2 SOV/GER/ENG/USA sweep).
+#	harness-contract: v1 (wa-testing SKILL). Cold boot only; do not run after script reload.
+#	Checks Layer 1 config, Layer 3 decision, native outgoing/incoming diplomacy gates, and WA
+#	overland/convoy relief pair gates on each donor against an independent walk.
+############################################################################################################
+
+WA_TEST_LLB_report = {
+	log = "=== LEND-LEASE EXPORT BLOCK TEST ([GetDateText]) ==="
+
+	### CONTEXT HEADER - printed FIRST, on every run. harness-contract: v1 (wa-testing SKILL).
+	log = "  who   : THIS = [This.GetName]   ROOT = [Root.GetName]   FROM = [From.GetName]"
+	set_temp_variable = { _llb_e1_ = 0 }
+	set_temp_variable = { _llb_e2_ = 0 }
+	set_temp_variable = { _llb_e3_ = 0 }
+	set_temp_variable = { _llb_e4_ = 0 }
+	set_temp_variable = { _llb_e5_ = 0 }
+	if = { limit = { always = yes } set_temp_variable = { _llb_e1_ = 1 } }
+	if = { limit = { tag = ROOT } set_temp_variable = { _llb_e2_ = 1 } }
+	if = { limit = { tag = THIS } set_temp_variable = { _llb_e3_ = 1 } }
+	if = { limit = { ROOT = { always = yes } } set_temp_variable = { _llb_e4_ = 1 } }
+	if = { limit = { NOT = { always = yes } } set_temp_variable = { _llb_e5_ = 1 } }
+	log = "  scope : always=[?_llb_e1_|.0]  I-am-ROOT=[?_llb_e2_|.0]  I-am-THIS=[?_llb_e3_|.0]  ROOT-scope-usable=[?_llb_e4_|.0]  control-false=[?_llb_e5_|.0]"
+	log = "            (anything but 1 1 1 1 0 here: STOP. Nothing below is a measurement. Re-fire the same report from another event file - tag GER then event wa_iso.3 - before editing a line of this effect.)"
+
+	# Independent walk of the configured SOV 1940-1944 historical rule (no raw date literals;
+	# uses shared CONFIG calendar bounds so this file adds zero DATE-LEAK debt).
+	set_temp_variable = { _llb_ai = 0 }
+	set_temp_variable = { _llb_hist = 0 }
+	set_temp_variable = { _llb_sov = 0 }
+	set_temp_variable = { _llb_win = 0 }
+	set_temp_variable = { _llb_indep = 0 }
+	if = { limit = { is_ai = yes } set_temp_variable = { _llb_ai = 1 } }
+	if = { limit = { is_historical_focus_on = yes } set_temp_variable = { _llb_hist = 1 } }
+	if = { limit = { original_tag = SOV } set_temp_variable = { _llb_sov = 1 } }
+	if = {
+		limit = {
+			NOT = { WA_AI_CONFIG_before_1940 = yes }
+			NOT = { WA_AI_CONFIG_after_1944 = yes }
+		}
+		set_temp_variable = { _llb_win = 1 }
+	}
+	if = {
+		limit = {
+			check_variable = { _llb_ai = 1 }
+			check_variable = { _llb_sov = 1 }
+			check_variable = { _llb_hist = 1 }
+			check_variable = { _llb_win = 1 }
+		}
+		set_temp_variable = { _llb_indep = 1 }
+	}
+
+	# Shipped Layer 1 / Layer 3 / Layer 4 outgoing verdicts on THIS (= donor).
+	set_temp_variable = { _llb_l1 = 0 }
+	set_temp_variable = { _llb_l3 = 0 }
+	set_temp_variable = { _llb_diplo_out = 0 }
+	set_temp_variable = { _llb_rel_n = 0 }
+	set_temp_variable = { _llb_conv_n = 0 }
+	set_temp_variable = { _llb_wa_ll_n = 0 }
+	if = { limit = { WA_AI_CONFIG_LEND_LEASE_is_export_blocked = yes } set_temp_variable = { _llb_l1 = 1 } }
+	if = { limit = { WA_AI_LEND_LEASE_should_block_outgoing = yes } set_temp_variable = { _llb_l3 = 1 } }
+	if = { limit = { DIPLOMACY_LEND_LEASE_ENABLE_TRIGGER = yes } set_temp_variable = { _llb_diplo_out = 1 } }
+
+	# Count other countries for which WA relief / convoy / WA_AI_lend_lease accept THIS as donor.
+	every_other_country = {
+		limit = { exists = yes }
+		if = { limit = { WA_AI_LEND_LEASE_relief_pair_is_valid = yes } add_to_temp_variable = { _llb_rel_n = 1 } }
+		if = { limit = { WA_AI_LEND_LEASE_convoy_pair_is_valid = yes } add_to_temp_variable = { _llb_conv_n = 1 } }
+		if = { limit = { WA_AI_lend_lease = yes } add_to_temp_variable = { _llb_wa_ll_n = 1 } }
+	}
+
+	# Verdict consistency: when L3=1, diplo_out and all three WA pair counts must be 0.
+	set_temp_variable = { _llb_match = 0 }
+	set_temp_variable = { _llb_channels_ok = 1 }
+	if = { limit = { check_variable = { _llb_l3 = _llb_indep } } set_temp_variable = { _llb_match = 1 } }
+	if = {
+		limit = {
+			check_variable = { _llb_l3 = 1 }
+			OR = {
+				check_variable = { _llb_diplo_out = 1 }
+				check_variable = { _llb_rel_n > 0 }
+				check_variable = { _llb_conv_n > 0 }
+				check_variable = { _llb_wa_ll_n > 0 }
+			}
+		}
+		set_temp_variable = { _llb_channels_ok = 0 }
+	}
+
+	log = "  inputs: is_ai=[?_llb_ai|.0]  hist_focus=[?_llb_hist|.0]  orig_SOV=[?_llb_sov|.0]  in_1940_1943=[?_llb_win|.0]  indep_expect=[?_llb_indep|.0]"
+	log = "  gates : L1_cfg=[?_llb_l1|.0]  L3_block=[?_llb_l3|.0]  diplo_out=[?_llb_diplo_out|.0]  wa_relief_n=[?_llb_rel_n|.0]  wa_convoy_n=[?_llb_conv_n|.0]  wa_ll_n=[?_llb_wa_ll_n|.0]"
+	log = "  PASS? : indep_match=[?_llb_match|.0]  channels_blocked_if_L3=[?_llb_channels_ok|.0]"
+
+	# Probe DIPLOMACY_INCOMING_LEND_LEASE_ENABLE_TRIGGER with FROM = THIS (donor) via synchronous event.
+	random_other_country = {
+		limit = {
+			exists = yes
+			is_ai = yes
+			NOT = { has_war_with = PREV }
+		}
+		country_event = { id = wa_llb.3 }
+	}
+}
+
+# Fired synchronously by WA_TEST_LLB_report on a living non-hostile AI country; FROM = donor.
+WA_TEST_LLB_report_incoming = {
+	set_temp_variable = { _llb_in_ok = 0 }
+	set_temp_variable = { _llb_from_blk = 0 }
+	if = { limit = { DIPLOMACY_INCOMING_LEND_LEASE_ENABLE_TRIGGER = yes } set_temp_variable = { _llb_in_ok = 1 } }
+	if = { limit = { FROM = { WA_AI_LEND_LEASE_should_block_outgoing = yes } } set_temp_variable = { _llb_from_blk = 1 } }
+	set_temp_variable = { _llb_in_pass = 1 }
+	if = {
+		limit = {
+			check_variable = { _llb_from_blk = 1 }
+			check_variable = { _llb_in_ok = 1 }
+		}
+		set_temp_variable = { _llb_in_pass = 0 }
+	}
+	log = "  incom : requester=[This.GetName]  donor(FROM)=[From.GetName]  FROM_L3_block=[?_llb_from_blk|.0]  diplo_in_enabled=[?_llb_in_ok|.0]  PASS?=[?_llb_in_pass|.0]"
+}
