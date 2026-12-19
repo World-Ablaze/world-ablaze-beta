@@ -89,7 +89,7 @@ triages from this file first.
 - G 08-12 Filter byte-identical patches before assigning operation IDs · grep:"byte-identical generator patches"
 - D 08-13 Resolve region ids via the mod's id then name then loc, never filename or wiki · grep:"vanilla and the wiki give wrong names"
 - B 08-13 num_ships_with_type takes hull types or four aggregates; categories read 0 · grep:"takes hull types"
-- A 08-13 naval_mission_threshold is a bar: positive suppresses; duplicate ids sum · grep:"a bar, not a priority"
+- A 08-13 naval_mission_threshold is a bar: positive suppresses; duplicate ids sum (type inert since 12-18) · grep:"a bar, not a priority"
 - C 08-13 obsolete=yes is descriptive, never causal; read the production lines · grep:"explains nothing"
 - D 08-13 resource@X is net MINUS unmet demand; score the EFFECTIVE column · grep:"MINUS unmet demand"
 - A 08-13 production_upgrade_desire_offset only waives upgrade stockpile checks on existing lines · grep:"waives a stockpile-surplus check"
@@ -160,3 +160,4 @@ A 09-20 A min_factories floor takes rank, it does not preempt a full factory poo
 - A 12-04 Regimental battalion_mult applies once per division; put stacking bonuses flat on the company - grep:"does not stack across companies"
 - A 12-04 Unit suppression = 0 does not cancel equipment suppression; keep the stat off equipment - grep:"does not cancel the suppression its equipment carries"
 - B 12-11 Timed set_*_flag block form without value = 1 sets value = 0 and fails has_*_flag · grep:"without `value = 1` sets `value = 0`"
+- A 12-18 naval_mission_threshold and strike_force_home_base parse but have no engine reader · grep:"Two naval ai_strategy types have no engine reader"

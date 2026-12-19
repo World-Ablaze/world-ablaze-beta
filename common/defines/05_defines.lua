@@ -1,4 +1,14 @@
 -- Force a checksum change by editing this line.
+
+-- DEPRECATED DEFINES - do not set these here. hoi4.exe 1.20.2.0 loads them but no game code reads
+-- them (decompile 2026-12-18: only the loader, the destructor and static init touch the global,
+-- and the NAI:: name getter is referenced only by the define registry). Any value has no effect.
+--   NAI.MAX_MISSION_PER_TASKFORCE                 (WA set 0/1.5/6/1.5/4/2/2/0/0/10 - removed 2026-12-18)
+--   NAI.MAX_PATROL_TO_STRIKE_FORCE_RATIO          (WA set 50 - removed 2026-12-18)
+--   NAI.STRIKE_FORCE_TARGET_RECALC_DAYS           (never set by WA)
+--   NAI.NAVAL_STRIKE_FORCE_OBJECTIVE_IMPORTANCE   (never set by WA)
+-- Re-check after a game patch before relying on any of them (see wa-engine-decompile skill).
+
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- Game
 
 NDefines.NGame.END_DATE = "1952.1.1.1"
@@ -1185,28 +1195,6 @@ NDefines.NAI.MIN_SUPPORT_SHIP_TO_SPARE = 1.0               							-- can only st
 NDefines.NAI.MIN_MAIN_SHIP_RATIO_TO_MERGE = 0.7            							-- try merge task force if main ship ratio is lower than this.
 NDefines.NAI.MAX_MAIN_SHIP_RATIO_TO_MERGE = 1.001          							-- if resulting main ship ratio would be at most this, allow merging into this task force.
 NDefines.NAI.MAIN_SHIP_RATIO_TO_SPLIT = 1.8                 						-- if main ship ratio in a task force is larger than this, split it. (If a carrier TF wants 4 carriers (see defines above), but it has more than [this * 4] carriers, then we try to split the TF.)
-
-NDefines.NAI.MAX_MISSION_PER_TASKFORCE = {  -- max mission region/taskforce ratio
-	0, -- HOLD (consumes fuel HOLD_MISSION_MOVEMENT_COST fuel while moving)
-	1.5, -- PATROL
-	6, -- STRIKE FORCE
-	1.5, -- CONVOY RAIDING
-	-- Fix 53b (2026-08-13, checklist R36): was 1, vanilla is 4. At 1 an escort task
-	-- force may cover a single strategic region, so covering N regions costs N task
-	-- forces - against a hard cap of MAX_SCREEN_TASKFORCES_FOR_CONVOY_DEFENSE_MAX
-	-- (0.7) of all screen task forces. That ceiling is what R36's coverage leg was
-	-- measuring: ENG covered 15 of its 42 convoy-demand regions and the USA 5 of 63.
-	-- Patrol sits at 1.5 and convoy raiding at 1.5 here, so escort was the single
-	-- most region-hungry mission in the mod.
-	4, -- CONVOY ESCORT
-	2, -- MINES PLANTING
-	2, -- MINES SWEEPING
-	0, -- TRAIN
-	0, -- RESERVE_FLEET
-	10, -- NAVAL INVASION SUPPORT
-}
-
-NDefines.NAI.MAX_PATROL_TO_STRIKE_FORCE_RATIO = 50									-- maximum patrol/strike force ratio --was 4
 
 -- [convoy-region-block] the AI marks a sea region avoided/blocked for its convoys once the region's
 -- convoy danger (REGION_THREAT_PER_SUNK_CONVOY per sinking, minus REGION_CONVOY_DANGER_DAILY_DECAY
