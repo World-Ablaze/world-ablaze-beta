@@ -22,6 +22,16 @@ commits, code comments (`# [slug] ...`), console harness, campaign probe. Rules:
 
 ## OPEN
 
+### heavy-aa-at-company — SHIPPED-UNTESTED (2026-12-19)
+- Owner request: give German armour tree users a heavy AA anti-tank company in place of divisional medium infantry support on the 324 eligible mechanized medium designs.
+- **MEASURED** `tools/armor_templates_registry.json` and the generated medium calculator add 22352–22783. The original codes and modern designs remain in place. The normal AA company and all line battalions stay.
+- **MEASURED** Offline verification on 2026-12-19: 84 armour tests passed, generator check clean. Parsed all 2,784 medium codes against the generated designs. The 432 new codes resolve to 324 designs. The modern branch and all previous manifest rows match the original.
+- **DERIVED** An offline walk of the emitted calculator matched the manifest for 13,140 cases (2,352 ordinary medium and 276 modern codes, with all four requirements true or each individually false). This checks selection arithmetic with supplied trigger outcomes. In-game adoption remains unverified.
+- Wider checks still fail on the four HQ slot suffixes, the worklist, engine docs, constants, AI layers, naval sea control and research bonus tracking. No baseline changes.
+- **DERIVED** From `armor_infantry_support.txt` and `land_anti-air.txt`, each swap saves six infantry support tanks, loses the company's defence and breakthrough bonuses, and needs 24 extra heavy AA guns and 24 trucks. Check equipment fill and piercing against early Allied and Soviet heavies. A modern design restoring the company needs those six tanks again.
+- Verification (owner console, pending): cold boot, observe an AI Germany with mechanized medium infantry support tanks and light tank destroyers. After a monthly pass run `event wa_test_tmpl.1 GER`, then `event wa_test_tmpl.2 GER` on a disposable save. Expect scope 1 1 1 1 0, eligible=1 and med_set=1. Check HAAT in the designer and the code in the save. Repeat with an adopter, a non-member, a medium tank destroyer design and after modern takeover. Only the eligible adopter also gets HAAT.
+- Closed when: owner output confirms the eligible and control cases, a campaign shows deployed divisions with the intended swap and equipment fill, piercing is measured against early heavy divisions, and modern adoption and tier progression are verified.
+
 ### lend-lease-export-block — SHIPPED-UNTESTED (2026-12-19)
 - Owner order 2026-12-19: "une config qui bloque les pays qui matchent, et on va mettre SOV entre 1940 et 1944 en historique".
 - Intended behaviour: a single `WA_AI_CONFIG` trigger declares countries/windows whose AI must not export equipment via lend-lease across all four channels (native outgoing offers, native incoming requests, WA overland surplus relief, WA convoy relief). Initial entry: `original_tag = SOV`, `is_historical_focus_on = yes`, `date > 1939.12.31` and `date < 1944.1.1` (`[1940.1.1, 1944.1.1)`). Human players as donor are never blocked.

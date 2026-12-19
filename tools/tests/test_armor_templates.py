@@ -319,6 +319,67 @@ class Codes(unittest.TestCase):
                 names.add(s.name)
 
 
+class HeavyAAAntiTank(unittest.TestCase):
+    """[heavy-aa-at-company] One support substitution, including every industrial alias."""
+
+    def test_exact_medium_twins_and_code_stability(self):
+        import copy
+        data = copy.deepcopy(REGISTRY.raw)
+        del data["families"]["medium"]["heavy_aa_at"]
+        original = model.Registry(data, REGISTRY.path)
+        base, _, _ = resolve.enumerate_family("medium", original, GAME)
+        current, errors, planes = resolve.enumerate_family("medium", REGISTRY, GAME)
+        self.assertEqual(errors, [])
+        self.assertEqual([(p.base, p.size) for p in planes],
+                         [(20000, 2112), (22112, 240), (22352, 432)])
+        self.assertEqual([(s.code, s.name, s.signature) for s in base],
+                         [(s.code, s.name, s.signature) for s in current if not s.facts.heavy_aa_at])
+        eligible = {s.facts.key(): s for s in base
+                    if s.facts.mobile_infantry == "mechanized"
+                    and s.facts.variant == "medium_inf_support"
+                    and s.facts.td in (E, "mechanized_td", "light_td")}
+        twins = [s for s in current if s.facts.heavy_aa_at]
+        self.assertEqual(len(twins), 432)
+        self.assertEqual(len({s.signature for s in twins}), 324)
+        for twin in twins:
+            old = eligible.pop(twin.facts.key()[:-1])
+            self.assertEqual((twin.line, twin.regimental, twin.width),
+                             (old.line, old.regimental, old.width))
+            expected = old.support.copy()
+            self.assertEqual(expected.pop("medium_infantry_support_company_divisional"), 1)
+            expected["heavy_anti_air_mot_at_company_divisional"] = 1
+            self.assertEqual(twin.support, expected)
+            self.assertEqual(sum(twin.support.values()), 10)
+        self.assertFalse(eligible)
+
+    def test_reject_ineligible_overrides(self):
+        for family, form, variant, td in (
+                ("modern", "mechanized", "medium_inf_support", E),
+                ("medium", "motorized", "medium_inf_support", E),
+                ("medium", "mechanized", "medium_spg", E),
+                ("medium", "mechanized", "medium_inf_support", "medium_td")):
+            f = resolve.Facts(family, form, variant, td, E, False, 0, False, False,
+                              heavy_aa_at=True)
+            with self.assertRaises(resolve.ResolveError):
+                resolve.resolve(family, f, REGISTRY, GAME)
+
+    def test_calculator_prefers_override_only_inside_medium_branch(self):
+        sels, _, planes = resolve.enumerate_family("medium", REGISTRY, GAME)
+        branch = emit._family_branch(REGISTRY, "medium", planes)
+        self.assertLess(branch.index("NOT = { WA_AI_TEMPLATES_modern_chassis_owns_medium_role"),
+                        branch.index(emit.HEAVY_AA_AT_GATE))
+        self.assertLess(branch.index("_template_value = 22352"), branch.index("_template_value = 20000"))
+        trigger = emit.triggers_file(REGISTRY, {"medium": sels}).split(
+            emit.HEAVY_AA_AT_GATE + " = {", 1)[1].split("\n}", 1)[0]
+        for term in ("WA_AI_TEMPLATES_can_use_heavy_aa_at", "WA_AI_TEMPLATES_use_mechanized_templates",
+                     "wins_line_variant_medium_inf_support", "wins_tank_destroyer_none",
+                     "wins_tank_destroyer_mechanized_td", "wins_tank_destroyer_light_td"):
+            self.assertIn(term + " = yes", trigger)
+        self.assertNotIn("wins_tank_destroyer_medium_td", trigger)
+        modern = emit._family_branch(REGISTRY, "modern", resolve.build_planes(REGISTRY, "modern"))
+        self.assertNotIn(emit.HEAVY_AA_AT_GATE, modern)
+
+
 class Rendering(unittest.TestCase):
     def test_output_is_deterministic(self):
         sels, _e, planes = resolve.enumerate_family("heavy", REGISTRY, GAME)
@@ -695,7 +756,8 @@ class ReinforcePriority(unittest.TestCase):
         # reachable pairs where the line winner alone carried 7 / 4 / 4.
         # 2286 -> 4482 with [modern-tier-ladder] (every modern composition emitted once per tier)
         # and [armor-12-3] (motorized wave twins, tier ceiling 12).
-        self.assertEqual(seen, 4482)
+        # [heavy-aa-at-company] 432 additional codes share 324 distinct targets.
+        self.assertEqual(seen, 4482 + 324)
 
     def test_a21_every_chain_candidate_owns_the_slot_it_fills(self):
         """The mechanism, not the instance.
