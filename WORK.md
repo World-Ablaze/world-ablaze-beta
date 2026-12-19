@@ -5405,6 +5405,37 @@ power capitulates.
   five suspended orders have zero reserve outside the ring; the 1942.1.1 handover releases the
   hub reserve at once.
 
+### anti-snaking-micro — PARKED (2026-12-19)
+- Owner request following tester feedback on tank snaking (rushing objectives with open flanks
+  while the AI fails to cut the corridor). Local define + strategy tuning pending campaign
+  verification (no `WA_AI_*` scripted effects/triggers modified). Full 1.20.2.0 binary analysis
+  and test protocol in `documentation/WA_AI_FRONT_BREAKTHROUGHS.md`.
+- **MEASURED** (1.20.2.0 binary; **ASSUMED** identical on 1.20.2.1 hotfix):
+  `HOURS_BETWEEN_ENCIRCLEMENT_DISCOVERY` (`1407da400.c:47` → `1415766f0.c:343-348`, sole reader)
+  only weights front distribution (`× 2`) on encirclement shoulders (`141579c20.c:440-516`).
+  Actual corridor cutoffs run in `CAIGeneral::HandleAIMicroAttacks` (`141115c90.c` →
+  `141116370.c`, ~every 3 h via `14111c2e0.c:74-96`), gated on defensive fronts by
+  `MIN_PLAN_VALUE_TO_MICRO_INACTIVE` (`1407f2100.c:46`, `141116370.c:244,874,887`,
+  `141119700.c:147`), `PLAN_ATTACK_MIN_ORG_FACTOR_*` (`141116370.c:838-845`), `>= 2` source
+  divs next to enemies (`141116370.c:890-893`), and `manual_attack = no` (`141113820.c:82-168`).
+  Note: `141119700` (thin-front advance, `<= 0.5` div/prov) does not check `manual_attack = no`.
+- Shipped A+B+C+D (`common/defines/05_defines.lua`, `common/ai_strategy/WA_AI_MILITARY_DEFAULT_FRONT_control.txt`):
+  (A) `HOURS_BETWEEN_ENCIRCLEMENT_DISCOVERY = 24` (vanilla 72);
+  (B) `WA_AI_MILITARY_EXEC_low_equipment_hold` keeps `execute_order = no` / `careful` with
+  `manual_attack = yes` (full stop stays on `no_stockpiles_stop` at priority 10000 and fortress
+  rails);
+  (C) `MIN_PLAN_VALUE_TO_MICRO_INACTIVE = 0.0` (vanilla 0.25);
+  (D) `PLAN_ATTACK_MIN_ORG_FACTOR_LOW = 0.75` (was 0.85; reconciled with `MED = 0.75` to preserve
+  `LOW >= MED > HIGH`).
+- Verification: run multi-date campaign comparisons (and player tank-snake tests on FRA 1940 /
+  SOV 1941) against an unedited baseline build. Check: (1) corridor shoulder reinforcement and
+  actual neck closures, (2) `[aifc-fortress-line]` (`WA_AI_MILITARY_FRA_no_saar_offensive` during
+  1939 Sitzkrieg) and `no_stockpiles_stop` fronts for unintended `141119700` advances or river/fort
+  abandonment, (3) `posture_careful` casualty/equipment attrition, and (4) day-tick CPU speed.
+- Closed when: tester/campaign runs show improved corridor-cutoff response without Maginot/fort
+  abandonment, `no_stockpiles_stop` leaks, excessive `careful` attrition, or noticeable CPU
+  regression.
+
 ### jap-nsb-starting-army — PARKED (2026-12-10)
 - Owner request. Japan's AI starts No Step Back with motorized recon in every template
   that used light-tank recon and without the Sensha mixed brigade or its two divisions.
