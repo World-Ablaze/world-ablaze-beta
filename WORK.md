@@ -184,6 +184,9 @@ commits, code comments (`# [slug] ...`), console harness, campaign probe. Rules:
   `event wa_it.1 SOV`. Repeat with a maritime power. Check the context header and ranking in game.log.
   For this follow-up, require army infiltration first when available, no dropped rescue, defensive
   encryption ahead of optional diplomatic training, and naval work still available at sea.
+- Follow-up fix (2026-12-19, pending console + next campaign):
+  1. `WA_AI_ESPIONAGE_triggers.txt`, `WA_AI_espionage_strategies.txt`, `wa_ai_espionage.txt`, `WA_TEST_intel_targets.txt`: **MEASURED** in campaign `753b1a53` (16/16 cells across FRA/GER/ENG/ITA/SOV) that `num_operatives = 3` on `WA_AI_intel_network_primary_build` caused the engine to skip `target_1` whenever a country had `< 3` available operatives, locking 1–2 op FRA (`1936.2`–`1940.6`, plus early-game majors/minors) onto `target_2` (ITA) and home CI with 0 agents on `target_1` (GER). Split primary build into mutually exclusive 3/2/1-op tiers (`WA_AI_ESPIONAGE_should_build_primary_network_3/2/1`, guarded by `_esp_ops > 0` on tier 1, backed by `wa_ai_espionage.operations.primary_build_operatives = 3` and `primary_build_operatives_mid = 2`, both registered `strict` in `tools/constants_registry.json`). Sibling audit: `WA_AI_boost_resistance_mission_1` (`num_operatives = 2`) is guarded at setter level by `operatives > 1`; `WA_AI_rescue_mission_2` (`num_operatives = 2`) only arms at `network >= 30` while not already running rescue (rescue needs 1 op at `network >= 20`). Console harness `WA_TEST_intel_targets.txt` adds a `build:` tier PASS? line (`sum<=1`, `tier=min(ops,3)` while building).
+  2. `common/ideas/france.txt`: owner balance adjustment on `FRA_static_command` and `FRA_static_command_radios` (`army_intel_to_others` `-10.0` -> `-25.0`, `encryption_factor` `0.2` -> `0.25`, consecutive lines).
 - State: code committed on `ai-rework`, SHIPPED-UNTESTED (owner console run owed, harness shared with `intel-adversary-targeting`); PARKED at creation because OPEN is over its four-subject WIP limit.
 - Owner orders 2026-09-27: "Il faut des opérations pour libérer les agents capturés. Il faut que l'IA fasse les améliorations de cryptage et décryptage, avec les opérations de capture de cipher. Seulement après l'IA doit faire la résistance." Owner choices: resistance only lower priority (no hard gate); capture_cipher on the primary intel target only. Owner order 2026-09-27 (supersedes "only the crypto department jumps to the head"): agency upgrade build order "tous les niveaux de défense, puis création département crypto, puis les suicide pills, puis renseignement terrestre, puis naval, puis aérien, puis les améliorations du département crypto, et le reste"; operation order "rescue operative > infiltration operations > capture cipher > resistance" (owner: the infiltrate civilian / armed forces operations; blueprint stealing stays at 0; training centers — the only extra operative slot — right after defense; re-infiltrate a target whose token a steal-tech operation consumed); then "Anti partisan doit être sélectionné seulement si le pays occupe des territoires qui ont une résistance notable" and "réduit d'un ordre de grandeur les poids numériques".
 - Cause, **MEASURED** (code): the WA rescue chain (`WA_AI_rescue_*`, 50 000 / 100 000) was dead — its setter `WA_AI_set_rescue_operative_target` was commented out in `events/WA_AI_misc.txt` and nothing else sets the variable; no strategy ran `operation_capture_cipher`; `upgrade_form_department` had `ai_will_do` factor 2 against 100-1000 for army/naval intel, passive defense, interrogation and suicide pills (`intelligence_agency_upgrades.txt`); resistance network missions sat at 50 000, level with the intel networks.
@@ -424,6 +427,10 @@ commits, code comments (`# [slug] ...`), console harness, campaign probe. Rules:
   major after its land front stalled, with no posture flapping.
 
 ### phoney-war-no-reich-bombing — SHIPPED-UNTESTED (2026-09-20)
+- **Follow-up (2026-12-19, hidden AI blackout recon compensation — pending console + campaign):**
+  - Symptom, **MEASURED** (`753b1a53`, `1940.1`–`1940.5`): because HOI4's `strategic_air_importance` has no mission/aircraft filter (`_documentation.md:124-126`), the `-190 000` Reich blackout also blocks AI France's 3 deployed `scout_plane` wings from reconning Western Germany (leaving FRA→GER `p5` at `2.3%` in May 1940 instead of `~20–25%`), and lifting the blackout would re-enable Phoney-War bombing.
+  - Change: added AI-only weekly `add_intel` pulse (`WA_AI_ESPIONAGE_apply_blackout_recon_compensation` in `WA_AI_espionage_effects.txt`, gated by `WA_AI_ESPIONAGE_should_compensate_blackout_recon` in `WA_AI_ESPIONAGE_triggers.txt`, wired in `WA_AI_misc_on_actions.txt` `on_weekly`) injecting `@BLACKOUT_RECON_WEEKLY_ARMY_INTEL = 2.6` into the decaying `EVENT` pool (`00_defines.lua:3846-3852`, `0.985/day`, steady state `23.3–25.9%`, mean `24.6%`) against bordering enemies holding Reich near-ring regions `6/7/8`, only while `should_avoid_reich` + `should_black_out_reich` + `NOT = { theatre_contested_western_europe }` + deployed `scout_plane > 0`. Stops on WEU contest/blackout lift so the `EVENT` pool decays smoothly (`22.5%` +7d, `20.2%` +14d, `15.9%` +30d, `10.1%` +60d; bounded additive overlap `~22.8–30.1%` with organic `AIR_RECON` climbing from `2.3%` to `4.6%` at +21d and `<=20%` cap). Full rationale & retirement condition documented in `documentation/WA_AI_MILITARY_SYSTEM.md` §18 and cross-referenced in `WA_AI_MILITARY_FACTION_ALLIES_AIR.txt`. Harness read-out + pulse check added (`recon:` line in `WA_TEST_intel_targets.txt`).
+  - Console check: on `1940.1_Jan.hoi4` (Phoney War), `event wa_it.1 FRA` prints `recon : armed=1 expected=1 blackout=1 weu_contested=0 scout>0=1 targets=1 PASS?=1` and FRA's army intel on GER increases by `~2.6%`; on `1940.6_Jun.hoi4` (WEU contested), `weu_contested=1 armed=0 PASS?=1`.
 - **Campaign `e5274e03` scored 2026-12-06** (cloud, 1.20.1): NOT MET (strict), same shape as `73c03fd3`. War GER-POL 1939.9.21.3, GER-ENG/FRA/Commonwealth 1939.9.21.4; France falls 1940.6.30. Five GER states stamped `last_strategic_bombing` 1939.9.22-23 (50, 51, 54, 800, 810 E. Berlin), frozen through 1940.7; no other stamp, no `building_damage_*` anywhere; no Allied wing on ANY mission over 6/7/8 in the 10 saves 1939.10-1940.7 (MEASURED). Attacker not identifiable from monthly saves (DERIVED); ASSUMED an opening-day Allied raid before the ladder arms, rival = a Polish raid (E. Berlin in reach, POL carries recon over 7/8 at 1939.10). The gap is day 1-2 of the war, not the phoney war.
 - **Campaign `73c03fd3` scored 2026-09-23** (cloud, build proven through `cddb2f605d`): NOT MET (strict). War 1939.10.11, France falls 1940.6.30. States 54 Franken + 55 Hessen (region 7) carry `last_strategic_bombing` 1939.10.12 - the day after the declaration - frozen through 1940.7; no other GER state stamped, no `building_damage_*` anywhere (MEASURED, 11 saves). No Allied wing on a strategic-bombing mission over 6/7/8 in 1939.11-1940.6 (ENG/FRA strike bombers over 206 at 1940.5 and region 5 at 1940.6). Ladder-armed leg NOT CHECKABLE from a save. ASSUMED: the day-1 raid precedes the first ai_strategy evaluation; one console read at war start settles it.
 - Owner order 2026-09-20 ("pendant la drôle de guerre, l'aviation alliée ne devrait pas bombarder
@@ -5183,13 +5190,76 @@ power capitulates.
   North African divisions assigned to Greek orders falls below 4/33. An absent Greek war
   or a lost Libyan foothold before the comparison ends is inconclusive.
 
-### sov-hub-defense — PARKED (2026-12-12)
+### sov-hub-defense — SHIPPED-UNTESTED (2026-12-18)
+- Owner request following tester reports. Extend Soviet coverage through the Urals and keep
+  it after 1941 while on the defensive. Add separate French and Chinese home plans.
+  Current specification and test settings in `documentation/WA_AI_MILITARY_SYSTEM.md` §29.
+- **MEASURED** The weekly walk follows the posture publication. After 1941 Soviet contact
+  requires a published hold against the bordering enemy, with overall posture for small
+  unrated minors. Release the national suspension if no hubs are funded. Pre-1942 keeps
+  the original national window. All three profiles exclude players and capitulated countries.
+- **ASSUMED** SOV keeps 3% × 50, depth 2.
+  FRA tuned 2026-12-19: 4.5% (`45/1000`) per hub, `budget_permille = 1500` (all 24 mainland
+  states / 32 hubs eligible without budget cap; state 28 transit-only), `rear_depth = 1`,
+  calibrated on May 1940 BHU saves (102–105 divs; June 98–101) so engine initial minimum
+  `int(N * 0.045 * 0.5) >= 2` divs/hub down to N=89.
+  CHI tuned 2026-12-19: 5.5% (`55/1000`) per hub, `budget_permille = 1500` (all 74 states /
+  23 starting hubs without budget cap), `rear_depth = 2`, calibrated on BHU `753b1a53`
+  (125–164 divs in 1937–1938; 73–79 divs in 1939–1944) so engine initial minimum
+  `int(N * 0.055 * 0.5) >= 2` divs/hub down to N=73. While CHI hub defense is armed, all 7
+  inland city reserves (`kunming`, `nanning`, `wuhan`, `changde_changsha`, `chonqing`,
+  `chengdu`, `sichuan`) cancel; coastal `guard_ports` (3% on 596/613/595/593/592) stays on
+  (trade-off: coastal hubs 596/613/592 stay yielded to `guard_ports`). Actual assigned
+  placement and front drain remain **ASSUMED** until measured in `plans.py`.
+- Owner follow-up 2026-12-18/19: FRA arms on OR of (1) own `surrender_progress > 0.02`,
+  (2) `BEL` (`WA_AI_CONFIG_is_fra_hub_glacis`) fighting a common enemy with
+  `surrender_progress > 0.20` (`bel_surrender`) and enemy-controlled Belgian core soil (live
+  ground check, no `has_capitulated` latch), or (3) historical 1940
+  (`WA_AI_CONFIG_is_fra_hub_historical_1940`: `is_historical_focus_on = yes`, year 1940).
+  While FRA hub defense is armed, Maginot (`17`/`18`/`28`) and Picardy (`785`,
+  `should_fra_pre_fall_rot_reserve`) buffers cancel, and
+  `WA_AI_MILITARY_COUNTRY_FRA_FRONT_hub_defense_release_garrison` writes `garrison = -5000`
+  (bare + `id = "FRA"`) to free metropolitan area-defence divisions. State `28`
+  (Alsace-Lorraine / Maginot) is excluded unconditionally from hub funding in
+  `WA_AI_MILITARY_should_keep_fra_reserve` (kept in `is_fra_hub_state` as a Ring-0 transit
+  state into `17`/`18`), aborting order `10028` immediately on resumed saves while stale
+  `WA_AI_fra_hub_count` clears on the next `on_weekly` (`event wa_sov_hubs.2 FRA`).
+  Where the 6 freed buffer divisions reallocate remains **ASSUMED** until measured in a
+  post-change save.
+- Console verification on a fresh cold boot (required for the new/updated `fra_hubs` and
+  `chi_hubs` script constants — never `reload`) from a non-observer country after a weekly
+  tick. Run `event wa_sov_hubs.1 SOV`, `event wa_sov_hubs.1 FRA`, `event wa_sov_hubs.1 CHI`.
+  Paste HOME HUBS logs here. Require scope 1 1 1 1 0, AI=1 and matching counts after a
+  fresh pass. Repeat with .2 to rebuild from the last published posture if the front moved.
+  Require no CHECK after .2. Verify requested_per_1000 = 30 / 45 / 55 times funded hubs
+  respectively. Check the last funded ring when the ceiling binds. Check a multi-node state.
+- At the first weekly tick of 1942 and later, test SOV hold → execute → hold, mixed fronts,
+  a minor shrinking to four states, and a return from zero orders. Compare the enemy logs
+  with the posture report. Require Ural states 398/653/572/876 eligible when in range,
+  zero in Tyumen and the Far East. Verify Leningrad precedence and Stalingrad suspension.
+  For FRA verify `hist_1940=1` (historical 1940) and `bel_glacis=1` arm the gate
+  (`maginot_reserve=0`, `picardy_reserve=0`, `28` funded=0, no CHECK, `requested_per_1000 = 45 * funded_hubs`,
+  metropolitan `areadef` drops and >= 2 divs/hub in `plans.py`), verify `surrender > 2%` in
+  non-historical mode, and verify `bel_glacis=0` after Belgian liberation even if `BEL` keeps
+  `has_capitulated=yes`. For CHI verify `city_reserves=0`, `ports_reserve=1`,
+  `requested_per_1000 = 55 * funded_hubs`, no CHECK, inland traversal, >= 2 divs/hub in
+  `plans.py`, no spending on warlord/allied states and no cross-country markers. Check strict
+  >1% (SOV/CHI) / >2% (FRA), loss, recapture, switch off, peace, player takeover and
+  capitulation. Compare front strength, ports and speed with a control two weekly ticks later.
+  A switch must leave other profiles intact.
+- Closed when owner confirms the above switches, coverage and cleanup, no duplicate
+  orders and acceptable front strength and placement in campaign.
+- Related tank breakthrough investigation in `documentation/WA_AI_FRONT_BREAKTHROUGHS.md`.
+  No change to attack orders, global defines or the posture writer.
+- Earlier evidence below applies to the Soviet-only builds. The 1942 cutoff is superseded.
 - Owner follow-up 2026-12-17, pending game checks. Leningrad's city order 6 takes precedence
   at 5% (`subtract_fronts_from_need = no`) independently of the Soviet build. Check
   `event wa_sov_hubs.1 SOV` after a weekly tick
   and `imgui show ai-strategy` at takeover, loss and recapture. Require no simultaneous order
   10195, no spending on the city while reserved, continued traversal to rear states and a return
   to normal hub eligibility when the city order ends. Check units at 3151 separately from the order.
+- Campaign `44bfcf29` (`07621f079e`, 2026-12-17): **CAMPAIGN-OK with one pre-hubs caveat**.
+  **MEASURED**: Leningrad (`195`, prov `3151`) held 100% SOV (`7/7`) all campaign. State `195` was excluded from `wa_ai_sov_hub_states` / `wa_ai_sov_hub_count` in all saves including `1941.8` when BFS reached `195` at depth 2 (`146→1045→195`); other hubs funded normally (`22–26` states / `28–32` nodes, `161–211` buffer divs). Order 6 held `9–11` buffer divs (`Army 12` + `Army 29`, `ads=230`, 2 permanently on prov `3151`) continuously from `1941.8` through `1943.6`, surviving `sov_hubs` disarmament on `1942.1.1`. **Caveat**: in `1941.5–1941.7` (before `sov_hubs` disarmed the ~300% Stalin-Line buffer stack), no type-5 order targeted `195` (0–1 front div) despite all gate clauses being true; pass-through BFS beyond `195` was not exercised because `195` never sat at depth 0/1.
 - Owner run 1 (1941.07.23, save loaded 07.21): scope 1 1 1 1 0, gate=1, surrender
   0.022, army 364. 10 hubs funded = 200/1000: eight depth-0 states, Vitebsk 1 of 2
   nodes (budget ran out), Zhytomyr (depth 1 now). Polesie marked but no longer held,
@@ -5334,21 +5404,6 @@ power capitulates.
   VP and junction defines are global; city-only states may have no candidate; Moscow and the
   five suspended orders have zero reserve outside the ring; the 1942.1.1 handover releases the
   hub reserve at once.
-- SHIPPED-UNTESTED locally, awaiting the owner's console run. AI SOV requests a fixed
-  3% of its army per held land hub in the Barbarossa theatre on the front and through
-  two rear states, before 1942, above 1% surrender and at war with a major.
-  See `documentation/WA_AI_MILITARY_SYSTEM.md` §29.
-- Console verification after a weekly tick from another country: `event wa_sov_hubs.1 SOV`.
-  Paste the SOV HUBS log here. Require scope 1 1 1 1 0, SOV-AI=1, matching selected,
-  marked and cleanup counts, no CHECK lines and requested_per_1000 = 30 × funded_hubs,
-  every held node through depth 2 funded. Confirm a Far East front gets zero new orders. Compare 1% with >1%,
-  end of the last major war and 1942.1.1. Recheck after a hub changes hands.
-- Verification (campaign): check actual divisions on the reported provinces, including
-  a two-hub state, on the next two weekly ticks. Check the original city orders
-  outside the selected states, front strength and game speed against a control.
-- Closed when the owner confirms the window and cleanup, nearest-first coverage
-  through depth two with no third ring, no duplicate reserve orders, and
-  acceptable placement and front strength in campaign.
 
 ### jap-nsb-starting-army — PARKED (2026-12-10)
 - Owner request. Japan's AI starts No Step Back with motorized recon in every template
