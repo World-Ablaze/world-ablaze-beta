@@ -1,11 +1,22 @@
 # Open tank corridors and the battle planner
 
-**DERIVED** The first isolated experiment should shorten the discovery interval
-from 72 to 24 hours in a test build, leaving attack policy and geometry alone.
-The planner can raise the priority of positions around a potential cut. The
-traced path supplies no order to seize a specific empty province. A faster
-refresh has no demonstrated benefit if the planner already sees the cut.
-No planner or global tuning change ships with the home hub work.
+**MEASURED** (1.20.2.0 binary) Two separate engine loops handle open tank corridors:
+1. Per-army battleplan refresh (`1415766f0.c`, gated by `HOURS_BETWEEN_ENCIRCLEMENT_DISCOVERY`)
+   weights front distribution (`× 2`) toward encirclement points and their neighbours — it issues
+   no attacks.
+2. `CAIGeneral::HandleAIMicroAttacks` (`141115c90.c` → `141116370.c`, ~every 3 h in war via
+   `14111c2e0.c:74–96`) calls the narrow-neck detector (`140f74090`) directly and issues the
+   actual corridor-cutoff moves/attacks.
+
+**MEASURED** On 2026-12-19 (`[anti-snaking-micro]`), the owner shipped four combined levers
+(`A+B+C+D`) pending campaign verification:
+- **A**: `NDefines.NAI.HOURS_BETWEEN_ENCIRCLEMENT_DISCOVERY = 24` (`05_defines.lua`, vanilla `72`).
+- **B**: `WA_AI_MILITARY_EXEC_low_equipment_hold` (`WA_AI_MILITARY_DEFAULT_FRONT_control.txt:57–73`)
+  switched from `manual_attack = no` to `manual_attack = yes` (keeps `execute_order = no` and
+  `execution_type = careful`; full stop stays on `no_stockpiles_stop` and fortress rails).
+- **C**: `NDefines.NAI.MIN_PLAN_VALUE_TO_MICRO_INACTIVE = 0.0` (`05_defines.lua`, vanilla `0.25`).
+- **D**: `NDefines.NAI.PLAN_ATTACK_MIN_ORG_FACTOR_LOW = 0.75` (`05_defines.lua`, was `0.85`,
+  reconciled with `MED = 0.75` to preserve `LOW >= MED > HIGH`).
 
 ## Evidence boundary
 
@@ -32,14 +43,23 @@ unit readiness, frontage or the branch taken. No cause is assigned to an inciden
 | Attack selection | **MEASURED** `1415745a0.c:169–178` dispatches separately to `141575730.c:365–386`. A candidate path calls `14156a490.c:165–193,266–284`, with mode-dependent score limits, a fort test and a special small-pocket condition. The last reads `PLAN_MIN_AUTOMATED_EMPTY_POCKET_SIZE` (`14096d460.c:47`). The low organisation threshold has a separate reader at `140c48f10.c:9` called by `141575730.c:48`. **DERIVED** Recognition alone cannot establish that a division will attack. |
 | Debug observation | **MEASURED** The .0 command registration at `140003760+0x1b78` (string reference `1400052d8`) names `highlight_encirclements`. `140279d50.c:53–73` toggles display flags read by `140e8e410.c:68,80`. **ASSUMED** Its overlay corresponds to the relevant army's live point set on the tester build. Validate with a visible positive control before interpreting a blank overlay. |
 
+## AI micro-attacks (`HandleAIMicroAttacks`) — actual corridor-cutoff path
+
+| Stage | Evidence (.0 binary) |
+|---|---|
+| Cadence & dispatch | **MEASURED** `14111c2e0.c:74–96` runs on `((hour + country_id) * (day_of_week % 7)) % 3 == 0` when at war (~every 3 h; hourly 1 day/week), calling `141119700` (thin-front advance) then `141115c90` (`CAIGeneral::HandleAIMicroAttacks`, RTTI at `141100ba0.c:41`) → `141116370` per army. `1433f27ac` (`HOURS_BETWEEN_ENCIRCLEMENT_DISCOVERY`) has no reader outside `1415766f0`. |
+| Strategy filter (`manual_attack`) | **MEASURED** `141113820.c:82–168` scans all active `CFrontControlStrategyData` strategies without priority arbitration and excludes every army matched by a block whose byte `+0x136 == 0` (**DERIVED**: `manual_attack = no`) from `141116370` (`141115c90.c:239–241`). `141119700` does **not** call `141113820` and ignores `manual_attack = no`. |
+| Inactive-front gate (`MIN_PLAN_VALUE_TO_MICRO_INACTIVE`) | **MEASURED** Loader `1407f2100.c:46` binds `MIN_PLAN_VALUE_TO_MICRO_INACTIVE` (`1433f54d0`, vanilla `0.25`). On an inactive type-2 front (`1410c4b30.c:12` returns `0`), `141116370.c:242–247` skips `140f74090` (narrow-neck cutoff detection) completely if `plan_value < threshold`. Above threshold, four behaviours unlock together: (1) `140f74090` cutoff points (`141116370.c:235`), (2) micro-attacks into occupied flank tiles with local superiority (`141116370.c:887–910`), (3) stepping into empty tiles with only 1 friendly neighbour when source has `>= 2` divs (`141116370.c:874–879`), and (4) `141119700.c:91,144–147` advancing into enemy fronts with `<= 0.5` div/province (without checking `manual_attack = no`). |
+| Org & single-div gates | **MEASURED** Before checking adjacent empty tiles, `141116370.c:838–845` rejects any non-desperate unit below `PLAN_ATTACK_MIN_ORG_FACTOR_*` (`140c48f10.c`). Even into an empty neck, `141116370.c:890–893` blocks any tile with `< 2` friendly divisions if another adjacent province holds an enemy. Per-army micro orders cap at `MAX_MICRO_ATTACKS_PER_ORDER` (`1407e9310.c:46`, `141116370.c:1102`, WA `5`). |
+
 ## Configuration and regression risk
 
 | Lever | Evidence and consequence |
 |---|---|
-| Detection | **MEASURED** Installed `common/defines/00_defines.lua:2712,2921–2923` sets 72 hours per army, upper ratio 1.5, lower multiplier 0.95 and edge proximity 2. WA has no matching override. **DERIVED** Changing the interval affects every eligible army, including other countries and other fronts. It can raise CPU cost. Reducing the upper ratio broadens the first shape test. Lowering the lower multiplier tightens its local comparison. Neither change commands a cut. |
+| Detection & micro defines | **MEASURED** Installed `common/defines/00_defines.lua:2617,2712,2891,2921–2923` sets `HOURS_BETWEEN_ENCIRCLEMENT_DISCOVERY = 72`, `MIN_PLAN_VALUE_TO_MICRO_INACTIVE = 0.25`, `PLAN_ATTACK_MIN_ORG_FACTOR_LOW = 0.85`, upper ratio 1.5, lower multiplier 0.95 and edge proximity 2. WA `common/defines/05_defines.lua` (`[anti-snaking-micro]`) overrides these to `24`, `0.0`, and `0.75` (matching `MED = 0.75` to keep `LOW >= MED > HIGH`). **DERIVED** Faster shoulder weighting (24 h) helps stack `>= 2` divisions on shoulders (unblocking `141116370.c:890–893`), while `0.0` and `0.75` carry campaign-verifiable risks on fort/river holds (`141116370.c:874`, `141119700.c:147`) and `posture_careful` attrition. |
 | Pocket cleanup | **MEASURED** WA `common/defines/05_defines.lua:1445–1446` already sets `MICRO_POCKET_SIZE` to 6 and `POCKET_DISTANCE_MAX` to 10000. Installed `00_defines.lua:1037` sets the empty-pocket value to 2. **DERIVED** A corridor still connected to its source is a different test case. Changing pocket cleanup has no demonstrated effect on the two discovery routines above. |
 | Broad attack permission | **MEASURED** Installed `common/ai_strategy/_documentation.md`, sections `front_control`, `front_unit_request` and `force_concentration_target_weight`, describe front execution, manual attacks, troop requests and target scoring. They expose no command in those sections for a division to occupy a specified neck province. **DERIVED** A state trigger can match a much longer front. Raising priority or forcing execution risks general attacks. |
-| WA safeguards | **MEASURED** `WA_AI_MILITARY_DEFAULT_FRONT_control.txt:29–72` blocks both execution and manual attacks at priorities 10000 and 500 under equipment safeguards. `WA_AI_MILITARY_DEFAULT_FRONT_posture.txt:26–111` uses 340/350. `WA_AI_MILITARY_COUNTRY_SOV_FRONT.txt:714–817` permits manual attacks in several modes. France's Saar safeguard includes a Germany-area block against both at `WA_AI_MILITARY_COUNTRY_FRA_FRONT.txt:289–353`. China's Japan blocks set execution off at `WA_AI_MILITARY_COUNTRY_CHI_FRONT.txt:48–154`. **DERIVED** Execution off alone does not establish a ban on manual attacks. Inspect the active winner on the affected front. |
+| WA safeguards | **MEASURED** `WA_AI_MILITARY_DEFAULT_FRONT_control.txt:29–76` blocks both execution and manual attacks at priority 10000 (`no_stockpiles_stop`), while priority 500 (`low_equipment_hold`, `[anti-snaking-micro]`) blocks `execute_order` but preserves `manual_attack = yes` under `careful`. `WA_AI_MILITARY_DEFAULT_FRONT_posture.txt:26–111` uses 340/350. `WA_AI_MILITARY_COUNTRY_SOV_FRONT.txt:714–817` permits manual attacks in several modes. France's Saar safeguard includes a Germany-area block against both at `WA_AI_MILITARY_COUNTRY_FRA_FRONT.txt:289–356`. China's Japan blocks set execution off at `WA_AI_MILITARY_COUNTRY_CHI_FRONT.txt:48–154`. **DERIVED** Execution off alone does not establish a ban on manual attacks; however, `141119700` ignores `manual_attack = no`, so campaign checks must watch `[aifc-fortress-line]` (1939 Sitzkrieg) and `no_stockpiles_stop` fronts under `MIN_PLAN_VALUE_TO_MICRO_INACTIVE = 0.0`. |
 | Home reserves | **MEASURED** `WA_AI_MILITARY_sov_hubs.txt` walks state neighbours once a week and requests local reserves. **DERIVED** Those reserves can contest a destination but can also reduce the troops available to close a corridor. A thin penetration within a single state may create no new seed. |
 
 ## Discriminating test on the tester build
@@ -53,10 +73,12 @@ unit readiness, frontage or the branch taken. No cause is assigned to an inciden
    available. Record first visible detection, adjacent defenders, organisation and
    strength, their orders, first move into the neck, actual closure, pocket destruction,
    other front gaps, losses and time per game day. A move at the tip is not a closure.
-3. **ASSUMED** Late discovery is limiting. If a valid marker already precedes a missed
-   cut, this explanation fails for that incident. Otherwise test only
-   `NDefines.NAI.HOURS_BETWEEN_ENCIRCLEMENT_DISCOVERY = 24` in a separate build.
-   Hold the hub profiles fixed. Compare two runs per build on at least two dates.
+3. **ASSUMED** The combined `A+B+C+D` package (`HOURS_BETWEEN_ENCIRCLEMENT_DISCOVERY = 24`,
+   `MIN_PLAN_VALUE_TO_MICRO_INACTIVE = 0.0`, `PLAN_ATTACK_MIN_ORG_FACTOR_LOW = 0.75`,
+   `low_equipment_hold` `manual_attack = yes`) improves tank-corridor closure without breaking
+   defensive holds. Hold hub profiles fixed and compare two runs per build on at least two dates,
+   explicitly checking `[aifc-fortress-line]` (FRA 1939 Sitzkrieg), `no_stockpiles_stop` fronts,
+   and `posture_careful` losses.
 4. **ASSUMED** Geometry excludes the neck. A marker on the correct shoulder refutes
    that explanation. If absent despite a positive control, compare a long front with
    a short split front and an edge-adjacent penetration before changing any thresholds.

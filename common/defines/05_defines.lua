@@ -1030,6 +1030,8 @@ NDefines.NAI.AREA_DEFENSE_SETTING_RAILWAYS = true -- [sov-hub-defense] Score sup
 NDefines.NAI.RESERVE_TO_COMMITTED_BALANCE = 1.0										-- How many reserve divisions in combat compared to number of committed divisions in a combat (1.0 = as many as reserves as committed), if ratio is not fulfilled ai will support attack.
 
 NDefines.NAI.MAX_MICRO_ATTACKS_PER_ORDER = 5										-- AI goes through its orders and checks if there are situations to take advantage of
+NDefines.NAI.HOURS_BETWEEN_ENCIRCLEMENT_DISCOVERY = 24								-- [anti-snaking-micro] vanilla 72; refreshes per-army _EncirclementPoints 3x faster so front distribution weights corridor shoulders sooner (1.20.2.0 1415766f0.c:343, 141579c20.c:440); verify CPU day-tick cost in campaign
+NDefines.NAI.MIN_PLAN_VALUE_TO_MICRO_INACTIVE = 0.0									-- [anti-snaking-micro] vanilla 0.25; enables cutoff detection (140f74090) in HandleAIMicroAttacks on inactive fronts once balanced (>= 0.0) (1.20.2.0 141116370.c:244,874); watch thin-front advance (141119700.c:147, bypasses manual_attack = no) and fort/river hold in campaign
 
 NDefines.NAI.PLAN_ATTACK_DEPTH_FACTOR = 1.0											-- Factor applied to size or enemy being attacked, makes AI draw attack orders deeper into enemy territory.
 
@@ -1393,7 +1395,7 @@ NDefines.NAI.PLAN_FACTION_WEAK_TO_ABORT = 0.3										-- % or more of units in 
 NDefines.NAI.ORG_UNIT_WEAK = 0.05													-- Organization % for unit to be considered weak
 NDefines.NAI.STR_UNIT_WEAK = 0.8													-- Strength (equipment) % for unit to be considered weak
 
-NDefines.NAI.PLAN_ATTACK_MIN_ORG_FACTOR_LOW = 0.85									-- Minimum org % for a unit to actively attack an enemy unit when executing a plan
+NDefines.NAI.PLAN_ATTACK_MIN_ORG_FACTOR_LOW = 0.75									-- [anti-snaking-micro] was 0.85 (vanilla 0.85); lowered to 0.75 (matching MED = 0.75 so LOW >= MED > HIGH) so careful divisions at 75-85% org are not skipped before HandleAIMicroAttacks checks empty corridor necks (1.20.2.0 141116370.c:838-845)
 NDefines.NAI.PLAN_ATTACK_MIN_STRENGTH_FACTOR_LOW = 0.85								-- Minimum strength for a unit to actively attack an enemy unit when executing a plan
 
 NDefines.NAI.PLAN_ATTACK_MIN_ORG_FACTOR_MED = 0.75									-- (LOW,MED,HIGH) corresponds to the plan execution agressiveness level.
