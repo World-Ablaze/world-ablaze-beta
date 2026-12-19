@@ -1374,6 +1374,29 @@ ally's foothold is exactly the pull that softens a target before our own landing
 The positive half of the campaign is `WA_AI_MILITARY_ENG_strategic_bombing_focus_THEATRE`, which
 writes `area_priority` and is a separate axis.
 
+**[phoney-war-no-reich-bombing] Hidden AI blackout recon compensation (2026-12-19).**
+Why this hidden AI cheat exists:
+- **Engine constraint:** HOI4 exposes only a single air-assignment `ai_strategy` token (`strategic_air_importance`, install `common/ai_strategy/_documentation.md:124-126`), keyed solely by strategic region ID with no mission (`recon`) or aircraft-type (`scout_plane`) filter.
+- **Measured side effect (`753b1a53`, `1940.1`–`1940.5`):** `WA_AI_MILITARY_ALLIES_AIR_reich_blackout` (`-150 000`) + `_reich_raid_too_costly` (`-40 000`) = `-190 000` on German regions `6/7/8/296/38/294` successfully stopped Phoney-War Allied tactical/strike bombing of Germany, but also prevented AI France's 3 deployed `scout_plane` wings (75 aircraft) from flying `recon` over Western Germany (before the blackout armed on `1939.9.1`, all 3 wings were over regions `7`/`8`; once armed, they sat idle or drifted to Norway `11`/`297`). As a result, France entered May 1940 with `2.3%` organic recon army intel on Germany instead of `~20–25%`, compounding Germany's `+15%` land-combat intel advantage.
+- **Why the blackout cannot simply be lifted:** lifting `-190 000` on region `7` re-opens Western Germany to French fighters and tactical/strike bombers during the Phoney War (`1939.9.1` save proof).
+- **Mechanism (smooth decaying `EVENT` pool — never on/off):**
+  - Gate: `WA_AI_ESPIONAGE_should_compensate_blackout_recon` (`common/scripted_triggers/WA_AI_ESPIONAGE_triggers.txt`) — AI-only (`is_ai = yes`, a human player can fly recon manually), live belligerent (`has_capitulated = no`, `has_war = yes`), subject to the active Reich blackout (`WA_AI_MILITARY_AIR_should_avoid_reich = yes` + `WA_AI_MILITARY_AIR_should_black_out_reich = yes`), Western Europe not yet contested (`NOT = { WA_AI_MILITARY_AIR_theatre_contested_western_europe = yes }`), and actually fielding deployed recon wings (`has_deployed_air_force_size = { size > 0 type = scout_plane }`, global proxy since HOI4 lacks an in-region wing-type trigger; conservative in the 451–700 bomber hysteresis band because it reads the 450 enable bar).
+  - Effect: `WA_AI_ESPIONAGE_apply_blackout_recon_compensation` (`common/scripted_effects/WA_AI_espionage_effects.txt`, called from `on_weekly` in `common/on_actions/WA_AI_misc_on_actions.txt`) injects `@BLACKOUT_RECON_WEEKLY_ARMY_INTEL = 2.6` via `add_intel` against every living, uncapitulated enemy bordering `ROOT`'s home area (`any_home_area_neighbor_country`) that controls any state in the near-ring Reich regions `6/7/8`.
+  - Calibration (`00_defines.lua:3846-3852`, none overridden in WA `05_defines.lua`): `DYNAMIC_INTEL_SOURCE_EVENT` uses `FLAT_DECAY = 0.0`, `MULT_DECAY = 0.985`/day (`0.985^7 = 0.89962` per week), `AGGREGAT_LOG_FACTOR = 0`, `AGGREGAT_DIVISOR = 1`, `MAXIMUMS = { 40, 40, 40, 40 }`. Under `2.6/week`, steady state is **`23.3%` (pre-pulse) – `25.9%` (post-pulse), mean `24.6%`** (matching the `~25%` recon scale; `DYNAMIC_INTEL_SOURCE_AIR_RECON_ABSOLUTE_MAXIMUMS` army slot = `25`, cap = `20`).
+  - **Smooth handoff & bounded overlap (`EVENT + AIR_RECON`):** when Western Europe becomes contested (e.g. May 10, 1940) or the blackout lifts, weekly injection stops immediately. The `EVENT` pool decays organically at `0.985^days` while real `scout_plane` recon climbs in its separate `AIR_RECON` pool (`753b1a53` measured FRA→GER `p5` = `2.3%` at `1940.5.1` → `4.6%` at `1940.6.1`, +21d):
+
+| Time after WEU contest / blackout lift | `EVENT` pool (`0.985^d`) | Organic `AIR_RECON` (measured / cap) | Combined `EVENT + AIR_RECON` |
+| --- | ---: | ---: | ---: |
+| `t1 + 0 d` | `24.6 %` | `2.3 %` (measured `1940.5.1`) | `~26.9 %` |
+| `t1 + 7 d` | `22.5 %` | `~3 %` | `~25.5 %` |
+| `t1 + 14 d` | `20.2 %` | `~4 %` | `~24.2 %` |
+| `t1 + 21 d` (`1940.6.1`) | `18.2 %` | `4.6 %` (measured `1940.6.1`) | `~22.8 %` |
+| `t1 + 30 d` | `15.9 %` | `~7 %` (or `20 %` cap) | `~22.9 %` (max `35.9 %`) |
+| `t1 + 60 d` | `10.1 %` | up to `20.0 %` cap | `<= 30.1 %` |
+| `t1 + 90 d` | `6.4 %` | up to `20.0 %` cap | `<= 26.4 %` |
+
+- **Retirement condition:** delete `WA_AI_ESPIONAGE_should_compensate_blackout_recon`, `WA_AI_ESPIONAGE_apply_blackout_recon_compensation`, `@BLACKOUT_RECON_WEEKLY_ARMY_INTEL`, and the `on_weekly` call if Paradox adds a mission-/aircraft-filtered `strategic_air_importance` lever or if `WA_AI_MILITARY_ALLIES_AIR_reich_blackout` is ever removed.
+
 ---
 
 ## 19. Allied convoy interdiction in the Mediterranean (Fix 122, 2026-08-21)
