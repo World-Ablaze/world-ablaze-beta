@@ -15,6 +15,11 @@ Date: 2026-08-18. Read-only audit. No file was changed **by the audit**.
 > carries this note. C6 and C7 stay open under their own QUEUE row (three types documented as live that
 > do not exist). This file is kept as the evidence trail; the corrections live in the WA documents.
 
+> **Update, 2026-12-18.** `naval_mission_threshold` (type id 0x38) and `strike_force_home_base` (0x3d)
+> are parsed, no engine reader in 1.20.2.0 (decompile 2026-12-18): inert, do not use. Two independent
+> searches of the 1.20.2.0 binary found the parser storing both and no AI code reading either. WA
+> removed every use the same day. Their U4 ranges below are therefore moot, not merely unsupported.
+
 ## Sources
 
 | Ref | File | Size / date |
@@ -343,7 +348,7 @@ key is `AIFC_UNIT_RATIO_BASE` (DEFINES:3499), which is what WA-C:20 and WA-B:82 
    cancel - the opposite of "highest wins". WA-A:288 leans on this to justify not de-duplicating 58
    cross-layer groups.
 4. **Ranges for the token-list-only types**: `spare_unit_factor` (0.0-1.0), `garrison_reinforcement_priority`,
-   `naval_mission_threshold` (-100..+100), `strike_force_home_base` (bool), `naval_convoy_raid_region`
+   `naval_mission_threshold` (-100..+100; inert, see the 2026-12-18 update), `strike_force_home_base` (bool; inert), `naval_convoy_raid_region`
    (-1000..+1000). No sections exist.
 5. **`naval_avoid_region`'s signed convention** (WA-B:119-128). No engine section. **Correctly framed**
    though - WA-B says "The **working convention** is therefore" and grounds the table in a 402-entry
