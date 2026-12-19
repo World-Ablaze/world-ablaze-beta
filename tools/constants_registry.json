@@ -443,25 +443,8 @@
    ]
   },
   {
-   "id": "airbase_state_max",
-   "governs": "[ai-airbase-double] air-base state cap, raised 20 -> 40 for the AI shadow levels; the shadow target is min(real, cap - real)",
-   "owner": {
-    "file": "common/buildings/00_buildings.txt",
-    "kind": "pdx_block_key",
-    "block": "air_base",
-    "key": "level_cap.state_max"
-   },
-   "mirrors": [
-    {
-     "kind": "script_constant",
-     "path": "wa_ai_airbase.cap.state_max",
-     "file": "common/script_constants/wa_ai_airbase.txt"
-    }
-   ]
-  },
-  {
    "id": "cost_air_base_per_level",
-   "governs": "air-base per-level price: level n costs base_cost + n x this (WA_AI_PC_get_building_cost, which [ai-airbase-double] feeds the REAL level)",
+   "governs": "air-base per-level price: level n costs base_cost + n x this (WA_AI_PC_get_building_cost)",
    "owner": {
     "file": "common/buildings/00_buildings.txt",
     "kind": "pdx_block_key",
@@ -1795,6 +1778,105 @@
      "kind": "regex",
      "pattern": "operation_infiltrate_armed_forces_airforce = \\{[\\s\\S]*?network_strength = (\\d+)",
      "note": "airforce infiltration start requirement"
+    }
+   ]
+  },
+  {
+   "id": "espionage_infiltration_operatives",
+   "policy": "strict",
+   "governs": "[espionage-priorities] Number of operatives required to launch an armed-forces infiltration. WA_AI_ESPIONAGE_can_start_primary_army_infiltration and WA_TEST_intel_targets.txt read constant:wa_ai_espionage.operations.infiltration_operatives so army-first deferral never arms below the operation's real cost.",
+   "owner": {
+    "kind": "regex",
+    "file": "common/operations/00_operations.txt",
+    "pattern": "operation_infiltrate_armed_forces_army = \\{[\\s\\S]*?operatives = (\\d+)"
+   },
+   "mirrors": [
+    {
+     "kind": "script_constant",
+     "path": "wa_ai_espionage.operations.infiltration_operatives",
+     "file": "common/script_constants/wa_ai_espionage.txt"
+    },
+    {
+     "file": "common/operations/00_operations.txt",
+     "kind": "regex",
+     "pattern": "operation_infiltrate_armed_forces_navy = \\{[\\s\\S]*?operatives = (\\d+)",
+     "note": "navy infiltration operative cost"
+    },
+    {
+     "file": "common/operations/00_operations.txt",
+     "kind": "regex",
+     "pattern": "operation_infiltrate_armed_forces_airforce = \\{[\\s\\S]*?operatives = (\\d+)",
+     "note": "airforce infiltration operative cost"
+    }
+   ]
+  },
+  {
+   "id": "espionage_convoy_threat_crisis",
+   "policy": "strict",
+   "governs": "[espionage-priorities] convoy_threat (0..1) bar above which naval intel deprioritisation lifts. Kept as @ in WA_AI_ESPIONAGE_triggers.txt (unvalidated constant: trigger context) and mirrored by WA_TEST_intel_targets.txt.",
+   "owner": {
+    "file": "common/scripted_triggers/WA_AI_ESPIONAGE_triggers.txt",
+    "kind": "regex",
+    "pattern": "@INTEL_CONVOY_THREAT_CRISIS = ([\\d.]+)"
+   },
+   "mirrors": [
+    {
+     "file": "common/scripted_effects/WA_TEST_intel_targets.txt",
+     "kind": "regex",
+     "pattern": "convoy_threat > ([\\d.]+)",
+     "note": "harness naval emergency check (independent walk)"
+    }
+   ]
+  },
+  {
+   "id": "espionage_primary_build_operatives",
+   "policy": "strict",
+   "governs": "[espionage-priorities] Top operative count for building the primary intel network. WA_AI_ESPIONAGE_should_build_primary_network_3/2 gate on the script constant while WA_AI_intel_network_primary_build_3 holds the integer literal (ai_strategy cannot read constant:).",
+   "owner": {
+    "kind": "script_constant",
+    "path": "wa_ai_espionage.operations.primary_build_operatives",
+    "file": "common/script_constants/wa_ai_espionage.txt"
+   },
+   "mirrors": [
+    {
+     "file": "common/ai_strategy/WA_AI_espionage_strategies.txt",
+     "kind": "regex",
+     "pattern": "WA_AI_intel_network_primary_build_3 = \\{[\\s\\S]*?num_operatives = (\\d+)",
+     "note": "3-op primary network build strategy"
+    }
+   ]
+  },
+  {
+   "id": "espionage_primary_build_operatives_mid",
+   "policy": "strict",
+   "governs": "[espionage-priorities] Mid operative count for building the primary intel network on 2-operative agencies. WA_AI_ESPIONAGE_should_build_primary_network_2/1 gate on the script constant while WA_AI_intel_network_primary_build_2 holds the integer literal.",
+   "owner": {
+    "kind": "script_constant",
+    "path": "wa_ai_espionage.operations.primary_build_operatives_mid",
+    "file": "common/script_constants/wa_ai_espionage.txt"
+   },
+   "mirrors": [
+    {
+     "file": "common/ai_strategy/WA_AI_espionage_strategies.txt",
+     "kind": "regex",
+     "pattern": "WA_AI_intel_network_primary_build_2 = \\{[\\s\\S]*?num_operatives = (\\d+)",
+     "note": "2-op primary network build strategy"
+    }
+   ]
+  },
+  {
+   "id": "aifc_thin_seam_garrison",
+   "governs": "[aifc-fortress-line] the AIFC thin-seam garrison bar: fewer than N controller divisions in a state is a thin seam. WA_AI_AIFC_score_state rewards it (+40) and WA_AI_AIFC_is_held_fortress_line releases a fortress line held below it. Literals because divisions_in_state size is not a validated constant: context.",
+   "owner": {
+    "file": "common/scripted_effects/WA_AI_AIFC_helpers.txt",
+    "kind": "regex",
+    "pattern": "(?m)^WA_AI_AIFC_score_state = \\{[\\s\\S]*?divisions_in_state = \\{ state = PREV size < (\\d+)"
+   },
+   "mirrors": [
+    {
+     "file": "common/scripted_triggers/WA_AI_AIFC_triggers.txt",
+     "kind": "regex",
+     "pattern": "(?m)^WA_AI_AIFC_is_held_fortress_line = \\{[\\s\\S]*?size < (\\d+)"
     }
    ]
   }

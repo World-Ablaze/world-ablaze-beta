@@ -459,28 +459,26 @@ WA_AI_MILITARY_should_fra_saar_offensive = {
 				}
 			}
 		}
-		AND = {
-			GER = {
-				divisions_in_state = {
-					type = infantry
-					size < 1
-					state = 899
-				}
+		# [saar-offensive] Attack only while Saarland, Moselland and Baden are empty of German divisions.
+		GER = {
+			num_divisions_in_states = {
+				count < 1
+				states = { 800 42 801 }
 			}
-			GER = {
-				divisions_in_state = {
-					type = infantry
-					size < 1
-					state = 42
-				}
-			}
-			GER = {
-				divisions_in_state = {
-					type = infantry
-					size < 1
-					state = 801
-				}
-			}
+		}
+}
+
+# gate of WA_AI_MILITARY_FRA_no_saar_offensive (WA_AI_MILITARY_COUNTRY_FRA_FRONT.txt)
+# [aifc-fortress-line] the rail used to be the bare negation of the offensive gate, so it stayed
+# on for the whole war once 1940 began - liberated France included. It now also needs the Saar
+# front to be a MANNED fortress line (enemy-side exit): it releases when the enemy strips the
+# Westwall to 2 divisions or fewer per state, or loses those states.
+WA_AI_MILITARY_should_fra_no_saar_offensive = {
+		WA_AI_MILITARY_should_fra_saar_offensive = no
+		OR = {
+			42 = { WA_AI_AIFC_is_held_fortress_line = yes }	# Moselland
+			800 = { WA_AI_AIFC_is_held_fortress_line = yes }	# Saarland
+			801 = { WA_AI_AIFC_is_held_fortress_line = yes }	# Baden
 		}
 }
 
@@ -1987,22 +1985,9 @@ WA_AI_MILITARY_should_sov_winter_war = {
 		}
 }
 
-# gate of WA_AI_MILITARY_SOV_prepare_war_with_finland (WA_AI_MILITARY_COUNTRY_SOV_FRONT.txt)
+# [sov-finland-prewar-staging] gate of WA_AI_MILITARY_SOV_prepare_war_with_finland (FRONT/DIPLOMACY/THEATRE)
 WA_AI_MILITARY_should_sov_prepare_war_with_finland = {
-		country_exists = FIN
-		NOT = { has_war_with = GER }
-		NOT = { has_war_with = JAP }
-		NOT = { has_war_with = FIN }
-		NOT = { has_war_with = ROM }
-		OR = {
-			has_completed_focus = SOV_secure_leningrad
-			has_completed_focus = SOV_claims_in_baltic
-			focus_progress = {
-				focus = SOV_secure_leningrad
-				progress > 0.1
-			}
-		}
-		date < 1940.4.1
+	WA_AI_MILITARY_is_sov_preparing_finland_war = yes
 }
 
 # gate of WA_AI_MILITARY_SOV_bessarabia_war_FRONT (WA_AI_MILITARY_COUNTRY_SOV_FRONT.txt)
@@ -3410,6 +3395,21 @@ WA_AI_MILITARY_should_posture_pursuit = {
 WA_AI_MILITARY_should_fra_home_war_first_front = {
 		has_capitulated = no
 		WA_AI_MILITARY_is_at_war_with_stronger_neighbour = yes
+}
+
+# gate of WA_AI_MILITARY_COUNTRY_ITA_FRONT_leave_french_somaliland (WA_AI_MILITARY_COUNTRY_ITA_FRONT.txt)
+# [ita-aoi-front] only while ITS is there to man that border and 268 stays foreign and ungarrisoned.
+WA_AI_MILITARY_should_ita_leave_french_somaliland = {
+		WA_AI_MILITARY_should_cover_east_africa_colony = yes
+		WA_AI_MILITARY_is_east_africa_held_by_its = yes
+		WA_AI_MILITARY_is_french_somaliland_undefended = yes
+}
+
+# gate of WA_AI_MILITARY_ITS_release_garrison_FRONT (WA_AI_MILITARY_COUNTRY_ITS_FRONT.txt)
+# [ita-aoi-front] only while an overlord's army stands beside ours; alone, ITS keeps its area defence.
+WA_AI_MILITARY_should_its_release_garrison = {
+		is_subject = yes
+		WA_AI_MILITARY_should_cover_east_africa_colony = yes
 }
 
 # [naval-invasion-discipline] gates of WA_AI_MILITARY_DEFAULT_FRONT_beachhead.txt (R4). Any AI country

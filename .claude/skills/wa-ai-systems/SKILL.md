@@ -5,7 +5,7 @@ description: Architecture and design philosophy of the World Ablaze `WA_AI_*` sy
 
 # WA AI systems
 
-`AGENTS.md` holds the full system→files table. This skill is the architecture you need in your head while working: how AI code is scheduled, how it is layered, and where a new rule belongs.
+`documentation/AGENT_REFERENCE.md` holds the full system→files table. This skill is the architecture you need in your head while working: how AI code is scheduled, how it is layered, and where a new rule belongs.
 
 Three design principles govern all AI work here (full statement in `AGENTS.md` § AI Design Philosophy):
 
@@ -114,7 +114,7 @@ Domains, one file per domain: `_FRONT`, `_INVASION`, `_DIPLOMACY`, `_THEATRE`, `
 The decisions that actually matter when you write a block:
 
 1. **Pick the highest layer that captures the rule's real scope.** Default > Region > Faction > Country. Push down only when the higher layer's trigger does not describe who the rule is for.
-2. **Know whether the type is Additive or Exclusive.** Additive types (`front_unit_request`, `invade`, `conquer`, `area_priority`, `naval_avoid_region`, …) may be written by several layers and sum. Exclusive types (`front_control`, `protect`, `ignore`, `contain`, `ignore_claim`, `naval_invasion_focus`, `strike_force_home_base`, `*_defend_ally_borders`) must have exactly one writer per key; precedence is Country > Faction > Default and is currently enforced **by the author, not the engine**. The full per-type table is section 4 of the spec.
+2. **Know whether the type is Additive or Exclusive.** Additive types (`front_unit_request`, `invade`, `conquer`, `area_priority`, `naval_avoid_region`, …) may be written by several layers and sum. Exclusive types (`front_control`, `protect`, `ignore`, `contain`, `ignore_claim`, `naval_invasion_focus`, `*_defend_ally_borders`) must have exactly one writer per key; precedence is Country > Faction > Default and is currently enforced **by the author, not the engine**. The full per-type table is section 4 of the spec. Two listed tokens are **inert** - `naval_mission_threshold` and `strike_force_home_base` are parsed, no engine reader in 1.20.2.0 (decompile 2026-12-18): inert, do not use; WA removed every use.
 3. **Every block needs a real `enable = {}`.** `always = yes` is forbidden except with a `# always-on:` comment justifying why no dynamic gate applies.
 4. **Every block needs a header comment** with `purpose`, `range`, `policy`, `domain`:
    ```txt

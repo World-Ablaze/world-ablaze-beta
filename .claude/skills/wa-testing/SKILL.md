@@ -228,6 +228,15 @@ change (> 40 lines, or a signature/scope change of an effect called by an on_act
 | Espionage intel-network targets, rescue target, capture_cipher gate (`[intel-adversary-targeting]`, `[espionage-priorities]`) | `common/scripted_effects/WA_TEST_intel_targets.txt` | `event wa_it.2` (every AI major) / `event wa_it.1 <TAG>` — recipe in `events/wa_test_intel_targets.txt` |
 | **No harness yet** — priority construction (non-rail), templates/division creator, military posture triggers, production strategy, research weights, prospecting, laws | — | first big change writes the harness (contract v1 below) |
 
+## Reading a measurement
+
+Use `python tools/read_harness_log.py --marker "INTEL TARGETS" --require-context --errors`
+with the actual marker. Add `--expect-country` with the exact displayed name and
+`--expect-date` with the game timestamp when known. Confirm the machine, build and fresh
+owner run independently. After a hot script reload require a cold start. A good header
+validates context only. Reject partial output. Keep the independent walk and record
+a separate verdict per subject even when several share a command.
+
 ## The harness contract (v1) — mandatory for every new console harness
 
 A measurement instrument that is not itself validated produces confident nonsense — that class of

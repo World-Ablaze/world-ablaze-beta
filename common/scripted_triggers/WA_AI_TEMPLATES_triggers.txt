@@ -29,6 +29,18 @@ WA_AI_TEMPLATES_use_heavy_infantry = {
 	num_of_military_factories > 5
 }
 
+# [jap-infantry-at] CONFIG owns both the participating countries and the window.
+WA_AI_TEMPLATES_should_use_infantry_without_at = {
+	WA_AI_CONFIG_DIVISIONS_use_infantry_without_at = yes
+}
+
+WA_AI_TEMPLATES_can_design_line_infantry = {
+	OR = {
+		WA_AI_TEMPLATES_should_use_infantry_without_at = yes
+		WA_AI_TEMPLATES_can_design_infantry = yes
+	}
+}
+
 # [mot-field-hospital] Does this country field a MOTORISED field hospital inside an otherwise
 # horse-drawn line? Read only by the horse leaves of the infantry / mountaineer / marine
 # calculators, which add +100 to reach the mirror target. Flag-only, never a live threshold: the
@@ -74,10 +86,46 @@ WA_AI_TEMPLATES_use_marines = {
 	WA_AI_CONFIG_DIVISIONS_no_special_forces = no
 }
 
+WA_AI_TEMPLATES_should_use_snlf = {
+	WA_AI_TEMPLATES_use_marines = yes
+	WA_AI_CONFIG_should_use_snlf = yes
+}
+
 WA_AI_TEMPLATES_use_mountaineers = {
 	NOT = { WA_AI_TEMPLATES_use_marines = yes }
 	NOT = { WA_AI_CONFIG_early_game_army_expansion_override = yes }
 	WA_AI_CONFIG_DIVISIONS_no_special_forces = no
+}
+
+# [mountaineer-line-support] Pack artillery sits at 2 width instead of 3 once pre_assault_bombardment
+# is held (artillery_subdoctrines.txt). Live read, monotone by construction (only sub-doctrine in
+# tier_0_artillery, no clear path). Routes 7/2/1-10/3/2 (with) vs 6/2/1-11/2/1 (without), both 20/30w.
+WA_AI_TEMPLATES_has_pack_artillery_width_cut = {
+	has_doctrine = pre_assault_bombardment
+}
+
+# [mountaineer-line-support] COUNTRY scope. Seed a clean AI-only mountaineer cadre (6 MNT 20w, 10 MNT
+# + 2 PACK + 1 AT 30w) so the 1-slot editor never clones 5-column infantry into FUN_141144f10 deadlock.
+# Gone if a future HOI4 patch fixes cross-group row-0 scoring and REMOVE > ADD in the 1-slot editor.
+WA_AI_TEMPLATES_should_seed_mountaineer_template = {
+	is_ai = yes
+	NOT = { has_country_flag = WA_AI_TEMPLATES_mountaineer_seeded }
+	WA_AI_TEMPLATES_use_mountaineers = yes
+	WA_AI_TECHTREE_has_special_forces = yes
+	has_design_based_on = infantry_equipment
+	has_design_based_on = heavy_infantry_equipment
+}
+
+WA_AI_TEMPLATES_should_seed_mountaineer_20w = {
+	WA_AI_CONFIG_DIVISIONS_is_expected_marshes_or_mountains = yes
+}
+
+WA_AI_TEMPLATES_has_regimental_pack_artillery_equipment = {
+	has_design_based_on = pack_artillery_equipment
+}
+
+WA_AI_TEMPLATES_has_regimental_anti_tank_equipment = {
+	has_design_based_on = anti_tank_equipment
 }
 
 ############################################################################################################

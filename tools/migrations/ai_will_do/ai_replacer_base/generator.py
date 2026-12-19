@@ -42,7 +42,9 @@ def generate_ai_will_do_block(
     factor: int = 1,
     use_or: bool = True,
     tech_name: Optional[str] = None,
-    categories: Optional[list[str]] = None
+    categories: Optional[list[str]] = None,
+    profile_boost: Optional[tuple[str, int]] = None,
+    profile_open: Optional[tuple[str, Optional[str]]] = None,
 ) -> str:
     """
     Generate ai_will_do block with triggers.
@@ -106,6 +108,16 @@ def generate_ai_will_do_block(
         categories: The tech's `categories = {}` list; when given, a `has_tech_bonus`
                     category exemption floored at start_year - 2 is added to the date gate
                     (None or empty keeps the legacy unconditional gate)
+        profile_boost: [sov-preparation-1941] `(decision_trigger, multiplier)`: emit a
+                    `factor = multiplier` modifier gated on the decision trigger. Multiplies
+                    only the base factor, so the ordinary block is untouched while the
+                    trigger is false.
+        profile_open:  [sov-preparation-1941] `(decision_trigger, stage_trigger)`: waive the
+                    date gate while the decision trigger holds AND `stage_trigger` holds
+                    (`None` when the decision trigger already carries the timing). Emitted as
+                    a `NOT = { ... }` child of the date modifier, so outside the profile the
+                    modifier reduces to the ordinary one. The stage is a named CONFIG
+                    calendar trigger, never a literal date - dates live in WA_AI_CONFIG.txt.
 
     Returns:
         Formatted ai_will_do block string
@@ -134,11 +146,31 @@ def generate_ai_will_do_block(
 
     lines.append(f"{indent}\t}}")
 
+    # [sov-preparation-1941] profile weight lift (base factor x multiplier while the profile holds)
+    if profile_boost:
+        boost_trigger, boost_multiplier = profile_boost
+        lines.append("")
+        lines.append(f"{indent}\tmodifier = {{")
+        lines.append(f"{indent}\t\tfactor = {boost_multiplier}")
+        lines.append(f"{indent}\t\t{boost_trigger} = yes")
+        lines.append(f"{indent}\t}}")
+
     # Build date modifier with unused research slots logic
     early_year = start_year - 1
     lines.append("")
     lines.append(f"{indent}\tmodifier = {{")
     lines.append(f"{indent}\t\tfactor = 0")
+    if profile_open:
+        open_trigger, open_stage = profile_open
+        lines.append(f"{indent}\t\tNOT = {{")
+        if open_stage:
+            lines.append(f"{indent}\t\t\tAND = {{")
+            lines.append(f"{indent}\t\t\t\t{open_trigger} = yes")
+            lines.append(f"{indent}\t\t\t\t{open_stage} = yes")
+            lines.append(f"{indent}\t\t\t}}")
+        else:
+            lines.append(f"{indent}\t\t\t{open_trigger} = yes")
+        lines.append(f"{indent}\t\t}}")
     lines += research_bonus_exemption_lines(categories, start_year, indent + "\t\t", tech_name)
     lines.append(f"{indent}\t\tOR = {{")
     lines.append(f"{indent}\t\t\tAND = {{")

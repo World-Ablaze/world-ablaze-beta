@@ -1,0 +1,87 @@
+# [ita-aoi-front] [ita-greece-africa] Read-only country report, ROOT = THIS = ITA.
+WA_TEST_ita_africa = {
+	log = "=========================================================================================="
+	log = "[GetYear].[GetMonth].[GetDay] | ITA AFRICA | [Root.GetName]"
+	# CONTEXT HEADER - printed FIRST, harness-contract: v1
+	log = "  who   : THIS = [This.GetName]   ROOT = [Root.GetName]   FROM = [From.GetName]"
+	set_temp_variable = { _ia_e1 = 0 }
+	set_temp_variable = { _ia_e2 = 0 }
+	set_temp_variable = { _ia_e3 = 0 }
+	set_temp_variable = { _ia_e4 = 0 }
+	set_temp_variable = { _ia_e5 = 0 }
+	if = { limit = { always = yes } set_temp_variable = { _ia_e1 = 1 } }
+	if = { limit = { tag = ROOT } set_temp_variable = { _ia_e2 = 1 } }
+	if = { limit = { tag = THIS } set_temp_variable = { _ia_e3 = 1 } }
+	if = { limit = { ROOT = { always = yes } } set_temp_variable = { _ia_e4 = 1 } }
+	if = { limit = { NOT = { always = yes } } set_temp_variable = { _ia_e5 = 1 } }
+	log = "  scope : always=[?_ia_e1|.0] I-am-ROOT=[?_ia_e2|.0] I-am-THIS=[?_ia_e3|.0] ROOT-scope-usable=[?_ia_e4|.0] control-false=[?_ia_e5|.0]"
+	log = "  STOP unless 1 1 1 1 0. Keep ITA under AI control."
+	if = {
+		limit = { tag = ITA is_ai = yes }
+		# Independent inputs. Walk the subject list and the controlled states
+		# instead of asking the strategy whether it found the subject.
+		set_temp_variable = { _ia_war = 0 }
+		set_temp_variable = { _ia_subject = 0 }
+		set_temp_variable = { _ia_suez = 0 }
+		set_temp_variable = { _ia_greece = 0 }
+		set_temp_variable = { _ia_egypt = 0 }
+		if = { limit = { has_war = yes } set_temp_variable = { _ia_war = 1 } }
+		if = {
+			limit = {
+				any_subject_country = {
+					tag = ITS
+					has_capitulated = no
+					any_controlled_state = {
+						OR = { state = 550 state = 559 state = 271 state = 909 state = 910 }
+					}
+				}
+			}
+			set_temp_variable = { _ia_subject = 1 }
+		}
+		if = { limit = { 923 = { CONTROLLER = { has_war_with = ROOT } } } set_temp_variable = { _ia_suez = 1 } }
+		if = { limit = { has_completed_focus = ITA_war_with_greece country_exists = GRE } set_temp_variable = { _ia_greece = 1 } }
+		if = {
+			limit = { any_enemy_country = { OR = { controls_state = 446 controls_state = 447 controls_state = 453 } } }
+			set_temp_variable = { _ia_egypt = 1 }
+		}
+		log = "  inputs war=[?_ia_war|.0] ITS-subject-holds-colony=[?_ia_subject|.0] hostile-Suez=[?_ia_suez|.0] Greek-focus-and-country=[?_ia_greece|.0] enemy-in-Egypt=[?_ia_egypt|.0]"
+
+		# Report the decisions separately. This does not read active engine strategies.
+		set_temp_variable = { _ia_ratio = 0 }
+		set_temp_variable = { _ia_force = 0 }
+		set_temp_variable = { _ia_ignore = 0 }
+		set_temp_variable = { _ia_trim = 0 }
+		set_temp_variable = { _ia_its = 0 }
+		set_temp_variable = { _ia_frs = 0 }
+		if = { limit = { WA_AI_MILITARY_should_ita_leave_french_somaliland = yes } set_temp_variable = { _ia_frs = 1 } }
+		if = { limit = { WA_AI_MILITARY_should_cover_east_africa_colony = yes } set_temp_variable = { _ia_trim = 1 } }
+		if = { limit = { ITS = { WA_AI_MILITARY_should_its_release_garrison = yes } } set_temp_variable = { _ia_its = 1 } }
+		set_temp_variable = { _ia_north = 0 }
+		set_temp_variable = { _ia_execute = 0 }
+		set_temp_variable = { _ia_extra = 0 }
+		if = {
+			limit = { WA_AI_MILITARY_should_ita_east_africa_garrison_theatre = yes }
+			set_temp_variable = { _ia_ratio = 20 }
+		}
+		if = {
+			limit = { OR = { WA_AI_MILITARY_should_ita_crush_ethiopia_1 = yes WA_AI_MILITARY_should_defend_east_african_subject = yes } }
+			set_temp_variable = { _ia_force = 1 }
+		}
+		if = {
+			limit = {
+				WA_AI_MILITARY_AXIS_abandon_east_africa_family_gate = yes
+				NOT = { WA_AI_MILITARY_should_defend_east_african_subject = yes }
+			}
+			set_temp_variable = { _ia_ignore = 1 }
+		}
+		if = { limit = { WA_AI_MILITARY_should_ita_north_africa_offensive_units_front = yes } set_temp_variable = { _ia_north = 1 } }
+		if = {
+			limit = { WA_AI_MILITARY_should_ita_war_with_greece = yes }
+			set_temp_variable = { _ia_execute = 1 }
+			if = { limit = { check_variable = { _ia_north = 0 } } set_temp_variable = { _ia_extra = 1 } }
+		}
+		log = "  decisions reserve-percent=[?_ia_ratio|.0] defend-ITS=[?_ia_force|.0] ignore-ITS=[?_ia_ignore|.0] colony-trim=[?_ia_trim|.0] ITS-no-garrison=[?_ia_its|.0] leave-268=[?_ia_frs|.0] request-NA=[?_ia_north|.0] execute-GRE=[?_ia_execute|.0] extra-GRE=[?_ia_extra|.0]"
+	}
+	else = { log = "  STOP. Run event wa_ita_africa.1 ITA from another country." }
+	log = "=========================================================================================="
+}

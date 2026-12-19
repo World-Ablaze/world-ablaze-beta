@@ -46,10 +46,13 @@ WA_AI_MILITARY_EXEC_no_stockpiles_stop = {
 
 
 # purpose: emergency stop - a country flagged critically low on fielded equipment stops executing
-#          attack orders on every front until it recovers. Consumer of the long-orphaned
+#          battleplans (`execute_order = no`) on every front until it recovers, while keeping
+#          `manual_attack = yes` under `careful` so `HandleAIMicroAttacks` can still close open
+#          enemy tank corridors ([anti-snaking-micro]; full stop with `manual_attack = no` stays
+#          on `no_stockpiles_stop` at priority 10000 and fortress rails). Consumer of the
 #          WA_AI_defensive_front_strategy flag (WA_AI_misc_effects.txt: set below 0.6 fielded
-#          equipment, cleared above 0.9), which logged "stopping attacks" since 1936 but did nothing.
-#          Civil-war belligerents bypass the flag and use a direct equipment floor instead (Fix S1).
+#          equipment, cleared above 0.9). Civil-war belligerents bypass the flag and use a direct
+#          equipment floor instead (Fix S1).
 # range:   n/a (front_control)
 # policy:  Exclusive per front - priority 500 outranks the posture family (340/350) in
 #          WA_AI_MILITARY_DEFAULT_FRONT_posture.txt, and yields to no_stockpiles_stop above (10000).
@@ -68,6 +71,6 @@ WA_AI_MILITARY_EXEC_low_equipment_hold = {
 		ordertype = front
 		execution_type = careful
 		execute_order = no
-		manual_attack = no
+		manual_attack = yes	# [anti-snaking-micro] preserve corridor-cutoff micro while halting battleplan execution
 	}
 }

@@ -1,0 +1,329 @@
+# [sov-hub-defense] Read-only. ROOT = THIS = SOV, FRA or CHI. Fire from another country.
+WA_TEST_sov_hubs = {
+	log = "=========================================================================================="
+	log = "[GetYear].[GetMonth].[GetDay] | HOME HUBS | [Root.GetName]"
+	# CONTEXT HEADER - printed FIRST, harness-contract: v1
+	log = "  who   : THIS = [This.GetName]   ROOT = [Root.GetName]   FROM = [From.GetName]"
+	set_temp_variable = { _sh_test_e1 = 0 }
+	set_temp_variable = { _sh_test_e2 = 0 }
+	set_temp_variable = { _sh_test_e3 = 0 }
+	set_temp_variable = { _sh_test_e4 = 0 }
+	set_temp_variable = { _sh_test_e5 = 0 }
+	if = { limit = { always = yes } set_temp_variable = { _sh_test_e1 = 1 } }
+	if = { limit = { tag = ROOT } set_temp_variable = { _sh_test_e2 = 1 } }
+	if = { limit = { tag = THIS } set_temp_variable = { _sh_test_e3 = 1 } }
+	if = { limit = { ROOT = { always = yes } } set_temp_variable = { _sh_test_e4 = 1 } }
+	if = { limit = { NOT = { always = yes } } set_temp_variable = { _sh_test_e5 = 1 } }
+	log = "  scope : always=[?_sh_test_e1|.0]  I-am-ROOT=[?_sh_test_e2|.0]  I-am-THIS=[?_sh_test_e3|.0]  ROOT-scope-usable=[?_sh_test_e4|.0]  control-false=[?_sh_test_e5|.0]"
+	log = "  STOP unless 1 1 1 1 0. Keep the target under AI control."
+	set_temp_variable = { _sh_test_ai = 0 }
+	set_temp_variable = { _sh_test_date = 0 }
+	set_temp_variable = { _sh_test_major = 0 }
+	set_temp_variable = { _sh_test_progress = 0 }
+	set_temp_variable = { _sh_test_gate = 0 }
+	if = { limit = { is_ai = yes } set_temp_variable = { _sh_test_ai = 1 } }
+	if = { limit = { WA_AI_CONFIG_before_global_war_begins = yes } set_temp_variable = { _sh_test_date = 1 } }
+	if = { limit = { any_enemy_country = { is_major = yes } } set_temp_variable = { _sh_test_major = 1 } }
+	set_temp_variable = { _sht_plan = 0 }
+	if = { limit = { WA_AI_MILITARY_can_plan_hubs = yes } set_temp_variable = { _sht_plan = 1 } }
+	if = {
+		limit = { WA_AI_CONFIG_is_sov_hub_owner = yes }
+		set_temp_variable = { _sht_share = constant:wa_ai_theatre.sov_hubs.per_hub_permille }
+		set_temp_variable = { _sht_budget = constant:wa_ai_theatre.sov_hubs.budget_permille }
+		set_temp_variable = { _sht_cap = constant:wa_ai_theatre.sov_hubs.max_hubs_per_state }
+		set_temp_variable = { _sht_rear = constant:wa_ai_theatre.sov_hubs.rear_depth }
+		set_temp_variable = { _sht_cleanup = WA_AI_sov_hub_states^num }
+		set_temp_variable = { _sh_test_threshold = constant:wa_ai_theatre.sov_hubs.surrender }
+		if = { limit = { surrender_progress > constant:wa_ai_theatre.sov_hubs.surrender } set_temp_variable = { _sh_test_progress = 1 } }
+		if = { limit = { WA_AI_MILITARY_should_defend_sov_hubs = yes } set_temp_variable = { _sh_test_gate = 1 } }
+		# Report script eligibility separately from the divisions assigned by the engine.
+		set_temp_variable = { _sht_city_gate = 0 }
+		set_temp_variable = { _sht_hub_217 = 0 }
+		if = {
+			limit = { WA_AI_MILITARY_should_sov_defense_of_stalingrad = yes }
+			set_temp_variable = { _sht_city_gate = 1 }
+			if = {
+				limit = { check_variable = { _sh_test_gate = 1 } }
+				log = "  CHECK Stalingrad city reserve enabled during hub defence"
+			}
+		}
+		if = {
+			limit = { 217 = { WA_AI_MILITARY_should_replace_sov_reserve = yes } }
+			set_temp_variable = { _sht_hub_217 = 1 }
+		}
+		log = "  Stalingrad city_gate=[?_sht_city_gate|.0] hub_217_eligible=[?_sht_hub_217|.0]"
+		set_temp_variable = { _sht_leningrad = 0 }
+		set_temp_variable = { _sht_hub_195 = 0 }
+		if = {
+			limit = { ROOT = { WA_AI_MILITARY_should_sov_defense_of_leningrad = yes } }
+			set_temp_variable = { _sht_leningrad = 1 }
+		}
+		if = {
+			limit = { 195 = { WA_AI_MILITARY_should_replace_sov_reserve = yes } }
+			set_temp_variable = { _sht_hub_195 = 1 }
+		}
+		log = "  Leningrad city_reserve=[?_sht_leningrad|.0] hub_195_eligible=[?_sht_hub_195|.0]"
+		every_enemy_country = {
+			set_temp_variable = { _sht_contact = 0 }
+			if = { limit = { WA_AI_MILITARY_is_defensive_hub_contact = yes } set_temp_variable = { _sht_contact = 1 } }
+			ROOT = {
+				set_temp_variable = { _sht_rating = -1 }
+				if = {
+					limit = { has_variable = WA_AI_MILITARY_posture_vs_@PREV }
+					set_temp_variable = { _sht_rating = WA_AI_MILITARY_posture_vs_@PREV }
+				}
+				log = "  [Prev.GetName] posture_vs=[?_sht_rating|.0] overall=[?WA_AI_MILITARY_posture|.0] eligible_enemy=[?_sht_contact|.0]"
+			}
+		}
+	}
+	else_if = {
+		limit = { WA_AI_CONFIG_is_fra_hub_owner = yes }
+		set_temp_variable = { _sht_share = constant:wa_ai_theatre.fra_hubs.per_hub_permille }
+		set_temp_variable = { _sht_budget = constant:wa_ai_theatre.fra_hubs.budget_permille }
+		set_temp_variable = { _sht_cap = constant:wa_ai_theatre.fra_hubs.max_hubs_per_state }
+		set_temp_variable = { _sht_rear = constant:wa_ai_theatre.fra_hubs.rear_depth }
+		set_temp_variable = { _sht_cleanup = WA_AI_fra_hub_states^num }
+		set_temp_variable = { _sh_test_threshold = constant:wa_ai_theatre.fra_hubs.surrender }
+		if = { limit = { surrender_progress > constant:wa_ai_theatre.fra_hubs.surrender } set_temp_variable = { _sh_test_progress = 1 } }
+		if = { limit = { WA_AI_MILITARY_should_defend_fra_hubs = yes } set_temp_variable = { _sh_test_gate = 1 } }
+		set_temp_variable = { _sht_bel_threshold = constant:wa_ai_theatre.fra_hubs.bel_surrender }
+		set_temp_variable = { _sht_bel_glacis = 0 }
+		set_temp_variable = { _sht_hist_1940 = 0 }
+		set_temp_variable = { _sht_maginot = 0 }
+		set_temp_variable = { _sht_picardy = 0 }
+		if = { limit = { WA_AI_MILITARY_is_fra_glacis_collapsing = yes } set_temp_variable = { _sht_bel_glacis = 1 } }
+		if = { limit = { WA_AI_CONFIG_is_fra_hub_historical_1940 = yes } set_temp_variable = { _sht_hist_1940 = 1 } }
+		if = {
+			limit = { WA_AI_MILITARY_should_fra_garrison_the_maginot = yes }
+			set_temp_variable = { _sht_maginot = 1 }
+			if = {
+				limit = { check_variable = { _sh_test_gate = 1 } }
+				log = "  CHECK Maginot reserve enabled during FRA hub defence"
+			}
+		}
+		if = {
+			limit = { WA_AI_MILITARY_should_fra_pre_fall_rot_reserve = yes }
+			set_temp_variable = { _sht_picardy = 1 }
+			if = {
+				limit = { check_variable = { _sh_test_gate = 1 } }
+				log = "  CHECK Picardy reserve enabled during FRA hub defence"
+			}
+		}
+		log = "  FRA bel_glacis=[?_sht_bel_glacis|.0] bel_threshold=[?_sht_bel_threshold|.5] hist_1940=[?_sht_hist_1940|.0] maginot_reserve=[?_sht_maginot|.0] picardy_reserve=[?_sht_picardy|.0]"
+	}
+	else_if = {
+		limit = { WA_AI_CONFIG_is_chi_hub_owner = yes }
+		set_temp_variable = { _sht_share = constant:wa_ai_theatre.chi_hubs.per_hub_permille }
+		set_temp_variable = { _sht_budget = constant:wa_ai_theatre.chi_hubs.budget_permille }
+		set_temp_variable = { _sht_cap = constant:wa_ai_theatre.chi_hubs.max_hubs_per_state }
+		set_temp_variable = { _sht_rear = constant:wa_ai_theatre.chi_hubs.rear_depth }
+		set_temp_variable = { _sht_cleanup = WA_AI_chi_hub_states^num }
+		set_temp_variable = { _sh_test_threshold = constant:wa_ai_theatre.chi_hubs.surrender }
+		if = { limit = { surrender_progress > constant:wa_ai_theatre.chi_hubs.surrender } set_temp_variable = { _sh_test_progress = 1 } }
+		if = { limit = { WA_AI_MILITARY_should_defend_chi_hubs = yes } set_temp_variable = { _sh_test_gate = 1 } }
+		set_temp_variable = { _sht_chi_cities = 0 }
+		set_temp_variable = { _sht_chi_ports = 0 }
+		if = { limit = { WA_AI_MILITARY_should_chi_guard_kunming = yes } add_to_temp_variable = { _sht_chi_cities = 1 } }
+		if = { limit = { WA_AI_MILITARY_should_chi_guard_nanning = yes } add_to_temp_variable = { _sht_chi_cities = 1 } }
+		if = { limit = { WA_AI_MILITARY_should_chi_guard_wuhan = yes } add_to_temp_variable = { _sht_chi_cities = 1 } }
+		if = { limit = { WA_AI_MILITARY_should_chi_guard_changde_changsha = yes } add_to_temp_variable = { _sht_chi_cities = 1 } }
+		if = { limit = { WA_AI_MILITARY_should_chi_guard_chonqing = yes } add_to_temp_variable = { _sht_chi_cities = 1 } }
+		if = { limit = { WA_AI_MILITARY_should_chi_guard_chengdu = yes } add_to_temp_variable = { _sht_chi_cities = 1 } }
+		if = { limit = { WA_AI_MILITARY_should_chi_guard_sichuan = yes } add_to_temp_variable = { _sht_chi_cities = 1 } }
+		if = { limit = { WA_AI_MILITARY_should_chi_guard_ports = yes } set_temp_variable = { _sht_chi_ports = 1 } }
+		if = {
+			limit = {
+				check_variable = { _sh_test_gate = 1 }
+				check_variable = { _sht_chi_cities > 0 }
+			}
+			log = "  CHECK CHI city reserve enabled during hub defence"
+		}
+		log = "  CHI city_reserves=[?_sht_chi_cities|.0] ports_reserve=[?_sht_chi_ports|.0]"
+	}
+	else = { log = "  STOP unsupported country" }
+	log = "  AI=[?_sh_test_ai|.0] before1942=[?_sh_test_date|.0] major=[?_sh_test_major|.0] surrender=[?surrender_progress|.5] threshold=[?_sh_test_threshold|.5] above_threshold=[?_sh_test_progress|.0] plan=[?_sht_plan|.0] gate=[?_sh_test_gate|.0] army=[?num_divisions|.0]"
+
+	# Independent reverse walk. Each pass finds controlled states touching the previous ring.
+	clear_temp_array = _sht_seen
+	clear_temp_array = _sht_prev
+	set_temp_variable = { _sht_depth = 0 }
+	set_temp_variable = { _sht_stop = 0 }
+	set_temp_variable = { _sht_selected = 0 }
+	set_temp_variable = { _sht_short = 0 }
+	set_temp_variable = { _sht_prior_short = 0 }
+	while_loop_effect = {
+		break = _sht_stop
+		limit = { NOT = { check_variable = { _sht_depth > _sht_rear } } }
+		clear_temp_array = _sht_now
+		every_controlled_state = {
+			limit = {
+				impassable = no
+				WA_AI_MILITARY_is_home_hub_state = yes
+				NOT = { is_in_array = { _sht_seen = THIS.id } }
+				OR = {
+					AND = {
+						check_variable = { _sht_depth = 0 }
+						any_neighbor_state = { impassable = no CONTROLLER = { WA_AI_MILITARY_is_defensive_hub_contact = yes } }
+					}
+					any_neighbor_state = { is_in_array = { _sht_prev = THIS.id } }
+				}
+			}
+			add_to_temp_array = { _sht_now = THIS.id }
+			add_to_temp_array = { _sht_seen = THIS.id }
+			if = {
+				limit = { supply_node > 0 }
+				set_temp_variable = { _sht_nodes = 0 }
+				set_temp_variable = { _sht_prov_stop = 0 }
+				for_each_loop = {
+					array = global.WA_AI_MAP_state_province_ids@THIS
+					value = _sht_p
+					break = _sht_prov_stop
+					if = {
+						limit = {
+							ROOT = { controls_province = var:_sht_p }
+							meta_trigger = {
+								text = { any_province_building_level = { province = { id = [p] } building = supply_node level > 0 } }
+								p = "[?_sht_p]"
+							}
+						}
+						add_to_temp_variable = { _sht_nodes = 1 }
+						log = "    [This.GetName] held node province=[?_sht_p|.0]"
+					}
+				}
+				WA_TEST_read_home_hub_marker = yes
+				if = {
+					limit = { check_variable = { _sht_funded > 0 } }
+					if = {
+						limit = {
+							OR = {
+								WA_AI_MILITARY_should_keep_hub_reserve = yes
+								check_variable = { _sht_prior_short = 1 }
+							}
+						}
+						log = "  CHECK funded over a legacy order or nearer eligible hub in [This.GetName]"
+					}
+					add_to_temp_variable = { _sht_selected = 1 }
+					if = {
+						limit = { check_variable = { _sht_funded > _sht_nodes } }
+						log = "  CHECK more funded than held in [This.GetName]"
+					}
+					if = {
+						limit = { check_variable = { _sht_funded > _sht_cap } }
+						log = "  CHECK funded above max_hubs_per_state in [This.GetName], no order matches"
+					}
+				}
+				if = {
+					limit = {
+						check_variable = { _sht_plan = 1 }
+						check_variable = { _sht_funded < _sht_nodes }
+						check_variable = { _sht_funded < _sht_cap }
+						WA_AI_MILITARY_should_keep_hub_reserve = no
+					}
+					set_temp_variable = { _sht_short = 1 }
+				}
+				set_temp_variable = { _sht_rate = _sht_funded }
+				multiply_temp_variable = { _sht_rate = _sht_share }
+				set_temp_variable = { _sht_present = 0 }
+				every_state_division = {
+					limit = { OWNER = { tag = ROOT } }
+					add_to_temp_variable = { _sht_present = 1 }
+				}
+				log = "  [This.GetName] depth=[?_sht_depth|.0] held=[?_sht_nodes|.0] funded=[?_sht_funded|.0] plan_per_1000=[?_sht_rate|.0] all_own_divisions_in_state=[?_sht_present|.0]"
+			}
+		}
+		clear_temp_array = _sht_prev
+		set_temp_variable = { _sht_copy_stop = 0 }
+		for_each_scope_loop = {
+			array = _sht_now
+			break = _sht_copy_stop
+			add_to_temp_array = { _sht_prev = THIS.id }
+		}
+		set_temp_variable = { _sht_prior_short = _sht_short }
+		add_to_temp_variable = { _sht_depth = 1 }
+	}
+	set_temp_variable = { _sht_hubs = 0 }
+	set_temp_variable = { _sht_marked = 0 }
+	set_temp_variable = { _sht_live = 0 }
+	every_state = {
+		limit = {
+			OR = {
+				AND = { ROOT = { WA_AI_CONFIG_is_sov_hub_owner = yes } has_variable = WA_AI_sov_hub_count }
+				AND = { ROOT = { WA_AI_CONFIG_is_fra_hub_owner = yes } has_variable = WA_AI_fra_hub_count }
+				AND = { ROOT = { WA_AI_CONFIG_is_chi_hub_owner = yes } has_variable = WA_AI_chi_hub_count }
+			}
+		}
+		WA_TEST_read_home_hub_marker = yes
+		add_to_temp_variable = { _sht_hubs = _sht_funded }
+		add_to_temp_variable = { _sht_marked = 1 }
+		if = {
+			limit = {
+				OR = {
+					WA_AI_MILITARY_can_hold_sov_hub = yes
+					WA_AI_MILITARY_can_hold_fra_hub = yes
+					WA_AI_MILITARY_can_hold_chi_hub = yes
+				}
+			}
+			add_to_temp_variable = { _sht_live = 1 }
+		}
+		if = {
+			limit = { WA_AI_MILITARY_is_home_hub_state = no }
+			log = "  CHECK outside home theatre [This.GetName]"
+		}
+		# A state lost since the last weekly tick keeps its marker; the live gate turns its order off.
+		else_if = {
+			limit = { NOT = { is_controlled_by = ROOT } }
+			log = "  stale marker, lost since last tick, order off: [This.GetName]"
+		}
+		else_if = {
+			limit = { NOT = { is_in_array = { _sht_seen = THIS.id } } }
+			log = "  CHECK outside current rings [This.GetName]"
+		}
+	}
+	log = "  marked_with_live_order=[?_sht_live|.0]"
+	set_temp_variable = { _sht_total = _sht_hubs }
+	multiply_temp_variable = { _sht_total = _sht_share }
+	if = {
+		limit = { check_variable = { _sht_total > _sht_budget } }
+		log = "  CHECK hub budget exceeded"
+	}
+	set_temp_variable = { _sht_remaining = _sht_budget }
+	subtract_from_temp_variable = { _sht_remaining = _sht_total }
+	if = {
+		limit = {
+			check_variable = { _sht_short = 1 }
+			NOT = { check_variable = { _sht_remaining < _sht_share } }
+		}
+		log = "  CHECK eligible hub left unfunded with budget remaining"
+	}
+	if = {
+		limit = {
+			OR = {
+				NOT = { check_variable = { _sht_marked = _sht_cleanup } }
+				AND = { check_variable = { _sh_test_gate = 0 } check_variable = { _sht_marked > 0 } }
+			}
+		}
+		log = "  CHECK stale plan or mismatched cleanup list"
+	}
+	log = "  selected_in_range=[?_sht_selected|.0] marked=[?_sht_marked|.0] cleanup_list=[?_sht_cleanup|.0] funded_hubs=[?_sht_hubs|.0] per_hub_per_1000=[?_sht_share|.0] requested_per_1000=[?_sht_total|.0]"
+	log = "=========================================================================================="
+	clear_temp_array = _sht_seen
+	clear_temp_array = _sht_prev
+	clear_temp_array = _sht_now
+}
+
+# [sov-hub-defense] STATE, ROOT = tested country. Other countries can have simultaneous plans.
+WA_TEST_read_home_hub_marker = {
+	set_temp_variable = { _sht_funded = 0 }
+	if = {
+		limit = { ROOT = { WA_AI_CONFIG_is_sov_hub_owner = yes } has_variable = WA_AI_sov_hub_count }
+		set_temp_variable = { _sht_funded = WA_AI_sov_hub_count }
+	}
+	if = {
+		limit = { ROOT = { WA_AI_CONFIG_is_fra_hub_owner = yes } has_variable = WA_AI_fra_hub_count }
+		set_temp_variable = { _sht_funded = WA_AI_fra_hub_count }
+	}
+	if = {
+		limit = { ROOT = { WA_AI_CONFIG_is_chi_hub_owner = yes } has_variable = WA_AI_chi_hub_count }
+		set_temp_variable = { _sht_funded = WA_AI_chi_hub_count }
+	}
+}

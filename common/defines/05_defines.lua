@@ -1,4 +1,14 @@
 -- Force a checksum change by editing this line.
+
+-- DEPRECATED DEFINES - do not set these here. hoi4.exe 1.20.2.0 loads them but no game code reads
+-- them (decompile 2026-12-18: only the loader, the destructor and static init touch the global,
+-- and the NAI:: name getter is referenced only by the define registry). Any value has no effect.
+--   NAI.MAX_MISSION_PER_TASKFORCE                 (WA set 0/1.5/6/1.5/4/2/2/0/0/10 - removed 2026-12-18)
+--   NAI.MAX_PATROL_TO_STRIKE_FORCE_RATIO          (WA set 50 - removed 2026-12-18)
+--   NAI.STRIKE_FORCE_TARGET_RECALC_DAYS           (never set by WA)
+--   NAI.NAVAL_STRIKE_FORCE_OBJECTIVE_IMPORTANCE   (never set by WA)
+-- Re-check after a game patch before relying on any of them (see wa-engine-decompile skill).
+
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- Game
 
 NDefines.NGame.END_DATE = "1952.1.1.1"
@@ -336,6 +346,8 @@ NDefines.NMilitary.PLANNING_DECAY = 0.001
 NDefines.NMilitary.PLAYER_ORDER_PLANNING_DECAY = 0.03								-- Amount of planning lost due to player manual order
 NDefines.NMilitary.PLANNING_GAIN = 0.01
 NDefines.NMilitary.PLANNING_MAX = 0.1                           					-- can get more from techs
+NDefines.NMilitary.PLANNING_CAP_NO_HQ_SCALING = 0.95								-- Max planning scaling when no Army HQ is deployed (vanilla 0.8 = -20%; WA -5%)
+NDefines.NMilitary.PLANNING_SPEED_NO_HQ_SCALING = 0.95								-- Same as PLANNING_CAP_NO_HQ_SCALING but for planning speed
 NDefines.NMilitary.DIG_IN_FACTOR = 0.01						   						-- bonus factor for each dug-in level
 
 NDefines.NMilitary.ZERO_ORG_MOVEMENT_MODIFIER = -0.25								-- speed impact at 0 org.
@@ -423,6 +435,8 @@ NDefines.NMilitary.PLAN_MAX_PROGRESS_TO_JOIN = 1000000.0							--  "Progress" re
 
 NDefines.NMilitary.PLAN_AREA_DEFENSE_ENEMY_UNIT_FACTOR = -100.0						-- Factor applied to province score in area defense order per enemy unit in that province, stops ai from shuffling defense orders
 NDefines.NMilitary.PLAN_AREA_DEFENSE_ENEMY_CONTROLLER_SCORE = -100.0				-- Score applied to provinces in the defense area order controlled by enemies, stops ai from shuffling defense orders
+NDefines.NMilitary.PLAN_AREA_DEFENSE_HAS_RAIL_IMPORTANCE = 0.0					-- [sov-hub-defense] Rail junctions stay out of area-defence candidates; AREA_DEFENSE_SETTING_RAILWAYS is on only for the supply-node score. The engine spreads an order's divisions round-robin over every province scoring > 0, so a junction would take a hub's share.
+NDefines.NMilitary.MIN_VP_NEEDED_FOR_DEFENSE_ORDER_ASSIGNMENTS = 500.0			-- [sov-hub-defense] VP no longer makes a province an area-defence candidate (buffer orders force the VP setting on). Strictly above this, capped at VP_MAX_PROVINCE_WORTH = 500, never holds; the capital bonus is separate and stays.
 
 --NDefines.NMilitary.PLAN_EXECUTE_BALANCED_LIMIT = -20								-- When looking for an attach target, this score limit is required in the battle plan to consider province for attack
 
@@ -463,7 +477,7 @@ NDefines.NMilitary.LEND_LEASE_FIELD_EXPERIENCE_SCALE = 0.000						-- Experience 
 NDefines.NMilitary.SUPPLY_GRACE = 168												-- troops always carry 10 days of food and supply (HARDCODED, DO NOT CHANGE)
 NDefines.NMilitary.SUPPLY_GRACE_MAX_REDUCE_PER_HOUR = 1         					-- supply grace is not decreased instantly when it is buffed temporarily and buff is removed
 
-NDefines.NMilitary.ATTRITION_EQUIPMENT_LOSS_CHANCE = 0.0015							-- Chance for loosing equipment when suffer attrition. Scaled up the stronger attrition is. Then scaled down by equipment reliability.
+NDefines.NMilitary.ATTRITION_EQUIPMENT_LOSS_CHANCE = 0.0035							-- Chance for loosing equipment when suffer attrition. Scaled up the stronger attrition is. Then scaled down by equipment reliability. (Was 0.0015; raised to 0.0035 to clear the engine's 10^-5 fixed-point truncation dead zone on high-reliability armor while staying below vanilla's 0.005)
 
 NDefines.NMilitary.ARMY_EXP_BASE_LEVEL = 10
 
@@ -1005,7 +1019,7 @@ NDefines.NAI.AREA_DEFENSE_SETTING_PORTS = true
 NDefines.NAI.AREA_DEFENSE_SETTING_AIRBASES = false
 NDefines.NAI.AREA_DEFENSE_SETTING_FORTS = true
 NDefines.NAI.AREA_DEFENSE_SETTING_COASTLINES = true
-NDefines.NAI.AREA_DEFENSE_SETTING_RAILWAYS = false
+NDefines.NAI.AREA_DEFENSE_SETTING_RAILWAYS = true -- [sov-hub-defense] Score supply hubs and rail junctions for all AI countries.
 
 ----------- COHESION/FRONTS
 
@@ -1016,6 +1030,8 @@ NDefines.NAI.AREA_DEFENSE_SETTING_RAILWAYS = false
 NDefines.NAI.RESERVE_TO_COMMITTED_BALANCE = 1.0										-- How many reserve divisions in combat compared to number of committed divisions in a combat (1.0 = as many as reserves as committed), if ratio is not fulfilled ai will support attack.
 
 NDefines.NAI.MAX_MICRO_ATTACKS_PER_ORDER = 5										-- AI goes through its orders and checks if there are situations to take advantage of
+NDefines.NAI.HOURS_BETWEEN_ENCIRCLEMENT_DISCOVERY = 24								-- [anti-snaking-micro] vanilla 72; refreshes per-army _EncirclementPoints 3x faster so front distribution weights corridor shoulders sooner (1.20.2.0 1415766f0.c:343, 141579c20.c:440); verify CPU day-tick cost in campaign
+NDefines.NAI.MIN_PLAN_VALUE_TO_MICRO_INACTIVE = 0.0									-- [anti-snaking-micro] vanilla 0.25; enables cutoff detection (140f74090) in HandleAIMicroAttacks on inactive fronts once balanced (>= 0.0) (1.20.2.0 141116370.c:244,874); watch thin-front advance (141119700.c:147, bypasses manual_attack = no) and fort/river hold in campaign
 
 NDefines.NAI.PLAN_ATTACK_DEPTH_FACTOR = 1.0											-- Factor applied to size or enemy being attacked, makes AI draw attack orders deeper into enemy territory.
 
@@ -1181,28 +1197,6 @@ NDefines.NAI.MIN_SUPPORT_SHIP_TO_SPARE = 1.0               							-- can only st
 NDefines.NAI.MIN_MAIN_SHIP_RATIO_TO_MERGE = 0.7            							-- try merge task force if main ship ratio is lower than this.
 NDefines.NAI.MAX_MAIN_SHIP_RATIO_TO_MERGE = 1.001          							-- if resulting main ship ratio would be at most this, allow merging into this task force.
 NDefines.NAI.MAIN_SHIP_RATIO_TO_SPLIT = 1.8                 						-- if main ship ratio in a task force is larger than this, split it. (If a carrier TF wants 4 carriers (see defines above), but it has more than [this * 4] carriers, then we try to split the TF.)
-
-NDefines.NAI.MAX_MISSION_PER_TASKFORCE = {  -- max mission region/taskforce ratio
-	0, -- HOLD (consumes fuel HOLD_MISSION_MOVEMENT_COST fuel while moving)
-	1.5, -- PATROL
-	6, -- STRIKE FORCE
-	1.5, -- CONVOY RAIDING
-	-- Fix 53b (2026-08-13, checklist R36): was 1, vanilla is 4. At 1 an escort task
-	-- force may cover a single strategic region, so covering N regions costs N task
-	-- forces - against a hard cap of MAX_SCREEN_TASKFORCES_FOR_CONVOY_DEFENSE_MAX
-	-- (0.7) of all screen task forces. That ceiling is what R36's coverage leg was
-	-- measuring: ENG covered 15 of its 42 convoy-demand regions and the USA 5 of 63.
-	-- Patrol sits at 1.5 and convoy raiding at 1.5 here, so escort was the single
-	-- most region-hungry mission in the mod.
-	4, -- CONVOY ESCORT
-	2, -- MINES PLANTING
-	2, -- MINES SWEEPING
-	0, -- TRAIN
-	0, -- RESERVE_FLEET
-	10, -- NAVAL INVASION SUPPORT
-}
-
-NDefines.NAI.MAX_PATROL_TO_STRIKE_FORCE_RATIO = 50									-- maximum patrol/strike force ratio --was 4
 
 -- [convoy-region-block] the AI marks a sea region avoided/blocked for its convoys once the region's
 -- convoy danger (REGION_THREAT_PER_SUNK_CONVOY per sinking, minus REGION_CONVOY_DANGER_DAILY_DECAY
@@ -1401,7 +1395,7 @@ NDefines.NAI.PLAN_FACTION_WEAK_TO_ABORT = 0.3										-- % or more of units in 
 NDefines.NAI.ORG_UNIT_WEAK = 0.05													-- Organization % for unit to be considered weak
 NDefines.NAI.STR_UNIT_WEAK = 0.8													-- Strength (equipment) % for unit to be considered weak
 
-NDefines.NAI.PLAN_ATTACK_MIN_ORG_FACTOR_LOW = 0.85									-- Minimum org % for a unit to actively attack an enemy unit when executing a plan
+NDefines.NAI.PLAN_ATTACK_MIN_ORG_FACTOR_LOW = 0.75									-- [anti-snaking-micro] was 0.85 (vanilla 0.85); lowered to 0.75 (matching MED = 0.75 so LOW >= MED > HIGH) so careful divisions at 75-85% org are not skipped before HandleAIMicroAttacks checks empty corridor necks (1.20.2.0 141116370.c:838-845)
 NDefines.NAI.PLAN_ATTACK_MIN_STRENGTH_FACTOR_LOW = 0.85								-- Minimum strength for a unit to actively attack an enemy unit when executing a plan
 
 NDefines.NAI.PLAN_ATTACK_MIN_ORG_FACTOR_MED = 0.75									-- (LOW,MED,HIGH) corresponds to the plan execution agressiveness level.
@@ -1579,6 +1573,10 @@ NDefines.NAI.DAYS_BETWEEN_CHECK_BEST_DOCTRINE = 7       -- Recalculate desired b
 -- modern chassis switch) is re-decided twice a month instead of four times. Mod-wide, not
 -- armour-only. UPGRADE_DIVISION_RELUCTANCE above is already 14, so the two cadences now agree.
 NDefines.NAI.DAYS_BETWEEN_CHECK_BEST_TEMPLATE = 14      -- Recalculate desired best template to upgrade with this many days inbetween.
+-- Keep the 1-slot editor active so AI_BATTALION_BUILD_ORDER stays read: in 1.20.2.0, DIRECT_MATCH = true
+-- bypasses AI_BATTALION_BUILD_ORDER, stacks 5-deep columns (MIN_DIVISION_BRIGADE_HEIGHT = 5) and never opens
+-- a new column in its rebalancer, leaving infantry templates short of regimental-support columns.
+NDefines.NAI.DIVISION_TEMPLATE_DIRECT_MATCH = false     -- If true, AI builds the scripted target template in one step. If false, AI changes one subunit at a time (old system).
 NDefines.NAI.DAYS_BETWEEN_CHECK_BEST_EQUIPMENT = 7      -- Recalculate desired best equipment to upgrade with this many days inbetween.
 
 NDefines.NAI.GARRISON_TEMPLATE_SCORE_IC_FACTOR = 1.0 -- ai uses these defines while calculating garrison template score of a template.

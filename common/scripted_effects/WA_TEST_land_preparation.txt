@@ -1,0 +1,244 @@
+# [sov-preparation-1941] LAND PREP. harness-contract: v1.
+# COUNTRY, THIS = ROOT. Run event wa_landprep.1 <TAG> from observe.
+# Read-only report. Count holdings independently of the research decision.
+
+# Report: state, profile, windows, threat (with qualifying neighbours), the nine 1941
+# support techs read one by one, their 1939/radio/signal prerequisites, the two heavy
+# naval hulls, then the two research-gate trigger bits.
+WA_TEST_LP_report = {
+	log = "=== LAND PREP [This.GetName] [GetDateText] ==="
+	### CONTEXT HEADER - printed FIRST, on every run. harness-contract: v1 (wa-testing SKILL).
+	log = "  who   : THIS = [This.GetName]   ROOT = [Root.GetName]   FROM = [From.GetName]"
+	set_temp_variable = { _lp_e1_ = 0 }
+	set_temp_variable = { _lp_e2_ = 0 }
+	set_temp_variable = { _lp_e3_ = 0 }
+	set_temp_variable = { _lp_e4_ = 0 }
+	set_temp_variable = { _lp_e5_ = 0 }
+	if = { limit = { always = yes } set_temp_variable = { _lp_e1_ = 1 } }
+	if = { limit = { tag = ROOT } set_temp_variable = { _lp_e2_ = 1 } }
+	if = { limit = { tag = THIS } set_temp_variable = { _lp_e3_ = 1 } }
+	if = { limit = { ROOT = { always = yes } } set_temp_variable = { _lp_e4_ = 1 } }
+	if = { limit = { NOT = { always = yes } } set_temp_variable = { _lp_e5_ = 1 } }
+	log = "  scope : always=[?_lp_e1_|.0]  I-am-ROOT=[?_lp_e2_|.0]  I-am-THIS=[?_lp_e3_|.0]  ROOT-scope-usable=[?_lp_e4_|.0]  control-false=[?_lp_e5_|.0]"
+	log = "          STOP unless 1 1 1 1 0 here - nothing below is a measurement then. Re-fire with `event wa_landprep.1 SOV` from observe (do NOT tag into the country: a human country skips the AI decisions)."
+
+	### Who answers, on what date, at what war state
+	set_temp_variable = { _lp_ai = 0 }
+	set_temp_variable = { _lp_war = 0 }
+	if = { limit = { is_ai = yes } set_temp_variable = { _lp_ai = 1 } }
+	if = { limit = { has_war = yes } set_temp_variable = { _lp_war = 1 } }
+	log = "  state : date=[GetDateText] is_ai=[?_lp_ai|.0] at_war=[?_lp_war|.0] (the preparation decisions require is_ai=1 on this country)"
+
+	### Profile and the three calendar bounds (CONFIG contract triggers, read-only)
+	set_temp_variable = { _lp_profile = 0 }
+	set_temp_variable = { _lp_window = 0 }
+	set_temp_variable = { _lp_accel = 0 }
+	set_temp_variable = { _lp_final = 0 }
+	if = { limit = { WA_AI_CONFIG_uses_soviet_custom_build = yes } set_temp_variable = { _lp_profile = 1 } }
+	if = { limit = { WA_AI_CONFIG_land_preparation_window = yes } set_temp_variable = { _lp_window = 1 } }
+	if = { limit = { WA_AI_CONFIG_land_preparation_acceleration = yes } set_temp_variable = { _lp_accel = 1 } }
+	if = { limit = { WA_AI_CONFIG_land_preparation_final_stage = yes } set_temp_variable = { _lp_final = 1 } }
+	log = "  profile: uses_soviet_custom_build=[?_lp_profile|.0]"
+	log = "  window : land_preparation_window=[?_lp_window|.0] acceleration=[?_lp_accel|.0] final_stage=[?_lp_final|.0] (date-only CONFIG bounds; the month above is the raw date)"
+
+	### Major land threat (layer-2 contract trigger) and two raw readings beside it
+	set_temp_variable = { _lp_threat = 0 }
+	set_temp_variable = { _lp_enemy_major = 0 }
+	set_temp_variable = { _lp_hostile_nb = 0 }
+	if = { limit = { WA_AI_COUNTRY_has_major_land_threat = yes } set_temp_variable = { _lp_threat = 1 } }
+	if = { limit = { any_enemy_country = { is_major = yes } } set_temp_variable = { _lp_enemy_major = 1 } }
+	if = { limit = { any_neighbor_country = { WA_AI_is_threat = yes } } set_temp_variable = { _lp_hostile_nb = 1 } }
+	log = "  threat : has_major_land_threat=[?_lp_threat|.0] (raw: enemy_major=[?_lp_enemy_major|.0] hostile_neighbor=[?_lp_hostile_nb|.0])"
+	every_neighbor_country = {
+		limit = { WA_AI_COUNTRY_is_major_land_threat_to_root = yes }
+		set_temp_variable = { _lp_nb_war = 0 }
+		set_temp_variable = { _lp_nb_thr = 0 }
+		set_temp_variable = { _lp_nb_maj = 0 }
+		if = { limit = { has_war_with = ROOT } set_temp_variable = { _lp_nb_war = 1 } }
+		if = { limit = { WA_AI_is_threat = yes } set_temp_variable = { _lp_nb_thr = 1 } }
+		if = { limit = { OR = { is_major = yes WA_AI_CONFIG_is_major_country = yes } } set_temp_variable = { _lp_nb_maj = 1 } }
+		log = "  border : [This.GetName] at_war=[?_lp_nb_war|.0] threat=[?_lp_nb_thr|.0] major=[?_lp_nb_maj|.0] (qualifies WA_AI_COUNTRY_is_major_land_threat_to_root)"
+	}
+
+	### Research: the nine 1941 entries of common/technologies/support.txt, read one by one.
+	### acquired = has_tech, researching = is_researching_technology, neither = missing.
+	set_temp_variable = { _lp_acq = 0 }
+	set_temp_variable = { _lp_run = 0 }
+	set_temp_variable = { _lp_miss = 0 }
+
+	# tech_engineers3
+	set_temp_variable = { _lp_a = 0 }
+	set_temp_variable = { _lp_r = 0 }
+	if = { limit = { has_tech = tech_engineers3 } set_temp_variable = { _lp_a = 1 } }
+	if = { limit = { is_researching_technology = tech_engineers3 } set_temp_variable = { _lp_r = 1 } }
+	if = { limit = { check_variable = { _lp_a = 1 } } add_to_temp_variable = { _lp_acq = 1 } }
+	else_if = { limit = { check_variable = { _lp_r = 1 } } add_to_temp_variable = { _lp_run = 1 } }
+	else = { add_to_temp_variable = { _lp_miss = 1 } }
+	log = "  tech  : tech_engineers3        acquired=[?_lp_a|.0] researching=[?_lp_r|.0]"
+
+	# tech_recon3
+	set_temp_variable = { _lp_a = 0 }
+	set_temp_variable = { _lp_r = 0 }
+	if = { limit = { has_tech = tech_recon3 } set_temp_variable = { _lp_a = 1 } }
+	if = { limit = { is_researching_technology = tech_recon3 } set_temp_variable = { _lp_r = 1 } }
+	if = { limit = { check_variable = { _lp_a = 1 } } add_to_temp_variable = { _lp_acq = 1 } }
+	else_if = { limit = { check_variable = { _lp_r = 1 } } add_to_temp_variable = { _lp_run = 1 } }
+	else = { add_to_temp_variable = { _lp_miss = 1 } }
+	log = "  tech  : tech_recon3            acquired=[?_lp_a|.0] researching=[?_lp_r|.0]"
+
+	# tech_military_police3
+	set_temp_variable = { _lp_a = 0 }
+	set_temp_variable = { _lp_r = 0 }
+	if = { limit = { has_tech = tech_military_police3 } set_temp_variable = { _lp_a = 1 } }
+	if = { limit = { is_researching_technology = tech_military_police3 } set_temp_variable = { _lp_r = 1 } }
+	if = { limit = { check_variable = { _lp_a = 1 } } add_to_temp_variable = { _lp_acq = 1 } }
+	else_if = { limit = { check_variable = { _lp_r = 1 } } add_to_temp_variable = { _lp_run = 1 } }
+	else = { add_to_temp_variable = { _lp_miss = 1 } }
+	log = "  tech  : tech_military_police3  acquired=[?_lp_a|.0] researching=[?_lp_r|.0]"
+
+	# tech_maintenance_company3
+	set_temp_variable = { _lp_a = 0 }
+	set_temp_variable = { _lp_r = 0 }
+	if = { limit = { has_tech = tech_maintenance_company3 } set_temp_variable = { _lp_a = 1 } }
+	if = { limit = { is_researching_technology = tech_maintenance_company3 } set_temp_variable = { _lp_r = 1 } }
+	if = { limit = { check_variable = { _lp_a = 1 } } add_to_temp_variable = { _lp_acq = 1 } }
+	else_if = { limit = { check_variable = { _lp_r = 1 } } add_to_temp_variable = { _lp_run = 1 } }
+	else = { add_to_temp_variable = { _lp_miss = 1 } }
+	log = "  tech  : tech_maintenance_company3 acquired=[?_lp_a|.0] researching=[?_lp_r|.0]"
+
+	# tech_field_hospital3
+	set_temp_variable = { _lp_a = 0 }
+	set_temp_variable = { _lp_r = 0 }
+	if = { limit = { has_tech = tech_field_hospital3 } set_temp_variable = { _lp_a = 1 } }
+	if = { limit = { is_researching_technology = tech_field_hospital3 } set_temp_variable = { _lp_r = 1 } }
+	if = { limit = { check_variable = { _lp_a = 1 } } add_to_temp_variable = { _lp_acq = 1 } }
+	else_if = { limit = { check_variable = { _lp_r = 1 } } add_to_temp_variable = { _lp_run = 1 } }
+	else = { add_to_temp_variable = { _lp_miss = 1 } }
+	log = "  tech  : tech_field_hospital3   acquired=[?_lp_a|.0] researching=[?_lp_r|.0]"
+
+	# tech_logistics_company3
+	set_temp_variable = { _lp_a = 0 }
+	set_temp_variable = { _lp_r = 0 }
+	if = { limit = { has_tech = tech_logistics_company3 } set_temp_variable = { _lp_a = 1 } }
+	if = { limit = { is_researching_technology = tech_logistics_company3 } set_temp_variable = { _lp_r = 1 } }
+	if = { limit = { check_variable = { _lp_a = 1 } } add_to_temp_variable = { _lp_acq = 1 } }
+	else_if = { limit = { check_variable = { _lp_r = 1 } } add_to_temp_variable = { _lp_run = 1 } }
+	else = { add_to_temp_variable = { _lp_miss = 1 } }
+	log = "  tech  : tech_logistics_company3 acquired=[?_lp_a|.0] researching=[?_lp_r|.0]"
+
+	# tech_signal_company3
+	set_temp_variable = { _lp_a = 0 }
+	set_temp_variable = { _lp_r = 0 }
+	if = { limit = { has_tech = tech_signal_company3 } set_temp_variable = { _lp_a = 1 } }
+	if = { limit = { is_researching_technology = tech_signal_company3 } set_temp_variable = { _lp_r = 1 } }
+	if = { limit = { check_variable = { _lp_a = 1 } } add_to_temp_variable = { _lp_acq = 1 } }
+	else_if = { limit = { check_variable = { _lp_r = 1 } } add_to_temp_variable = { _lp_run = 1 } }
+	else = { add_to_temp_variable = { _lp_miss = 1 } }
+	log = "  tech  : tech_signal_company3   acquired=[?_lp_a|.0] researching=[?_lp_r|.0]"
+
+	# tech_headquarters1
+	set_temp_variable = { _lp_a = 0 }
+	set_temp_variable = { _lp_r = 0 }
+	if = { limit = { has_tech = tech_headquarters1 } set_temp_variable = { _lp_a = 1 } }
+	if = { limit = { is_researching_technology = tech_headquarters1 } set_temp_variable = { _lp_r = 1 } }
+	if = { limit = { check_variable = { _lp_a = 1 } } add_to_temp_variable = { _lp_acq = 1 } }
+	else_if = { limit = { check_variable = { _lp_r = 1 } } add_to_temp_variable = { _lp_run = 1 } }
+	else = { add_to_temp_variable = { _lp_miss = 1 } }
+	log = "  tech  : tech_headquarters1     acquired=[?_lp_a|.0] researching=[?_lp_r|.0]"
+
+	# camo1
+	set_temp_variable = { _lp_a = 0 }
+	set_temp_variable = { _lp_r = 0 }
+	if = { limit = { has_tech = camo1 } set_temp_variable = { _lp_a = 1 } }
+	if = { limit = { is_researching_technology = camo1 } set_temp_variable = { _lp_r = 1 } }
+	if = { limit = { check_variable = { _lp_a = 1 } } add_to_temp_variable = { _lp_acq = 1 } }
+	else_if = { limit = { check_variable = { _lp_r = 1 } } add_to_temp_variable = { _lp_run = 1 } }
+	else = { add_to_temp_variable = { _lp_miss = 1 } }
+	log = "  tech  : camo1                  acquired=[?_lp_a|.0] researching=[?_lp_r|.0]"
+
+	log = "  count : acquired=[?_lp_acq|.0]/9 researching=[?_lp_run|.0]/9 missing=[?_lp_miss|.0]/9"
+
+	### Prerequisites: radio (declared dependency of tech_signal_company) and the
+	### signal-company chain (tech_headquarters1 follows tech_signal_company3).
+	set_temp_variable = { _lp_radio_a = 0 }
+	set_temp_variable = { _lp_radio_r = 0 }
+	set_temp_variable = { _lp_sig1_a = 0 }
+	set_temp_variable = { _lp_sig1_r = 0 }
+	set_temp_variable = { _lp_sig2_a = 0 }
+	set_temp_variable = { _lp_sig2_r = 0 }
+	set_temp_variable = { _lp_sig3_a = 0 }
+	set_temp_variable = { _lp_sig3_r = 0 }
+	set_temp_variable = { _lp_hq_prereq = 0 }
+	if = { limit = { has_tech = radio } set_temp_variable = { _lp_radio_a = 1 } }
+	if = { limit = { is_researching_technology = radio } set_temp_variable = { _lp_radio_r = 1 } }
+	if = { limit = { has_tech = tech_signal_company } set_temp_variable = { _lp_sig1_a = 1 } }
+	if = { limit = { is_researching_technology = tech_signal_company } set_temp_variable = { _lp_sig1_r = 1 } }
+	if = { limit = { has_tech = tech_signal_company2 } set_temp_variable = { _lp_sig2_a = 1 } }
+	if = { limit = { is_researching_technology = tech_signal_company2 } set_temp_variable = { _lp_sig2_r = 1 } }
+	if = { limit = { has_tech = tech_signal_company3 } set_temp_variable = { _lp_sig3_a = 1 } }
+	if = { limit = { is_researching_technology = tech_signal_company3 } set_temp_variable = { _lp_sig3_r = 1 } }
+	if = { limit = { has_tech = tech_signal_company3 } set_temp_variable = { _lp_hq_prereq = 1 } }
+	log = "  prereq: radio=[?_lp_radio_a|.0] signal1=[?_lp_sig1_a|.0] signal2=[?_lp_sig2_a|.0] signal3=[?_lp_sig3_a|.0] hq_prereq_met=[?_lp_hq_prereq|.0] (1 = acquired; signal1 declares dependencies radio=1; Headquarters I follows signal3)"
+	log = "  prereq: researching radio=[?_lp_radio_r|.0] signal1=[?_lp_sig1_r|.0] signal2=[?_lp_sig2_r|.0] signal3=[?_lp_sig3_r|.0]"
+
+	### Remaining six 1939 support prerequisites lifted by LAND_SUPPORT_PROFILE_LIFT
+	set_temp_variable = { _lp_eng2_a = 0 }
+	set_temp_variable = { _lp_eng2_r = 0 }
+	set_temp_variable = { _lp_rec2_a = 0 }
+	set_temp_variable = { _lp_rec2_r = 0 }
+	set_temp_variable = { _lp_mp2_a = 0 }
+	set_temp_variable = { _lp_mp2_r = 0 }
+	set_temp_variable = { _lp_mnt2_a = 0 }
+	set_temp_variable = { _lp_mnt2_r = 0 }
+	set_temp_variable = { _lp_hos2_a = 0 }
+	set_temp_variable = { _lp_hos2_r = 0 }
+	set_temp_variable = { _lp_log2_a = 0 }
+	set_temp_variable = { _lp_log2_r = 0 }
+	if = { limit = { has_tech = tech_engineers2 } set_temp_variable = { _lp_eng2_a = 1 } }
+	if = { limit = { is_researching_technology = tech_engineers2 } set_temp_variable = { _lp_eng2_r = 1 } }
+	if = { limit = { has_tech = tech_recon2 } set_temp_variable = { _lp_rec2_a = 1 } }
+	if = { limit = { is_researching_technology = tech_recon2 } set_temp_variable = { _lp_rec2_r = 1 } }
+	if = { limit = { has_tech = tech_military_police2 } set_temp_variable = { _lp_mp2_a = 1 } }
+	if = { limit = { is_researching_technology = tech_military_police2 } set_temp_variable = { _lp_mp2_r = 1 } }
+	if = { limit = { has_tech = tech_maintenance_company2 } set_temp_variable = { _lp_mnt2_a = 1 } }
+	if = { limit = { is_researching_technology = tech_maintenance_company2 } set_temp_variable = { _lp_mnt2_r = 1 } }
+	if = { limit = { has_tech = tech_field_hospital2 } set_temp_variable = { _lp_hos2_a = 1 } }
+	if = { limit = { is_researching_technology = tech_field_hospital2 } set_temp_variable = { _lp_hos2_r = 1 } }
+	if = { limit = { has_tech = tech_logistics_company2 } set_temp_variable = { _lp_log2_a = 1 } }
+	if = { limit = { is_researching_technology = tech_logistics_company2 } set_temp_variable = { _lp_log2_r = 1 } }
+	log = "  pre39 : eng2=[?_lp_eng2_a|.0]/[?_lp_eng2_r|.0] recon2=[?_lp_rec2_a|.0]/[?_lp_rec2_r|.0] mp2=[?_lp_mp2_a|.0]/[?_lp_mp2_r|.0] maint2=[?_lp_mnt2_a|.0]/[?_lp_mnt2_r|.0] hosp2=[?_lp_hos2_a|.0]/[?_lp_hos2_r|.0] log2=[?_lp_log2_a|.0]/[?_lp_log2_r|.0] (acquired/researching)"
+
+	### Heavy naval hulls deprioritised by WA_AI_RESEARCH_COUNTRY_SOV_delay_heavy_hulls_for_land_preparation
+	set_temp_variable = { _lp_bb2_a = 0 }
+	set_temp_variable = { _lp_bb2_r = 0 }
+	set_temp_variable = { _lp_bc1_a = 0 }
+	set_temp_variable = { _lp_bc1_r = 0 }
+	if = { limit = { has_tech = sov_battleship_2 } set_temp_variable = { _lp_bb2_a = 1 } }
+	if = { limit = { is_researching_technology = sov_battleship_2 } set_temp_variable = { _lp_bb2_r = 1 } }
+	if = { limit = { has_tech = sov_battle_cruiser_1 } set_temp_variable = { _lp_bc1_a = 1 } }
+	if = { limit = { is_researching_technology = sov_battle_cruiser_1 } set_temp_variable = { _lp_bc1_r = 1 } }
+	log = "  naval : sov_battleship_2=[?_lp_bb2_a|.0]/[?_lp_bb2_r|.0] sov_battle_cruiser_1=[?_lp_bc1_a|.0]/[?_lp_bc1_r|.0] (acquired/researching; -50 research_weight_factor while should_deprioritize_naval=1)"
+
+	### Research gate contract triggers (read-only), then their terms so a 0 is explained.
+	set_temp_variable = { _lp_prio = 0 }
+	set_temp_variable = { _lp_deprio = 0 }
+	set_temp_variable = { _lp_convoy = 0 }
+	set_temp_variable = { _lp_oceanic = 0 }
+	if = { limit = { WA_AI_RESEARCH_should_prioritize_land_support = yes } set_temp_variable = { _lp_prio = 1 } }
+	if = { limit = { WA_AI_RESEARCH_should_deprioritize_naval = yes } set_temp_variable = { _lp_deprio = 1 } }
+	if = { limit = { WA_AI_LEND_LEASE_is_starving_convoys = yes } set_temp_variable = { _lp_convoy = 1 } }
+	if = { limit = { any_enemy_country = { WA_AI_CONFIG_is_oceanic_naval_power = yes } } set_temp_variable = { _lp_oceanic = 1 } }
+	log = "  research: should_prioritize_land_support=[?_lp_prio|.0] should_deprioritize_naval=[?_lp_deprio|.0]"
+	log = "  research-terms: is_ai=[?_lp_ai|.0] profile=[?_lp_profile|.0] window=[?_lp_window|.0] threat=[?_lp_threat|.0] acceleration=[?_lp_accel|.0] acquired=[?_lp_acq|.0]/9 convoy_starving=[?_lp_convoy|.0] enemy_oceanic=[?_lp_oceanic|.0]"
+	if = {
+		limit = {
+			check_variable = { _lp_acq = 9 }
+			OR = {
+				check_variable = { _lp_prio > 0 }
+				check_variable = { _lp_deprio > 0 }
+			}
+		}
+		log = "  CHECK support complete but research adjustment still active"
+	}
+	log = "=== END LAND PREP ==="
+}
