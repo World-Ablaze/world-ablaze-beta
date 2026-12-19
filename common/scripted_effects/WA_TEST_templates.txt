@@ -284,7 +284,7 @@ WA_TEST_TMPL_role_other = {
 }
 # [armor-template-generator] The wave twin is no longer a +100 band: it is ONE DIGIT of a value
 # the ladder COMPUTES (tools/armor_templates_registry.json). Reading the number back would need
-# one comparison per code - 2064 for medium alone - so this reports the AXES the ladder reads
+# one comparison per code, so this reports the AXES the ladder reads
 # instead. Same independent walk: every term below is a `use_*` or a generated `_wins_` trigger,
 # never a calculator temp variable.
 # READ: doc=1 with med_set=0 is the defect - the doctrine is held and no medium template answers.
@@ -335,6 +335,20 @@ WA_TEST_TMPL_armoured_waves = {
 		set_temp_variable = { _tm_xq = 3 }
 	}
 	log = "  axes  : variant=[?_tm_xv|.0] (0 none 1 Lass 2 Mass 3 Lisp 4 Misp 5 Lspg 6 Mspg)  td=[?_tm_xt|.0] (0 towed 1 mech 2 light 3 medium)  spaa=[?_tm_xa|.0] (0 towed 1 light 2 medium)  rockets=[?_tm_xr|.0]  support_quota=[?_tm_xq|.0]"
+
+	# [heavy-aa-at-company] This predicts the branch. Verify the selected code in the save
+	# and the company in the field separately, especially after the modern switch.
+	set_temp_variable = { _tm_haat = 0 }
+	if = {
+		limit = {
+			WA_AI_TEMPLATES_has_tank_focus_completed = yes
+			WA_AI_TEMPLATES_use_medium_armor_templates = yes
+			NOT = { WA_AI_TEMPLATES_modern_chassis_owns_medium_role = yes }
+			WA_AI_TEMPLATES_ARMOR_should_use_medium_heavy_aa_at = yes
+		}
+		set_temp_variable = { _tm_haat = 1 }
+	}
+	log = "  heavy-aa-at-company eligible=[?_tm_haat|.0] modern=[?_tm_wmod|.0] med_set=[?_tm_wms|.0] (check HAAT target and fielded support separately)"
 }
 
 # Execute: run one real calculation pass, then re-read the flags in the SAME tick.
