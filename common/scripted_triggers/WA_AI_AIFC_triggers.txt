@@ -144,6 +144,48 @@ WA_AI_AIFC_has_sector = {
 
 
 ############################################################################################################
+#	[aifc-fortress-line] Is this enemy state a MANNED fortress line?
+#	THIS = STATE (an AIFC candidate or corridor neighbour)
+#
+#	A held fortress line is not a breakthrough point: WA_AI_AIFC_select_sector neither lets it vote in
+#	the main-enemy election, nor anchors on it, nor puts it in a corridor. Campaign 753b1a53: France
+#	anchored on Moselland/Saar/Baden (Westwall, bunker 12-13) every week from 1939.11 to 1940.5 and lost
+#	~244 000 men to ~4 900 German, ~1 400 per assault on Saarbruecken with 0-8 German dead.
+#
+#	Bunker bar: level > 10. MEASURED map-wide on 753b1a53 (1940.5, 1941.6, 1944.6, 1945.3): every
+#	province reads <= 10 except the Westwall (12-13: Moselland, Baden, Western Rhineland, Saarland) and
+#	the Maginot line (15: Alsace-Lorraine); Leningrad reaches 10 by 1944 and stays eligible. The
+#	`level` field takes a literal here (engine doc shows no variable form - ASSUMED it has none), so
+#	this trigger is the single declaration of the bar.
+#
+#	Garrison release: a line held by 2 divisions or fewer is attackable again - the same thin-seam bar as
+#	the `size < 3` density term of WA_AI_AIFC_score_state (helpers). Bunkers never decay on their own
+#	(the Westwall still reads 12-13 in 1945.3), so the garrison is the only way the line reopens
+#	short of losing contact; GER held Saarland with 2 divisions in 1945.3.
+#	Only the CONTROLLER's own divisions count (divisions_in_state is scoped to it): a line manned by
+#	the controller's allies or subjects reads as released - the pre-[aifc-fortress-line] behaviour,
+#	kept on purpose rather than walking every division in the state.
+#	Falsifier: this bar is wrong if the harness prints fortress=1 on a state that is neither the
+#	Westwall nor the Maginot line, or a campaign shows a new line (scripted forts) above 10 that the AI
+#	should be able to assault.
+#	Readers: WA_AI_AIFC_select_sector (prepass + pad + corridor), WA_AI_AIFC_check_sector_valid (anchor),
+#	WA_AI_MILITARY_should_fra_no_saar_offensive (rail exit), WA_TEST_aifc (shipped column).
+############################################################################################################
+
+WA_AI_AIFC_is_held_fortress_line = {
+	any_province_building_level = {
+		province = { all_provinces = yes }
+		building = bunker
+		level > 10
+	}
+	CONTROLLER = {
+		# thin-seam bar shared with WA_AI_AIFC_score_state - registry group aifc_thin_seam_garrison
+		NOT = { divisions_in_state = { state = PREV size < 3 } }
+	}
+}
+
+
+############################################################################################################
 #	DEFENSIVE POSTURE - should this country stop concentrating and hold a linear front?
 #	THIS = COUNTRY
 #

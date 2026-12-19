@@ -22,6 +22,82 @@ commits, code comments (`# [slug] ...`), console harness, campaign probe. Rules:
 
 ## OPEN
 
+### aifc-fortress-line — SHIPPED-UNTESTED (2026-12-19)
+- Owner reports 2026-12-19 "testé en local" (console run on the local build); the
+  `AIFC SECTOR TEST` log is not pasted here yet - paste it to move this subject to TESTED.
+- Owner order 2026-12-19 ("ok, corrige", after the `fra_test_offensive` diagnosis). Intended
+  behaviour: no AI anchors its AIFC schwerpunkt (the weekly scripted offensive axis) on a
+  MANNED fortress line, and the French Saar rail actually stops French pokes into the Westwall.
+- Symptom, **MEASURED** (campaign `753b1a53`, cloud monthly saves + local `fra_test_offensive`
+  1940.5.9): FRA loses 244 258 men to GER's 4 868 before Fall Gelb (+34k/+54k/+51k/+53k per month
+  1939.11-1940.2). All 24 logged battles 1940.4.4-5.7 are FRA attacks on province 11531
+  (Saarbruecken, bunker 12), ~600-3 000 French dead to 0-8 German each, all defensive victories.
+  Every save 1939.11-1940.5 holds the FRA AIFC sector anchor 42 Moselland, corridor 42/801/800/55/
+  51/799, and an engine push 28 -> 800 then 55 (`aifc.py`). `WA_AI_AIFC_score_state` had no
+  fortification term. The rail `WA_AI_MILITARY_FRA_no_saar_offensive` listed 901 (Hatay) for
+  Baden 801, and its state-targeted `front_control` entries left `manual_attack` at the engine
+  default `yes` (manual pokes; install `common/ai_strategy/_documentation.md:298`).
+- Bunker data, **MEASURED** map-wide on `753b1a53` (1940.5, 1941.6, 1944.6, 1945.3): every
+  province <= 10 except Westwall 12-13 (42, 801, 51, 800) and Maginot 15 (28); Leningrad 10 by
+  1944. The Westwall never decays (still 12-13 in 1945.3, GER 22/33 provinces held).
+- Change: (1) OBSERVATION `WA_AI_AIFC_is_held_fortress_line` (`WA_AI_AIFC_triggers.txt`): any
+  province bunker > 10 AND the controller's own divisions in the state > 2. (2)
+  `WA_AI_AIFC_select_sector` §1c: such a candidate's pad is 0 (no vote in §1d, not anchorable);
+  §3 corridor skips such neighbours. (3) `WA_AI_AIFC_check_sector_valid`: a sector whose anchor
+  became a held fortress line is invalid (lockstep with selection). (4) FRA rail: 901 -> 801,
+  `manual_attack = no` on the 42/800/55 entries, and the rail's gate is now
+  `WA_AI_MILITARY_should_fra_no_saar_offensive` = old negation AND one of 42/800/801 is a held
+  fortress line (enemy-side exit; before, the rail stayed on for the whole war incl. 1944-45).
+  (5) Harness `WA_TEST_aifc.txt`: re-typed `fortress=` column per candidate (with the shipped
+  trigger beside it), fortress excluded from `anchor-eligible`, stored-corridor fortress count.
+- Regression risk, **DERIVED**: FRA 1939-40 gets no sector (all its German contacts are held
+  fortress lines) - Layer 4 inert, engine falls back to its own scoring under the rail's -100.
+  GER 1940 loses Alsace-Lorraine as an anchor (it anchored Picardy anyway). USA/ENG 1944-45 cannot
+  anchor on 42/801/51/800 while GER keeps 3+ divisions there (USA held a 42 Moselland sector
+  1944.12-1945.3 and lost 418k men in that quarter, all fronts); they anchor elsewhere (ENG
+  Schleswig-Holstein 1945.3) or hold no sector. Not addressed: engine-chosen pushes OUTSIDE the
+  WA sector (GER 1940.6 pushed 28 from 801 while its sector was Picardy). A line manned by the
+  controller's allies/subjects reads as released (pre-change behaviour, documented in the header).
+  Literal bars: `level > 10` (single declaration, `level` takes no variable - **ASSUMED**),
+  `size > 2` mirrors `score_state`'s `size < 3`.
+- Residual timeline, **DERIVED** from the cadences (weekly `on_weekly` selection, engine AIFC
+  re-evaluation `AIFC_UPDATE_FREQUENCY_DAYS` = 5, assaults every ~1.4 days at ~1.4k men):
+
+  | t | event | sector | French bleed |
+  | --- | --- | --- | --- |
+  | t0 | weekly tick: garrison <= 2 (or resumed save with an old sector) | may anchor the fortress | - |
+  | t0+1..7 d | garrison back to 3+ | still live | <= 5 assaults |
+  | t1 = next tick | validity: anchor is a held fortress -> re-select | dropped / moved | - |
+  | t1+<=5 d | engine re-reads Layer 4 | push loses +50 | <= 4 assaults |
+
+  Worst case per episode <= 12 days, ~9 assaults, ~12k men. A garrison flickering 2<->3 every
+  week re-selects at most once per tick; for a country with no other anchor each drop retires
+  its armour book once (FRA ~5 tracked enemies -> ~10 type-83 entries per episode). A NON-anchor
+  corridor state re-garrisoned after selection keeps its +50 until the sector ages out: age 1 at
+  selection, +1 per weekly tick, re-select at age > 4 -> at most 4 ticks (28 days) + 5 engine days.
+  Cost: a country whose only strong native contacts are manned fortress lines now runs the 1b
+  expeditionary walk every week (FIX-56 walk; FRA 1939-40), bounded by its allies' states.
+- Reviews 2026-12-19: lessons CONCERNS (4 items, all applied: rail exit, validity lockstep +
+  timeline, ally-manned lines documented, verification split); architecture CONCERNS (4 items,
+  all applied: thin-seam bar written once per site and held by registry group
+  `aifc_thin_seam_garrison`, fortress zeroing in the 1b prepass + harness `native-maxpad`,
+  `WA_AI_MILITARY_DEFAULT_FRONT_aifc.txt` header, engine claim labelled + falsifier line).
+  Uncommitted: `WA_AI_MILITARY_COUNTRY_FRA_FRONT.txt` also carries the unrelated
+  `[sov-hub-defense]` hunk - commit the two subjects separately.
+- Console verification (owner, cold boot, from any tag, after one weekly tick): on
+  `fra_test_offensive` `event wa_aifc.1 FRA` -> `scope` 1 1 1 1 0; `cand` Moselland/Saarland/Baden
+  `fortress=1(shipped 1)` `anchor-eligible=0`; `no enemy elected`; next week `stored: NO sector`.
+  Then `event wa_aifc.2` -> every `stored: manned-fortress states in corridor = 0` and no
+  `fortress` value differing from `shipped`.
+- Save probe (separate lever: pokes + rail): play `fra_test_offensive` 30 days, save, run
+  `losses.py FRA` and a streaming scan of the top-level `combat_data_entry` blocks (player-tag battle log: date, province, attacker/defender `manpower_lost`; no `savegame.py` command yet): no FRA
+  attack on provinces of 42/800/801 after the first week; FRA-vs-GER delta < 5k. One run cannot
+  split sector removal from `manual_attack = no`; attribution stays **ASSUMED** unless the owner
+  wants an A/B.
+- Closed when: the console run above passes AND one campaign shows FRA monthly losses to GER
+  < 5k before Fall Gelb with no FRA sector anchored on 42/800/801 while manned.
+
+
 ### scripted-landing-support — TESTED (2026-12-11)
 - Owner order 2026-12-10. Intended behaviour: from 28 days before each scripted invasion of the KDE
   calendar (74 direct events + the drawn D-Day variant), every AI country that lands a wave asks
