@@ -4098,3 +4098,82 @@ WA_AI_MILITARY_is_allied_naval_corridor_user = {
 WA_AI_MILITARY_is_western_allies_air_power = {
 	WA_AI_CONFIG_MILITARY_is_western_allied_power = yes
 }
+
+# [frontline-exercise] Layer 2 observation - ROOT-relative (caller must be the evaluated country).
+# True only during the narrow window when ROOT is at war AND a non-enemy home-area neighbor is
+# imminently threatened or newly attacked by an enemy of ROOT, risking zero-org border defenders
+# or CArmyGroup::AddArmy training contamination on front merge (engine 1.20.2.1 140c44150.c:32-36).
+# Preserves free Phoney War exercising before GER_western_war_plans starts (120d lock by
+# GER_lack_of_offensive_plans) and exits automatically once the buffer falls or GER_gelb/_ai ends.
+# Assumes any_home_area_neighbor_country reads live home-theatre border controllers (1403ef040.c).
+# Falsifier: FRA still halted in Oct 1939 before GER_western_war_plans, or still halted after
+# Benelux falls / GER_gelb timer expires with no enemy justification active.
+WA_AI_MILITARY_has_imminent_buffer_expansion = {
+	has_war = yes
+	OR = {
+		# 1. Generic / setup-agnostic (historical & ahistorical): an enemy of ROOT is actively
+		# justifying or holds a wargoal against a non-enemy home-area neighbor of ROOT.
+		any_home_area_neighbor_country = {
+			NOT = { has_war_with = ROOT }
+			ROOT = {
+				any_enemy_country = {
+					OR = {
+						is_justifying_wargoal_against = PREV.PREV
+						has_wargoal_against = PREV.PREV
+					}
+				}
+			}
+		}
+
+		# 2. Fall Gelb focus lead-time (pre-click): GER_gelb / GER_gelb_ai is an instant 0-PP
+		# decision with no wargoal, unlocked by GER_western_war_plans (28d focus). Arms when the
+		# bordering enemy starts the focus and hands off to #3 as soon as Benelux is attacked.
+		AND = {
+			any_home_area_neighbor_country = {
+				has_war_with = ROOT
+				OR = {
+					focus_progress = {
+						focus = GER_western_war_plans
+						progress > 0.01
+					}
+					has_completed_focus = GER_western_war_plans
+				}
+			}
+			any_home_area_neighbor_country = {
+				WA_AI_CONFIG_is_benelux_buffer = yes
+				NOT = { has_war_with = ROOT }
+				NOT = {
+					any_enemy_country = {
+						has_war_with = ROOT
+						OR = {
+							focus_progress = {
+								focus = GER_western_war_plans
+								progress > 0.01
+							}
+							has_completed_focus = GER_western_war_plans
+						}
+					}
+				}
+			}
+		}
+
+		# 3. Post-click Fall Gelb transition window (safe cutoff): stays armed while GER_gelb
+		# (30d human) or GER_gelb_ai (60d AI) is actively ticking AND a non-enemy home-area
+		# neighbor is fighting an enemy of ROOT. Exits when the buffer falls or the timer ends.
+		AND = {
+			any_home_area_neighbor_country = {
+				has_war_with = ROOT
+				OR = {
+					has_decision = GER_gelb
+					has_decision = GER_gelb_ai
+				}
+			}
+			any_home_area_neighbor_country = {
+				NOT = { has_war_with = ROOT }
+				any_enemy_country = {
+					has_war_with = ROOT
+				}
+			}
+		}
+	}
+}

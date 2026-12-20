@@ -101,10 +101,10 @@ For each type: total count, where it currently appears (counts per file), recomm
 - Direction was one-way on the Allied side until Fix 106: every Allied block ran major → someone, none ran Allied minor → major. Minor → major blocks do exist elsewhere (`HUN.txt:131`, HUN → GER 200).
 - **Unresolved:** creates vs ranks expeditionary intent - checklist R70.
 
-### `invade` (197)
+### `invade` (198)
 
-- Currently in: ALLIES 62, USA 54, JAP 25, SOUTH_AMERICA 19, GER 14, AST 6, ENG 4, GRE 4, SOV 4, GER 14, ITA 1, MAN 1, AXIS 1, RCZ 2, RAJ 0, CHINA_FRONT 0.
-- Target: Faction for shared invasion targets; Country for tag-specific overrides.
+- Currently in: ALLIES 62, USA 54, JAP 25, SOUTH_AMERICA 19, GER 14, AST 6, ENG 4, GRE 4, SOV 4, ITA 1, MAN 1, AXIS 1, RCZ 2, DEFAULT_INVASION 1 (`[frontline-exercise]` `id = "AIU"`, `-1000` permanent utility-tag guard), RAJ 0, CHINA_FRONT 0.
+- Target: Default for permanent utility-tag guards; Faction for shared invasion targets; Country for tag-specific overrides.
 - Notes: SOUTH_AMERICA's 19 `invade` entries are flagged for Region layer - check whether they are stay-home suppressors (negative values) or actual invasion targets.
 
 ### `put_unit_buffers` (158)
@@ -191,10 +191,10 @@ For each type: total count, where it currently appears (counts per file), recomm
   checking which theatre its state resolves to; the chain and the before/after table are in
   `WA_AI_MILITARY_SYSTEM.md` §15.
 
-### `ignore` (5)
+### `ignore` (6)
 
-- Currently in: FRA 2, ITA 1, GER 2.
-- Target: Country (DIPLOMACY domain).
+- Currently in: DEFAULT_DIPLOMACY 1 (`[frontline-exercise]` `id = "AIU"`, `1000`, paired with `prepare_for_war` `id = "AIU"` `value = 1` — sole writer on `AIU`), FRA 2, ITA 1, GER 2.
+- Target: Default for utility-tag hygiene (`AIU`); Country (DIPLOMACY domain).
 - Policy: **Exclusive per target**.
 
 ### AI Force Concentration (AIFC) - all three `force_concentration_*` types
