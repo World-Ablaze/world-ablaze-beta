@@ -75,6 +75,7 @@ A given country only gets a file for the domains in which it actually has conten
 Names follow the pattern `WA_AI_MILITARY_<LAYER>_<DOMAIN>[_<TAG>].txt` for military domains. Naval files use the domain-first pattern `WA_AI_NAVAL_<LAYER>[_<TAG_OR_SCOPE>].txt`. Examples:
 
 - `WA_AI_MILITARY_DEFAULT_FRONT_archetypes.txt`
+- `WA_AI_MILITARY_DEFAULT_DIPLOMACY.txt` (`[frontline-exercise]` narrow-window training halt via `prepare_for_war`/`ignore` on `AIU` when a neutral home-area buffer is imminently threatened or newly attacked; paired with `WA_AI_MILITARY_DEFAULT_INVASION_block_ai_utility` in `WA_AI_MILITARY_DEFAULT_INVASION.txt`)
 - `WA_AI_MILITARY_REGION_SOUTH_AMERICA.txt`
 - `WA_AI_MILITARY_FACTION_ALLIES_INVASION.txt`
 - `WA_AI_NAVAL_COUNTRY_USA.txt`
