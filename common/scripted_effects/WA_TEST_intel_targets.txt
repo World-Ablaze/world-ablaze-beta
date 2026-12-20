@@ -144,7 +144,7 @@ WA_TEST_IT_report = {
 	set_temp_variable = { _it_prof = 0 }
 	set_temp_variable = { _it_y125 = _it_yards }
 	multiply_temp_variable = { _it_y125 = constant:wa_ai_espionage.profile.naval_share_inverse }
-	if = { limit = { NOT = { check_variable = { _it_yards < constant:wa_ai_espionage.profile.oceanic_dockyards } } } set_temp_variable = { _it_prof = 1 } }
+	if = { limit = { WA_AI_CONFIG_is_oceanic_naval_power = yes } set_temp_variable = { _it_prof = 1 } }
 	if = { limit = { NOT = { check_variable = { _it_yards < constant:wa_ai_espionage.profile.min_dockyards } } NOT = { check_variable = { _it_y125 < _it_facs } } } set_temp_variable = { _it_prof = 1 } }
 	set_temp_variable = { _it_starv = 0 }
 	set_temp_variable = { _it_cthr = 0 }
@@ -158,7 +158,7 @@ WA_TEST_IT_report = {
 			set_temp_variable = { _it_tfacs = num_of_factories }
 			set_temp_variable = { _it_ty125 = _it_tyards }
 			multiply_temp_variable = { _it_ty125 = constant:wa_ai_espionage.profile.naval_share_inverse }
-			if = { limit = { NOT = { check_variable = { _it_tyards < constant:wa_ai_espionage.profile.oceanic_dockyards } } } set_temp_variable = { _it_tprof = 1 } }
+			if = { limit = { WA_AI_CONFIG_is_oceanic_naval_power = yes } set_temp_variable = { _it_tprof = 1 } }
 			if = { limit = { NOT = { check_variable = { _it_tyards < constant:wa_ai_espionage.profile.min_dockyards } } NOT = { check_variable = { _it_ty125 < _it_tfacs } } } set_temp_variable = { _it_tprof = 1 } }
 		}
 	}
@@ -360,6 +360,79 @@ WA_TEST_IT_report = {
 	if = { limit = { check_variable = { _it_g_navy = 1 } check_variable = { _it_g_navl = 1 } } set_temp_variable = { _it_g_both = 1 } }
 	log = "  gates : army70000=[?_it_g_army|.0] navy68000=[?_it_g_navy|.0] airforce66000=[?_it_g_air|.0] civilian64000=[?_it_g_civ|.0] cipher45000=[?_it_g_cip|.0] navy_late44000=[?_it_g_navl|.0] navy_both=[?_it_g_both|.0] (navy_both must be 0; with defer=1 only army or a running operation can read 1)"
 
+	### [espionage-priorities] primary-network build tiers (3/2/1 mutually exclusive, expected = min(ops, 3) when building)
+	set_temp_variable = { _it_b1 = 0 }
+	set_temp_variable = { _it_b2 = 0 }
+	set_temp_variable = { _it_b3 = 0 }
+	if = { limit = { WA_AI_ESPIONAGE_should_build_primary_network_1 = yes } set_temp_variable = { _it_b1 = 1 } }
+	if = { limit = { WA_AI_ESPIONAGE_should_build_primary_network_2 = yes } set_temp_variable = { _it_b2 = 1 } }
+	if = { limit = { WA_AI_ESPIONAGE_should_build_primary_network_3 = yes } set_temp_variable = { _it_b3 = 1 } }
+	set_temp_variable = { _it_b_sum = _it_b1 }
+	add_to_temp_variable = { _it_b_sum = _it_b2 }
+	add_to_temp_variable = { _it_b_sum = _it_b3 }
+	set_temp_variable = { _it_b_shp = 0 }
+	if = { limit = { check_variable = { _it_b1 = 1 } } set_temp_variable = { _it_b_shp = 1 } }
+	if = { limit = { check_variable = { _it_b2 = 1 } } set_temp_variable = { _it_b_shp = 2 } }
+	if = { limit = { check_variable = { _it_b3 = 1 } } set_temp_variable = { _it_b_shp = 3 } }
+	set_temp_variable = { _it_b_exp = 0 }
+	if = {
+		limit = {
+			has_variable = WA_AI_intel_target_1
+			check_variable = { _it_rs = 0 }
+			check_variable = { _it_a_net = 0 }
+			check_variable = { _it_ops > 0 }
+		}
+		if = { limit = { NOT = { check_variable = { _it_ops < constant:wa_ai_espionage.operations.primary_build_operatives } } } set_temp_variable = { _it_b_exp = 3 } }
+		else_if = { limit = { NOT = { check_variable = { _it_ops < constant:wa_ai_espionage.operations.primary_build_operatives_mid } } } set_temp_variable = { _it_b_exp = 2 } }
+		else = { set_temp_variable = { _it_b_exp = 1 } }
+	}
+	set_temp_variable = { _it_b_ok = 0 }
+	if = { limit = { NOT = { check_variable = { _it_b_sum > 1 } } check_variable = { _it_b_shp = _it_b_exp } } set_temp_variable = { _it_b_ok = 1 } }
+	log = "  build : tier_1/2/3=[?_it_b1|.0]/[?_it_b2|.0]/[?_it_b3|.0] sum=[?_it_b_sum|.0] exp/ship=[?_it_b_exp|.0]/[?_it_b_shp|.0] PASS?=[?_it_b_ok|.0] (sum<=1, tier=min(ops,3) while building primary network)"
+
+	### [phoney-war-no-reich-bombing] blackout recon compensation: gate terms + eligible bordering Reich enemies + one shipped pulse
+	set_temp_variable = { _it_rc_arm = 0 }
+	set_temp_variable = { _it_rc_sct = 0 }
+	set_temp_variable = { _it_rc_blk = 0 }
+	set_temp_variable = { _it_rc_weu = 0 }
+	set_temp_variable = { _it_rc_n = 0 }
+	if = { limit = { WA_AI_ESPIONAGE_should_compensate_blackout_recon = yes } set_temp_variable = { _it_rc_arm = 1 } }
+	if = { limit = { has_deployed_air_force_size = { size > 0 type = scout_plane } } set_temp_variable = { _it_rc_sct = 1 } }
+	if = { limit = { WA_AI_MILITARY_AIR_should_avoid_reich = yes WA_AI_MILITARY_AIR_should_black_out_reich = yes } set_temp_variable = { _it_rc_blk = 1 } }
+	if = { limit = { WA_AI_MILITARY_AIR_theatre_contested_western_europe = yes } set_temp_variable = { _it_rc_weu = 1 } }
+	every_enemy_country = {
+		limit = {
+			exists = yes
+			has_capitulated = no
+			is_neighbor_of = ROOT
+		}
+		set_temp_variable = { _it_rc_e = THIS.id }
+		if = {
+			limit = {
+				ROOT = { any_home_area_neighbor_country = { tag = var:_it_rc_e } }
+				any_controlled_state = { OR = { region = 6 region = 7 region = 8 } }
+			}
+			add_to_temp_variable = { _it_rc_n = 1 }
+			log = "  recon : eligible bordering Reich enemy = [This.GetName]"
+		}
+	}
+	set_temp_variable = { _it_rc_exp = 0 }
+	if = {
+		limit = {
+			check_variable = { _it_ai = 1 }
+			has_capitulated = no
+			check_variable = { _it_war = 1 }
+			check_variable = { _it_rc_blk = 1 }
+			check_variable = { _it_rc_weu = 0 }
+			check_variable = { _it_rc_sct = 1 }
+		}
+		set_temp_variable = { _it_rc_exp = 1 }
+	}
+	set_temp_variable = { _it_rc_ok = 0 }
+	if = { limit = { check_variable = { _it_rc_arm = _it_rc_exp } } set_temp_variable = { _it_rc_ok = 1 } }
+	WA_AI_ESPIONAGE_apply_blackout_recon_compensation = yes
+	log = "  recon : armed=[?_it_rc_arm|.0] expected=[?_it_rc_exp|.0] blackout=[?_it_rc_blk|.0] weu_contested=[?_it_rc_weu|.0] scout>0=[?_it_rc_sct|.0] targets=[?_it_rc_n|.0] PASS?=[?_it_rc_ok|.0] (one shipped pulse executed; check target army_intel delta in intel ledger)"
+
 	### [espionage-priorities] agency read-out: defensive cipher and decryption measured separately
 	set_temp_variable = { _it_u_dep = 0 }
 	set_temp_variable = { _it_u_cs1 = 0 }
@@ -386,23 +459,38 @@ WA_TEST_IT_report = {
 	set_temp_variable = { _it_v_found = 0 }
 	set_temp_variable = { _it_v_slot = 0 }
 	set_temp_variable = { _it_v_mach = 0 }
+	set_temp_variable = { _it_v_af = 0 }
 	if = { limit = { WA_AI_ESPIONAGE_has_crypto_foundation = yes } set_temp_variable = { _it_v_found = 1 } }
 	if = { limit = { WA_AI_ESPIONAGE_should_add_operative_slot = yes } set_temp_variable = { _it_v_slot = 1 } }
 	if = { limit = { WA_AI_ESPIONAGE_should_push_machine_encryption = yes } set_temp_variable = { _it_v_mach = 1 } }
+	if = { limit = { WA_AI_ESPIONAGE_should_prioritise_army_department_first = yes } set_temp_variable = { _it_v_af = 1 } }
 	set_temp_variable = { _it_freeciv = num_of_civilian_factories_available_for_projects }
 	set_temp_variable = { _it_totciv = num_of_civilian_factories }
 	set_temp_variable = { _it_ealive = 0 }
 	if = { limit = { WA_AI_PC_economy_alive = yes } set_temp_variable = { _it_ealive = 1 } }
+	set_temp_variable = { _it_w_def = 50000 }
+	set_temp_variable = { _it_w_dep = 20000 }
+	set_temp_variable = { _it_w_cs1 = 10000 }
 	set_temp_variable = { _it_w_tc = 0.1 }
 	if = { limit = { check_variable = { _it_v_slot = 1 } } set_temp_variable = { _it_w_tc = 5000 } }
 	set_temp_variable = { _it_w_cs2 = 0.25 }
 	if = { limit = { check_variable = { _it_v_mach = 1 } } set_temp_variable = { _it_w_cs2 = 2500 } }
+	set_temp_variable = { _it_w_army = 100 }
+	if = {
+		limit = { check_variable = { _it_v_af = 1 } }
+		set_temp_variable = { _it_w_def = 0 }
+		set_temp_variable = { _it_w_dep = 0 }
+		set_temp_variable = { _it_w_cs1 = 0 }
+		set_temp_variable = { _it_w_tc = 0 }
+		set_temp_variable = { _it_w_cs2 = 0 }
+		set_temp_variable = { _it_w_army = 50000 }
+	}
 	set_temp_variable = { _it_w_nav = 1 }
 	if = { limit = { check_variable = { _it_dep_shp = 1 } } set_temp_variable = { _it_w_nav = 0.1 } }
 	if = { limit = { WA_AI_ESPIONAGE_should_defer_naval_department = yes } set_temp_variable = { _it_w_nav = 0 } }
 	set_temp_variable = { _it_w_dip = 0.1 }
 	if = { limit = { WA_AI_ESPIONAGE_should_defer_diplo_training = yes } set_temp_variable = { _it_w_dip = 0 } }
-	log = "  agency: foundation=[?_it_v_found|.0] slot_short=[?_it_v_slot|.0] (slots=[?_it_slots|.0] < 5) free_civs=[?_it_freeciv|.0] total_civs=[?_it_totciv|.0] econ_alive=[?_it_ealive|.0] push_machine=[?_it_v_mach|.0] -> weights: department 20000, cypher_school 10000, training_centers=[?_it_w_tc|.1] machine_encryption=[?_it_w_cs2|.2] army 100, naval=[?_it_w_nav|.1] diplo=[?_it_w_dip|.1] (defense 50000 unchanged)"
+	log = "  agency: foundation=[?_it_v_found|.0] slot_short=[?_it_v_slot|.0] (slots=[?_it_slots|.0] < 5) free_civs=[?_it_freeciv|.0] total_civs=[?_it_totciv|.0] econ_alive=[?_it_ealive|.0] push_machine=[?_it_v_mach|.0] army_first=[?_it_v_af|.0] -> weights: defense=[?_it_w_def|.0] department=[?_it_w_dep|.0] cypher_school=[?_it_w_cs1|.0] training_centers=[?_it_w_tc|.1] machine_encryption=[?_it_w_cs2|.2] army=[?_it_w_army|.0] naval=[?_it_w_nav|.1] diplo=[?_it_w_dip|.1]"
 }
 
 # Walk helper: THIS = one candidate, ROOT = the reported country. Duplicates the shipped land class

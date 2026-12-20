@@ -116,6 +116,19 @@ WA_TEST_TMPL_report = {
 	log = "  mtn   : value=[?_tm_mv|.0] expected=[?_tm_mx|.0] match=[?_tm_mok|.0]  used=[?_tm_m1|.0] marsh_or_mtn=[?_tm_m2|.0] can_motorize=[?_tm_m3|.0] pab_raw=[?_tm_m4|.0] pab_trigger=[?_tm_m5|.0] mot_hospital=[?_tm_m6|.0]"
 	log = "            (match=1 on every country. pab_raw must equal pab_trigger. pab=1 -> 2000-2003/2100/2102 = 7/2/1 or 10/3/2; pab=0 -> 2004-2007/2104/2106 = 6/2/1 or 11/2/1. Read right after event wa_test_tmpl.2: the monthly pass may lag a doctrine taken this month)"
 	log = "            (CONTROL known-false: a country with used=0, before its tank focus, or outside default templates must read value=0 expected=0 match=1; value>0 there is a stale flag)"
+	set_temp_variable = { _tm_ms_ai = 0 }
+	set_temp_variable = { _tm_ms_sf = 0 }
+	set_temp_variable = { _tm_ms_pk = 0 }
+	set_temp_variable = { _tm_ms_at = 0 }
+	set_temp_variable = { _tm_ms_sd = 0 }
+	set_temp_variable = { _tm_ms_cd = 0 }
+	if = { limit = { is_ai = yes } set_temp_variable = { _tm_ms_ai = 1 } }
+	if = { limit = { WA_AI_TECHTREE_has_special_forces = yes } set_temp_variable = { _tm_ms_sf = 1 } }
+	if = { limit = { WA_AI_TEMPLATES_has_regimental_pack_artillery_equipment = yes } set_temp_variable = { _tm_ms_pk = 1 } }
+	if = { limit = { WA_AI_TEMPLATES_has_regimental_anti_tank_equipment = yes } set_temp_variable = { _tm_ms_at = 1 } }
+	if = { limit = { has_country_flag = WA_AI_TEMPLATES_mountaineer_seeded } set_temp_variable = { _tm_ms_sd = 1 } }
+	if = { limit = { has_template = "Mountaineer Cadre" } set_temp_variable = { _tm_ms_cd = 1 } }
+	log = "  mtn_s : ai=[?_tm_ms_ai|.0] sf_tech=[?_tm_ms_sf|.0] pack_eq=[?_tm_ms_pk|.0] at_eq=[?_tm_ms_at|.0] seeded=[?_tm_ms_sd|.0] has_cadre=[?_tm_ms_cd|.0]  (seeded=1 once ai=1, used=1, sf_tech=1; human player must stay seeded=0 has_cadre=0)"
 }
 
 # The ten roles, split into three effects so no single log line runs past what the console shows.
@@ -273,7 +286,7 @@ WA_TEST_TMPL_role_other = {
 }
 # [armor-template-generator] The wave twin is no longer a +100 band: it is ONE DIGIT of a value
 # the ladder COMPUTES (tools/armor_templates_registry.json). Reading the number back would need
-# one comparison per code - 2064 for medium alone - so this reports the AXES the ladder reads
+# one comparison per code, so this reports the AXES the ladder reads
 # instead. Same independent walk: every term below is a `use_*` or a generated `_wins_` trigger,
 # never a calculator temp variable.
 # READ: doc=1 with med_set=0 is the defect - the doctrine is held and no medium template answers.
@@ -324,6 +337,20 @@ WA_TEST_TMPL_armoured_waves = {
 		set_temp_variable = { _tm_xq = 3 }
 	}
 	log = "  axes  : variant=[?_tm_xv|.0] (0 none 1 Lass 2 Mass 3 Lisp 4 Misp 5 Lspg 6 Mspg)  td=[?_tm_xt|.0] (0 towed 1 mech 2 light 3 medium)  spaa=[?_tm_xa|.0] (0 towed 1 light 2 medium)  rockets=[?_tm_xr|.0]  support_quota=[?_tm_xq|.0]"
+
+	# [heavy-aa-at-company] This predicts the branch. Verify the selected code in the save
+	# and the company in the field separately, especially after the modern switch.
+	set_temp_variable = { _tm_haat = 0 }
+	if = {
+		limit = {
+			WA_AI_TEMPLATES_has_tank_focus_completed = yes
+			WA_AI_TEMPLATES_use_medium_armor_templates = yes
+			NOT = { WA_AI_TEMPLATES_modern_chassis_owns_medium_role = yes }
+			WA_AI_TEMPLATES_ARMOR_should_use_medium_heavy_aa_at = yes
+		}
+		set_temp_variable = { _tm_haat = 1 }
+	}
+	log = "  heavy-aa-at-company eligible=[?_tm_haat|.0] modern=[?_tm_wmod|.0] med_set=[?_tm_wms|.0] (check HAAT target and fielded support separately)"
 }
 
 # Execute: run one real calculation pass, then re-read the flags in the SAME tick.

@@ -125,9 +125,9 @@ class Report:
         return sum(1 for r in self.rows if r["level"] == level)
 
 
-def run(strict: bool) -> tuple[Report, int]:
+def run(strict: bool, install: Path | None = None) -> tuple[Report, int]:
     rep = Report()
-    install = find_install()
+    install = install or find_install()
     if install is None:
         rep.add("INFO", "SKIPPED",
                 "no HOI4 install found - set $HOI4_INSTALL to check. Nothing verified.")

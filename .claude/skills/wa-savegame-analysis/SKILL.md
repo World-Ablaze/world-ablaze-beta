@@ -7,7 +7,7 @@ description: Navigating and extracting data from HOI4 savegames to verify World 
 
 Savegames are the ground truth for how the mod actually behaved in a campaign. Use them to verify AI systems (did the variable get set? did the idea get applied? when?), to trace trends over in-game time, and to debug reports from playthroughs.
 
-**Measuring is rung 2 of six.** If the task asks *why* rather than *what*, this skill only supplies the measurement and the mod state; the answer is not finished until it names a script line or a documented engine boundary. The output contract for that is skill `wa-diagnosis` - read it before writing the conclusion, not after.
+**A measurement establishes an observation.** For a causal question use `wa-diagnosis` to trace the mod decision, the engine mechanism when relevant and the discriminating experiment.
 
 ## Context discipline — subagents do the exploring
 

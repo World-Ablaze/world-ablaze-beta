@@ -93,6 +93,28 @@ an axis is added.
 | Rangers | `13000-13999` | `WA_RANGERS_TEMPLATE` | `12` |
 | Suppression | `14000-14999` | `WA_SUPPRESSION_TEMPLATE` | `13` |
 
+### Heavy AA in the anti-tank role [heavy-aa-at-company]
+
+**MEASURED** In `tools/armor_templates_registry.json`, medium codes 22352–22783
+select 324 distinct `HAAT` designs. Some factory bands share a design. Each retains
+the three medium infantry support battalions and its AA company. Only the divisional
+infantry support tank company changes. The new company needs 24 heavy AA guns and
+24 trucks in place of six infantry support tanks (`land_anti-air.txt`,
+`armor_infantry_support.txt`).
+
+**MEASURED** `WA_AI_CONFIG_TEMPLATES_use_heavy_aa_at_on_german_tree` controls the
+policy. `WA_AI_TEMPLATES_can_use_heavy_aa_at` checks German armour tree membership
+(including adoption), motorization and heavy AA. The generated calculator requires
+mechanized infantry, the medium infantry support variant, and towed anti-tank,
+mechanized anti-tank or light tank destroyer support. The ordinary medium designs
+remain available when any requirement fails.
+
+**DERIVED** From the separate medium and modern branches in
+`WA_AI_TEMPLATES_ARMOR_generated.txt`, the modern switch bypasses this choice.
+When the modern design calls for the infantry support tank company again, check
+that its six vehicles are available. Use `event wa_test_tmpl.1 GER` to check
+eligibility, then compare the saved target code and deployed divisions separately.
+
 `WA_AI_CONFIG_DIVISIONS_use_infantry_without_at` selects line infantry target `1007`
 (11 heavy infantry, four artillery, three regimental pack artillery and the divisional support
 of `1004`). The config currently applies to Japan from startup through 1939, including during

@@ -21,13 +21,46 @@ wa_ai_theatre = {
 	# [sov-hub-defense] Cap the new requests in thousandths of the army.
 	# Front depth is zero. Only controlled neighbours extend the line inland.
 	sov_hubs = {
+		# Mirror the posture writer's enemy filter. Smaller non-majors can have stale ratings.
+		unrated_max_states = 4
 		surrender = 0.01
 		rear_depth = 2
 		per_hub_permille = 30 # 3% per held node. Regenerate with gen_sov_hub_defense.py.
-		budget_permille = 1500 # request ceiling (50 hubs), above the army on purpose so every eligible hub is funded
+		budget_permille = 1500 # request ceiling of 50 hubs, nearest rings first
 		# Twice the largest starting count; extra nodes share the state order.
 		# Gone when a harness reports a state holding more nodes than this.
 		max_hubs_per_state = 4
+	}
+	# [sov-hub-defense] Metropolitan France (24 mainland states, 32 starting hubs).
+	# Calibrated on May 1940 BHU saves (102-105 FRA divs; June 98-101): 45/1000 gives an engine
+	# initial minimum request int(N * 0.045 * 0.5) >= 2 divs/hub down to N = 89 (actual assigned
+	# placement under front competition is ASSUMED until measured in plans.py).
+	# budget_permille = 1500 (33 hubs > 32 mainland hubs) removes the artificial cap so every
+	# metropolitan state in depth 0..1 is eligible as the front moves; falsifier: plans.py shows
+	# < 2 divs per funded hub or severe front drain under GER+ITA.
+	# bel_surrender arms FRA hub defense early when Belgium collapses against a common enemy;
+	# assumes Belgian core VP occupation drives surrender_progress live (falsifier: harness bel_glacis=1 after liberation).
+	fra_hubs = {
+		surrender = 0.02
+		bel_surrender = 0.20
+		rear_depth = 1
+		per_hub_permille = 45
+		budget_permille = 1500
+		max_hubs_per_state = 3
+	}
+	# [sov-hub-defense] Continental China (74 states, 23 starting hubs).
+	# Calibrated on BHU 1937-1944 saves (125-164 CHI divs in 1937-1938; 73-79 in 1939-1944):
+	# 55/1000 gives an engine initial minimum request int(N * 0.055 * 0.5) >= 2 divs/hub down to
+	# N = 73 (actual assigned placement under front competition is ASSUMED until measured in plans.py).
+	# budget_permille = 1500 (27 hubs > 23 starting nodes) removes the artificial cap; the 7 inland
+	# city reserves cancel while CHI hub defense is armed (coastal port guard 0.03 stays active).
+	# Falsifier: plans.py shows < 2 divs per funded hub or severe front drain after warlord absorption.
+	chi_hubs = {
+		surrender = 0.01
+		rear_depth = 2
+		per_hub_permille = 55
+		budget_permille = 1500
+		max_hubs_per_state = 2
 	}
 
 	# [usa-pacific-hoard] Pacific garrison share cap for a two-ocean army (owner order 2026-09-04:

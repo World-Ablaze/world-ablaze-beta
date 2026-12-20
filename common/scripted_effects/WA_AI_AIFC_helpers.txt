@@ -21,8 +21,10 @@
 #		   thinly it is held, what is behind it worth taking - plus its own launching pad. Candidates
 #		   without a real pad (> constant:wa_ai_aifc.selection.min_pad) are not anchor-eligible
 #		   ([aifc-traction]); if none qualifies, no sector is selected.
+#		   [aifc-fortress-line] A manned fortress line (WA_AI_AIFC_is_held_fortress_line) counts as
+#		   having no pad: it neither votes in 1d nor anchors.
 #		3. The winner becomes the anchor. The corridor is the anchor plus its enemy-held neighbours,
-#		   capped at constant:wa_ai_aifc.sector.max_states.
+#		   minus manned fortress lines, capped at constant:wa_ai_aifc.sector.max_states.
 #		4. Objectives are the anchor plus the best-scoring state in the corridor - the depth target the
 #		   push aims for rather than merely the point it enters at.
 #
@@ -167,6 +169,12 @@ WA_AI_AIFC_select_sector = {
 					add_to_temp_variable = { _aifc_gpad = 1 }
 				}
 			}
+			# [aifc-fortress-line] lockstep with 1c: a manned fortress line is no native pad,
+			# so an army massed only against one still runs the expeditionary merge.
+			if = {
+				limit = { WA_AI_AIFC_is_held_fortress_line = yes }
+				set_temp_variable = { _aifc_gpad = 0 }
+			}
 		}
 
 		if = {
@@ -265,6 +273,14 @@ WA_AI_AIFC_select_sector = {
 
 			CONTROLLER = {
 				ROOT = { set_temp_variable = { _aifc_ctrl = PREV.id } }
+			}
+
+			# [aifc-fortress-line] a manned fortress line carries no ELIGIBLE pad: it neither
+			# votes in 1d nor clears the section-2 floor, the floor's own two roles. All
+			# contacts fortified (FRA facing the Westwall) = no sector, the safe path.
+			if = {
+				limit = { WA_AI_AIFC_is_held_fortress_line = yes }
+				set_temp_variable = { _aifc_pad = 0 }
 			}
 		}
 
@@ -428,6 +444,8 @@ WA_AI_AIFC_select_sector = {
 			every_neighbor_state = {
 				limit = {
 					CONTROLLER = { has_war_with = ROOT }
+					# [aifc-fortress-line] Layer 4 would put +50 front factor on it
+					WA_AI_AIFC_is_held_fortress_line = no
 				}
 
 				WA_AI_PC_get_state_id = yes

@@ -118,9 +118,9 @@ pre-instrumentation build into a FAILED. Check which namespace you are in first.
   stops being observability and becomes load-bearing state (and its retirement
   becomes a behaviour change).
 - Standing metrics: `WA_TLM_<system>_<metric>` (e.g. `WA_TLM_comp_armor`).
-  Per-fix probes: `WA_TLM_r<NN>_<metric>` keyed to the checklist item id
-  (e.g. `WA_TLM_r13_exec_open_weeks`) — save-side `^wa_tlm_r\d+` isolates the
-  probe subset.
+  New subject probes use `WA_TLM_probe_<slug_with_underscores>_<metric>`. Preserve legacy keys
+  (e.g. `WA_TLM_r13_exec_open_weeks`) — save-side `^wa_tlm_r\d+` isolates only the
+  legacy subset.
 
 ### 3.2 Data types
 
@@ -206,12 +206,12 @@ build — existing values and ring buffers survive (preserving init).
    sit outside the `var`/`tlm` country-scoped retrieval; the clock is the sanctioned
    exception (small, and the `tlm` command reads it via the country's `_hist_t`).
 6. Every write site carries a `# tlm:` comment naming the metric and its consumer
-   (`standing` or the checklist item id). The registry (§5) is the index; a
+   (`standing`, subject slug or historical checklist id). The registry (§5) is the index; a
    `WA_TLM_` write with no registry row is an orphan and gets removed.
 
 ### 3.7 Retirement
 
-- `WA_TLM_r<NN>_*` probe metrics retire **with their checklist item**, same session:
+- Subject probes retire at their documented exit criterion. Preserve existing legacy keys until retirement. In that session,
   delete the write sites, drop the registry row, drop the init lines. (Old saves
   keep the values; that is fine and useful.) The checklist skill's retirement
   protocol enforces this — the agent retiring the item is the agent deleting the
@@ -228,8 +228,7 @@ build — existing values and ring buffers survive (preserving init).
 
 ### 3.8 Standing vs probe — classification and promotion
 
-**Default: every new metric is born a probe** (`WA_TLM_r<NN>_*`, dies with its
-item). Claiming a standing name up front requires meeting at least one of:
+**Default: every new metric is born a probe** (retirement linked to its subject). Claiming a standing name up front requires meeting at least one of:
 
 1. **A FUNDAMENTAL consumer.** The metric scores or diagnoses an F-item (WW2 arc,
    F8 pathologies) or another permanent analysis question — something asked of
@@ -247,7 +246,7 @@ in disguise** (trend = permanent question); and gameplay code never reads either
 kind, so "something else might need it later" is not a reason to keep a probe —
 old saves keep the values, and re-adding a metric is cheap.
 
-**Promotion at retirement:** when the checklist item retires, ask whether analysis
+**Promotion at retirement:** when the subject or historical checklist item retires, ask whether analysis
 sessions used the metric beyond the item's own pass/fail. If yes, rename it to
 `WA_TLM_<system>_<metric>`, add the registry row (criterion 1–3 satisfied, say
 which), bump the version (§3.5), and note the promotion in the retirement commit.
@@ -795,7 +794,7 @@ quarter, `nid_open_n` rises and either `nid_org_n` rises or a reset quarter foll
 1. Register it here (§5) with type, cadence, gate, consumer.
 2. Add the init line to `WA_TLM_init_country` (and bump `WA_TLM_version` — §3.5).
 3. Write the sample/increment site with its `# tlm:` comment (§3.6).
-4. If it is a per-fix probe: name it `WA_TLM_r<NN>_*` and add the checklist item's
-   `Probe:` line in the same session (existing protocol).
+4. For a subject probe, name the owning slug and retirement criterion in §5. Add the
+   exact Verification command to the subject in `WORK.md` in the same session.
 5. Walk the honesty rules (§3.6) against the write site; state which second signal
    will validate the first campaign's readings.

@@ -13,6 +13,7 @@ from . import resolve as R
 
 MARKER = "[armor-template-generator]"
 TAB = "\t"
+HEAVY_AA_AT_GATE = "WA_AI_TEMPLATES_ARMOR_should_use_medium_heavy_aa_at"
 
 
 def _header(source_note):
@@ -301,17 +302,17 @@ def _family_branch(registry, family_id, planes):
     lines.append(_terms(_family_gate(registry, family_id), 3))
     lines.append("%s}\n" % (TAB * 2))
     mech = registry.mobile_infantry["mechanized"]["eligibility"]
-    for index, plane in enumerate(planes):
+    # [heavy-aa-at-company] Test the narrower choice before the ordinary mechanized
+    # fallback, but only inside the admitted medium family. Code order stays unchanged.
+    for index, plane in enumerate(sorted(planes, key=lambda p: not p.heavy_aa_at)):
         opener = "if" if index == 0 else "else_if" if index < len(planes) - 1 else "else"
         if opener == "else":
             lines.append("%selse = {\n" % (TAB * 2))
         else:
+            gate = HEAVY_AA_AT_GATE if plane.heavy_aa_at else mech
             polarity = "yes" if plane.form == "mechanized" else "no"
-            lines.append("%s%s = {\n%slimit = {\n%s%s\n%s}\n"
-                         % (TAB * 2, opener, TAB * 3,
-                            TAB * 4,
-                            "%s = yes" % mech if polarity == "yes"
-                            else "NOT = { %s = yes }" % mech, TAB * 3))
+            lines.append("%s%s = {\n%slimit = {\n%s%s}\n"
+                         % (TAB * 2, opener, TAB * 3, _terms([(polarity, gate)], 4), TAB * 3))
         lines.append("%s# %s plane, %d codes\n" % (TAB * 3, plane.form, plane.size))
         lines.append("%sset_temp_variable = { _template_value = %d }\n" % (TAB * 3, plane.base))
         for axis, values in plane.axes:
@@ -415,6 +416,17 @@ def triggers_file(registry, per_family_selections, max_or_terms=64):
             continue      # a declared family has no chains to resolve winners for
         tiered = R._tiered(registry, family_id)
         out.append("\n########## %s\n" % family_id)
+        rule = fam.get("heavy_aa_at")
+        if rule:
+            out.append("# [heavy-aa-at-company] Within the medium family, keep the AA slot and swap divisional infantry support.\n")
+            out.append("%s = {\n" % HEAVY_AA_AT_GATE)
+            out.append(_terms([("yes", rule["eligibility"]),
+                               ("yes", registry.mobile_infantry["mechanized"]["eligibility"]),
+                               ("yes", R.wins_trigger_name(family_id, "line_variant", rule["variant"]))], 1))
+            out.append("\tOR = {\n")
+            out.append(_terms([("yes", R.wins_trigger_name(family_id, "tank_destroyer", td))
+                               for td in rule["tank_destroyer"]], 2))
+            out.append("\t}\n}\n")
         for chain_id, allowed in sorted(fam["enumerate"].items()):
             if chain_id == "rockets":
                 continue

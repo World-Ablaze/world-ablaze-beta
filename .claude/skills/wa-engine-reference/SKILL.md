@@ -44,12 +44,10 @@ If it finds nothing, ask the user where the game is, or search with
 `find <root> -maxdepth 5 -type d -iname "Hearts of Iron IV"`. Never decide the reference is
 unavailable without doing one of the two.
 
-**Version.** The install reads `1.20.1.0` (`launcher-settings.json`, field `rawVersion`; Steam
-updated it on 2026-11-26) - the version WA campaigns run on since (owner, 2026-12-04). Facts in these
-skills dated before that were measured on 1.19.2 and keep that label; re-check one before relying on
-a line number or a default value. Expert AI 5.0 still declares `supported_version="1.19.2.0"`. This
-repo's `descriptor.mod` still says `1.18.0`; that is stale metadata, not the version campaigns run
-on. Read the install's `launcher-settings.json` rather than trusting either descriptor.
+**Version.** Run `python tools/wa.py engine`. The installation's rawVersion and executable
+hash identify the local binary. Verify the campaign version, machine and mod revision independently.
+A descriptor is local metadata. A guide's historical version dates only the measurements it records.
+For each document reported out of sync, consult the matching installation directly.
 
 ## What answers what
 

@@ -17,6 +17,11 @@
 # operation. Single reader in this file: WA_AI_update_army_first_window.
 @ARMY_FIRST_WINDOW_DAYS = 60
 @ARMY_FIRST_COOLDOWN_DAYS = 60
+# [phoney-war-no-reich-bombing] Weekly army_intel injected into the decaying EVENT pool
+# (0.985/day, cap 40 -> steady state 23.3-25.9%, mean 24.6% ~25% organic air recon). Single
+# reader in this file: WA_AI_ESPIONAGE_apply_blackout_recon_compensation (add_intel unvalidated
+# for constant:). Obsolete if HOI4 adds mission-filtered air priority or Reich blackout is removed.
+@BLACKOUT_RECON_WEEKLY_ARMY_INTEL = 2.6
 
 WA_AI_set_boost_resistance_target = {
 
@@ -361,5 +366,42 @@ WA_AI_update_army_first_window = {
 	else = {
 		clr_country_flag = WA_AI_army_first_open
 		clr_country_flag = WA_AI_army_first_window
+	}
+}
+
+# [phoney-war-no-reich-bombing] COUNTRY scope (ROOT = AI, on_weekly). Hidden AI recon cheat:
+# feeds weekly army_intel into the decaying EVENT pool (0.985/day) against bordering enemies
+# holding Reich near-ring regions 6/7/8 while the Reich blackout blocks scout_plane recon.
+# Stops on blackout lift or WEU contest so intel decays smoothly as real recon/combat take over.
+# Rationale & decay curve: documentation/WA_AI_MILITARY_SYSTEM.md section 18.
+WA_AI_ESPIONAGE_apply_blackout_recon_compensation = {
+	if = {
+		limit = { WA_AI_ESPIONAGE_should_compensate_blackout_recon = yes }
+		every_enemy_country = {
+			limit = {
+				exists = yes
+				has_capitulated = no
+				is_neighbor_of = ROOT
+			}
+			set_temp_variable = { _recon_enemy = THIS.id }
+			if = {
+				limit = {
+					ROOT = { any_home_area_neighbor_country = { tag = var:_recon_enemy } }
+					any_controlled_state = {
+						OR = {
+							region = 6
+							region = 7
+							region = 8
+						}
+					}
+				}
+				ROOT = {
+					add_intel = {
+						target = PREV
+						army_intel = @BLACKOUT_RECON_WEEKLY_ARMY_INTEL
+					}
+				}
+			}
+		}
 	}
 }
