@@ -22,6 +22,11 @@ commits, code comments (`# [slug] ...`), console harness, campaign probe. Rules:
 
 ## OPEN
 
+### hard-output — SHIPPED-UNTESTED (2026-12-20)
+- Owner request: Historical Hard AI only. Sample total factory and dockyard output at startup and monthly, excluding this modifier. Raise positive totals by 50% and 25% respectively. Halve negative totals for both industries. Zero stays zero.
+- **ASSUMED** The sampled country modifiers include the previous bonus. Temporary penalties (including capital ship launches) affect the calculation until the next sample.
+- Closed when the owner pastes `event wa_hard_output.1` game.log results here (scope 1 1 1 1 0) at startup and two monthly refreshes. Check expected vs attached including human, other difficulty and newly released countries. With stable inputs totals stay fixed. At refresh, positive totals equal 3 times the factory bonus and 5 times the dockyard bonus within rounding. Verify a negative modifier, a negative total (-20% becomes -10% in both industries), a transition through zero, and a changed launch penalty against unboosted output.
+
 ### ger-armor-training — SHIPPED-UNTESTED (2026-12-20)
 - Owner order 2026-12-20 ("applique 1a") following diagnosis of GER 1941.6.1 (`a7caf9b2`). Intended behaviour: close the 10–20% wartime manpower dead zone so warring AIs with stockpiled equipment can continue recruiting divisions down to the 10% conscription-law floor instead of stalling between 10% and 20%.
 - Symptom, **MEASURED** (`a7caf9b2`, `1941.3_Mar.hoi4`..`1941.9_Sep.hoi4`, `scratchpad/a7caf9b2/ger-armor-training.md`): GER on 1941.6.1 had 22 active / 30 wanted medium armour divisions, only 2 in training (left over from before May; 3 vanished in May), 1,066 free medium tanks and 201 medium support tanks (covering 4 more divisions), 357,630 free manpower vs 2,823,300 deployed (12.7%), and stayed frozen May–August (0 in training Jul–Aug). SOV (1941.7, 11.4%, 26 queued) and ENG (1941.6, 20.9%, 62/91) hit the same band.
