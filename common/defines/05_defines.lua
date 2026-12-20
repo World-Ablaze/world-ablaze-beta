@@ -1466,17 +1466,24 @@ NDefines.NAI.UPGRADE_PERCENTAGE_OF_FORCES = 0.2										-- How big part of the 
 
 NDefines.NAI.UPGRADES_DEFICIT_LIMIT_DAYS = 90 	                    				-- Ai will avoid upgrading units in the field to new templates if it takes longer than this to fullfill their equipment need
 
--- [ger-armor-training] Wartime deployed-army manpower buffer (vanilla 0.20, engine 1.20.2.1
--- FUN_14139a1d0 -> training 1413aba30 & field upgrades 1413af780; naval refit 1413a9020 also reads
--- it with inverted war polarity, so peacetime). Protects warring AIs from the 10-20% dead zone
--- where recruitment freezes while WA_AI_LAW_is_pool_short waits for 10%. Assumes
--- constant:wa_ai_law.pool.army_share = 0.10 (registered in constants_registry.json as
--- engine_wartime_manpower_buffer), MAX_AVAILABLE_MANPOWER_RATIO_TO_BUFFER_WARTIME = 0.40 still
--- governing countries above 25% free/deployed, and MIN_FIELD_TO_TRAINING_MANPOWER_RATIO = 0.15.
--- How to tell it bit: early escalation to all_adults_serve / scraping_the_barrel (or delayed
--- all_adults_serve while queue >= 250k), low unit_strength under peak attrition, or WA_TEST_armor_budget
--- convert: stalls under UPGRADES_DEFICIT_LIMIT_DAYS = 90.
-NDefines.NAI.DEPLOYED_UNIT_MANPOWER_RATIO_TO_BUFFER_WARTIME = 0.10					-- deployment will try to buffer a ratio of deployed manpower (for reinforcements) during war time
+-- [ger-armor-training] Wartime deployed-army manpower buffer (vanilla 0.20) paired with
+-- MIN_MANPOWER_TO_BUILD_UNITS (vanilla 0.70), engine 1.20.2.1 FUN_14139a1d0 -> training 1413aba30
+-- & field upgrades 1413af780 (naval refit 1413a9020 also reads it with inverted war polarity, so
+-- peacetime) and FUN_141397080:544-638 (average manpower fill across deployed + training lines).
+-- Owner experiment 2026-12-20: set deployed buffer to 0.0 so brief free-manpower dips (e.g.
+-- annexation garrisons before a Reichskommissariat spawns) never cross the hardcoded -2*avg_div
+-- cancellation threshold in 1413aba30, and rely on MIN_MANPOWER_TO_BUILD_UNITS = 0.9 to halt new
+-- training (and drop <25%-filled lines while sparing manpower-full lines) once army fill drops
+-- below 90%. Registered as advisory against constant:wa_ai_law.pool.army_share = 0.10 in
+-- constants_registry.json; MAX_AVAILABLE_MANPOWER_RATIO_TO_BUFFER_WARTIME = 0.40 and
+-- MIN_FIELD_TO_TRAINING_MANPOWER_RATIO = 0.15 stay active.
+-- How to tell it bit: (1) premature all_adults_serve (-50% IC) / scraping_the_barrel (-75% IC)
+-- escalation and economic fatigue; (2) front-line manpower troughs during 1-2 mo mobilization ramp
+-- or under law locks (queue >= 250k, scraping_the_barrel cap, date/focus locks); (3) recruitment
+-- freeze / <25% line cancellation on 85-89% combat fill or small armies opening >10% new lines;
+-- (4) WA_TEST_armor_budget convert: stalls under UPGRADES_DEFICIT_LIMIT_DAYS = 90.
+NDefines.NAI.DEPLOYED_UNIT_MANPOWER_RATIO_TO_BUFFER_WARTIME = 0.0					-- deployment will try to buffer a ratio of deployed manpower (for reinforcements) during war time
+NDefines.NAI.MIN_MANPOWER_TO_BUILD_UNITS = 0.9										-- Cancel unit production if below this to get resources out to units in the field
 NDefines.NAI.MAX_AVAILABLE_MANPOWER_RATIO_TO_BUFFER_WARTIME = 0.4					-- deployment will try to buffer a ratio of manpower (for reinforcements) during war time
 NDefines.NAI.MAX_AVAILABLE_MANPOWER_RATIO_TO_BUFFER_PEACETIME = 0.01				-- deployment will try to buffer a ratio of manpower (for reinforcements) during peace time
 
