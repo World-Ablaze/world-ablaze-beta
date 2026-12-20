@@ -1,0 +1,38 @@
+############################################################################################################
+# WA AI Military V2 - DEFAULT_DIPLOMACY
+############################################################################################################
+# Canonical domain: DIPLOMACY (antagonize, conquer, contain, declare_war, diplo_action_acceptance,
+# diplo_action_desire, dont_defend_ally_borders, force_defend_ally_borders, ignore, ignore_claim,
+# prepare_for_war, protect). See documentation/WA_AI_MILITARY_TYPES_REFERENCE.md.
+############################################################################################################
+
+
+# [frontline-exercise]
+# purpose: halt AI army exercising during the narrow window when a neutral/allied home-area buffer
+#          is imminently threatened or newly attacked by an enemy of ROOT (generic wargoal/justify,
+#          GER_western_war_plans focus lead-time, or active GER_gelb/_ai transition), so neutral-
+#          border army groups do not sit at 0 org and cannot contaminate active-front armies via
+#          CArmyGroup::AddArmy training inheritance (engine 1.20.2.1 140c44150.c:32-36). Targets
+#          AIU (existing 1-province wasteland utility tag, 0 land borders) because engine
+#          UpdatePotentialEnemies (140d9e5b0.c:159-185) skips prepare_for_war for active enemies
+#          and evaluates prepare_for_war BEFORE ignore.
+# range:   prepare_for_war = 1 (binary > 0 check in 1402c2640.c), ignore = 1000 (standard ignore)
+# policy:  Additive per country (prepare_for_war) / Exclusive per target (ignore: sole writer on AIU)
+# domain:  DIPLOMACY
+WA_AI_MILITARY_DEFAULT_DIPLOMACY_halt_training_on_buffer_threat = {
+	enable = {
+		WA_AI_MILITARY_should_halt_training_on_buffer_threat = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = prepare_for_war
+		id = "AIU"
+		value = 1 # [frontline-exercise] binary > 0 threshold for BY_STRATEGY_WAR_PREP = 4 (1402c2640.c)
+	}
+	ai_strategy = {
+		type = ignore
+		id = "AIU"
+		value = 1000 # [frontline-exercise] suppress diplomacy/wargoal interest on AIU; evaluated after prepare_for_war
+	}
+}
