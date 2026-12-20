@@ -82,7 +82,7 @@ Pool separation (land vs carrier) is doc-sourced, ASSUMED until an `imgui` read 
 fighter share unmoved by the cv rows. Attacker belongs to heavy_fighter, not cas: MEASURED over every `ai_equipment` plane design,
 air_attack per IC 1.91 (attacker) vs 1.90 (heavy fighter) vs 1.14 (CAS).
 
-### 4.1 A weight is per TYPE, the engine's need is per ARCHETYPE (`[strategic-archetype-split]`)
+### 4.1 A weight is per TYPE, the engine's need is per ARCHETYPE (`[strategic-archetype-split]`, `[tactical-archetype-split]`)
 
 `unit_ratio` sets `build_airplane` per type. The engine then gives **every** archetype of that type
 the type's whole `build_airplane` as its "Need Equipment". It does not split the value between
@@ -92,25 +92,42 @@ archetypes. MEASURED: decompiled `hoi4.exe` 1.20.1.0, `FUN_141c2bd60`, listed in
 and 78 factories. The type's `build_airplane` was 3323. The 3292 was computed one update earlier,
 at 107 wanted divisions (DERIVED: 107 × 100 × 0.5 × 40/65 = 3292.3).
 
-The budget therefore cannot share a type between two open archetypes. The last step of the
+The budget therefore cannot share a type between multiple open archetypes. The last step of the
 engine's need is `need × (100 + equipment_variant_production_factor) / 100`, and that step can.
-`WA_AI_PRODUCTION_air_line_strategic_bomber_SPLIT` puts −50 on both strategic airframes while
-`WA_AI_PRODUCTION_should_split_strategic_bomber_need` holds:
-- the type is funded;
-- each airframe has an enabling tech: `WA_AI_PRODUCTION_has_large_bomber_airframe_tech` /
-  `_large_heavy_bomber_airframe_tech`, generated from `tools/air_tech_registry.json`.
 
-The two values must sum to −100 to keep one type's worth.
+- **Strategic bombers (`[strategic-archetype-split]`)**: `WA_AI_PRODUCTION_air_line_strategic_bomber_SPLIT`
+  puts −50 on both strategic airframes while `WA_AI_PRODUCTION_should_split_strategic_bomber_need`
+  holds (type funded AND each airframe has an enabling tech:
+  `WA_AI_PRODUCTION_has_large_bomber_airframe_tech` / `_large_heavy_bomber_airframe_tech`,
+  generated from `tools/air_tech_registry.json`). The two values sum to −100 to keep one type's worth.
+- **Tactical bombers (`[tactical-archetype-split]`)**: `fast_bomber_airframe`,
+  `medium_bomber_airframe` and `medium_heavy_bomber_airframe` all share `type = tactical_bomber`
+  and open non-exclusively (GER/JAP open all three, SOV/ENG/USA/ITA/FRA open two — MEASURED on
+  campaign `0e9c8dc7`: GER 1939–1940.8 put 56–85 MILs = 60 % of Air into the 3 tactical lines vs
+  17–30 fighter MILs, repeating at 104 vs 39 MILs in 1944.9). Mirroring `[strategic-archetype-split]`,
+  three generated enabling-tech gates (`WA_AI_PRODUCTION_has_{fast,medium,medium_heavy}_bomber_airframe_tech`,
+  from `tools/air_tech_registry.json`) guard `wants_{fast,strike,tactical}_bombers` so an adopted
+  tree missing one airframe never opens or splits it, and the two shared veto gates
+  (`WA_AI_PRODUCTION_should_hold_prewar_heavy_bombers` for `ENG_bomber_harris_on_vacation`, and
+  `WA_AI_PRODUCTION_should_veto_allied_air` for `ENG_allies_we_dont_want_your_planes`) exclude
+  vetoed lines from opening, maintenance and splitting alike. Two mutually-exclusive blocks —
+  `WA_AI_PRODUCTION_air_line_tactical_bomber_SPLIT_2` (−50 on all three) and `_SPLIT_3` (−67 on all
+  three) — enabled by `WA_AI_PRODUCTION_should_split_tactical_bomber_need_2` / `_3` (exact count of
+  open tactical lines = 2 or 3) bring 2 or 3 open lines back to one role's worth (100 % / 99 %).
+  Closed or vetoed siblings already carry −1000 from their `_CANCEL` blocks. Romania's
+  `rom_tactical_bomber_1` (non-BBA, unlocks `rom_strike_bomber_equipment_1` = `medium_bomber_airframe`)
+  and `rom_strike_bomber_ad_tech_1` (BBA) both live under `has_worthwhile_strike_bomber` so its
+  research branch and per-archetype floor target the real airframe.
 
 A veto must name every archetype of the type. `ENG_allies_we_dont_want_your_planes`
-(`World_Ablaze_production_air_strategies.txt`) vetoed only `large_bomber_airframe`. Canada starts
-on the British tree, finances the type as junior partner, and therefore kept building the heavy
-airframe with the type's whole need. The veto now names both airframes. With the split stacked on
-top, each stands at −150, a negative need, so neither is produced.
+(`World_Ablaze_production_air_strategies.txt`) now names both strategic airframes and all three
+tactical airframes (`medium_heavy_bomber_airframe`, `medium_bomber_airframe`,
+`fast_bomber_airframe`). With a split stacked on top, each stands at ≤ −150 (negative need), so
+none is produced.
 
-The other multi-archetype types
-(fighter, tactical, heavy_fighter) rely on their CANCEL blocks and have no split. Any of them that
-opens two archetypes at once has the same doubling.
+The remaining multi-archetype roles (`fighter` when `small_fighter` + `small_fighter_multirole`
+open together, and `heavy_fighter` whose two lines are mutually exclusive) are intentionally
+deferred and carry no split.
 
 ## 5. Closing a line
 
@@ -135,10 +152,17 @@ The three states are kept disjoint inside one engine role by two rules, both in 
 section of `WA_AI_PRODUCTION_air.txt`: a line is maintained only while `should_fund_<type>_type` is
 false (no line of its role is open), and inside the maintained set the open set's exclusion order is
 repeated on `should_maintain_*`. Section G of the console harness measures both
-(`maintenance-disjoint` in the verdict line). Two deliberate deviations from the 2 / 5 pair: the
-three medium-bomber lines are non-exclusive when open, so a country running all three archetypes
-carries all three line floors; and a country maintaining only its interceptor line floors at 1 / 4,
-because the interceptor block has never carried a `min_factories` of its own.
+(`maintenance-disjoint` in the verdict line). Two deliberate deviations from the 2 / 5 pair:
+- **tactical_bomber (`[tactical-archetype-split]`)**: uses per-archetype floors
+  (`equipment_production_min_factories_archetype`: 1 on each kept line + 1 on each maintained line
+  = **2 per maintained airframe**, so 2 / 4 / 6 total across 1 / 2 / 3 lines). The old category
+  floor (`id = tactical_bomber`) summed across all three lines and applied 7 to each airframe
+  (MEASURED on `0e9c8dc7`: 7+7+7 = 21 MILs on GER for 42 months, 6+6 = 12 on SOV, plus 2 MILs
+  leaking through −1000 CANCEL onto closed `medium_bomber_airframe` in 1938.6). Remaining
+  multi-archetype category floors (`strategic_bomber`, `fighter`, `cas`, `heavy_fighter`) are
+  explicitly deferred.
+- **interceptor-only fighters**: the interceptor block has never carried a `min_factories` of its
+  own, so that country floors at 1 / 4 instead of 2 / 5.
 
 The carrier roles have no maintenance floor of their own: their volume lever is the deck-derived
 ladder of `WA_AI_PRODUCTION_DEFAULT_cv_plane.txt` behind the saturation brake, and a second

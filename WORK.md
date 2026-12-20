@@ -1412,6 +1412,55 @@ commits, code comments (`# [slug] ...`), console harness, campaign probe. Rules:
   for bauxite-only and one other-resource scenario, with no type-25 start in an unrelated state.
 
 ### air-budget — SHIPPED-UNTESTED (2026-09-17)
+- **`[tactical-archetype-split]` written 2026-12-20 (owner order: "Ok, corrige le bug").**
+  - MEASURED (campaign `0e9c8dc7`, `v1.20.2.1 (2b65)`): GER built **0** `large_bomber*` (strategic),
+    yet CAS+bombers outnumbered fighters ~2:1 (`1.88–2.17:1` deployed, `3.3–4.4:1` MILs in
+    `1938–1940.8`; `3.97:1` in `1944.9`) because the 3 non-exclusive `tactical_bomber` lines
+    (`fast_bomber`, `medium_bomber`, `medium_heavy_bomber`) each received the role's full
+    `build_airplane` (`56–85` MILs = 60 % of Air in `1939–1940.8`, `104` MILs in `1944.9`). Once
+    capped, the category floor (`id = tactical_bomber`) summed to 7 applied to EACH airframe
+    (`7+7+7 = 21` MILs on GER for 42 months `1941.1–1944.6`, `6+6 = 12` on SOV) and leaked 2 MILs
+    through `-1000` CANCEL onto closed `medium_bomber_airframe` in `1938.6`.
+  - Replaced proposal (P3(g)): 156 proposed *"reducing GER mil % on air. They produce too many
+    bombers and not enough fighters it seems. If you look at CAS + all bomber types, it almost
+    outnumbers fighters 2:1. By reducing amount of desired large bombers, maybe less mils will be
+    required naturally"*. Ours covers it because GER built 0 `large_bomber*`; splitting the 3
+    tactical airframes cuts tactical demand to 1/3 (and capped maintenance from 21 to 6 MILs)
+    naturally without lowering `GER_air_balance` (GER already dropped to 5.2 % air MILs in `1944.6`).
+  - Fix: `WA_AI_PRODUCTION_air_line_tactical_bomber_SPLIT_2` (−50) / `_SPLIT_3` (−67) gated on
+    mutually-exclusive `WA_AI_PRODUCTION_should_split_tactical_bomber_need_{2,3}`; 3 generated
+    enabling-tech gates (`has_{fast,medium,medium_heavy}_bomber_airframe_tech` in
+    `tools/air_tech_registry.json`, mirroring `[strategic-archetype-split]`) guarding
+    `wants_{fast,strike,tactical}_bombers` (prevents adopted German trees lacking any
+    `medium_heavy_bomber_airframe` enabling tech from splitting a nonexistent airframe; SAF's
+    focus-only `saf_tactical_bomber_ad_tech_1` kept under `saf` so it does not pollute British
+    branch ownership); moved non-BBA `rom_tactical_bomber_1` (`rom_strike_bomber_equipment_1` =
+    `medium_bomber_airframe`) and added BBA `rom_strike_bomber_ad_tech_1` under
+    `has_worthwhile_strike_bomber`; extracted `WA_AI_PRODUCTION_should_hold_prewar_heavy_bombers`
+    (`ENG_bomber_harris_on_vacation`) and `WA_AI_PRODUCTION_should_veto_allied_air`
+    (`ENG_allies_we_dont_want_your_planes`) so vetoed airframes neither retain a floor nor split
+    the surviving line; switched the 3 tactical line blocks and their maintenance floors to
+    per-archetype `equipment_production_min_factories_archetype` (`1` kept + `1` maintained = `2`
+    per airframe → 2/4/6 total); deleted orphaned `should_maintain_tactical_type` /
+    `should_deepen_tactical_maintenance`; added `medium_bomber_airframe` / `fast_bomber_airframe`
+    −100 to `ENG_allies_we_dont_want_your_planes`; updated `WA_TEST_air_budget.txt` (`tac-split-match-walk`
+    + `tactical_arch=0..3` in `floors:`, 7 verdicts). Remaining multi-archetype category floors
+    (`strategic_bomber`, `fighter`, `cas`, `heavy_fighter`) and `fighter` split are explicitly deferred.
+  - Reviews: `wa-lessons-reviewer` CONCERNS, `wa-architecture-reviewer` CONCERNS, and two
+    independent `gpt-6.3-astra` review passes (P1 ROM strike + BBA rung, P1 adopted GER tree
+    enabling-tech guard, P1 Harris/Commonwealth shared veto extraction + `_should_` naming, P2 SAF
+    branch hygiene, 7-verdict docs & expanded controls) — all applied.
+  - Verification owed: (1) boot + check `error.log` clean for `equipment_production_min_factories_archetype`
+    on `medium_heavy_bomber_airframe`/`fast_bomber_airframe`/`medium_bomber_airframe`; (2) `event wa_airb.4`
+    across 7 controls (all 7 verdicts `1`): 3-line open GER `1940.5` (`tac_split3=1`), 2-line open
+    SOV/ENG `1941.6` (`tac_split2=1`), single-line GER post-jet `1945.1` or ROM (`tac_split2=0 tac_split3=0`),
+    Harris-vetoed ENG pre-`1940.8` with BoB programme inactive (`bob_flag=0 tac=0 strike=1 tac_split2=0`),
+    Commonwealth-vetoed ally in faction with ENG (`fast=0 strike=0 tac=0`), adopted GER BBA tree
+    holding zero `medium_heavy_bomber_airframe` enabling tech (`tac=0`), plus capped GER `1942.6`
+    (`tactical_arch=3`, `tac_split2=0 tac_split3=0`);
+    (3) `imgui` production window on GER `1940.5` (each tactical airframe Need Equipment ≈ 1/3 of
+    role `build_airplane`) and on GER `1942.6` at cap (2 MILs per maintained tactical airframe,
+    6 total instead of 21).
 - **`[strategic-archetype-split]` written 2026-12-04, not committed (owner order: "applique le correctif si un pays veut faire les deux types").**
   - MEASURED (decompiled hoi4.exe 1.20.1.0, `FUN_141c2bd60`): each archetype's Need Equipment = the whole `build_airplane` of its role.
   - MEASURED (owner screenshot): ENG 1943.2 asked 3292 for each strategic airframe, with 97 + 78 factories.
