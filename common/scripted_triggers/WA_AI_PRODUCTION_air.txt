@@ -311,10 +311,33 @@ WA_AI_PRODUCTION_medium_bomber_park_is_below_cap = {
 	}
 }
 
+# [tactical-archetype-split] Shared veto decisions: keep ENG_bomber_harris_on_vacation and
+# ENG_allies_we_dont_want_your_planes synchronized with line opening/maintenance so a vetoed
+# tactical airframe never retains a min_factories_archetype floor or consumes half a split.
+WA_AI_PRODUCTION_should_veto_allied_air = {
+	WA_AI_CONFIG_AIRFORCE_yields_air_to_allies = yes
+	is_in_faction_with = ENG
+}
+
+WA_AI_PRODUCTION_should_hold_prewar_heavy_bombers = {
+	WA_AI_CONFIG_AIRFORCE_has_delayed_strategic_arm = yes
+	WA_AI_CONFIG_before_1940_8 = yes
+	OR = {
+		NOT = { is_in_faction_with = FRA }
+		AND = {
+			is_in_faction_with = FRA
+			FRA = { has_capitulated = no }
+		}
+	}
+	surrender_progress < constant:wa_ai_production.air.prewar_heavy_bomber_max_surrender
+}
+
 WA_AI_PRODUCTION_wants_fast_bombers = {
 	WA_AI_PRODUCTION_has_worthwhile_fast_bomber = yes
+	WA_AI_PRODUCTION_has_fast_bomber_airframe_tech = yes
 	WA_AI_CONFIG_AIRFORCE_produces_fast_bombers = yes
 	WA_AI_PRODUCTION_has_no_major_air_patron = yes
+	NOT = { WA_AI_PRODUCTION_should_veto_allied_air = yes }
 }
 
 WA_AI_PRODUCTION_should_build_fast_bombers = {
@@ -324,10 +347,12 @@ WA_AI_PRODUCTION_should_build_fast_bombers = {
 
 WA_AI_PRODUCTION_wants_strike_bombers = {
 	WA_AI_PRODUCTION_has_worthwhile_strike_bomber = yes
+	WA_AI_PRODUCTION_has_medium_bomber_airframe_tech = yes
 	OR = {
 		WA_AI_CONFIG_is_major_country = yes
 		WA_AI_PRODUCTION_has_no_major_air_patron = yes
 	}
+	NOT = { WA_AI_PRODUCTION_should_veto_allied_air = yes }
 }
 
 WA_AI_PRODUCTION_should_build_strike_bombers = {
@@ -337,7 +362,10 @@ WA_AI_PRODUCTION_should_build_strike_bombers = {
 
 WA_AI_PRODUCTION_wants_tactical_bombers = {
 	WA_AI_PRODUCTION_has_worthwhile_tactical_bomber = yes
+	WA_AI_PRODUCTION_has_medium_heavy_bomber_airframe_tech = yes
 	WA_AI_PRODUCTION_has_no_major_air_patron = yes
+	NOT = { WA_AI_PRODUCTION_should_hold_prewar_heavy_bombers = yes }
+	NOT = { WA_AI_PRODUCTION_should_veto_allied_air = yes }
 }
 
 WA_AI_PRODUCTION_should_build_tactical_bombers = {
@@ -802,8 +830,8 @@ WA_AI_PRODUCTION_is_strategic_bomber_builder = {
 # a term of its own there would break the first invariant silently.
 #
 # The medium bombers are the one deliberate exception: fast, strike and tactical are not exclusive
-# when open either, so a country running all three archetypes maintains all three and its
-# tactical_bomber floor is the sum. That is the intent - three airframes need more than one.
+# when open either, so a country running multiple archetypes maintains each on its own archetype
+# floor (`equipment_production_min_factories_archetype`, 2 factories per maintained airframe).
 
 ########################## maintained lines ##########################
 
@@ -1036,6 +1064,35 @@ WA_AI_PRODUCTION_should_keep_tactical_bomber_line = {
 	}
 }
 
+# [tactical-archetype-split] The engine gives each open tactical_bomber airframe the role's whole
+# build_airplane, so 2 or 3 open lines double/triple demand; _SPLIT_2 (-50) and _SPLIT_3 (-67) bring
+# the sum back to one role's worth. Mutually exclusive by construction. Each open line already
+# requires its matching has_*_airframe_tech gate and excludes Harris/Commonwealth vetoes; gone when
+# these three airframes stop sharing type = tactical_bomber.
+WA_AI_PRODUCTION_should_split_tactical_bomber_need_3 = {
+	WA_AI_PRODUCTION_should_open_fast_bomber_line = yes
+	WA_AI_PRODUCTION_should_open_strike_bomber_line = yes
+	WA_AI_PRODUCTION_should_open_tactical_bomber_line = yes
+}
+
+WA_AI_PRODUCTION_should_split_tactical_bomber_need_2 = {
+	NOT = { WA_AI_PRODUCTION_should_split_tactical_bomber_need_3 = yes }
+	OR = {
+		AND = {
+			WA_AI_PRODUCTION_should_open_fast_bomber_line = yes
+			WA_AI_PRODUCTION_should_open_strike_bomber_line = yes
+		}
+		AND = {
+			WA_AI_PRODUCTION_should_open_fast_bomber_line = yes
+			WA_AI_PRODUCTION_should_open_tactical_bomber_line = yes
+		}
+		AND = {
+			WA_AI_PRODUCTION_should_open_strike_bomber_line = yes
+			WA_AI_PRODUCTION_should_open_tactical_bomber_line = yes
+		}
+	}
+}
+
 WA_AI_PRODUCTION_should_keep_naval_bomber_line = {
 	OR = {
 		WA_AI_PRODUCTION_should_open_naval_bomber_line = yes
@@ -1093,8 +1150,8 @@ WA_AI_PRODUCTION_should_keep_transport_line = {
 
 # [air-budget] The floor gates of WA_AI_PRODUCTION_DEFAULT_air.txt. One per engine role, so
 # the floor is a property of the ROLE and not of the number of archetypes feeding it - except for
-# the medium bombers, whose three lines are non-exclusive by design (see the header above).
-# Read ONLY by equipment_production_min_factories blocks.
+# the medium bombers, which use per-archetype floors on should_maintain_{tactical,fast,strike}_
+# bomber_line directly (no role-wide floor trigger). Read ONLY by equipment_production_min_factories.
 
 WA_AI_PRODUCTION_should_maintain_fighter_type = {
 	OR = {
@@ -1109,14 +1166,6 @@ WA_AI_PRODUCTION_should_maintain_cas_type = {
 	OR = {
 		WA_AI_PRODUCTION_should_maintain_cas_line = yes
 		WA_AI_PRODUCTION_should_maintain_cas_lowered_line = yes
-	}
-}
-
-WA_AI_PRODUCTION_should_maintain_tactical_type = {
-	OR = {
-		WA_AI_PRODUCTION_should_maintain_fast_bomber_line = yes
-		WA_AI_PRODUCTION_should_maintain_strike_bomber_line = yes
-		WA_AI_PRODUCTION_should_maintain_tactical_bomber_line = yes
 	}
 }
 
@@ -1154,11 +1203,6 @@ WA_AI_PRODUCTION_should_deepen_fighter_maintenance = {
 
 WA_AI_PRODUCTION_should_deepen_cas_maintenance = {
 	WA_AI_PRODUCTION_should_maintain_cas_type = yes
-	num_of_military_factories > constant:wa_ai_production.industry.tier_large_mils
-}
-
-WA_AI_PRODUCTION_should_deepen_tactical_maintenance = {
-	WA_AI_PRODUCTION_should_maintain_tactical_type = yes
 	num_of_military_factories > constant:wa_ai_production.industry.tier_large_mils
 }
 
