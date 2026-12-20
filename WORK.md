@@ -5024,6 +5024,23 @@ power capitulates.
 
 ## PARKED
 
+### fin-mobilisation — PARKED (2026-12-19)
+- Owner request. Match the Finnish player focus requirements in the AI economy law checks.
+- Verification: In a fresh campaign, observe AI Finland before and after hiring Hackzell and
+  after each focus. Compare the economy law and completed focuses in monthly saves.
+- Closed when the AI law event cannot select Early before Increase the Military Budget or
+  democratic Partial before Mobilize the Economy, and non-democratic Partial remains exempt.
+
+### fin-infantry-20w — PARKED (2026-12-19)
+- Owner request. Finland prefers 20-width line infantry through 1940. Awaiting console verification.
+- Verification: Run `event wa_test_tmpl.1 FIN` as observer with infantry design open after monthly
+  calculations before and after both snow companies unlock, then in December 1940 and January 1941.
+- Closed when game.log shows Finland above five military factories with pre_assault_bombardment
+  using 1008 through 1940 even with both companies unlocked. From 1941 expect 1107 with winter
+  logistics and long-range patrols, otherwise 1003-1006 or 1103/1104. Without the doctrine expect
+  1001/1002 through 1940 and standard 30-width choices thereafter. At five or fewer factories
+  expect 1000. Norway keeps its existing 20-width preference.
+
 ### sov-preparation-1941 — PARKED (2026-12-17)
 - Owner request, local work pending game checks. Use one CONFIG profile for the AI's research,
   army expansion, armour share, existing Soviet hub coverage and the Soviet construction exception.
