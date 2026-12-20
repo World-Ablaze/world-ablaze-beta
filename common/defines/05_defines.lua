@@ -1466,6 +1466,17 @@ NDefines.NAI.UPGRADE_PERCENTAGE_OF_FORCES = 0.2										-- How big part of the 
 
 NDefines.NAI.UPGRADES_DEFICIT_LIMIT_DAYS = 90 	                    				-- Ai will avoid upgrading units in the field to new templates if it takes longer than this to fullfill their equipment need
 
+-- [ger-armor-training] Wartime deployed-army manpower buffer (vanilla 0.20, engine 1.20.2.1
+-- FUN_14139a1d0 -> training 1413aba30 & field upgrades 1413af780; naval refit 1413a9020 also reads
+-- it with inverted war polarity, so peacetime). Protects warring AIs from the 10-20% dead zone
+-- where recruitment freezes while WA_AI_LAW_is_pool_short waits for 10%. Assumes
+-- constant:wa_ai_law.pool.army_share = 0.10 (registered in constants_registry.json as
+-- engine_wartime_manpower_buffer), MAX_AVAILABLE_MANPOWER_RATIO_TO_BUFFER_WARTIME = 0.40 still
+-- governing countries above 25% free/deployed, and MIN_FIELD_TO_TRAINING_MANPOWER_RATIO = 0.15.
+-- How to tell it bit: early escalation to all_adults_serve / scraping_the_barrel (or delayed
+-- all_adults_serve while queue >= 250k), low unit_strength under peak attrition, or WA_TEST_armor_budget
+-- convert: stalls under UPGRADES_DEFICIT_LIMIT_DAYS = 90.
+NDefines.NAI.DEPLOYED_UNIT_MANPOWER_RATIO_TO_BUFFER_WARTIME = 0.10					-- deployment will try to buffer a ratio of deployed manpower (for reinforcements) during war time
 NDefines.NAI.MAX_AVAILABLE_MANPOWER_RATIO_TO_BUFFER_WARTIME = 0.4					-- deployment will try to buffer a ratio of manpower (for reinforcements) during war time
 NDefines.NAI.MAX_AVAILABLE_MANPOWER_RATIO_TO_BUFFER_PEACETIME = 0.01				-- deployment will try to buffer a ratio of manpower (for reinforcements) during peace time
 
