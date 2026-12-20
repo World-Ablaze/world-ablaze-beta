@@ -42,22 +42,28 @@ when the table alone would put fighters under 40 % of the pool.
 | CONSUMPTION | `common/scripted_effects/WA_production_strategy_effects.txt` `WA_AI_PRODUCTION_update_bob_programme` | the Battle of Britain latch (`WA_bob_production_flag`), weekly - monthly under `WA_AI_performance_mode`; the programme's line closures read the flag, not the live want |
 | Legacy | `common/ai_strategy/World_Ablaze_production_air_strategies.txt` | `air_factory_balance` per tag + date — the AIR SHARE of the industry, subject `air-share-windows`, out of this model |
 
-## 4. Weights (owner ruling 2026-09-09)
+## 4. Weights (owner ruling 2026-09-09; updated 2026-12-20)
 
 | Type | Weight | Alone with fighter |
 | --- | --- | --- |
 | fighter | 60 | — |
-| cas | 40 | 60 / 40 |
-| tactical_bomber | 40 | 60 / 40 |
+| cas | 20 | 75 / 25 |
+| tactical_bomber | 20 | 75 / 25 |
 | strategic_bomber | 40 | 60 / 40 |
 | naval_bomber | 10 | 86 / 14 |
-| heavy_fighter | 15 | 80 / 20 |
+| heavy_fighter | 10 | 86 / 14 |
 
-Fighter floor 40 %: `w_fighter = max(60, others × 40 / 60)`. All six open: others 145 → fighter 97 →
+Fighter floor 40 %: `w_fighter = max(60, others × 40 / 60)`. All six open: others 100 → fighter 67 →
 40 %.
 
+Land naval bombers (`WA_AI_PRODUCTION_wants_naval_bombers`) additionally require
+`WA_AI_NAVY_is_surface_navy = yes` (`WA_AI_NAVY_triggers.txt`, owner ruling 2026-12-20): only
+surface-fleet oriented navies (battleship/carrier doctrine, or non-submarine/non-no-navy with
+`num_of_naval_factories > constant:wa_ai_naval.surface.min_dockyards`) open or maintain land naval
+bombers. Carrier naval bombers remain governed solely by holding a carrier deck (`needs_cv_planes`).
+
 Carrier pool (separate engine pool, sized from deck capacity, no floor): `cv_fighter` 50,
-`cv_cas` 30, `cv_naval_bomber` 50 — fighters and naval bombers at parity because the cv ratio also
+`cv_cas` 0, `cv_naval_bomber` 50 — fighters and naval bombers at parity because the cv ratio also
 sets the AI's deck composition (owner ruling 2026-09-09) — each funded while the country holds a deck AND its line is open
 (`WA_AI_PRODUCTION_should_fund_cv_<type>_type`). Carrier naval bombers have their own line
 (`should_open_cv_naval_bomber_line`: deck, naval rung, the `naval_cap_carrier` pair on the carrier
