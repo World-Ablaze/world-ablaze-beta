@@ -342,8 +342,48 @@ def interpret_landing(lines: list[str]) -> list[tuple[str, str, str]]:
     return v
 
 
+def interpret_naval_home_defense(lines: list[str]) -> list[tuple[str, str, str]]:
+    """Verdict table for WA_TEST_explain_naval_home_defense (wa_nhd.1)."""
+    if not any(t.strip() == "end" for t in lines):
+        return [("EXPLAIN NAVAL HOME DEFENSE", "STOP", "truncated run (missing end)")]
+    hdr = next((m for t in lines if (m := re.search(
+        r"eligible=(\d+)\s+screens=(-?\d+)\s+saved_sea=(-?\d+)", t))), None)
+    if not hdr:
+        return [("EXPLAIN NAVAL HOME DEFENSE", "STOP", "missing eligible/screens/saved_sea line")]
+    eligible, screens, saved = int(hdr[1]), int(hdr[2]), int(hdr[3])
+    seas = []
+    for t in lines:
+        m = re.search(r"sea=(\d+)\s+incoming=(\d+)\s+conflict=(\d+)\s+request=(\d+)", t)
+        if m:
+            seas.append((int(m[1]), int(m[2]), int(m[3]), int(m[4])))
+    armed = [r for r, _, _, req in seas if req == 1]
+    if len(armed) > 1:
+        return [("EXPLAIN NAVAL HOME DEFENSE", "STOP", f"multiple seas armed simultaneously: {armed}")]
+    if not eligible and armed:
+        return [("EXPLAIN NAVAL HOME DEFENSE", "STOP", f"ineligible country armed sea {armed[0]}")]
+    if armed and armed[0] != saved:
+        return [("EXPLAIN NAVAL HOME DEFENSE", "STOP", f"armed sea {armed[0]} != saved_sea {saved}")]
+    v: list[tuple[str, str, str]] = [
+        ("ELIGIBILITY", "READY" if eligible else "BLOCKED",
+         f"screens={screens}" if eligible else f"not warring AI with screens (screens={screens})"),
+        ("SELECTION", f"SEA {saved}" if saved > 0 else "NONE",
+         "incumbent published" if armed else ("saved_sea not armed on a lost home sea" if saved > 0 else "no home sea selected")),
+    ]
+    for r, inc, conf, req in seas:
+        if req:
+            verdict, detail = "ARMED", "incoming invasion order" if inc else "lost home sea"
+        elif conf:
+            verdict, detail = "YIELD", "existing naval avoid, dominance, or landing rule"
+        else:
+            verdict, detail = "DEFERRED", ("incoming order; another sea holds slot" if inc else "another sea holds slot")
+        v.append((f"sea {r}", verdict, detail))
+    if not seas:
+        v.append(("LOST SEAS", "NONE", "no enemy-controlled sea adjacent to a held owned core state"))
+    return v
+
+
 INTERPRETERS = {"pdx_semantics": interpret_pdx_semantics, "naval": interpret_naval,
-                "landing": interpret_landing}
+                "landing": interpret_landing, "naval_home_defense": interpret_naval_home_defense}
 
 
 def check_context(run, country=None, date=None) -> str | None:
