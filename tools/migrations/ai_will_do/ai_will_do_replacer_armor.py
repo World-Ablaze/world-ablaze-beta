@@ -447,7 +447,13 @@ class ArmorFileProcessor(BaseFileProcessor):
 
         This is the most reliable method for armor techs.
         """
-        equipments = extract_enable_equipments(tech_block)
+        equipments = extract_enable_equipments(re.sub(r"#.*", "", tech_block))
+        # [regimental-scout-cars] Both branches share cat_armored_cars.
+        # Classify the unlock, since the technology name can describe a different car.
+        if any("scout_car" in name.lower() for name in equipments) and not any(
+            "combat_car" in name.lower() for name in equipments
+        ):
+            return "WA_AI_RESEARCH_needs_scout_cars"
         archetype_map = self.get_archetype_mappings()
 
         for eq_name in equipments:
