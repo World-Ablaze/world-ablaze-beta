@@ -12,14 +12,14 @@ The brief flagged a risk that the USA might not be in deficit at all and that EN
 
 ### 1.1 The USA has no bauxite, iron, coal or oil problem
 
-Reading the **EFFECTIVE** column (`to_use[0] + to_use[2]` — net available *minus* unmet demand, which is what `resource@X` returns in script; not `produced`, not `net`), across 12 saves spanning 1936.6–1946.7:
+Reading the **EFFECTIVE** column (`to_use[0] + to_use[2]` — available supply *minus* industry demand, which is what `resource@X` returns in script; not `produced`, not `net`), across 12 saves spanning 1936.6–1946.7:
 
 | Resource | Campaign minimum | From 1943 on |
 | --- | --- | --- |
 | bauxite | **+69** (1936.6) | +10 059 … +10 412 |
 | iron | **+54** (1936.6) | +3 390 … +3 598 |
 | coal | **+1 000** (1938.6) | +4 567 … +8 934, *rising* |
-| oil | **+197** (1938.6) | +1 650 … +1 718, unmet demand exactly 0.0 in every save |
+| oil | **+197** (1938.6) | +1 650 … +1 718, industry demand exactly 0.0 in every save |
 
 The USA never crosses zero on any of them. It also never parks a refinery: `aluminium_refinery_inactive` does not exist in a single USA save, and `steel_refinery_inactive` runs 47 → 76 → **0 from 1940.6** and stays there. The R29 shutdown pathology is an ENG phenomenon and is absent on the USA.
 

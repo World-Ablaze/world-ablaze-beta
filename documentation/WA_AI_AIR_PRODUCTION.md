@@ -158,7 +158,7 @@ The three states are kept disjoint inside one engine role by two rules, both in 
 section of `WA_AI_PRODUCTION_air.txt`: a line is maintained only while `should_fund_<type>_type` is
 false (no line of its role is open), and inside the maintained set the open set's exclusion order is
 repeated on `should_maintain_*`. Section G of the console harness measures both
-(`maintenance-disjoint` in the verdict line). Two deliberate deviations from the 2 / 5 pair:
+(`maintenance-disjoint` in the verdict line). Three deliberate deviations from the 2 / 5 pair:
 - **tactical_bomber (`[tactical-archetype-split]`)**: uses per-archetype floors
   (`equipment_production_min_factories_archetype`: 1 on each kept line + 1 on each maintained line
   = **2 per maintained airframe**, so 2 / 4 / 6 total across 1 / 2 / 3 lines). The old category
@@ -169,6 +169,11 @@ repeated on `should_maintain_*`. Section G of the console harness measures both
   explicitly deferred.
 - **interceptor-only fighters**: the interceptor block has never carried a `min_factories` of its
   own, so that country floors at 1 / 4 instead of 2 / 5.
+- **scout_plane**: floors at **1 / 3** instead of 2 / 5 (owner ruling 2026-12-21): no base
+  maintenance block (`WA_AI_PRODUCTION_air_line_scout_plane` supplies 1 MIL; `WA_TEST_air_budget`
+  `scout=1` still reflects `should_maintain_scout_type = yes`), and `_scout_large` adds +2 above
+  `tier_large_mils` for 3 total. Twin support role `air_transport` was checked and intentionally
+  left at 2 / 5.
 
 The carrier roles have no maintenance floor of their own: their volume lever is the deck-derived
 ladder of `WA_AI_PRODUCTION_DEFAULT_cv_plane.txt` behind the saturation brake, and a second

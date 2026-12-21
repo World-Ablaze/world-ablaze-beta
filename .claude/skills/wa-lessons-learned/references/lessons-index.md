@@ -91,7 +91,7 @@ triages from this file first.
 - B 08-13 num_ships_with_type takes hull types or four aggregates; categories read 0 · grep:"takes hull types"
 - A 08-13 naval_mission_threshold is a bar: positive suppresses; duplicate ids sum (type inert since 12-18) · grep:"a bar, not a priority"
 - C 08-13 obsolete=yes is descriptive, never causal; read the production lines · grep:"explains nothing"
-- D 08-13 resource@X is net MINUS unmet demand; score the EFFECTIVE column · grep:"MINUS unmet demand"
+- D 08-13 resource@X is available supply MINUS industry demand (not unmet demand); score EFFECTIVE · grep:"MINUS industry demand"
 - A 08-13 production_upgrade_desire_offset only waives upgrade stockpile checks on existing lines · grep:"waives a stockpile-surplus check"
 - G 08-13 Bound generated numbers by the range the engine observably honours · grep:"observed to honour"
 - E 08-13 Compute transitive downstream reach before suppressing a tech; ai_will_do is generated · grep:"technology LEADS TO"
