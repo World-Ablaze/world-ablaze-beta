@@ -66,19 +66,21 @@ Carrier pool (separate engine pool, sized from deck capacity, no floor): `cv_fig
 `cv_cas` 0, `cv_naval_bomber` 50 — fighters and naval bombers at parity because the cv ratio also
 sets the AI's deck composition (owner ruling 2026-09-09) — each funded while the country holds a deck AND its line is open
 (`WA_AI_PRODUCTION_should_fund_cv_<type>_type`). Carrier naval bombers have their own line
-(`should_open_cv_naval_bomber_line`: deck, naval rung, the `naval_cap_carrier` pair on the carrier
-archetype, not the BoB programme) and their own purge key — the land naval line's archetype and
+(`should_open_cv_naval_bomber_line`: deck, naval rung, the `naval_cap_carrier` pair) and their own purge key — the land naval line's archetype and
 oceanic-enemy terms are about land-based maritime air and do not govern a deck.
-A carrier navy outside the archetype (ENG) therefore weighs cv_naval_bomber only. **This is a
-value change**: the removed static block gave every deck-holding navy cv_fighter 150 / cv_naval
-100, so ENG's carrier pool went 60 % fighters; it is now 100 % naval bombers, the shape campaign
-f9321934 measured as ENG's waste. The min-factory floors of `WA_AI_PRODUCTION_DEFAULT_cv_plane.txt`
-(1 base per role, +6 for a fleet of ten decks and more) are gated on the same funded-type decision,
+A deck holder below its carrier-fighter rung therefore weighs cv_naval_bomber only (ENG before its
+1937 rung); from the rung on it splits 50 / 50. The min-factory floors of `WA_AI_PRODUCTION_DEFAULT_cv_plane.txt`
+(1 base per role, +2 for a fleet of ten decks and more) are gated on the same funded-type decision,
 so floor, weight, CANCEL and purge share one decision. MEASURED (owner screenshot, ENG 1936): a
 floor REQUESTS factories through the -1000 variant CANCEL, which is why a floor on a closed line
 was a defect. A deck holder below its carrier-fighter rung builds no carrier fighters until the
 rung (the `[rung-1940]` ruling: a pre-1940 model is not worth a factory) — a 1-factory deck-only
-fallback was considered and not taken. Owner ruling Q8 (2026-09-09): carrier FIGHTERS follow the
+fallback was considered and not taken. **Exception, owner ruling 2026-12-21**: the British tree
+opens at its 1937 rung (Sea Gladiator, `eng_cv_fighter_2` / `eng_cv_fighter_ad_tech_2`).
+**The Battle of Britain programme does not close the carrier lines** (same ruling): MEASURED on
+campaign `d16c65ef`, ENG carrier naval bombers (deck + land) fell from 381 (1940.6) to 295 (1941.6)
+with no carrier line in any monthly save from 1940.8 to 1941.6.
+Owner ruling Q8 (2026-09-09): carrier FIGHTERS follow the
 deck — `should_build_cv_fighters` reads `needs_cv_planes` (holds a carrier), not the
 `is_carrier_navy` archetype — so every deck holder with a worthwhile rung opens the line, gets the
 weight and keeps the floors; the CANCEL and the purge follow the same decision. Carrier CAS stays
@@ -138,7 +140,7 @@ deferred and carry no split.
 ## 5. Closing a line
 
 Two closures. **Hard** (archetype not allowed, tech not worthwhile, Battle of Britain programme -
-every non-fighter line the defender can reach, attacker and strike bomber included -
+every non-fighter LAND line the defender can reach, attacker and strike bomber included -
 bomber bases lost, own-air-arm test): the purge book bans a new line, and the archetype's `_CANCEL`
 block is what actually ends the running one (see the Purge book row in §2 for the measurement). **Cap** (park at its
 cap): the line is not closed at all, it is MAINTAINED. It loses its `unit_ratio` weight and its
@@ -200,7 +202,7 @@ month (its `min_factories 1` keeps it alive).
 **Entry accumulation.** One `unit_ratio` entry per type per change, at most one change per type
 per monthly pulse: DERIVED hard bound 6 entries / month / country, 648 over a 108-month campaign
 if every type flipped every month; the armour budget runs the same profile. A Battle of Britain flip
-retires or re-emits every non-fighter weight at once, attacker and strike included. The 17 park caps and
+retires or re-emits every non-fighter LAND weight at once, attacker and strike included. The 17 park caps and
 the Battle of Britain bar are Schmitt pairs (close at the cap, reopen at 90 %), so a park sitting
 at its cap cannot re-emit. Three inputs are NOT paired and can oscillate — each is a decision, not
 a park, so the pair would hide a real change:
