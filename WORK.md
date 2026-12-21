@@ -1465,6 +1465,43 @@ commits, code comments (`# [slug] ...`), console harness, campaign probe. Rules:
   for bauxite-only and one other-resource scenario, with no type-25 start in an unrelated state.
 
 ### air-budget — SHIPPED-UNTESTED (2026-09-17)
+- **Carrier-major min-factory floors: 4 → 2, written 2026-12-21
+  (owner order: "WA_DEFAULT_production_carrier_planes_major_fighter and WA_DEFAULT_production_carrier_planes_major_nav_bomber should go from 4 to 2").**
+  - Change: `WA_DEFAULT_production_carrier_planes_major_fighter` and
+    `WA_DEFAULT_production_carrier_planes_major_nav_bomber` (`common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_cv_plane.txt`)
+    `value = 4` → `value = 2`. Additive open-line floor for a ≥ 10 fleet-carrier navy drops from
+    `1 + 4 = 5` to `1 + 2 = 3` per role (total `10` → `6`); cap-closed maintenance floor stays `1`.
+  - Synced stale `1 + 4` / `+4` / `5` references in `WA_AI_PRODUCTION_DEFAULT_cv_plane.txt`,
+    `WA_AI_PRODUCTION_carrier_planes.txt`, `WA_AI_PRODUCTION_air.txt`, `WA_TEST_air_budget.txt`,
+    and `documentation/WA_AI_AIR_PRODUCTION.md`.
+  - Reviews: `wa-architecture-reviewer` `OK`; `wa-lessons-reviewer` `CONCERNS` (do not recompute
+    absolute years from `2.5 IC/day / 24 IC` — rewritten as a relative 3× comparison).
+  - Risk: when engine deck demand is ≤ 3 MILs, carrier-major replenishment runs 40 % slower (3 vs 5
+    need-blind MILs per role); when engine demand exceeds 3 MILs it still requests more, subject to
+    production-line priority.
+  - Verification (next campaign): carrier majors (≥ 10 fleet carriers, open unsaturated lines) floor
+    at `3` MILs per role when deck demand is below floor, without emptying decks.
+- **Carrier lines: Sea Gladiator rung + open through the Battle of Britain, written 2026-12-21
+  (owner order: "allow the sea gladiator for ENG, and make Battle of britain not cancel cv planes").**
+  - MEASURED (campaign `d16c65ef`, monthly saves): ENG held the Sea Gladiator tech from 1937.12.19 but
+    no carrier-fighter line appears before 1941.7; Swordfish ran on 5-6 factories until 1940.7, then no
+    carrier line at all 1940.8-1941.6; carrier naval bombers (deck + land) 381 -> 295 over 1940.6-1941.6.
+  - Overturns, for the British tree only, the `[rung-1940]` call recorded below ("a deck holder below its
+    carrier-fighter rung builds NO carrier fighters until the rung ... owner may overturn").
+  - Change: `has_worthwhile_cv_fighter` accepts `eng_cv_fighter_2` / `eng_cv_fighter_ad_tech_2` (registry,
+    generated); the BoB term is gone from `should_{open,maintain}_cv_{fighter,naval_bomber}_line`; the
+    `WA_bob_production_flag` ban is gone from `can_be_produced` in both airframe files.
+  - Reach: every holder of the British techs that owns a deck, not ENG alone. DERIVED: from the 1937 rung
+    ENG's carrier split goes from 100 % naval bombers to 50 / 50, so naval bombers lose half their share.
+  - Risk: pre-war volume is not measured. The fighter brake for 5-9 hulls trips only above 810 planes.
+  - Supersedes in the entries below: `can_be_produced` as a reader of the BoB flag; "every other
+    non-fighter line 0" and `cvnav=0` during the battle; `cvf=60 expected outside the BoB`.
+  - NOT covered: `d16c65ef` 1941.7-1942.1, Albacore line open, 9-12 factories requested, 0 active (second
+    to last in line priority). An open line does not prove factories.
+  - Verification, cold boot: `event wa_airb.4 ENG` on a 1940.8-1940.10 save -> `bob_flag=1`, `cvf=1`,
+    `cvnav=1`, land non-fighter lines 0, verdict all 1. Next campaign: ENG carrier lines requested vs
+    ACTIVE factories in 1938-39 and 1940.8-1941.6, the model built is the Sea Gladiator (not the Nimrod),
+    and `cvair.py` land-parked carrier fighters stay below the deck count.
 - **`[tactical-archetype-split]` written 2026-12-20 (owner order: "Ok, corrige le bug").**
   - MEASURED (campaign `0e9c8dc7`, `v1.20.2.1 (2b65)`): GER built **0** `large_bomber*` (strategic),
     yet CAS+bombers outnumbered fighters ~2:1 (`1.88–2.17:1` deployed, `3.3–4.4:1` MILs in
