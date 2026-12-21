@@ -3769,8 +3769,29 @@ focus_tree = {
 				limit = {
 					check_variable = { ROOT.reserves < 40 }
 				}
-				set_variable = { ROOT.reserves = 40 }
 				custom_effect_tooltip = set_reserves_40
+				hidden_effect = {
+					# [ger-armor-training] Cap AI GER at 30 reserves in historical mode (human, Competitive,
+					# and Historical Hard keep 40): dumping 40 after France dropped mp_free under 10% (early
+					# service_by_requirement, -30% factory output) and pulled too many MILs off medium tanks.
+					# Capped at grant rather than deploy so reserves hits 0 and unlocks template conversion.
+					if = {
+						limit = {
+							is_ai = yes
+							WA_AI_DIFFICULTY_is_historical = yes
+							WA_AI_DIFFICULTY_is_historical_hard = no
+						}
+						if = {
+							limit = {
+								check_variable = { ROOT.reserves < 30 }
+							}
+							set_variable = { ROOT.reserves = 30 }
+						}
+					}
+					else = {
+						set_variable = { ROOT.reserves = 40 }
+					}
+				}
 			}
 			if = {
 				limit = {
