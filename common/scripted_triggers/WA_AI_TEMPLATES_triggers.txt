@@ -88,9 +88,28 @@ WA_AI_TEMPLATES_use_suppression_templates = {
 
 # [suppression-template-alignment] Does this country already hold the 25-cavalry occupation
 # template that WA_AI_TEMPLATES_create_war_suppression_template builds at war entry? Its holder must
-# aim at the 25-cavalry target (14001): the 4-cavalry one had the designer strip it, MP first.
+# aim at a 25-cavalry target (14001 or 14002): the 4-cavalry one had the designer strip it, MP first.
 WA_AI_TEMPLATES_has_full_suppression_template = {
 	has_template = "Suppression template"
+}
+
+# [suppression-template-alignment] Keep full targets after spending XP or issuing scout cars.
+WA_AI_TEMPLATES_should_use_full_suppression = {
+	OR = {
+		has_army_experience > 300
+		WA_AI_TEMPLATES_has_full_suppression_template = yes
+		has_country_flag = { flag = WA_SUPPRESSION_TEMPLATE value = 14001 }
+		has_country_flag = { flag = WA_SUPPRESSION_TEMPLATE value = 14002 }
+	}
+}
+
+# [regimental-scout-cars] Allow the first template to create demand before there are spare cars.
+WA_AI_TEMPLATES_can_equip_scout_suppression = {
+	has_tech = tech_military_police
+	WA_AI_TECHTREE_has_scout_car = yes
+	WA_AI_PRODUCTION_can_produce_armour_chassis = yes
+	WA_AI_CONFIG_TEMPLATES_use_scout_cars = yes
+	NOT = { has_country_flag = AI_purge_scout_car_chassis_production }
 }
 
 WA_AI_TEMPLATES_use_marines = {

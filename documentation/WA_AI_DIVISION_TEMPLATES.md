@@ -147,10 +147,17 @@ Suppression ([suppression-templates], 2026-08-27): `WA_AI_TEMPLATES_use_suppress
 longer `always = yes` - it needs a war or controlled non-core ground, so neutral minors stop
 spending army XP designing an occupation-garrison template. The role's XP draw weight dropped
 1000 -> 50 (it drew as often as all of infantry for a role no `role_ratio` requests - the dead
-`build_army_cavalry` pair was deleted the same day), and both suppression templates carry
+`build_army_cavalry` pair was deleted the same day), and all three suppression templates carry
 `reinforce_prio = 0` like vanilla `suppression_generic`, so they are not reinforced as line
 infantry. State-garrison template CHOICE remains the engine's cost/suppression scoring
 (`GARRISON_TEMPLATE_SCORE_*` defines), unchanged.
+
+[regimental-scout-cars] The small target (14000) has four cavalry. Above 300 army XP or with
+the named war-start template, the AI targets 25 cavalry and horse military police (14001).
+With military police technology, a researched scout car and no treaty or scout car production ban,
+the AI targets 14002 even with no spare cars,
+adding one scout car company per regiment. Full targets survive XP loss and 14002 survives
+stock depletion. The war-start creator still supplies the base cavalry template.
 
 Airborne and rangers currently have reserved type codes in `common/scripted_localisation/WA_AI_templates_scripted_loc.txt`, but no active calculator or `common/ai_templates/WA_AI_TEMPLATES_<family>.txt` file in the current system. Treat them as new families if implementing them.
 

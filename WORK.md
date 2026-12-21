@@ -22,6 +22,12 @@ commits, code comments (`# [slug] ...`), console harness, campaign probe. Rules:
 
 ## OPEN
 
+### regimental-scout-cars — SHIPPED-UNTESTED (2026-12-20)
+- Owner request: retire both garrison vehicle companies and the line scout car. Add five regimental scout car companies to a third suppression target.
+- Check both 1936 equipment setups. Player Soviet cavalry should have three combat car battalions and two scout companies. French cavalry and mechanized divisions, Italian fast divisions, the French camel upgrade and both German motorized scripts should each have one scout company. Verify German artillery retains anti-air alongside the scout company.
+- Research check: scout-only equipment names use the scout policy in generated armour weights. Compare an eligible scout unlock and a combat unlock with only the scout policy enabled. Check both equipment setups.
+- Closed when the owner pastes `event wa_test_tmpl.3 <AI_TAG>` output here for eligible AI with an existing full target and military police. Check 14001 without scout research or with a production ban before promotion, 14002 with scout production unlocked even at zero stock and after issuing cars, and verify 25 cavalry, horse military police and five regimental scout companies in the designer.
+
 ### hard-output — SHIPPED-UNTESTED (2026-12-20)
 - Owner request: Historical Hard AI only. Sample total factory and dockyard output at startup and monthly, excluding this modifier. Raise positive totals by 50% and 25% respectively. Halve negative totals for both industries. Zero stays zero.
 - **ASSUMED** The sampled country modifiers include the previous bonus. Temporary penalties (including capital ship launches) affect the calculation until the next sample.
