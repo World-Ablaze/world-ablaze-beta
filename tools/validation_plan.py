@@ -11,6 +11,7 @@ COMMANDS = {
     "reference-tests": ["tools/check_skill_refs.py", "--selftest"],
     "ledger-tests": ["tools/check_worklist.py", "--selftest"],
     "harness-tests": ["-m", "unittest", "tools.tests.test_harness"],
+    "home-defense-tests": ["-m", "unittest", "tools.tests.test_naval_home_defense"],
     "ledger": ["tools/check_worklist.py"],
     "engine-docs": ["tools/check_engine_docs.py"],
     "constants": ["tools/check_constants.py"],
@@ -19,7 +20,7 @@ COMMANDS = {
     "equipment": ["tools/check_ai_equipment_names.py"],
     **{key: [f"tools/gen/gen_{key}.py", "--check"] for key in (
         "techtree_membership", "techtree_gates", "air_tech_gates", "ai_armor_templates",
-        "grade_pairs", "naval_sea_control", "ai_landing_support", "sov_hub_defense",
+        "grade_pairs", "naval_sea_control", "naval_home_defense", "ai_landing_support", "sov_hub_defense",
         "ai_research_allow_gates", "research_bonus_tracking")},
     "templates": ["tools/check_templates.py"],
 }
