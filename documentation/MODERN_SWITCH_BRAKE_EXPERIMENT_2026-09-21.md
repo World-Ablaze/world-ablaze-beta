@@ -225,7 +225,7 @@ Tank template D", match 0.82858.
 			support = {
 				engineer_med_tank_battalion_divisional = 1
 				field_hospital_mot_company_divisional = 1
-				heavy_armor_company_divisional = 1
+				heavy_armor_battalion_divisional = 1
 				logistics_mot_company_divisional = 1
 				maintenance_med_tank_company_divisional = 1
 				medium_infantry_support_company_divisional = 1
@@ -259,7 +259,7 @@ Tank template D", match 0.82858.
 			support = {
 				engineer_med_tank_battalion_divisional = 1
 				field_hospital_mot_company_divisional = 1
-				heavy_armor_company_divisional = 1
+				heavy_armor_battalion_divisional = 1
 				logistics_mot_company_divisional = 1
 				maintenance_med_tank_company_divisional = 1
 				medium_self_propelled_anti_air_company_divisional = 1
