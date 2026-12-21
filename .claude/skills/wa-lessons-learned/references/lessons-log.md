@@ -1426,7 +1426,7 @@ process caveats (stale process, and the absence of a load-time hook).
   present from the first save plus linear git ancestry through `e3629b3f0` → `a2744825d`
   → `88e516780`); checklist R30/R33/R35 history for 2026-08-13.
 
-## 2026-08-13 - `resource@X` reads net available MINUS unmet demand, not the net column
+## 2026-08-13 - `resource@X` reads available supply MINUS industry demand, not the net column
 
 - **Date:** 2026-08-13
 - **Symptom:** R32's `WA_AI_EQUIPMENT_can_absorb_aluminium_shock_large` latch (`resource@aluminium > 50`)
@@ -1434,21 +1434,23 @@ process caveats (stale process, and the absence of a load-time hook).
   +976/day. With the resource bar apparently cleared by 16x, the only remaining term in the
   trigger was `NOT = { WA_AI_industry_overextended = yes }`, so Fix 39's fragility guard was
   written up as a design collision that nailed ENG's latches shut permanently.
-- **Cause:** `resource@X` is `to_use[0] + to_use[2]` - net available **minus** unmet demand -
-  not `to_use[0]`. ENG's aluminium at 1942.6 is net 807.3, deficit −799.0, **effective +8.3**
+- **Cause:** `resource@X` is `to_use[0] + to_use[2]` - available supply **minus** industry demand -
+  not `to_use[0]`. (`to_use[2]` is total factory demand stored negative, **not** unmet demand —
+  corrected 2026-09-20; the unserved shortfall is `effective` only when negative.) ENG's aluminium
+  at 1942.6 is net 807.3, demand −799.0, **effective +8.3**
   against a `> 50` bar. The latch was failing on the resource value itself and Fix 39 never
   came into it: the latch shut in 1938.11, 57 months before ENG's overextension flag was
   first set, and `wa_ai_overext_dbg_active` is absent for ENG/SOV/USA/GER at every sampled
   date before 1944. **Fix 39 is exonerated.**
-- **Rule:** score every `resource@X` guard on **net + deficit** (`savegame.py resources` now
+- **Rule:** score every `resource@X` guard on **net + demand** (`savegame.py resources` now
   prints it as the `EFFECTIVE` column). Two failure modes stack here and both have burned a
   scoring session: reading `produced` alone (nearly a false FAIL on R25) and reading `net`
   alone (a false accusation against Fix 39). Related and more general: **a rule induced from
   a single resource is not a rule.** The superseded "net alone" wording was drawn from ENG
-  *bauxite* in the very same save, whose deficit happens to be −1.0 so both readings agree
+  *bauxite* in the very same save, whose demand happens to be −1.0 so both readings agree
   there; the aluminium row two lines below it disagreed by a factor of 97.
 - **Evidence:** campaign `02bd4445`, 36 discriminating (country, date, resource, bar) cells
-  across ENG/SOV/USA/GER at 1939.6 / 1941.6 / 1942.6 - all consistent with net+deficit, none
+  across ENG/SOV/USA/GER at 1939.6 / 1941.6 / 1942.6 - all consistent with net+demand, none
   with net, pass/fail bracketing the `> 5` / `> 15` / `> 20` / `> 50` bars to within one unit
   (PASS at 6.0, 21.0, 26.0, 28.0; FAIL at 4.0, 9.0, 14.0, 14.2, 15.0). Triggers at
   `common/scripted_triggers/WA_AI_EQUIPMENT_triggers.txt:86-152`; corrected in
