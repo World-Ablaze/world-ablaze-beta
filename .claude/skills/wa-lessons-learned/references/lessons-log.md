@@ -2893,12 +2893,12 @@ process caveats (stale process, and the absence of a load-time hook).
 - **Symptom:** regimental garrison companies carrying `battalion_mult = { category = category_all_infantry suppression = 0.03 }` gave +3 % to the division with 1 company and still +3 % with 5 (expected +15 %).
 - **Cause:** MEASURED (owner, division designer, cold exe restart, 2026-12-04): a `battalion_mult` is applied once per division, whatever the number of companies carrying it. An earlier reading in a hot-reloaded session showed the +3 % line twice in the company tooltip; that duplicate was a reload artefact and disappeared after the restart.
 - **Rule:** a bonus that must grow with the number of support companies goes on the company itself as a flat stat (`suppression = X`), never in `battalion_mult`. Read unit stats only after a full exe restart: a hot reload of `common/units/` stacks old and new definitions in the tooltips.
-- **Evidence:** `[garrison-suppression]` header in `common/units/support_military_police.txt` (light_tank / scout_car `_garrison_company_regimental`).
+- **Evidence:** `[garrison-suppression]` header in `common/units/support_military_police.txt` at commit 7a4e8169ad.
 
 ### A sub-unit's `suppression = 0` does not cancel the suppression its equipment carries
 
 - **Date:** 2026-12-04
-- **Symptom:** with the scout car chassis suppression restored and `suppression = 0` on `scout_car_battalion_line`, the line battalion still showed +5.7 suppression; the garrison company (unit value 1.5, 12 scout cars) showed +16.1.
+- **Symptom:** with the scout car chassis suppression restored and `suppression = 0` on the former scout car line battalion, the line battalion still showed +5.7 suppression; the garrison company (unit value 1.5, 12 scout cars) showed +16.1.
 - **Cause:** MEASURED (owner, division designer, 2026-12-04): the unit value is added to the equipment value, it does not replace it. How the two combine is not a plain sum (16.1 is not 1.5 + 5.7) - ASSUMED a different design or a multiplication, not settled.
 - **Rule:** to keep a stat off one unit while another unit using the same equipment keeps it, put the stat on the sub-units, never on the equipment. A stat on an equipment archetype reaches every sub-unit that needs it.
 - **Evidence:** `[garrison-suppression]` test, scout car chassis in `common/units/equipment/tank_chassis.txt` (suppression kept off the chassis).
