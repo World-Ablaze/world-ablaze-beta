@@ -22,6 +22,26 @@ commits, code comments (`# [slug] ...`), console harness, campaign probe. Rules:
 
 ## OPEN
 
+### libya-sea-access — SHIPPED-UNTESTED (2026-12-22)
+- **MEASURED** Playthrough report from 156, screenshot at 11:04. The player reported zones 29
+  and 269 blocked and no supply reaching Libya in late 1940. No campaign save or build supplied.
+- **MEASURED** The generated lost-sea decision (+500) and the separate Axis precaution (+100)
+  now exempt 29 while an Italian homeland power or its subject controls a playable Libyan tile.
+  See `documentation/WA_AI_MILITARY_SYSTEM.md` §27. No change to 269 or raiding.
+- **DERIVED** From the map and subject setup, the request “if they own any tiles in libya”
+  includes the starting subject and a last province in a contested state. Mine covers it because
+  control of any of the 61 playable provinces qualifies. Paper ownership alone does not.
+- **MEASURED** Map adjacency from `map/provinces.bmp` and strategic regions 29/269 puts the
+  level-4 Tripoli port (1149) on 29 via 14028 and the level-1 port (9980) on 269 via 5733.
+  The sea-control, home-defense and landing-support generators all pass `--check`.
+- **ASSUMED** Convoy recovery and fleet exposure need a campaign check. Cold boot, use
+  `event wa_nid.1 ITA` after a monthly pulse and paste the Libya line here. Require scope 1 1 1 1 0.
+  Check direct and subject control with inferior=lost29=Axis=1, then last loss and a non-Italian
+  control via `event wa_nid.2`. Inspect the supply route to a working Tripoli port in observer mode.
+- Closed when: both avoid29 and Axis29 read 0 under protection, revert to their original conditions
+  on loss, avoid269 still follows inferior AND lost269, and a convoy delivers supply through 29
+  with 269 avoided. A missing port or convoy pool makes the traffic check inconclusive.
+
 ### competitive-ai-setup — SHIPPED-UNTESTED (2026-12-21)
 - Owner request (2026-12-21): initial Competitive difficulty AI rules (`WA_AI_DIFFICULTY_is_competitive`, `difficulty` 3–4):
   1. ENG & SOV: no tanks before 1942, heavy tanks ONLY from 1942 (`date > 1941.12.31`, 100% of armor budget on heavy); heavy armor + heavy variants + mechanized + maintenance research stays active before 1942.
