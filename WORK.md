@@ -22,6 +22,21 @@ commits, code comments (`# [slug] ...`), console harness, campaign probe. Rules:
 
 ## OPEN
 
+### italian-sub-raiding — SHIPPED-UNTESTED (2026-12-22)
+- Owner request after the Atlantic raiding report from 156. Keep Italian submarines in the
+  Mediterranean until Italy's side takes Gibraltar or Suez.
+- **MEASURED** `map/adjacency_rules.txt` links the AI decision to both Gibraltar crossings.
+  At enemy Gibraltar the only permitted traffic is submarines. The new decision disables that
+  passage for an Italian homeland AI at war until its side holds 118 or 923. See military spec §27.
+- **DERIVED** The two-way rule can strand submarines already outside. Neutral passage stays
+  open to avoid blocking trade. Libya and the existing German restriction are independent.
+- **ASSUMED** Actual route selection and the time until a changed strait is used need observation.
+  Cold boot in observer mode, run `event wa_nid.1 ITA` and paste the Strait line with scope 1 1 1 1 0.
+  Check both exits, the last loss and existing Atlantic boats. Compare a non-Italian AI via `event wa_nid.2`.
+- Closed when: enemy Gibraltar stops new Italian submarine crossings while neither exit is held,
+  either friendly capture lifts the extra restriction, losing both restores it, and unrelated traffic
+  keeps its original access. Verify the map and submarine missions alongside the decision.
+
 ### libya-sea-access — SHIPPED-UNTESTED (2026-12-22)
 - **MEASURED** Playthrough report from 156, screenshot at 11:04. The player reported zones 29
   and 269 blocked and no supply reaching Libya in late 1940. No campaign save or build supplied.

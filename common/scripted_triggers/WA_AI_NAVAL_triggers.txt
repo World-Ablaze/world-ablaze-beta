@@ -409,6 +409,37 @@ WA_AI_NAVAL_should_ger_gank_everyone = {
 		}
 }
 
+# [italian-sub-raiding] THIS = exit state, PREV = country using the strait.
+WA_AI_NAVAL_is_friendly_mediterranean_exit = {
+	OR = {
+		is_controlled_by = PREV
+		CONTROLLER = {
+			OR = {
+				is_subject_of = PREV.PREV
+				is_in_faction_with = PREV.PREV
+				has_war_together_with = PREV.PREV
+			}
+		}
+	}
+}
+
+WA_AI_NAVAL_has_mediterranean_exit = {
+	OR = {
+		118 = { WA_AI_NAVAL_is_friendly_mediterranean_exit = yes } # Gibraltar
+		923 = { WA_AI_NAVAL_is_friendly_mediterranean_exit = yes } # Suez Canal
+	}
+}
+
+# [italian-sub-raiding] Enemy Gibraltar already denies every other traffic type.
+# Disabling a neutral strait would also cut civilian trade and troop transport.
+WA_AI_NAVAL_should_block_italian_subs_at_gibraltar = {
+	is_ai = yes
+	has_war = yes
+	118 = { CONTROLLER = { has_war_with = PREV.PREV } }
+	WA_AI_MILITARY_is_italian_homeland_power = yes
+	NOT = { WA_AI_NAVAL_has_mediterranean_exit = yes }
+}
+
 # gate of WA_AI_NAVAL_COUNTRY_ITA_legacy_ITA_focus_on_north_africa (WA_AI_NAVAL_COUNTRY_ITA.txt)
 WA_AI_NAVAL_should_ita_focus_on_north_africa = {
 #		118 = { is_controlled_by = ENG }
