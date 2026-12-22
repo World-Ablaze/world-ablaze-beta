@@ -1,0 +1,452 @@
+#!gfx:interface\afo_focuses.gfx
+focus_tree = {
+	id = occupied_japan_focus
+
+	country = {
+		factor = 0
+	}
+
+	default = no
+
+	continuous_focus_position = { x = 50 y = 950 }
+
+	# Root (21 days)
+	focus = {
+		id = JAP_occ_sign_instrument_of_surrender
+		icon = GFX_focus_generic_treaty
+		x = 4
+		y = 0
+
+		cost = 3
+
+		ai_will_do = {
+			factor = 100
+		}
+
+		available = {
+			custom_trigger_tooltip = {
+				tooltip = JAP_occ_under_occupation_tt
+				has_country_flag = JAP_post_war_occupation_active
+			}
+		}
+
+		cancel_if_invalid = yes
+		continue_if_invalid = no
+		available_if_capitulated = yes
+		search_filters = { FOCUS_FILTER_POLITICAL }
+
+		completion_reward = {
+			add_political_power = 50
+			add_stability = 0.05
+			hidden_effect = {
+				JAP_post_war_cleanup_wartime_state_effect = yes
+			}
+		}
+	}
+
+	# Center (42 days) - Repudiate unsettled merchant shipping compensation & Southern Development Bank scrip
+	focus = {
+		id = JAP_occ_cancel_war_indemnities
+		icon = GFX_goal_generic_consumer_goods
+		prerequisite = { focus = JAP_occ_sign_instrument_of_surrender }
+		relative_position_id = JAP_occ_sign_instrument_of_surrender
+		x = 0
+		y = 1
+
+		cost = 6
+
+		ai_will_do = {
+			factor = 80
+		}
+
+		bypass = {
+			custom_trigger_tooltip = {
+				tooltip = JAP_occ_no_unsettled_wartime_debts_tt
+				NOT = { has_idea = JAP_post_war_unsettled_wartime_debts }
+				NOT = { has_country_flag = JAP_merchantmen_compensation_owed }
+				NOT = { has_country_flag = JAP_southern_scrip_owed }
+			}
+		}
+
+		cancel_if_invalid = yes
+		continue_if_invalid = no
+		available_if_capitulated = yes
+		search_filters = { FOCUS_FILTER_POLITICAL FOCUS_FILTER_INDUSTRY }
+
+		completion_reward = {
+			custom_effect_tooltip = JAP_occ_cancel_war_indemnities_tt
+			if = {
+				limit = { has_idea = JAP_post_war_unsettled_wartime_debts }
+				remove_ideas = JAP_post_war_unsettled_wartime_debts
+			}
+			add_stability = -0.05
+			hidden_effect = {
+				clr_country_flag = JAP_merchantmen_compensation_owed
+				set_country_flag = JAP_merchantmen_compensation_settled
+				clr_country_flag = JAP_southern_scrip_owed
+				set_country_flag = JAP_southern_scrip_settled
+			}
+		}
+	}
+
+	# Left Branch (Wartime, generic has_war = yes)
+	# Left 1 (28 days -> earliest completion = 21 + 28 = 49 days, guaranteeing 60-70% demobilization first)
+	focus = {
+		id = JAP_occ_scap_wartime_cooperation
+		icon = GFX_focus_generic_military_mission
+		prerequisite = { focus = JAP_occ_sign_instrument_of_surrender }
+		relative_position_id = JAP_occ_sign_instrument_of_surrender
+		x = -2
+		y = 1
+
+		cost = 4
+
+		ai_will_do = {
+			factor = 50
+		}
+
+		available = {
+			has_war = yes
+		}
+
+		cancel_if_invalid = yes
+		continue_if_invalid = no
+		available_if_capitulated = yes
+		search_filters = { FOCUS_FILTER_WAR_SUPPORT FOCUS_FILTER_INDUSTRY }
+
+		completion_reward = {
+			custom_effect_tooltip = JAP_occ_scap_wartime_cooperation_tt
+			hidden_effect = {
+				set_country_flag = JAP_post_war_demob_paused
+				if = {
+					limit = { has_active_mission = JAP_post_war_demobilization_mission }
+					remove_mission = JAP_post_war_demobilization_mission
+				}
+			}
+			add_ideas = low_economic_mobilisation
+		}
+	}
+
+	# Left 2 (49 days)
+	focus = {
+		id = JAP_occ_logistics_base_operations
+		icon = GFX_focus_generic_truck
+		prerequisite = { focus = JAP_occ_scap_wartime_cooperation }
+		relative_position_id = JAP_occ_scap_wartime_cooperation
+		x = 0
+		y = 1
+
+		cost = 7
+
+		ai_will_do = {
+			factor = 40
+		}
+
+		available = {
+			has_war = yes
+		}
+
+		cancel_if_invalid = yes
+		continue_if_invalid = no
+		available_if_capitulated = yes
+		search_filters = { FOCUS_FILTER_RESEARCH FOCUS_FILTER_INDUSTRY }
+
+		completion_reward = {
+			economy_fatigue_level_down_5 = yes
+			army_experience = 20
+			add_tech_bonus = {
+				name = JAP_occ_logistics_base_operations
+				bonus = 0.5
+				uses = 1
+				category = infantry_weapons
+			}
+			add_tech_bonus = {
+				name = JAP_occ_logistics_base_operations
+				bonus = 0.5
+				uses = 1
+				category = support_tech
+			}
+		}
+	}
+
+	# Left 3 (56 days, requires 180 days of occupation)
+	focus = {
+		id = JAP_occ_wartime_occupation_relief
+		icon = GFX_focus_generic_american_investments
+		prerequisite = { focus = JAP_occ_logistics_base_operations }
+		relative_position_id = JAP_occ_logistics_base_operations
+		x = 0
+		y = 1
+
+		cost = 8
+
+		ai_will_do = {
+			factor = 40
+		}
+
+		available = {
+			has_war = yes
+			custom_trigger_tooltip = {
+				tooltip = JAP_occ_days_180_tt
+				has_country_flag = {
+					flag = JAP_post_war_occupation_active
+					days > 179
+				}
+			}
+		}
+
+		cancel_if_invalid = yes
+		continue_if_invalid = no
+		available_if_capitulated = yes
+		search_filters = { FOCUS_FILTER_INDUSTRY FOCUS_FILTER_MANPOWER }
+
+		completion_reward = {
+			JAP_post_war_reduce_occupation_costs_effect = yes
+			custom_effect_tooltip = JAP_occ_wartime_occupation_relief_tt
+			hidden_effect = {
+				if = {
+					limit = { has_war = yes }
+					set_country_flag = JAP_post_war_wartime_volunteer_unlocked
+				}
+			}
+		}
+	}
+
+	# Right Branch (Peacetime, has_war = no)
+	# Right 1 (42 days)
+	focus = {
+		id = JAP_occ_demobilization_board
+		icon = GFX_focus_generic_manpower
+		prerequisite = { focus = JAP_occ_sign_instrument_of_surrender }
+		relative_position_id = JAP_occ_sign_instrument_of_surrender
+		x = 2
+		y = 1
+
+		cost = 6
+
+		ai_will_do = {
+			factor = 50
+		}
+
+		available = {
+			has_war = no
+		}
+
+		cancel_if_invalid = yes
+		continue_if_invalid = no
+		available_if_capitulated = yes
+		search_filters = { FOCUS_FILTER_MANPOWER FOCUS_FILTER_POLITICAL }
+
+		completion_reward = {
+			add_ideas = disarmed_nation
+			add_manpower = 50000
+			economy_fatigue_level_down_5 = yes
+		}
+	}
+
+	# Right 2 (56 days, requires 180 days of occupation)
+	focus = {
+		id = JAP_occ_public_office_purge
+		icon = GFX_focus_generic_court
+		prerequisite = { focus = JAP_occ_demobilization_board }
+		relative_position_id = JAP_occ_demobilization_board
+		x = 0
+		y = 1
+
+		cost = 8
+
+		ai_will_do = {
+			factor = 40
+		}
+
+		available = {
+			has_war = no
+			custom_trigger_tooltip = {
+				tooltip = JAP_occ_days_180_tt
+				has_country_flag = {
+					flag = JAP_post_war_occupation_active
+					days > 179
+				}
+			}
+		}
+
+		cancel_if_invalid = yes
+		continue_if_invalid = no
+		available_if_capitulated = yes
+		search_filters = { FOCUS_FILTER_POLITICAL }
+
+		completion_reward = {
+			custom_effect_tooltip = JAP_occ_public_office_purge_tt
+			hidden_effect = {
+				JAP_post_war_purge_military_factions_effect = yes
+			}
+			if = {
+				limit = { has_idea = JAP_scap_indirect_rule }
+				swap_ideas = {
+					remove_idea = JAP_scap_indirect_rule
+					add_idea = JAP_scap_indirect_rule_2
+				}
+			}
+		}
+	}
+
+	# Shared Trunk (after Left 3 or Right 2)
+	# Merge 1 (56 days, requires 365 days of occupation)
+	focus = {
+		id = JAP_occ_land_reform_and_labor_law
+		icon = GFX_focus_generic_farmland
+		prerequisite = {
+			focus = JAP_occ_wartime_occupation_relief
+			focus = JAP_occ_public_office_purge
+		}
+		relative_position_id = JAP_occ_sign_instrument_of_surrender
+		x = 0
+		y = 4
+
+		cost = 8
+
+		ai_will_do = {
+			factor = 50
+		}
+
+		available = {
+			custom_trigger_tooltip = {
+				tooltip = JAP_occ_days_365_tt
+				has_country_flag = {
+					flag = JAP_post_war_occupation_active
+					days > 364
+				}
+			}
+		}
+
+		cancel_if_invalid = yes
+		continue_if_invalid = no
+		available_if_capitulated = yes
+		search_filters = { FOCUS_FILTER_INDUSTRY FOCUS_FILTER_STABILITY }
+
+		completion_reward = {
+			economy_fatigue_level_down_5 = yes
+			random_owned_controlled_state = {
+				limit = { is_core_of = JAP }
+				add_extra_state_shared_building_slots = 1
+			}
+			random_owned_controlled_state = {
+				limit = { is_core_of = JAP }
+				add_extra_state_shared_building_slots = 1
+			}
+			random_owned_controlled_state = {
+				limit = { is_core_of = JAP }
+				add_extra_state_shared_building_slots = 1
+			}
+			random_owned_controlled_state = {
+				limit = { is_core_of = JAP }
+				add_extra_state_shared_building_slots = 1
+			}
+		}
+	}
+
+	# Merge 2 (70 days, requires 540 days of occupation)
+	focus = {
+		id = JAP_occ_priority_production_and_food_aid
+		icon = GFX_focus_generic_economic_recovery
+		prerequisite = { focus = JAP_occ_land_reform_and_labor_law }
+		relative_position_id = JAP_occ_land_reform_and_labor_law
+		x = 0
+		y = 1
+
+		cost = 10
+
+		ai_will_do = {
+			factor = 50
+		}
+
+		available = {
+			custom_trigger_tooltip = {
+				tooltip = JAP_occ_days_540_tt
+				has_country_flag = {
+					flag = JAP_post_war_occupation_active
+					days > 539
+				}
+			}
+		}
+
+		cancel_if_invalid = yes
+		continue_if_invalid = no
+		available_if_capitulated = yes
+		search_filters = { FOCUS_FILTER_INDUSTRY }
+
+		completion_reward = {
+			JAP_post_war_reduce_occupation_costs_effect = yes
+			random_owned_controlled_state = {
+				limit = { is_core_of = JAP }
+				add_extra_state_shared_building_slots = 2
+				add_building_construction = {
+					type = industrial_complex
+					level = 2
+					instant_build = yes
+				}
+			}
+			economy_fatigue_level_down_5 = yes
+		}
+	}
+
+	# Endpoint (70 days, requires 730 days of occupation) - keeps MacArthur, occupation locks, +0.20 PP cost, and remaining tribute
+	focus = {
+		id = JAP_occ_promulgate_new_constitution
+		icon = GFX_goal_generic_forceful_treaty
+		prerequisite = { focus = JAP_occ_priority_production_and_food_aid }
+		relative_position_id = JAP_occ_priority_production_and_food_aid
+		x = 0
+		y = 1
+
+		cost = 10
+
+		ai_will_do = {
+			factor = 50
+		}
+
+		available = {
+			custom_trigger_tooltip = {
+				tooltip = JAP_occ_days_730_tt
+				has_country_flag = {
+					flag = JAP_post_war_occupation_active
+					days > 729
+				}
+			}
+		}
+
+		cancel_if_invalid = yes
+		continue_if_invalid = no
+		available_if_capitulated = yes
+		search_filters = { FOCUS_FILTER_POLITICAL FOCUS_FILTER_STABILITY }
+
+		completion_reward = {
+			if = {
+				limit = { has_idea = JAP_scap_indirect_rule }
+				swap_ideas = {
+					remove_idea = JAP_scap_indirect_rule
+					add_idea = JAP_scap_indirect_rule_3
+				}
+			}
+			else_if = {
+				limit = { has_idea = JAP_scap_indirect_rule_2 }
+				swap_ideas = {
+					remove_idea = JAP_scap_indirect_rule_2
+					add_idea = JAP_scap_indirect_rule_3
+				}
+			}
+			JAP_post_war_reduce_occupation_costs_effect = yes
+			add_ideas = JAP_article_nine
+			set_rule = { can_decline_call_to_war = yes }
+			set_rule = { can_not_declare_war = yes }
+			set_rule = { can_send_volunteers = no }
+			set_politics = {
+				ruling_party = neutrality
+				elections_allowed = yes
+				election_frequency = 48
+			}
+			add_political_power = 100
+			add_stability = 0.10
+		}
+	}
+}

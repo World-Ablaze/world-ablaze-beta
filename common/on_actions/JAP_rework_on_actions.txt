@@ -102,6 +102,8 @@ on_actions = {
 				remove_mission = JAP_fifty_division_plan_mission
 				activate_mission = JAP_fifty_division_plan_wartime_mission
 			}
+			# Occupied Japan: when peace returns, revoke wartime exemptions and resume weekly 10% demobilization.
+			JAP_post_war_peacetime_sync_effect = yes
 		}
 	}
 
@@ -159,6 +161,96 @@ on_actions = {
 					}
 				}
 				FROM = { JAP_southern_operation_start_effect = yes }
+			}
+			# Track whether the USSR entered war against Japan (or its Manchukuo ally/subject) prior to Japan's surrender
+			if = {
+				limit = {
+					NOT = { has_global_flag = EASTERN_PEACE_DEAL_DONE }
+					NOT = { has_global_flag = JAP_sov_entered_war_against_japan }
+					OR = {
+						AND = {
+							original_tag = SOV
+							FROM = {
+								OR = {
+									original_tag = JAP
+									AND = {
+										original_tag = MAN
+										OR = {
+											is_subject_of = JAP
+											is_in_faction_with = JAP
+										}
+									}
+								}
+							}
+						}
+						AND = {
+							FROM = { original_tag = SOV }
+							OR = {
+								original_tag = JAP
+								AND = {
+									original_tag = MAN
+									OR = {
+										is_subject_of = JAP
+										is_in_faction_with = JAP
+									}
+								}
+							}
+						}
+					}
+				}
+				set_global_flag = JAP_sov_entered_war_against_japan
+			}
+		}
+	}
+
+	# Reclaim offsite dockyards redirected from Occupied Japan if Japan ceases to exist, capitulates, or leaves USA's subjecthood
+	on_daily_USA = {
+		effect = {
+			if = {
+				limit = {
+					has_country_flag = USA_receiving_jap_dockyards
+					OR = {
+						NOT = { country_exists = JAP }
+						JAP = { has_capitulated = yes }
+						NOT = { JAP = { is_subject_of = USA } }
+					}
+				}
+				JAP_post_war_reclaim_usa_dockyards_effect = yes
+			}
+		}
+	}
+
+	# Mainland defeat (Operation Ketsugo / home islands fall): when Japan capitulates without an Imperial Broadcast
+	# or conditional surrender, trigger the four-power JWPC 385/1 partition event on the following day.
+	on_capitulation = {
+		effect = {
+			if = {
+				limit = {
+					ROOT = { original_tag = JAP }
+					NOT = { has_global_flag = EASTERN_PEACE_DEAL_DONE }
+					NOT = { has_global_flag = JAP_surrender_nuke }
+					NOT = { has_global_flag = JAP_conditional_surrender_achieved }
+					NOT = { has_global_flag = JAP_mainland_defeat_event_queued }
+					USA = {
+						exists = yes
+						NOT = { is_subject_of = JAP }
+						NOT = { is_in_faction_with = JAP }
+					}
+					OR = {
+						JAP = { has_war_with = USA }
+						JAP = { has_war_with = ENG }
+						FROM = { original_tag = USA }
+						FROM = { original_tag = ENG }
+						FROM = { is_in_faction_with = USA }
+					}
+				}
+				set_global_flag = JAP_mainland_defeat_event_queued
+				USA = {
+					country_event = {
+						id = jap_rework.59
+						days = 1
+					}
+				}
 			}
 		}
 	}

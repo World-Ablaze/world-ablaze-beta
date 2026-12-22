@@ -1682,4 +1682,215 @@ JAP_rework_debug = {
 			country_event = { id = jap_pol_turmoil.9 days = 11 }
 		}
 	}
+
+	# Post-war Occupied Japan debug helpers
+	debug_jr_imperial_broadcast_pre_sov = {
+		icon = generic_nationalism
+		allowed = { tag = JAP }
+		visible = {
+			tag = JAP
+			NOT = { has_country_flag = JAP_post_war_occupation_active }
+		}
+		cost = 0
+		complete_effect = {
+			log = "[JR] debug_jr_imperial_broadcast_pre_sov pressed"
+			clr_global_flag = JAP_sov_entered_war_against_japan
+			clr_global_flag = EASTERN_PEACE_DEAL_DONE
+			if = {
+				limit = { has_war_with = SOV }
+				white_peace = SOV
+			}
+			if = {
+				limit = {
+					MAN = {
+						exists = yes
+						has_war_with = SOV
+					}
+				}
+				MAN = { white_peace = SOV }
+			}
+			set_country_flag = JAP_debug_force_imperial_broadcast
+			country_event = { id = jap_armor.831 }
+		}
+	}
+	debug_jr_imperial_broadcast_post_sov = {
+		icon = generic_nationalism
+		allowed = { tag = JAP }
+		visible = {
+			tag = JAP
+			NOT = { has_country_flag = JAP_post_war_occupation_active }
+		}
+		cost = 0
+		complete_effect = {
+			log = "[JR] debug_jr_imperial_broadcast_post_sov pressed"
+			set_global_flag = JAP_sov_entered_war_against_japan
+			set_global_flag = tehran_agreed_flag
+			clr_global_flag = EASTERN_PEACE_DEAL_DONE
+			if = {
+				limit = { country_exists = SOV }
+				SOV = { set_country_flag = agreed_to_tehran_conference }
+			}
+			if = {
+				limit = { country_exists = USA }
+				USA = { set_country_flag = agreed_to_tehran_conference }
+			}
+			set_country_flag = JAP_debug_force_imperial_broadcast
+			country_event = { id = jap_armor.831 }
+		}
+	}
+	debug_jr_mainland_defeat_pre_sov = {
+		icon = generic_nationalism
+		allowed = { tag = JAP }
+		visible = {
+			tag = JAP
+			NOT = { has_country_flag = JAP_post_war_occupation_active }
+		}
+		cost = 0
+		complete_effect = {
+			log = "[JR] debug_jr_mainland_defeat_pre_sov pressed"
+			clr_global_flag = JAP_sov_entered_war_against_japan
+			clr_global_flag = EASTERN_PEACE_DEAL_DONE
+			clr_global_flag = JAP_mainland_defeat_partitioned
+			if = {
+				limit = { has_war_with = SOV }
+				white_peace = SOV
+			}
+			if = {
+				limit = {
+					MAN = {
+						exists = yes
+						has_war_with = SOV
+					}
+				}
+				MAN = { white_peace = SOV }
+			}
+			JAP_post_war_mainland_defeat_partition_effect = yes
+		}
+	}
+	debug_jr_mainland_defeat_post_sov = {
+		icon = generic_nationalism
+		allowed = { tag = JAP }
+		visible = {
+			tag = JAP
+			NOT = { has_country_flag = JAP_post_war_occupation_active }
+		}
+		cost = 0
+		complete_effect = {
+			log = "[JR] debug_jr_mainland_defeat_post_sov pressed"
+			set_global_flag = JAP_sov_entered_war_against_japan
+			set_global_flag = tehran_agreed_flag
+			clr_global_flag = EASTERN_PEACE_DEAL_DONE
+			clr_global_flag = JAP_mainland_defeat_partitioned
+			if = {
+				limit = { country_exists = SOV }
+				SOV = { set_country_flag = agreed_to_tehran_conference }
+			}
+			if = {
+				limit = { country_exists = USA }
+				USA = { set_country_flag = agreed_to_tehran_conference }
+			}
+			JAP_post_war_mainland_defeat_partition_effect = yes
+		}
+	}
+	debug_jr_post_war_wartime = {
+		icon = generic_nationalism
+		allowed = { tag = JAP }
+		visible = { tag = JAP }
+		cost = 0
+		complete_effect = {
+			log = "[JR] debug_jr_post_war_wartime pressed"
+			if = {
+				limit = {
+					USA = {
+						exists = yes
+						has_war = no
+					}
+					GER = { exists = yes }
+				}
+				USA = {
+					declare_war_on = {
+						target = GER
+						type = annex_everything
+					}
+				}
+			}
+			JAP = {
+				clr_country_flag = JAP_post_war_occupation_active
+				JAP_post_war_occupation_setup_effect = yes
+			}
+		}
+	}
+	debug_jr_post_war_peacetime = {
+		icon = generic_nationalism
+		allowed = { tag = JAP }
+		visible = { tag = JAP }
+		cost = 0
+		complete_effect = {
+			log = "[JR] debug_jr_post_war_peacetime pressed"
+			every_country = {
+				limit = { has_war_with = USA }
+				white_peace = USA
+			}
+			JAP = {
+				clr_country_flag = JAP_post_war_occupation_active
+				JAP_post_war_occupation_setup_effect = yes
+			}
+		}
+	}
+	debug_jr_post_war_step_demob = {
+		icon = generic_nationalism
+		allowed = { tag = JAP }
+		visible = {
+			tag = JAP
+			has_country_flag = JAP_post_war_occupation_active
+		}
+		cost = 0
+		complete_effect = {
+			log = "[JR] debug_jr_post_war_step_demob pressed"
+			JAP_demobilization_step_effect = yes
+		}
+	}
+	debug_jr_post_war_demob_all = {
+		icon = generic_nationalism
+		allowed = { tag = JAP }
+		visible = {
+			tag = JAP
+			has_country_flag = JAP_post_war_occupation_active
+			num_divisions > 0
+		}
+		cost = 0
+		complete_effect = {
+			log = "[JR] debug_jr_post_war_demob_all pressed"
+			while_loop_effect = {
+				limit = { num_divisions > 0 }
+				JAP_demobilization_step_effect = yes
+			}
+			if = {
+				limit = { has_active_mission = JAP_post_war_demobilization_mission }
+				remove_mission = JAP_post_war_demobilization_mission
+			}
+			set_country_flag = JAP_post_war_demob_completed
+		}
+	}
+	debug_jr_post_war_end_war = {
+		icon = generic_nationalism
+		allowed = { tag = JAP }
+		visible = {
+			tag = JAP
+			has_country_flag = JAP_post_war_occupation_active
+			has_war = yes
+		}
+		cost = 0
+		complete_effect = {
+			log = "[JR] debug_jr_post_war_end_war pressed"
+			every_country = {
+				limit = { has_war_with = USA }
+				white_peace = USA
+			}
+			every_country = {
+				limit = { has_war_with = JAP }
+				white_peace = JAP
+			}
+		}
+	}
 }
