@@ -16,7 +16,7 @@ HEAVY_PREFIXES = ("heavy_tank_chassis", "heavy_tank_destroyer_chassis",
                   "heavy_tank_anti_air_chassis")
 
 # A6: the one heavy component admitted outside a heavy division, and where.
-A6_UNIT = "heavy_armor_company_divisional"
+A6_UNIT = "heavy_armor_battalion_divisional"
 A6_FAMILIES = ("medium", "modern")
 
 

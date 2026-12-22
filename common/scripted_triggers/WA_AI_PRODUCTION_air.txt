@@ -177,7 +177,15 @@ WA_AI_PRODUCTION_should_build_cv_fighters = {
 	WA_AI_PRODUCTION_cv_fighter_park_is_below_cap = yes
 }
 
+# [competitive-ai-setup] Layer 2 observation: heavy fighters and twin-engine attackers (both
+# share engine role heavy_fighter) are allowed only on Historical difficulty, never Competitive.
+WA_AI_PRODUCTION_is_heavy_fighter_allowed = {
+	WA_AI_DIFFICULTY_is_historical = yes
+}
+
 WA_AI_PRODUCTION_wants_heavy_fighters = {
+	WA_AI_PRODUCTION_is_heavy_fighter_allowed = yes
+	NOT = { WA_AI_CONFIG_AIRFORCE_fighters_only = yes }
 	WA_AI_PRODUCTION_has_worthwhile_heavy_fighter = yes
 	OR = {
 		AND = {
@@ -211,6 +219,8 @@ WA_AI_PRODUCTION_should_build_heavy_fighters = {
 }
 
 WA_AI_PRODUCTION_wants_attackers = {
+	WA_AI_PRODUCTION_is_heavy_fighter_allowed = yes
+	NOT = { WA_AI_CONFIG_AIRFORCE_fighters_only = yes }
 	WA_AI_PRODUCTION_has_worthwhile_attacker = yes
 	WA_AI_PRODUCTION_has_branch_attacker = yes
 	WA_AI_PRODUCTION_has_no_major_air_patron = yes
@@ -234,6 +244,7 @@ WA_AI_PRODUCTION_should_build_attackers = {
 ########################## close support ##########################
 
 WA_AI_PRODUCTION_wants_cas = {
+	NOT = { WA_AI_CONFIG_AIRFORCE_fighters_only = yes }
 	WA_AI_PRODUCTION_has_worthwhile_cas = yes
 	OR = {
 		WA_AI_CONFIG_AIRFORCE_cas_is_strong = yes
@@ -333,6 +344,7 @@ WA_AI_PRODUCTION_should_hold_prewar_heavy_bombers = {
 }
 
 WA_AI_PRODUCTION_wants_fast_bombers = {
+	NOT = { WA_AI_CONFIG_AIRFORCE_fighters_only = yes }
 	WA_AI_PRODUCTION_has_worthwhile_fast_bomber = yes
 	WA_AI_PRODUCTION_has_fast_bomber_airframe_tech = yes
 	WA_AI_CONFIG_AIRFORCE_produces_fast_bombers = yes
@@ -346,6 +358,7 @@ WA_AI_PRODUCTION_should_build_fast_bombers = {
 }
 
 WA_AI_PRODUCTION_wants_strike_bombers = {
+	NOT = { WA_AI_CONFIG_AIRFORCE_fighters_only = yes }
 	WA_AI_PRODUCTION_has_worthwhile_strike_bomber = yes
 	WA_AI_PRODUCTION_has_medium_bomber_airframe_tech = yes
 	OR = {
@@ -361,6 +374,7 @@ WA_AI_PRODUCTION_should_build_strike_bombers = {
 }
 
 WA_AI_PRODUCTION_wants_tactical_bombers = {
+	NOT = { WA_AI_CONFIG_AIRFORCE_fighters_only = yes }
 	WA_AI_PRODUCTION_has_worthwhile_tactical_bomber = yes
 	WA_AI_PRODUCTION_has_medium_heavy_bomber_airframe_tech = yes
 	WA_AI_PRODUCTION_has_no_major_air_patron = yes
@@ -377,6 +391,7 @@ WA_AI_PRODUCTION_should_build_tactical_bombers = {
 # submarine-focused powers (e.g. GER) from opening land naval-bomber lines; carrier naval bombers
 # stay on their own deck-only want below. Keeps drops_naval_air_in_eastern_war as a defensive gate.
 WA_AI_PRODUCTION_wants_naval_bombers = {
+	NOT = { WA_AI_CONFIG_AIRFORCE_fighters_only = yes }
 	WA_AI_NAVY_is_surface_navy = yes
 	WA_AI_PRODUCTION_has_worthwhile_naval_bomber = yes
 	any_owned_state = {
@@ -436,6 +451,7 @@ WA_AI_PRODUCTION_should_build_cv_naval_bombers = {
 }
 
 WA_AI_PRODUCTION_wants_strategic_bombers = {
+	NOT = { WA_AI_CONFIG_AIRFORCE_fighters_only = yes }
 	WA_AI_PRODUCTION_has_worthwhile_strategic_bomber = yes
 	WA_AI_PRODUCTION_is_strategic_bomber_builder = yes
 	surrender_progress < constant:wa_ai_production.air.max_surrender
@@ -499,6 +515,7 @@ WA_AI_PRODUCTION_should_build_strategic_bombers = {
 ########################## support types ##########################
 
 WA_AI_PRODUCTION_wants_scout_planes = {
+	NOT = { WA_AI_CONFIG_AIRFORCE_fighters_only = yes }
 	WA_AI_PRODUCTION_has_worthwhile_scout_plane = yes
 	WA_AI_PRODUCTION_has_no_major_air_patron = yes
 }
@@ -519,6 +536,7 @@ WA_AI_PRODUCTION_should_build_scout_planes = {
 }
 
 WA_AI_PRODUCTION_wants_transport_planes = {
+	NOT = { WA_AI_CONFIG_AIRFORCE_fighters_only = yes }
 	NOT = { WA_AI_CONFIG_AIRFORCE_skips_transports = yes }
 	alliance_strength_ratio > constant:wa_ai_production.air.min_alliance_strength
 	WA_AI_PRODUCTION_has_no_major_air_patron = yes
@@ -553,13 +571,13 @@ WA_AI_PRODUCTION_is_battle_of_britain_active = {
 	}
 }
 
-# The defender's emergency fighter programme: every other air line waits while it runs.
+# The defender's emergency fighter programme: every other LAND air line waits while it runs.
 WA_AI_PRODUCTION_should_build_bob_fighters = {
 	WA_AI_CONFIG_AIRFORCE_is_battle_of_britain_defender = yes
 	NOT = { country_exists = REN }
 	NOT = { GER = { has_war_with = SOV } }
 	has_global_flag = fall_of_france
-	# an absent park reads 0 = "below cap" = programme ON, which closes every bomber line; the pulse
+	# an absent park reads 0 = "below cap" = programme ON, which closes every LAND bomber line; the pulse
 	# writes the park, so before its first pass (fresh load, human->AI switch) the answer is unknown
 	has_variable = WA_AI_PRODUCTION_land_fighter_park
 	# Schmitt pair the other way round (the programme CLOSES lines): engaged while the park is
@@ -596,8 +614,8 @@ WA_AI_PRODUCTION_should_build_bob_fighters = {
 # events/WA_AI_misc.txt) - a distribution, not a bound - and an enable is evaluated at the engine's
 # own cadence (not measured). The fighter trio is exclusive by construction (each later line denies the earlier),
 # the attacker line yields to the heavy-fighter line, and the Battle of Britain programme closes
-# every non-fighter line the defender can reach (plain CAS and fast bombers are barred by archetype,
-# carrier CAS by an empty config) while it runs.
+# every non-fighter LAND line the defender can reach (plain CAS and fast bombers are barred by
+# archetype) while it runs. The carrier lines stay open through it.
 
 # [air-budget] The programme is the LATCH, not the live want: WA_AI_PRODUCTION_update_bob_programme
 # (weekly, monthly in performance mode) sets the flag from should_build_bob_fighters, so every line
@@ -706,13 +724,15 @@ WA_AI_PRODUCTION_should_open_scout_plane_line = {
 	WA_AI_PRODUCTION_should_build_scout_planes = yes
 }
 
+# [air-budget] The two carrier lines are deliberately NOT closed by the Battle of Britain programme
+# (owner ruling 2026-12-21): a deck wing cannot be replaced from the land park the programme fills,
+# and nothing replaces a loss while the lines are closed (MEASURED d16c65ef: ENG carrier naval
+# bombers, deck + land, 381 -> 295 from 1940.6 to 1941.6, no carrier line in 1940.8 - 1941.6).
 WA_AI_PRODUCTION_should_open_cv_naval_bomber_line = {
-	NOT = { WA_AI_PRODUCTION_should_run_bob_programme = yes }
 	WA_AI_PRODUCTION_should_build_cv_naval_bombers = yes
 }
 
 WA_AI_PRODUCTION_should_open_cv_fighter_line = {
-	NOT = { WA_AI_PRODUCTION_should_run_bob_programme = yes }
 	WA_AI_PRODUCTION_should_build_cv_fighters = yes
 }
 
@@ -960,13 +980,11 @@ WA_AI_PRODUCTION_should_maintain_scout_plane_line = {
 }
 
 WA_AI_PRODUCTION_should_maintain_cv_naval_bomber_line = {
-	NOT = { WA_AI_PRODUCTION_should_run_bob_programme = yes }
 	WA_AI_PRODUCTION_wants_cv_naval_bombers = yes
 	NOT = { WA_AI_PRODUCTION_should_open_cv_naval_bomber_line = yes }
 }
 
 WA_AI_PRODUCTION_should_maintain_cv_fighter_line = {
-	NOT = { WA_AI_PRODUCTION_should_run_bob_programme = yes }
 	WA_AI_PRODUCTION_wants_cv_fighters = yes
 	NOT = { WA_AI_PRODUCTION_should_open_cv_fighter_line = yes }
 }
@@ -1150,6 +1168,55 @@ WA_AI_PRODUCTION_should_keep_transport_line = {
 	}
 }
 
+########################## cancelled lines (read by the _CANCEL blocks) ##########################
+
+# [air-budget] The four lines whose open and maintain gates carry an industry bar. A country that
+# wants the airframe but sits under that bar gets no reserved factory, and no denial either: the
+# engine may still build a few. Denying it would leave a small country without close support, or
+# without its only land fighter. Every other reason for a line not being kept does deny it.
+WA_AI_PRODUCTION_should_cancel_interceptor_line = {
+	NOT = { WA_AI_PRODUCTION_should_keep_interceptor_line = yes }
+	NOT = {
+		AND = {
+			WA_AI_PRODUCTION_wants_interceptors = yes
+			NOT = { num_of_military_factories > constant:wa_ai_production.industry.wartime_min_mils }
+		}
+	}
+}
+
+WA_AI_PRODUCTION_should_cancel_cas_line = {
+	NOT = { WA_AI_PRODUCTION_should_keep_cas_line = yes }
+	NOT = { WA_AI_PRODUCTION_should_keep_cas_lowered_line = yes }
+	NOT = {
+		AND = {
+			WA_AI_PRODUCTION_wants_cas = yes
+			NOT = { num_of_military_factories > constant:wa_ai_production.industry.tier_large_mils }
+		}
+	}
+}
+
+WA_AI_PRODUCTION_should_cancel_heavy_fighter_line = {
+	NOT = { WA_AI_PRODUCTION_should_keep_heavy_fighter_line = yes }
+	NOT = {
+		AND = {
+			WA_AI_PRODUCTION_wants_heavy_fighters = yes
+			NOT = { WA_AI_PRODUCTION_should_run_bob_programme = yes }
+			NOT = { num_of_military_factories > constant:wa_ai_production.industry.tier_large_mils }
+		}
+	}
+}
+
+WA_AI_PRODUCTION_should_cancel_transport_line = {
+	NOT = { WA_AI_PRODUCTION_should_keep_transport_line = yes }
+	NOT = {
+		AND = {
+			WA_AI_PRODUCTION_wants_transport_planes = yes
+			NOT = { WA_AI_PRODUCTION_should_run_bob_programme = yes }
+			NOT = { num_of_military_factories > constant:wa_ai_production.industry.tier_large_mils }
+		}
+	}
+}
+
 ########################## maintenance floors, one per TYPE ##########################
 
 # [air-budget] The floor gates of WA_AI_PRODUCTION_DEFAULT_air.txt. One per engine role, so
@@ -1237,11 +1304,11 @@ WA_AI_PRODUCTION_should_deepen_transport_maintenance = {
 
 # [air-budget] The carrier roles keep their OWN maintenance floor, deliberately smaller than
 # the land 2 / 5 and with no carrier-major term: 1 factory. The deck-derived ladder of
-# WA_AI_PRODUCTION_DEFAULT_cv_plane.txt (1, +4 for ten decks) stays gated on the line being OPEN.
+# WA_AI_PRODUCTION_DEFAULT_cv_plane.txt (1, +2 for ten decks) stays gated on the line being OPEN.
 # A min-factories floor is need-blind and additive, so it goes on building after the engine's own
 # deck demand has reached zero; the saturation brake was written to take that ladder away, and its
 # bars sit far ABOVE the park caps for a big fleet (cv_fighter_cap 2000 vs a 3510 bar at 20-39
-# hulls). Carrying 5 need-blind factories through that band is the over-production the brake
+# hulls). Carrying 3 need-blind factories through that band is the over-production the brake
 # exists to stop, so the maintained fleet gets one factory and the same brake on top.
 # Fact is gone when: a cap and its role's saturation bar cross (bar below cap), which would make
 # the brake the binding constraint again and this floor unreachable.

@@ -197,7 +197,7 @@ class HeavyRestriction(unittest.TestCase):
     def test_heavy_company_admitted_in_medium_and_modern(self):
         for family in ("medium", "modern"):
             s = sel(family, heavy_company=True)
-            self.assertIn("heavy_armor_company_divisional", s.support)
+            self.assertIn("heavy_armor_battalion_divisional", s.support)
 
     def test_heavy_company_replaces_the_towed_artillery_company(self):
         plain = sel("medium")
@@ -486,7 +486,7 @@ class IndustrialAxis(unittest.TestCase):
     def test_the_company_state_is_the_only_one_that_mounts_it(self):
         for quota, company in resolve.axis_values(REGISTRY, "medium", "industrial", "mechanized"):
             s = sel("medium", quota=quota, heavy_company=company)
-            self.assertEqual("heavy_armor_company_divisional" in s.support, company,
+            self.assertEqual("heavy_armor_battalion_divisional" in s.support, company,
                              "(%s, %s)" % (quota, company))
 
     def test_the_emitted_digit_resolves_every_country_state_to_its_index(self):
@@ -533,7 +533,7 @@ class HeavyCompanyGate(unittest.TestCase):
     only on a mechanized composition. It costs 12 heavy chassis per division on top of the line,
     so it is an optimisation a rich mechanized army buys, not a default."""
 
-    UNIT = "heavy_armor_company_divisional"
+    UNIT = "heavy_armor_battalion_divisional"
 
     def test_mounted_at_the_top_industrial_band_on_mechanized(self):
         self.assertIn(self.UNIT, sel("medium", quota=0, heavy_company=True).support)

@@ -1,0 +1,59 @@
+############################################################################################################
+#	COMPETITIVE AI SETUP - console harness ([competitive-ai-setup]).
+#	Effects: common/scripted_effects/WA_TEST_competitive.txt
+#
+#	CONSOLE (cold boot, from a neutral tag e.g. SWI or observe — do NOT run after script reload):
+#	    event wa_comp.2       # sweeps ENG, SOV, GER, ITA, JAP, USA, CAN, MAL, HUN
+#	    event wa_comp.1 ENG   # single-country report
+#	Then read logs/game.log and search for "COMPETITIVE AI SETUP TEST".
+#
+#	EXPECTED (Competitive Normal/Hard, cold boot 1936 & 1942+, plus Historical control):
+#	  - Every block prints `scope : always=1 I-am-ROOT=1 I-am-THIS=1 ROOT-scope-usable=1 control-false=0`.
+#	  - Every block prints `PASS? : arm=1  air=1  mot=1  hard=1`.
+#	  - Competitive 1936: ENG/SOV have no=1 hvyonly=1 t_arm=0 res_h=1 f_only=1 (ENG cvf/cvn exempt),
+#	    JAP/ITA/CAN/MAL/HUN have no=1 t_arm=0 res_l/m/h=0, GER/USA have no=0,
+#	    all 9 have allow_hf=0 res_hf=0 res_atk=0 wants_hf=0 wants_atk=0,
+#	    GER/ITA/JAP/ENG/SOV/USA/CAN/MAL have can_mot=1 and HUN has can_mot=0.
+#	  - Competitive 1942.1.1+: ENG/SOV flip to no=0 f_only=0 sup_nh=1 (heavy-only armour open).
+#	  - `class` row from 1942 on ENG/SOV: field(l=0 m=0 h=1 mod=0); with tmpl h=1, cancel l=0 m=0
+#	    (their support chassis must stay in production) and ltd=1 mtd=1 (no template mounts them).
+#	  - Historical control: no=0 hvyonly=0 allow_hf=1 f_only=0, field(1 1 1 1) cancel(all 0) on all
+#	    tags, PASS?=1 1 1 1. The `keep` row is information, on every difficulty: 0 = line cancelled.
+############################################################################################################
+
+add_namespace = wa_comp
+
+country_event = {
+	id = wa_comp.1
+
+	hidden = yes
+	is_triggered_only = yes
+
+	immediate = {
+		WA_TEST_COMPETITIVE_report = yes
+	}
+
+	option = {}
+}
+
+country_event = {
+	id = wa_comp.2
+
+	hidden = yes
+	is_triggered_only = yes
+
+	immediate = {
+		log = "########## COMPETITIVE AI SETUP TEST - sweep (ENG/SOV/GER/ITA/JAP/USA/CAN/MAL/HUN) ##########"
+		if = { limit = { ENG = { exists = yes } } ENG = { country_event = { id = wa_comp.1 } } }
+		if = { limit = { SOV = { exists = yes } } SOV = { country_event = { id = wa_comp.1 } } }
+		if = { limit = { GER = { exists = yes } } GER = { country_event = { id = wa_comp.1 } } }
+		if = { limit = { ITA = { exists = yes } } ITA = { country_event = { id = wa_comp.1 } } }
+		if = { limit = { JAP = { exists = yes } } JAP = { country_event = { id = wa_comp.1 } } }
+		if = { limit = { USA = { exists = yes } } USA = { country_event = { id = wa_comp.1 } } }
+		if = { limit = { CAN = { exists = yes } } CAN = { country_event = { id = wa_comp.1 } } }
+		if = { limit = { MAL = { exists = yes } } MAL = { country_event = { id = wa_comp.1 } } }
+		if = { limit = { HUN = { exists = yes } } HUN = { country_event = { id = wa_comp.1 } } }
+	}
+
+	option = {}
+}

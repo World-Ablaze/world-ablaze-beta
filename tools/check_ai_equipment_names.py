@@ -13,6 +13,13 @@ Convention (full text: documentation/AI_EQUIPMENT_NAMING.md):
                    closed vocabulary (QUALIFIERS below) or an ordinal `v2`, `v3`, ...
   every design key line carries `# <display name>` (the type's localisation)
 
+Unlock rule (U1-UNLOCK): when a design's `enable` names technologies, one of them must be a
+technology that unlocks the design's own `target_variant.type`. Otherwise the design opens on a
+chassis the country cannot build, or never opens. ERROR on land roles, WARN on air / naval (a mine
+refit is gated on the mine technology, its hull is already owned). Exceptions: UNLOCK_EXEMPT.
+Not judged: a design whose enable names no technology, and a type no technology unlocks (counted in
+the summary line, since it may be start equipment).
+
 Commands:
   audit  (default)  report every violation, exit 1 if any ERROR
   plan              print the rename map (designs, groups, comments) without writing
@@ -61,6 +68,11 @@ QUALIFIERS = {
 OLD_SUFFIX_TO_QUALIFIER = {
     "_cc": "cc", "_lr": "lr", "_aa_upgrade": "aa", "_aa": "aa",
     "_attacker": "atk", "_interceptor": "int", "_conversion": "conv",
+}
+# design type -> why its enable tech is allowed not to unlock it
+UNLOCK_EXEMPT = {
+    "tank_ger_heavy_chassis_infantry_support_1":
+        "VK 36 01: its chassis tech is barred to the AI on purpose (gen_ai_research_allow_gates.py)",
 }
 DESIGN_KEY_RE = re.compile(r"^[A-Za-z0-9_]+(__(?:[a-z]+|v\d+))?$")
 
@@ -114,8 +126,37 @@ def parse(toks):
     return items
 
 
+def _positive_techs(items):
+    """has_tech names of a trigger block, NOT branches skipped."""
+    out = []
+    for key, _, _, val, _ in items:
+        if key == "has_tech":
+            out.append(val)
+        elif isinstance(val, list) and key != "NOT":
+            out += _positive_techs(val)
+    return out
+
+
+def load_unlocks(root):
+    """equipment type -> set of technologies whose enable_equipments lists it."""
+    unlocks = defaultdict(set)
+    for path in glob.glob(os.path.join(root, "common", "technologies", "*.txt")):
+        with open(path, encoding="utf-8-sig", errors="replace") as fh:
+            tree = parse(tokenize(fh.read()))
+        for key, _, _, techs, _ in tree:
+            if key != "technologies" or not isinstance(techs, list):
+                continue
+            for tech, _, _, body, _ in techs:
+                for k2, _, _, v2, _ in body if isinstance(body, list) else ():
+                    if k2 == "enable_equipments" and isinstance(v2, list):
+                        for item in v2:
+                            unlocks[item[0]].add(tech)
+    return unlocks
+
+
 class Design:
-    def __init__(self, name, kspan, body_span, dtype, comment):
+    def __init__(self, name, kspan, body_span, dtype, comment, enable_techs=()):
+        self.enable_techs = set(enable_techs)
         self.name, self.kspan, self.body_span = name, kspan, body_span
         self.type, self.comment = dtype, comment
         self.new_name = name
@@ -150,13 +191,15 @@ class ModFile:
                 elif k2 == "blocked_for" and isinstance(v2, list):
                     g.blocked_for = [x[0] for x in v2]
                 elif isinstance(v2, list) and k2 not in GROUP_META:
-                    dtype = None
+                    dtype, techs = None, []
                     for k3, _, _, v3, _ in v2:
+                        if k3 == "enable" and isinstance(v3, list):
+                            techs = _positive_techs(v3)
                         if k3 == "target_variant" and isinstance(v3, list):
                             for k4, _, _, v4, _ in v3:
                                 if k4 == "type":
                                     dtype = v4
-                    g.designs.append(Design(k2, ks2, bs2, dtype, self._comment_after(bs2[0])))
+                    g.designs.append(Design(k2, ks2, bs2, dtype, self._comment_after(bs2[0]), techs))
             self.groups.append(g)
 
     def _comment_after(self, brace_pos):
@@ -250,7 +293,8 @@ def target_design_names(g):
             ds[0].new_name = dtype
 
 
-def audit(files, loc):
+def audit(files, loc, unlocks, no_unlock=None):
+    no_unlock = set() if no_unlock is None else no_unlock
     errors, warns = [], []
     for mf in files:
         role_count = Counter(r for g in mf.groups for r in g.roles)
@@ -282,6 +326,13 @@ def audit(files, loc):
                     q = d.name.split("__", 1)[1]
                     if q not in QUALIFIERS and not re.match(r"^v\d+$", q):
                         errors.append(("D2-QUAL", dw, f"qualifier '{q}' not in vocabulary {sorted(QUALIFIERS)} / vN"))
+                need = unlocks.get(d.type)
+                if d.enable_techs and not need:
+                    no_unlock.add(d.type)
+                if d.enable_techs and need and not d.enable_techs & need and d.type not in UNLOCK_EXEMPT:
+                    land = any(r.startswith("land_") for r in g.roles)
+                    (errors if land else warns).append(
+                        ("U1-UNLOCK", dw, f"enable names {sorted(d.enable_techs)}, {d.type} is unlocked by {sorted(need)}"))
                 if not d.comment:
                     warns.append(("D3-COMMENT", dw, f"missing '# {loc.get(d.type, '?')}'"))
     return errors, warns
@@ -375,7 +426,8 @@ def main(argv=None):
     loc = load_localisation(args.root)
 
     if args.command == "audit":
-        errors, warns = audit(files, loc)
+        no_unlock = set()
+        errors, warns = audit(files, loc, load_unlocks(args.root), no_unlock)
         by_rule = Counter(e[0] for e in errors)
         for e in errors[: args.limit]:
             print(f"ERROR {e[0]:12s} {e[1]}: {e[2]}")
@@ -385,7 +437,8 @@ def main(argv=None):
             print(f"WARN  {w[0]:12s} {w[1]}: {w[2]}")
         print(f"\nfiles {len(files)}, groups {sum(len(f.groups) for f in files)}, "
               f"designs {sum(len(g.designs) for f in files for g in f.groups)}")
-        print("errors by rule:", dict(sorted(by_rule.items())), "| warnings:", len(warns))
+        print("errors by rule:", dict(sorted(by_rule.items())), "| warnings:", len(warns),
+              "| types no technology unlocks (not judged):", len(no_unlock), sorted(no_unlock)[:8])
         return 1 if errors else 0
 
     plan = build_plan(files, loc, rename_groups=not args.no_groups)
@@ -407,7 +460,7 @@ def main(argv=None):
         total += rewrite_file(mf, loc)
     print(f"applied {total} edits to {len(files)} files")
     files = [ModFile(p) for p in paths]
-    errors, warns = audit(files, loc)
+    errors, warns = audit(files, loc, load_unlocks(args.root))
     print(f"post-apply audit: {len(errors)} errors, {len(warns)} warnings")
     return 1 if errors else 0
 

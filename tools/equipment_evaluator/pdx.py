@@ -47,7 +47,7 @@ _TOKEN_RE = re.compile(
     | (?P<rbrace>\})
     | (?P<op>[=<>]=?)
     | (?P<number>-?\d+(?:\.\d+)?)
-    | (?P<ident>[@A-Za-z_][A-Za-z0-9_.:\-]*)
+    | (?P<ident>[@A-Za-z_][A-Za-z0-9_.:\-@]*)
     | (?P<other>\S)
     """,
     re.VERBOSE,

@@ -529,10 +529,23 @@ WA_AI_TEMPLATES_update_motorized_support_latch = {
 		limit = {
 			NOT = { has_country_flag = WA_AI_TEMPLATES_motorized_support_earned }
 			OR = {
-				is_in_faction_with = USA
-				is_in_faction_with = ENG
+				AND = {
+					WA_AI_CONFIG_is_in_allies = yes
+					num_of_military_factories > 20
+				}
+				# [competitive-ai-setup] On Competitive every major AI (adds GER, ITA, JAP),
+				# Commonwealth AI (adds MAL) and Allied AI latches motorized support (one-way
+				# latch prevents template decommission on exile; runs in on_startup and monthly).
+				AND = {
+					WA_AI_DIFFICULTY_is_competitive = yes
+					is_ai = yes
+					OR = {
+						WA_AI_CONFIG_is_major_country = yes
+						WA_AI_CONFIG_MILITARY_is_commonwealth_member = yes
+						WA_AI_CONFIG_is_in_allies = yes
+					}
+				}
 			}
-			num_of_military_factories > 20
 		}
 		set_country_flag = WA_AI_TEMPLATES_motorized_support_earned
 	}
@@ -2080,4 +2093,43 @@ WA_AI_TEMPLATES_retire_light_support_park = {
 	# Rewrite the role's target flag today (to nothing) instead of waiting for the monthly pulse.
 	WA_AI_TEMPLATES_calculate_light_support_armor_template = yes
 	log = "[sov-light-support-retire] [ROOT.GetName] retired the light-support park: templates deleted, role closed"
+}
+
+# [competitive-ai-setup] Disband 1936 OOB tank templates/divisions on Competitive for countries
+# barred from armour at game start (JAP, ITA, minors permanently; ENG, SOV before 1942).
+# disband = yes refunds manpower and equipment; infantry/cavalry templates with 1-3 attached tank
+# battalions (Strelkovaya Diviziya, Otsu shidan, Kavaleriyskaya Diviziya) are spared. Country scope.
+WA_AI_TEMPLATES_disband_competitive_starting_armor = {
+	if = {
+		limit = {
+			is_ai = yes
+			WA_AI_CONFIG_DIVISIONS_no_armored_divisions = yes
+		}
+		# ENG
+		if = { limit = { has_template = "Tank Brigade" } delete_unit_template_and_units = { division_template = "Tank Brigade" disband = yes } }
+		# ITA
+		if = { limit = { has_template = "Divisione Celere" } delete_unit_template_and_units = { division_template = "Divisione Celere" disband = yes } }
+		# JAP (non-NSB OOB)
+		if = { limit = { has_template = "Dokuritsu Konsei Ryodan" } delete_unit_template_and_units = { division_template = "Dokuritsu Konsei Ryodan" disband = yes } }
+		# SOV (also marks the light-support park retired so sov_armor.981 never needs to run)
+		if = { limit = { has_template = "Tankovaya brigada" } delete_unit_template_and_units = { division_template = "Tankovaya brigada" disband = yes } }
+		if = { limit = { has_template = "Motostrelkovaya Diviziya" } delete_unit_template_and_units = { division_template = "Motostrelkovaya Diviziya" disband = yes } }
+		if = { limit = { has_template = "Mekhanizirovaniy Korpus" } delete_unit_template_and_units = { division_template = "Mekhanizirovaniy Korpus" disband = yes } }
+		if = { limit = { has_template = "Tyazhelaya tankovaya brigada" } delete_unit_template_and_units = { division_template = "Tyazhelaya tankovaya brigada" disband = yes } }
+		if = {
+			limit = { WA_AI_CONFIG_pursues_historical_tank_park = yes }
+			set_country_flag = WA_AI_TEMPLATES_light_support_park_retired
+		}
+		# Minors (1936 OOB armoured templates)
+		if = { limit = { has_template = "Division de Chars" } delete_unit_template_and_units = { division_template = "Division de Chars" disband = yes } }
+		if = { limit = { has_template = "Bataljon Bornih Kola" } delete_unit_template_and_units = { division_template = "Bataljon Bornih Kola" disband = yes } }
+		if = { limit = { has_template = "Rychlá divize" } delete_unit_template_and_units = { division_template = "Rychlá divize" disband = yes } }
+		if = { limit = { has_template = "Armoured Division" } delete_unit_template_and_units = { division_template = "Armoured Division" disband = yes } }
+		if = { limit = { has_template = "Regimentul de Blindate" } delete_unit_template_and_units = { division_template = "Regimentul de Blindate" disband = yes } }
+		if = { limit = { has_template = "Pansarregemente" } delete_unit_template_and_units = { division_template = "Pansarregemente" disband = yes } }
+		if = { limit = { has_template = " Pansarregemente" } delete_unit_template_and_units = { division_template = " Pansarregemente" disband = yes } }
+		if = { limit = { has_template = "Tenkovski Bataljon" } delete_unit_template_and_units = { division_template = "Tenkovski Bataljon" disband = yes } }
+		if = { limit = { has_template = "Sredniy Korpus" } delete_unit_template_and_units = { division_template = "Sredniy Korpus" disband = yes } }
+		if = { limit = { has_template = "Tyazhelyy Korpus" } delete_unit_template_and_units = { division_template = "Tyazhelyy Korpus" disband = yes } }
+	}
 }

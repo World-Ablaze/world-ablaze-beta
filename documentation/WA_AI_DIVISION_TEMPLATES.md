@@ -419,6 +419,8 @@ Tank and mechanized production triggers:
 - Medium armor: `WA_AI_PRODUCTION_build_medium_armor`, `WA_AI_PRODUCTION_build_medium_armor_td`, `WA_AI_PRODUCTION_build_medium_armor_spg`, `WA_AI_PRODUCTION_build_medium_armor_spaa`.
 - Heavy armor: `WA_AI_PRODUCTION_build_heavy_armor`, `WA_AI_PRODUCTION_build_heavy_armor_td`, `WA_AI_PRODUCTION_build_heavy_armor_spg`.
 - Modern armor: `WA_AI_PRODUCTION_build_modern_armor`, `WA_AI_PRODUCTION_build_modern_armor_td`, `WA_AI_PRODUCTION_build_modern_armor_spg`, `WA_AI_PRODUCTION_build_modern_armor_spaa`.
+- Class permission: `WA_AI_TEMPLATES_can_field_<light|medium|heavy|modern>_armor` (`WA_AI_TEMPLATES_triggers.txt`) is the single place a class is barred. Templates, `WA_AI_RESEARCH_plans_<class>_armor`, `WA_AI_PRODUCTION_can_maintain_<class>_tank_chassis` and the line cancels all read it.
+- Line cancels: `WA_AI_PRODUCTION_should_cancel_<chassis>_line`, one per tank chassis archetype, each read by one `WA_AI_PRODUCTION_tank_line_<chassis>_CANCEL` block (-1000). Never cancel on `id = armor`: scout and combat cars share that category.
 - Mechanized: `WA_AI_PRODUCTION_build_mechanized`, `WA_AI_PRODUCTION_build_mechanized_td`, `WA_AI_PRODUCTION_build_mechanized_aa`.
 - Armor focus: `WA_AI_PRODUCTION_focus_on_light_armor`, `WA_AI_PRODUCTION_focus_on_medium_armor`, `WA_AI_PRODUCTION_focus_on_heavy_armor`.
 
