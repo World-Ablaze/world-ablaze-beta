@@ -1265,66 +1265,28 @@ country_event = {
 		WA_AI_queue_MIC = yes
 		WA_AI_queue_MIC = yes
 		WA_AI_queue_MIC = yes
-		# Jan 1939 - Nov 1940
-		# [ger-armor-training] Queue 1 dedicated fuel-silo line (6 levels on one empty-silo state)
-		# -> 5 REF seed lines -> remaining 10 silos, preserving combined C.1+C.2 totals (10 MIC,
-		# 50 REF, 16 SILO, 2 AA). Saturating one state to fuel_silo.level_cap.state_max = 6
-		# (@WA_AI_SILO_STATE_MAX) closes WA_AI_available_SILO on that state so the later 10
-		# WA_AI_queue_SILO calls cannot merge onto it: this line takes <=20 civs (~196 civ-mo,
-		# finishing in late 1939 under ig_farben -> ~1.68M fuel cap before 1940.1) while 80-100
-		# civs build refineries across H1 1940 and the last 10 silos finish by ~Oct-Nov 1940.
-		# Inline single-caller exception in WA_AI_C.1 (avoids modifying shared queue_functions.txt).
-		# Sign of drift: fuel_silo state_max != 6 (either >6 allows merge or <6 drops silos),
-		# fallback firing on 1937.1 (no state with >=6 free slots & 0 silos), or unfinished silos in 1941.
-		if = {
-			limit = { has_tech = fuel_silos }
-			if = {
-				limit = { check_variable = { WA_AI_has_shared_slot_scores = 0 } }
-				WA_AI_get_shared_slot_scores = yes
-			}
-			set_temp_variable = { _ger_silo_line_done_ = 0 }
-			for_each_scope_loop = {
-				array = WA_AI_shared_slot_scores
-				break = _ger_silo_line_done_
-				if = {
-					limit = {
-						WA_AI_available_SILO = yes
-						WA_AI_available_SHARED = yes
-						check_variable = { building_level@fuel_silo = 0 }
-						OR = {
-							NOT = { has_state_flag = WA_AI_committed_SILO_recent }
-							check_variable = { WA_AI_committed_SILO = 0 }
-						}
-						free_building_slots = { building = fuel_silo size > 5 include_locked = no }
-					}
-					WA_AI_add_SILO = yes
-					WA_AI_add_SILO = yes
-					WA_AI_add_SILO = yes
-					WA_AI_add_SILO = yes
-					WA_AI_add_SILO = yes
-					WA_AI_add_SILO = yes
-					set_temp_variable = { _ger_silo_line_done_ = 1 }
-				}
-			}
-			if = {
-				limit = { check_variable = { _ger_silo_line_done_ = 0 } }
-				WA_AI_queue_SILO = yes
-				WA_AI_queue_SILO = yes
-				WA_AI_queue_SILO = yes
-				WA_AI_queue_SILO = yes
-				WA_AI_queue_SILO = yes
-				WA_AI_queue_SILO = yes
-			}
-		}
-		# 5 REF seed lines (matching GER's Jan-1937 breadth K=5) ahead of the remaining 10 silos.
-		# Keeping the 10 silos here preserves c3d3f32e30's slot-reservation barrier so WA_AI_C.2
-		# merges only up to ~18-22 REFs (hard upper bound 30) ahead of the 10 silos.
+		# Jan 1939 - Jan 1940
+		# 16 refs
+		# By the time they are built, it will be queued up to 16 (4 per line), but only 4 lines are queued here
+		# So that future REF queues don't queue up too much before fuel silos are built
 		WA_AI_queue_REF = yes
 		WA_AI_queue_REF = yes
 		WA_AI_queue_REF = yes
 		WA_AI_queue_REF = yes
-		WA_AI_queue_REF = yes
-		# Remaining 10 fuel silos (total 16 with the 6-silo line above)
+		# Jan 1940 - Jan 1941
+		# 22 fuel silos (up to ~3.5m fuel)
+		WA_AI_queue_SILO = yes
+		WA_AI_queue_SILO = yes
+		WA_AI_queue_SILO = yes
+		WA_AI_queue_SILO = yes
+		WA_AI_queue_SILO = yes
+		WA_AI_queue_SILO = yes
+		WA_AI_queue_SILO = yes
+		WA_AI_queue_SILO = yes
+		WA_AI_queue_SILO = yes
+		WA_AI_queue_SILO = yes
+		WA_AI_queue_SILO = yes
+		WA_AI_queue_SILO = yes
 		WA_AI_queue_SILO = yes
 		WA_AI_queue_SILO = yes
 		WA_AI_queue_SILO = yes
@@ -1352,9 +1314,7 @@ country_event = {
 		tag = GER
 	}
 	immediate = {
-		# [ger-armor-training] Remaining 45 REFs (10 + 35, total 50 with WA_AI_C.1's 5 seed lines):
-		# ~13-17 merge into C.1's 5 pre-silo REF lines up to state cap (~18-22 pre-silo REFs total);
-		# the rest open behind the 10 remaining fuel silos.
+		# Other 12 REFs from prior event
 		WA_AI_queue_REF = yes
 		WA_AI_queue_REF = yes
 		WA_AI_queue_REF = yes
@@ -1365,6 +1325,13 @@ country_event = {
 		WA_AI_queue_REF = yes
 		WA_AI_queue_REF = yes
 		WA_AI_queue_REF = yes
+		WA_AI_queue_REF = yes
+		WA_AI_queue_REF = yes
+		WA_AI_queue_REF = yes
+		WA_AI_queue_REF = yes
+		WA_AI_queue_REF = yes
+		WA_AI_queue_REF = yes
+		# Jan 1941 - Jan 1942 Refs
 		# 35 refs
 		WA_AI_queue_REF = yes
 		WA_AI_queue_REF = yes
@@ -1402,7 +1369,41 @@ country_event = {
 		WA_AI_queue_REF = yes
 		WA_AI_queue_REF = yes
 
-		# February 1942 - onward
+		WA_AI_clear_construction_scores = yes
+
+		# Continued in WA_AI_C.12
+	}
+}
+
+country_event = {
+	id = WA_AI_C.12
+	hidden = yes
+	fire_only_once = yes
+	is_triggered_only = yes
+	trigger = {
+		is_ai = yes
+		tag = GER
+	}
+	immediate = {
+		# Jan 1942 - June 1943 Refs
+		# 15 refs
+		WA_AI_queue_REF = yes
+		WA_AI_queue_REF = yes
+		WA_AI_queue_REF = yes
+		WA_AI_queue_REF = yes
+		WA_AI_queue_REF = yes
+		WA_AI_queue_REF = yes
+		WA_AI_queue_REF = yes
+		WA_AI_queue_REF = yes
+		WA_AI_queue_REF = yes
+		WA_AI_queue_REF = yes
+		WA_AI_queue_REF = yes
+		WA_AI_queue_REF = yes
+		WA_AI_queue_REF = yes
+		WA_AI_queue_REF = yes
+		WA_AI_queue_REF = yes
+
+		# June 1943 - onward
 		every_core_state = {
 			limit = {
 				NOT = {

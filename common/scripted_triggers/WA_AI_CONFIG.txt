@@ -343,6 +343,18 @@ WA_AI_CONFIG_AIRFORCE_is_carrier_strike_power = {
 	always = no
 }
 
+# [competitive-ai-setup] Countries whose AI produces ONLY land fighters (no land CAS, bombers,
+# scouts, transports or land naval bombers) while this window holds. Carrier planes and air
+# research stay active.
+WA_AI_CONFIG_AIRFORCE_fighters_only = {
+	WA_AI_DIFFICULTY_is_competitive = yes
+	WA_AI_CONFIG_before_global_war_begins = yes
+	OR = {
+		original_tag = SOV
+		original_tag = ENG
+	}
+}
+
 # Keeps a heavy-fighter line open in peacetime (night defence of the home island).
 WA_AI_CONFIG_AIRFORCE_keeps_heavy_fighters_in_peace = {
 	original_tag = ENG
@@ -572,21 +584,59 @@ WA_AI_CONFIG_focus_on_cruiser_submarines = {
 # ratios in common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_army_composition.txt instead.
 WA_AI_CONFIG_DIVISIONS_use_armored_divisions = {
 	OR = {
-		original_tag = ENG
 		original_tag = FRA
 		original_tag = USA
 		original_tag = GER
-		original_tag = SOV
-
-		if = {
-			limit = {
-				WA_AI_DIFFICULTY_is_historical = yes
-			}
+		# [competitive-ai-setup] Replaced vacuous-true `if` inside OR with explicit AND branches:
+		# Historical keeps all 7 majors; Competitive bars JAP/ITA/minors permanently and opens
+		# ENG/SOV from 1942 (heavy-only).
+		AND = {
+			WA_AI_DIFFICULTY_is_historical = yes
 			OR = {
+				original_tag = ENG
+				original_tag = SOV
 				original_tag = JAP
 				original_tag = ITA
 			}
 		}
+		AND = {
+			WA_AI_DIFFICULTY_is_competitive = yes
+			WA_AI_CONFIG_from_1942 = yes
+			OR = {
+				original_tag = ENG
+				original_tag = SOV
+			}
+		}
+	}
+}
+
+# [competitive-ai-setup] Absolute armour ban on Competitive: JAP, ITA and all minors never field
+# or produce tanks; ENG and SOV wait until 1942. Blocks the >150 MIL / mobile_warfare_drive_tech
+# fallback paths of WA_AI_TEMPLATES_use_armor_templates and the chassis maintenance floors too.
+WA_AI_CONFIG_DIVISIONS_no_armored_divisions = {
+	WA_AI_DIFFICULTY_is_competitive = yes
+	OR = {
+		original_tag = JAP
+		original_tag = ITA
+		NOT = { WA_AI_CONFIG_is_major_country = yes }
+		AND = {
+			WA_AI_CONFIG_before_global_war_begins = yes
+			OR = {
+				original_tag = ENG
+				original_tag = SOV
+			}
+		}
+	}
+}
+
+# [competitive-ai-setup] Heavy-armour-only majors on Competitive (ENG, SOV): no light, medium or
+# modern templates/research; heavy research stays open before 1942 so 1940-42 chassis are ready
+# when production/templates open in 1942.
+WA_AI_CONFIG_DIVISIONS_heavy_armor_only = {
+	WA_AI_DIFFICULTY_is_competitive = yes
+	OR = {
+		original_tag = ENG
+		original_tag = SOV
 	}
 }
 
@@ -737,26 +787,38 @@ WA_AI_CONFIG_DIVISIONS_focus_on_heavy_armor = {
 }
 
 WA_AI_CONFIG_DIVISIONS_focus_on_medium_armor = {
+	NOT = { WA_AI_CONFIG_DIVISIONS_heavy_armor_only = yes }
 	OR = {
 		original_tag = FRA
-		original_tag = ENG
 		original_tag = USA
-		original_tag = ITA
-		original_tag = JAP
 		original_tag = GER
-		original_tag = SOV
+		AND = {
+			WA_AI_DIFFICULTY_is_historical = yes
+			OR = {
+				original_tag = ENG
+				original_tag = ITA
+				original_tag = JAP
+				original_tag = SOV
+			}
+		}
 	}
 }
 
 WA_AI_CONFIG_DIVISIONS_focus_on_light_armor = {
+	NOT = { WA_AI_CONFIG_DIVISIONS_heavy_armor_only = yes }
 	OR = {
 		original_tag = FRA
-		original_tag = ENG
 		original_tag = USA
-		original_tag = ITA
-		original_tag = JAP
 		original_tag = GER
-		original_tag = SOV
+		AND = {
+			WA_AI_DIFFICULTY_is_historical = yes
+			OR = {
+				original_tag = ENG
+				original_tag = ITA
+				original_tag = JAP
+				original_tag = SOV
+			}
+		}
 	}
 }
 
@@ -797,6 +859,7 @@ WA_AI_CONFIG_TEMPLATES_mounts_heavy_in_support = {
 # second date here re-creates the window where light is already closed and medium not yet open,
 # which left GER, ITA, JAP, USA and every minor with no armour template at all in 1940.
 WA_AI_CONFIG_TEMPLATES_admits_medium_armor = {
+	NOT = { WA_AI_CONFIG_DIVISIONS_heavy_armor_only = yes }
 	OR = {
 		has_tech = fra_medium_tank_chassis_2_3
 		original_tag = ENG
@@ -1796,6 +1859,13 @@ WA_AI_CONFIG_after_1941_6 = {
 # the war is not yet global
 WA_AI_CONFIG_before_global_war_begins = {
 	date < 1942.1.1
+}
+
+# [competitive-ai-setup] Inclusive 1942+ bound (true on 1942.1.1 itself, unlike
+# after_global_war_begins which is strict `date > 1942.1.1`), so the Jan 1942 monthly pulse
+# opens 1942 armour with no one-month lag.
+WA_AI_CONFIG_from_1942 = {
+	date > 1941.12.31
 }
 
 # 23 readers: COUNTRY_GER_INVASION_legacy_GER_invading_france_is_pointless_because_we_go_through_benelux_soon, COUNTRY_ITA_DIPLOMACY_legacy_ITA_kill_yugoslavia, FRA_protect_the_homeland_DIPLOMACY, FRA_protect_the_homeland_FRONT, FRA_protect_the_homeland_THEATRE, GER_barbarossa_opening_THEATRE ...

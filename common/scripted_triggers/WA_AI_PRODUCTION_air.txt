@@ -177,7 +177,15 @@ WA_AI_PRODUCTION_should_build_cv_fighters = {
 	WA_AI_PRODUCTION_cv_fighter_park_is_below_cap = yes
 }
 
+# [competitive-ai-setup] Layer 2 observation: heavy fighters and twin-engine attackers (both
+# share engine role heavy_fighter) are allowed only on Historical difficulty, never Competitive.
+WA_AI_PRODUCTION_is_heavy_fighter_allowed = {
+	WA_AI_DIFFICULTY_is_historical = yes
+}
+
 WA_AI_PRODUCTION_wants_heavy_fighters = {
+	WA_AI_PRODUCTION_is_heavy_fighter_allowed = yes
+	NOT = { WA_AI_CONFIG_AIRFORCE_fighters_only = yes }
 	WA_AI_PRODUCTION_has_worthwhile_heavy_fighter = yes
 	OR = {
 		AND = {
@@ -211,6 +219,8 @@ WA_AI_PRODUCTION_should_build_heavy_fighters = {
 }
 
 WA_AI_PRODUCTION_wants_attackers = {
+	WA_AI_PRODUCTION_is_heavy_fighter_allowed = yes
+	NOT = { WA_AI_CONFIG_AIRFORCE_fighters_only = yes }
 	WA_AI_PRODUCTION_has_worthwhile_attacker = yes
 	WA_AI_PRODUCTION_has_branch_attacker = yes
 	WA_AI_PRODUCTION_has_no_major_air_patron = yes
@@ -234,6 +244,7 @@ WA_AI_PRODUCTION_should_build_attackers = {
 ########################## close support ##########################
 
 WA_AI_PRODUCTION_wants_cas = {
+	NOT = { WA_AI_CONFIG_AIRFORCE_fighters_only = yes }
 	WA_AI_PRODUCTION_has_worthwhile_cas = yes
 	OR = {
 		WA_AI_CONFIG_AIRFORCE_cas_is_strong = yes
@@ -333,6 +344,7 @@ WA_AI_PRODUCTION_should_hold_prewar_heavy_bombers = {
 }
 
 WA_AI_PRODUCTION_wants_fast_bombers = {
+	NOT = { WA_AI_CONFIG_AIRFORCE_fighters_only = yes }
 	WA_AI_PRODUCTION_has_worthwhile_fast_bomber = yes
 	WA_AI_PRODUCTION_has_fast_bomber_airframe_tech = yes
 	WA_AI_CONFIG_AIRFORCE_produces_fast_bombers = yes
@@ -346,6 +358,7 @@ WA_AI_PRODUCTION_should_build_fast_bombers = {
 }
 
 WA_AI_PRODUCTION_wants_strike_bombers = {
+	NOT = { WA_AI_CONFIG_AIRFORCE_fighters_only = yes }
 	WA_AI_PRODUCTION_has_worthwhile_strike_bomber = yes
 	WA_AI_PRODUCTION_has_medium_bomber_airframe_tech = yes
 	OR = {
@@ -361,6 +374,7 @@ WA_AI_PRODUCTION_should_build_strike_bombers = {
 }
 
 WA_AI_PRODUCTION_wants_tactical_bombers = {
+	NOT = { WA_AI_CONFIG_AIRFORCE_fighters_only = yes }
 	WA_AI_PRODUCTION_has_worthwhile_tactical_bomber = yes
 	WA_AI_PRODUCTION_has_medium_heavy_bomber_airframe_tech = yes
 	WA_AI_PRODUCTION_has_no_major_air_patron = yes
@@ -377,6 +391,7 @@ WA_AI_PRODUCTION_should_build_tactical_bombers = {
 # submarine-focused powers (e.g. GER) from opening land naval-bomber lines; carrier naval bombers
 # stay on their own deck-only want below. Keeps drops_naval_air_in_eastern_war as a defensive gate.
 WA_AI_PRODUCTION_wants_naval_bombers = {
+	NOT = { WA_AI_CONFIG_AIRFORCE_fighters_only = yes }
 	WA_AI_NAVY_is_surface_navy = yes
 	WA_AI_PRODUCTION_has_worthwhile_naval_bomber = yes
 	any_owned_state = {
@@ -436,6 +451,7 @@ WA_AI_PRODUCTION_should_build_cv_naval_bombers = {
 }
 
 WA_AI_PRODUCTION_wants_strategic_bombers = {
+	NOT = { WA_AI_CONFIG_AIRFORCE_fighters_only = yes }
 	WA_AI_PRODUCTION_has_worthwhile_strategic_bomber = yes
 	WA_AI_PRODUCTION_is_strategic_bomber_builder = yes
 	surrender_progress < constant:wa_ai_production.air.max_surrender
@@ -499,6 +515,7 @@ WA_AI_PRODUCTION_should_build_strategic_bombers = {
 ########################## support types ##########################
 
 WA_AI_PRODUCTION_wants_scout_planes = {
+	NOT = { WA_AI_CONFIG_AIRFORCE_fighters_only = yes }
 	WA_AI_PRODUCTION_has_worthwhile_scout_plane = yes
 	WA_AI_PRODUCTION_has_no_major_air_patron = yes
 }
@@ -519,6 +536,7 @@ WA_AI_PRODUCTION_should_build_scout_planes = {
 }
 
 WA_AI_PRODUCTION_wants_transport_planes = {
+	NOT = { WA_AI_CONFIG_AIRFORCE_fighters_only = yes }
 	NOT = { WA_AI_CONFIG_AIRFORCE_skips_transports = yes }
 	alliance_strength_ratio > constant:wa_ai_production.air.min_alliance_strength
 	WA_AI_PRODUCTION_has_no_major_air_patron = yes
@@ -1147,6 +1165,55 @@ WA_AI_PRODUCTION_should_keep_transport_line = {
 	OR = {
 		WA_AI_PRODUCTION_should_open_transport_line = yes
 		WA_AI_PRODUCTION_should_maintain_transport_line = yes
+	}
+}
+
+########################## cancelled lines (read by the _CANCEL blocks) ##########################
+
+# [air-budget] The four lines whose open and maintain gates carry an industry bar. A country that
+# wants the airframe but sits under that bar gets no reserved factory, and no denial either: the
+# engine may still build a few. Denying it would leave a small country without close support, or
+# without its only land fighter. Every other reason for a line not being kept does deny it.
+WA_AI_PRODUCTION_should_cancel_interceptor_line = {
+	NOT = { WA_AI_PRODUCTION_should_keep_interceptor_line = yes }
+	NOT = {
+		AND = {
+			WA_AI_PRODUCTION_wants_interceptors = yes
+			NOT = { num_of_military_factories > constant:wa_ai_production.industry.wartime_min_mils }
+		}
+	}
+}
+
+WA_AI_PRODUCTION_should_cancel_cas_line = {
+	NOT = { WA_AI_PRODUCTION_should_keep_cas_line = yes }
+	NOT = { WA_AI_PRODUCTION_should_keep_cas_lowered_line = yes }
+	NOT = {
+		AND = {
+			WA_AI_PRODUCTION_wants_cas = yes
+			NOT = { num_of_military_factories > constant:wa_ai_production.industry.tier_large_mils }
+		}
+	}
+}
+
+WA_AI_PRODUCTION_should_cancel_heavy_fighter_line = {
+	NOT = { WA_AI_PRODUCTION_should_keep_heavy_fighter_line = yes }
+	NOT = {
+		AND = {
+			WA_AI_PRODUCTION_wants_heavy_fighters = yes
+			NOT = { WA_AI_PRODUCTION_should_run_bob_programme = yes }
+			NOT = { num_of_military_factories > constant:wa_ai_production.industry.tier_large_mils }
+		}
+	}
+}
+
+WA_AI_PRODUCTION_should_cancel_transport_line = {
+	NOT = { WA_AI_PRODUCTION_should_keep_transport_line = yes }
+	NOT = {
+		AND = {
+			WA_AI_PRODUCTION_wants_transport_planes = yes
+			NOT = { WA_AI_PRODUCTION_should_run_bob_programme = yes }
+			NOT = { num_of_military_factories > constant:wa_ai_production.industry.tier_large_mils }
+		}
 	}
 }
 
