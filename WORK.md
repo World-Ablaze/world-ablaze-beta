@@ -22,6 +22,27 @@ commits, code comments (`# [slug] ...`), console harness, campaign probe. Rules:
 
 ## OPEN
 
+### capital-refits — SHIPPED-UNTESTED (2026-12-22)
+- Owner request (2026-12-22): test 1936 British capital ship refits by name on historical completion dates.
+- **MEASURED** `WA_AI_Capitals.301–330` in `events/WA_AI_Capitals.txt` use the yearly calendar and the capital system's historical AI gate. See [evidence and test plan](scratchpad/wa-capital-refits.md).
+- **DERIVED** Script simulation passed 540 isolated cases. Reversed fallback order replaces a sister, making live verification essential.
+- **MEASURED** Owner console results from `game.log`, 2026-12-22, 1936.1.1.12. Same six results for the original Haiti launch (722752df) and direct AIU launch (08682e7f). Both runs had scopes 1 1 1 1 0 and queue 0/1. The second run overwrote the first set of saves.
+  ```text
+  .5 Missing   refit : stage=2 removed=0 billed=0 before=300 after=300 AIU=0 HAI=0
+  .7 Wrong     refit : stage=2 removed=0 billed=0 before=300 after=300 AIU=0 HAI=0
+  .6 Warspite  refit : stage=2 removed=1 billed=1 before=300 after=300 AIU=0 HAI=0
+  .6 Repulse   refit : stage=2 removed=1 billed=1 before=300 after=300 AIU=0 HAI=0
+  .6 Kent      refit : stage=2 removed=1 billed=1 before=300 after=300 AIU=0 HAI=0
+  .6 Furious   refit : stage=2 removed=1 billed=1 before=300 after=300 AIU=0 HAI=0
+  ```
+- **MEASURED** `refit_test_5.hoi4` and `refit_test_7.hoi4` retain all 300 IDs. Nelson changed fleet (accepted). `refit_test_6.hoi4` has four replacements, all 50 modules, and 113 penalty days. Britain lost 3,901 available manpower, Furious's 30 aircraft moved ashore. Owner accepts the British crew cost. No refund or manpower recovery test required.
+- **MEASURED** Direct AIU launch retest (08682e7f). All five saves show the level 1 AIU port, empty helpers and 300 UK ships. All four marker designs have matching hulls in .6. No refit-related errors in the current `error.log`. At 1936.1.2.08, 20 hours after .6, `refit_test_6_next_day.hoi4` retains all four replacements in reserve, 112 penalty days and 0/50 aircraft on Furious. All 30 aircraft remain ashore. Scheduled wartime selection is still untested.
+- **MEASURED** `refit_test_6_next_weeks.hoi4` (1936.1.20.07) has 18 fighters and two naval bombers on Furious in reserve. All 60 carrier close-support aircraft are ashore in Gloucestershire, including the fleet-wide reduction of 10 on Furious.
+- **MEASURED** Owner correction to `WA_AI_Capital_Ship_effects.txt` retains the base hull's three 40.6 cm batteries on Nelson and Rodney. **DERIVED** The refit estimate is now 3,187 IC per ship, verified offline in both ship orders. This class was outside the live positive probe.
+- **MEASURED** Owner-requested split (2026-12-22). The 30 ship-specific sequences now live in `events/WA_AI_Capitals.txt`. Six shared classes have one helper each in `WA_AI_Capital_Ship_effects.txt`. Four single-ship designs are in their own events. The previous live results predate the split.
+- **DERIVED** All 540 offline scenarios passed. **ASSUMED** Owner retest pending. On a fresh disposable 1936 start with historical AI and Britain AI-controlled, run `event wa_test_capital_queue.5 ENG`, .7 and .6 from separate reloads. Paste the results here. Expect two safe rejections and four named success reports. Reload after .6 because it fires real one-shot events.
+- Closed when: the owner confirms no substitution or cost for absent names or wrong hulls, one named replacement and one penalty per eligible class, both helpers empty, and a dated wartime test with a sunk target leaves its sister intact.
+
 ### competitive-ai-setup — SHIPPED-UNTESTED (2026-12-21)
 - Owner request (2026-12-21): initial Competitive difficulty AI rules (`WA_AI_DIFFICULTY_is_competitive`, `difficulty` 3–4):
   1. ENG & SOV: no tanks before 1942, heavy tanks ONLY from 1942 (`date > 1941.12.31`, 100% of armor budget on heavy); heavy armor + heavy variants + mechanized + maintenance research stays active before 1942.
