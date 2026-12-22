@@ -1,14 +1,8 @@
 JAP_tokyo_express = {
 
-	# The IJN (Combined Fleet Headquarters) is established by the
-	# JAP_tokyo_express_operations focus itself (common/national_focus/japan.txt);
-	# the old JAP_establish_ijn decision was retired 2026-07-24 (user ruling:
-	# the focus is the only production path, debug_jr_establish_ijn the only other one).
-
-	# The per-region "Tokyo Express" run decisions live in the auto-generated
-	# JAP_tokyo_express_runs.txt (one state_target + map_only decision per adopted sea
-	# region, icon on the region's anchor state; _modtools/Generate-TokyoExpressRegions.py).
-	# Their shared launch body is JAP_te_launch_run_effect in JAP_scripted_effects.txt.
+	# Tokyo Express runs are operated through the Naval Civil Government (NCG).
+	# The per-region run decisions live in JAP_tokyo_express_runs.txt; their shared
+	# launch body is JAP_te_launch_run_effect in JAP_scripted_effects.txt.
 
 	# Unclickable status card shown while NO run is active; the per-region running
 	# cards are generated alongside the run decisions.
@@ -17,7 +11,7 @@ JAP_tokyo_express = {
 
 		visible = {
 			original_tag = JAP
-			IJN = { is_subject_of = ROOT }
+			NCG = { is_subject_of = ROOT }
 			NOT = { has_country_flag = JAP_te_active }
 		}
 
@@ -35,7 +29,7 @@ JAP_tokyo_express = {
 
 	# Self-restarting timer mission, modelled directly on JAP_southern_development_fund_mission
 	# (common/decisions/JAP.txt, category JAP_southern_expansion): ticks every 7 days, counts
-	# down JAP_te_rounds, and re-activates itself while rounds remain and IJN still has destroyers.
+	# down JAP_te_rounds, and re-activates itself while rounds remain and NCG still has destroyers.
 	JAP_te_tick_mission = {
 		icon = generic_naval
 
@@ -67,15 +61,19 @@ JAP_tokyo_express = {
 			JAP_te_push_supply_effect = yes
 			if = {
 				limit = {
+					NCG = { is_subject_of = ROOT }
 					check_variable = { JAP_te_rounds > 0 }
 					check_variable = { JAP_te_band > 0 }
 				}
 				activate_mission = JAP_te_tick_mission
 			}
 			else = {
-				# Rounds exhausted, or the whole flotilla was sunk (band = 0 -> the run failed).
-				IJN = {
-					transfer_navy = { target = JAP }
+				# Rounds exhausted, NCG gone, or the whole flotilla was sunk (band = 0).
+				if = {
+					limit = { country_exists = NCG }
+					NCG = {
+						transfer_navy = { target = JAP }
+					}
 				}
 				clr_country_flag = JAP_te_active
 				JAP_te_remove_supply_effect = yes

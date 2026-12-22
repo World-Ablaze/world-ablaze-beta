@@ -218,6 +218,10 @@ JAP_establish_indonesian_military_administrations_effect = {
 		NCG = {
 			hidden_effect = {
 				JAP_join_the_wars_of_japan_effect = yes
+				if = {
+					limit = { JAP = { has_completed_focus = JAP_tokyo_express_operations } }
+					JAP_ncg_setup_tokyo_express_effect = yes
+				}
 			}
 		}
 	}
@@ -239,6 +243,28 @@ JAP_establish_indonesian_military_administrations_effect = {
 # state before it annexes them, so that an administration is never left without
 # land while it still has troops to hand over.
 JAP_unify_indonesian_military_administrations_effect = {
+	# If a Tokyo Express run is active under NCG, return Japan's destroyers and clean up
+	# before NCG is annexed into IPI so the ships are not absorbed by IPI.
+	if = {
+		limit = {
+			JAP = { has_country_flag = JAP_te_active }
+		}
+		if = {
+			limit = { country_exists = NCG }
+			NCG = {
+				transfer_navy = { target = JAP }
+			}
+		}
+		JAP = {
+			if = {
+				limit = { has_active_mission = JAP_te_tick_mission }
+				remove_mission = JAP_te_tick_mission
+			}
+			clr_country_flag = JAP_te_active
+			set_variable = { JAP_te_rounds = 0 }
+			JAP_te_remove_supply_effect = yes
+		}
+	}
 	release = IPI
 	random_state = {
 		limit = {

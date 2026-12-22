@@ -548,76 +548,6 @@ JAP_rework_debug = {
 		}
 	}
 
-	debug_jr_establish_ijn = {
-		icon = generic_nationalism
-		allowed = { tag = JAP }
-		visible = { tag = JAP }
-		cost = 0
-		complete_effect = {
-			release = IJN
-			IJN = {
-				transfer_state = 633
-				transfer_state = 684
-				set_state_controller = 633
-				set_state_controller = 684
-				set_capital = { state = 684 }
-				# Same leader block as the focus establishment (japan.txt); placeholder
-				# portrait until a proper Nagano one is sourced.
-				create_country_leader = {
-					name = IJN_osami_nagano
-					desc = ""
-					picture = "gfx//leaders//JAP//Portrait_Japan_Generic_navy_1.dds"
-					expire = "1965.1.1"
-					ideology = fascism_ideology
-					traits = { }
-				}
-				create_navy_leader = {
-					name = JAP_isoroku_yamamoto
-					picture = "Portrait_Japan_Isoroku_Yamamoto.dds"
-					traits = { bold aviation_enthusiast superior_tactician veteran_captain spotter air_controller coordinated_strike }
-					skill = 5
-					attack_skill = 5
-					defense_skill = 2
-					maneuvering_skill = 3
-					coordination_skill = 6
-				}
-				set_politics = {
-					ruling_party = fascism
-					elections_allowed = no
-				}
-			}
-			JAP = {
-				puppet = IJN
-				set_autonomy = {
-					target = IJN
-					autonomous_state = autonomy_wtt_imperial_protectorate
-				}
-			}
-			IJN = {
-				set_popularities = {
-					fascism = 100
-					democratic = 0
-					communism = 0
-					neutrality = 0
-				}
-				set_party_name = {
-					ideology = fascism
-					long_name = IJN_fascism_party_long
-					name = IJN_fascism_party
-				}
-				add_ideas = IJN_te_fuel_stockpile
-			}
-			every_country = {
-				limit = {
-					has_war_with = JAP
-				}
-				IJN = {
-					add_to_war = { targeted_alliance = JAP enemy = PREV hostility_reason = asked_to_join }
-				}
-			}
-		}
-	}
-
 	# The Tokyo Express category is gated behind the focus; completing it here
 	# also fires the completion reward (the notification to the USA/UK if at war).
 	debug_jr_te_unlock_nf = {
@@ -633,16 +563,18 @@ JAP_rework_debug = {
 		}
 	}
 
-	# Zero-cost, condition-free launch hard-wired to the Bismarck Sea (84); the
-	# production decisions are map-clicked per region and share the same launch effect.
+	# Zero-cost launch hard-wired to the Bismarck Sea (84); requires NCG to exist and
+	# clears any prior active region flags first so repeated clicks do not stack strategies.
 	debug_jr_te_start = {
 		icon = generic_nationalism
 		allowed = { tag = JAP }
 		visible = { tag = JAP }
+		available = { country_exists = NCG }
 		cost = 0
 		complete_effect = {
+			JAP_te_remove_supply_effect = yes
 			set_variable = { global.JAP_te_region_active = 84 }
-			IJN = { set_country_flag = IJN_te_region_84 }
+			NCG = { set_country_flag = NCG_te_region_84 }
 			JAP_te_launch_run_effect = yes
 		}
 	}
@@ -689,40 +621,39 @@ JAP_rework_debug = {
 	}
 
 	# Experiment: does teleport_armies (documented as army-only) also move fleets docked in ports?
-	# Mirrors the production flow: transfer a JAP destroyer to IJN, then sweep every state and
-	# teleport IJN-owned units to the Truk naval base (province 2489). IJN owns no land divisions,
-	# so JAP armies are never touched.
+	# Mirrors the production flow: transfer a JAP destroyer to NCG, then sweep every state and
+	# teleport NCG-owned units to the Truk naval base (province 2489).
 	debug_jr_te_warp_test = {
 		icon = generic_nationalism
 		allowed = { tag = JAP }
 		visible = {
 			tag = JAP
-			country_exists = IJN
+			country_exists = NCG
 		}
 		cost = 0
 		complete_effect = {
 			transfer_ship = {
 				type = destroyer
-				target = IJN
+				target = NCG
 			}
 			every_state = {
 				teleport_armies = {
 					to_province = 2489
-					limit = { tag = IJN }
+					limit = { tag = NCG }
 				}
 			}
 		}
 	}
 
 	# Experiment: measure how far ships actually travel under +5000% naval speed
-	# (reuses IJN_te_flank_speed, which has enable = always, on JAP for 10 days).
+	# (reuses NCG_te_flank_speed, which has enable = always, on JAP for 10 days).
 	debug_jr_flank_speed_jap = {
 		icon = generic_nationalism
 		allowed = { tag = JAP }
 		visible = { tag = JAP }
 		cost = 0
 		complete_effect = {
-			add_dynamic_modifier = { modifier = IJN_te_flank_speed days = 10 }
+			add_dynamic_modifier = { modifier = NCG_te_flank_speed days = 10 }
 		}
 	}
 

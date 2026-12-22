@@ -37,6 +37,46 @@ economy_decisions = {
 		}
 	}
 
+	# Staged requisition of civilian merchant vessels (JAP_requisitioned_merchantmen):
+	# 10 convoys every 30 days, 6 times (60 total); wartime compensation is settled after the war (jap_rework.57).
+	JAP_merchantmen_requisition_mission = {
+		icon = generic_naval
+
+		allowed = {
+			original_tag = JAP
+		}
+
+		available = {
+			hidden_trigger = { always = no }
+		}
+
+		activation = {
+			always = no
+		}
+
+		days_mission_timeout = 30
+		is_good = yes
+		fire_only_once = no
+
+		timeout_effect = {
+			add_equipment_to_stockpile = {
+				type = convoy_1
+				amount = 10
+				producer = JAP
+			}
+			hidden_effect = {
+				subtract_from_variable = { JAP_merchantmen_requisition_left = 1 }
+				if = {
+					limit = { check_variable = { JAP_merchantmen_requisition_left > 0 } }
+					activate_mission = JAP_merchantmen_requisition_mission
+				}
+			}
+		}
+
+		complete_effect = {
+		}
+	}
+
 }
 
 # TOJO_FALLS_1127: the Tojo cabinet falls when what the war has won is lost and not taken back in 90 days. It comes up again

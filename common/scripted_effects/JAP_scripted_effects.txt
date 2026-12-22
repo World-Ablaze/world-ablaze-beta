@@ -1159,11 +1159,32 @@ JAP_geac_defense_spawn_token = {
 	}
 }
 
-# Tokyo Express: sample IJN's surviving destroyer count into JAP_te_band (capped at 8).
-# The read happens inside IJN scope and writes across to JAP, mirroring the scope-dive
-# trigger form; the flat cross-scope form (var = IJN.x) silently breaks in triggers.
+# Tokyo Express: one-time naval setup on NCG (subject scope).
+# Grants fuel buffer and a dedicated admiral so NCG's requisitioned destroyer
+# flotilla can always sail and patrol the assigned sea zone.
+JAP_ncg_setup_tokyo_express_effect = {
+	if = {
+		limit = { NOT = { has_country_flag = NCG_te_initialized } }
+		set_country_flag = NCG_te_initialized
+		add_ideas = NCG_te_fuel_stockpile
+		create_navy_leader = {
+			name = JAP_isoroku_yamamoto
+			picture = "Portrait_Japan_Isoroku_Yamamoto.dds"
+			traits = { bold aviation_enthusiast superior_tactician veteran_captain spotter air_controller coordinated_strike }
+			skill = 5
+			attack_skill = 5
+			defense_skill = 2
+			maneuvering_skill = 3
+			coordination_skill = 6
+		}
+	}
+}
+
+# Tokyo Express: sample NCG's surviving destroyer count into JAP_te_band (capped at 8).
+# The read happens inside NCG scope and writes across to JAP, mirroring the scope-dive
+# trigger form; the flat cross-scope form (var = NCG.x) silently breaks in triggers.
 JAP_te_sample_band_effect = {
-	IJN = {
+	NCG = {
 		set_variable = { JAP.JAP_te_band = num_ships_with_type@destroyer }
 	}
 	if = {
@@ -1182,19 +1203,22 @@ JAP_te_sample_band_effect = {
 # themselves under the 7-day flank speed modifier (ship teleports do not exist in
 # the engine; teleport_armies is army-only, tested 2026-07-14).
 JAP_te_launch_run_effect = {
-	transfer_ship = { prefer_name = "Minekaze" type = destroyer target = IJN }
-	transfer_ship = { prefer_name = "Sawakaze" type = destroyer target = IJN }
-	transfer_ship = { prefer_name = "Okikaze" type = destroyer target = IJN }
-	transfer_ship = { prefer_name = "Yakaze" type = destroyer target = IJN }
-	transfer_ship = { prefer_name = "Nadakaze" type = destroyer target = IJN }
-	transfer_ship = { prefer_name = "Akikaze" type = destroyer target = IJN }
-	transfer_ship = { prefer_name = "Hakaze" type = destroyer target = IJN }
-	transfer_ship = { prefer_name = "Nokaze" type = destroyer target = IJN }
-	IJN = {
-		add_dynamic_modifier = { modifier = IJN_te_flank_speed days = 7 }
+	NCG = {
+		JAP_ncg_setup_tokyo_express_effect = yes
+	}
+	transfer_ship = { prefer_name = "Minekaze" type = destroyer target = NCG }
+	transfer_ship = { prefer_name = "Sawakaze" type = destroyer target = NCG }
+	transfer_ship = { prefer_name = "Okikaze" type = destroyer target = NCG }
+	transfer_ship = { prefer_name = "Yakaze" type = destroyer target = NCG }
+	transfer_ship = { prefer_name = "Nadakaze" type = destroyer target = NCG }
+	transfer_ship = { prefer_name = "Akikaze" type = destroyer target = NCG }
+	transfer_ship = { prefer_name = "Hakaze" type = destroyer target = NCG }
+	transfer_ship = { prefer_name = "Nokaze" type = destroyer target = NCG }
+	NCG = {
+		add_dynamic_modifier = { modifier = NCG_te_flank_speed days = 7 }
 		# Switches the generated patrol-bias ai_strategy on; the per-region
-		# IJN_te_region_<id> flag is set by the calling decision.
-		set_country_flag = IJN_te_running
+		# NCG_te_region_<id> flag is set by the calling decision.
+		set_country_flag = NCG_te_running
 	}
 	set_country_flag = JAP_te_active
 	set_variable = { JAP_te_rounds = JAP_kantaiha_influence }
