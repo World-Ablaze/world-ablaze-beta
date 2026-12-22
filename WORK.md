@@ -42,6 +42,40 @@ commits, code comments (`# [slug] ...`), console harness, campaign probe. Rules:
 - **MEASURED** Owner-requested split (2026-12-22). The 30 ship-specific sequences now live in `events/WA_AI_Capitals.txt`. Six shared classes have one helper each in `WA_AI_Capital_Ship_effects.txt`. Four single-ship designs are in their own events. The previous live results predate the split.
 - **DERIVED** All 540 offline scenarios passed. **ASSUMED** Owner retest pending. On a fresh disposable 1936 start with historical AI and Britain AI-controlled, run `event wa_test_capital_queue.5 ENG`, .7 and .6 from separate reloads. Paste the results here. Expect two safe rejections and four named success reports. Reload after .6 because it fires real one-shot events.
 - Closed when: the owner confirms no substitution or cost for absent names or wrong hulls, one named replacement and one penalty per eligible class, both helpers empty, and a dated wartime test with a sunk target leaves its sister intact.
+### italian-sub-raiding — SHIPPED-UNTESTED (2026-12-22)
+- Owner request after the Atlantic raiding report from 156. Keep Italian submarines in the
+  Mediterranean until Italy's side takes Gibraltar or Suez.
+- **MEASURED** `map/adjacency_rules.txt` links the AI decision to both Gibraltar crossings.
+  At enemy Gibraltar the only permitted traffic is submarines. The new decision disables that
+  passage for an Italian homeland AI at war until its side holds 118 or 923. See military spec §27.
+- **DERIVED** The two-way rule can strand submarines already outside. Neutral passage stays
+  open to avoid blocking trade. Libya and the existing German restriction are independent.
+- **ASSUMED** Actual route selection and the time until a changed strait is used need observation.
+  Cold boot in observer mode, run `event wa_nid.1 ITA` and paste the Strait line with scope 1 1 1 1 0.
+  Check both exits, the last loss and existing Atlantic boats. Compare a non-Italian AI via `event wa_nid.2`.
+- Closed when: enemy Gibraltar stops new Italian submarine crossings while neither exit is held,
+  either friendly capture lifts the extra restriction, losing both restores it, and unrelated traffic
+  keeps its original access. Verify the map and submarine missions alongside the decision.
+
+### libya-sea-access — SHIPPED-UNTESTED (2026-12-22)
+- **MEASURED** Playthrough report from 156, screenshot at 11:04. The player reported zones 29
+  and 269 blocked and no supply reaching Libya in late 1940. No campaign save or build supplied.
+- **MEASURED** The generated lost-sea decision (+500) and the separate Axis precaution (+100)
+  now exempt 29 while an Italian homeland power or its subject controls a playable Libyan tile.
+  See `documentation/WA_AI_MILITARY_SYSTEM.md` §27. No change to 269 or raiding.
+- **DERIVED** From the map and subject setup, the request “if they own any tiles in libya”
+  includes the starting subject and a last province in a contested state. Mine covers it because
+  control of any of the 61 playable provinces qualifies. Paper ownership alone does not.
+- **MEASURED** Map adjacency from `map/provinces.bmp` and strategic regions 29/269 puts the
+  level-4 Tripoli port (1149) on 29 via 14028 and the level-1 port (9980) on 269 via 5733.
+  The sea-control, home-defense and landing-support generators all pass `--check`.
+- **ASSUMED** Convoy recovery and fleet exposure need a campaign check. Cold boot, use
+  `event wa_nid.1 ITA` after a monthly pulse and paste the Libya line here. Require scope 1 1 1 1 0.
+  Check direct and subject control with inferior=lost29=Axis=1, then last loss and a non-Italian
+  control via `event wa_nid.2`. Inspect the supply route to a working Tripoli port in observer mode.
+- Closed when: both avoid29 and Axis29 read 0 under protection, revert to their original conditions
+  on loss, avoid269 still follows inferior AND lost269, and a convoy delivers supply through 29
+  with 269 avoided. A missing port or convoy pool makes the traffic check inconclusive.
 
 ### competitive-ai-setup — SHIPPED-UNTESTED (2026-12-21)
 - Owner request (2026-12-21): initial Competitive difficulty AI rules (`WA_AI_DIFFICULTY_is_competitive`, `difficulty` 3–4):

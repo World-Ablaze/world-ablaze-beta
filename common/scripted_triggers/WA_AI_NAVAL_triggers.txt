@@ -188,6 +188,21 @@ WA_AI_NAVAL_should_ger_axis_stay_away_from_the_royal_navy = {
 		divisions_in_state = { state = 961 size < 1 }
 }
 
+# [libya-sea-access] Keep the Tripoli approach open until the last playable province falls.
+# THIS = country. A subject can hold Libya even when its overlord controls no province there.
+WA_AI_NAVAL_should_keep_libya_route_open = {
+	WA_AI_MILITARY_is_italian_homeland_power = yes
+	OR = {
+		WA_AI_NAVAL_has_libyan_province = yes
+		any_subject_country = { WA_AI_NAVAL_has_libyan_province = yes }
+	}
+}
+
+WA_AI_NAVAL_should_avoid_sicily_strait = {
+	WA_AI_NAVAL_should_ger_axis_stay_away_from_the_royal_navy = yes
+	NOT = { WA_AI_NAVAL_should_keep_libya_route_open = yes }
+}
+
 # gate of WA_AI_NAVAL_COUNTRY_GER_legacy_GER_dont_pile_on_harstad (WA_AI_NAVAL_COUNTRY_GER.txt)
 WA_AI_NAVAL_should_ger_not_pile_on_harstad = {
 		has_war_with = SOV
@@ -392,6 +407,37 @@ WA_AI_NAVAL_should_ger_gank_everyone = {
 			HOL = { has_capitulated = no }
 			BEL = { has_capitulated = no }
 		}
+}
+
+# [italian-sub-raiding] THIS = exit state, PREV = country using the strait.
+WA_AI_NAVAL_is_friendly_mediterranean_exit = {
+	OR = {
+		is_controlled_by = PREV
+		CONTROLLER = {
+			OR = {
+				is_subject_of = PREV.PREV
+				is_in_faction_with = PREV.PREV
+				has_war_together_with = PREV.PREV
+			}
+		}
+	}
+}
+
+WA_AI_NAVAL_has_mediterranean_exit = {
+	OR = {
+		118 = { WA_AI_NAVAL_is_friendly_mediterranean_exit = yes } # Gibraltar
+		923 = { WA_AI_NAVAL_is_friendly_mediterranean_exit = yes } # Suez Canal
+	}
+}
+
+# [italian-sub-raiding] Enemy Gibraltar already denies every other traffic type.
+# Disabling a neutral strait would also cut civilian trade and troop transport.
+WA_AI_NAVAL_should_block_italian_subs_at_gibraltar = {
+	is_ai = yes
+	has_war = yes
+	118 = { CONTROLLER = { has_war_with = PREV.PREV } }
+	WA_AI_MILITARY_is_italian_homeland_power = yes
+	NOT = { WA_AI_NAVAL_has_mediterranean_exit = yes }
 }
 
 # gate of WA_AI_NAVAL_COUNTRY_ITA_legacy_ITA_focus_on_north_africa (WA_AI_NAVAL_COUNTRY_ITA.txt)
