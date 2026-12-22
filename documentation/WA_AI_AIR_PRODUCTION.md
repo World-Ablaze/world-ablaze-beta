@@ -159,7 +159,11 @@ closure skip the purge): it does, and it keeps a floor as well.
 The three states are kept disjoint inside one engine role by two rules, both in the MAINTENANCE
 section of `WA_AI_PRODUCTION_air.txt`: a line is maintained only while `should_fund_<type>_type` is
 false (no line of its role is open), and inside the maintained set the open set's exclusion order is
-repeated on `should_maintain_*`. Section G of the console harness measures both
+repeated on `should_maintain_*`. Consequence: a type at its cap while a sibling of its role is open is
+neither open nor maintained, so its `_CANCEL` is armed (`small_fighter`, `multirole`, `interceptor`
+alike); it reopens under 90 % of the cap. Industry bar (owner ruling 2026-12-22): CAS, heavy fighter,
+transport (> 49 MIL) and interceptor (> 20 MIL) are not cancelled when the country wants the type and
+only the bar shuts the line (`should_cancel_<line>_line`); no factory is reserved either. Section G of the console harness measures both
 (`maintenance-disjoint` in the verdict line). Three deliberate deviations from the 2 / 5 pair:
 - **tactical_bomber (`[tactical-archetype-split]`)**: uses per-archetype floors
   (`equipment_production_min_factories_archetype`: 1 on each kept line + 1 on each maintained line
