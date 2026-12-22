@@ -22,6 +22,15 @@ commits, code comments (`# [slug] ...`), console harness, campaign probe. Rules:
 
 ## OPEN
 
+### mio-size-up-start — OPEN (2026-12-22)
+- Owner request: every MIO with "Seperate Supply Chains" or "Parrallel Design Teams" starts the game with that trait unlocked.
+- **MEASURED** `common/military_industrial_organization/organizations/`: 12 MIOs carry `mio_seperate_supply_chains` and 8 carry `mio_parrallel_design_teams`. Each trait gives -25% size up requirement and has no parent trait.
+- Change: `WA_MIO_complete_starting_size_up_traits` (`common/scripted_effects/WA_country_startup_effects.txt`), called for every country from `on_startup` in `common/on_actions/100_wa_on_actions.txt`.
+- **ASSUMED** `complete_mio_trait` ignores the trait's `available` block (the AI needs `expanded_industry5` for Parrallel Design Teams) and spends no trait point.
+- Limits: new games only. A country that does not exist at the start date does not get the trait if it appears later.
+- Verification (owner, pending): start a new 1936 game as ENG. Fairey, Short Brothers and Chatham show the trait unlocked with their trait points unchanged. Then `tag JAP` and check Aichi, Kawanishi and Kawasaki Shipbuilding, which were AI at start. No new line in `error.log`.
+- Closed when: the player and AI checks above both pass on a new game.
+
 ### competitive-ai-setup — SHIPPED-UNTESTED (2026-12-21)
 - Owner request (2026-12-21): initial Competitive difficulty AI rules (`WA_AI_DIFFICULTY_is_competitive`, `difficulty` 3–4):
   1. ENG & SOV: no tanks before 1942, heavy tanks ONLY from 1942 (`date > 1941.12.31`, 100% of armor budget on heavy); heavy armor + heavy variants + mechanized + maintenance research stays active before 1942.
