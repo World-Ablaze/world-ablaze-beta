@@ -2,8 +2,8 @@
 # Read the scope controls in logs/game.log before comparing the reported route.
 # In a fresh 1936 start, expect 0/1 for historical AI and 1/0 for a player or competitive AI.
 # A save from before this change should report event eligibility 0.
-# Compare the fresh-start report with actual production. Historical AI should receive one
-# USS Yorktown in its navy after the scheduled 94 days, with no line in the starting queue.
+# Compare the report with production. After 94 days, expect USS Yorktown without a queue line.
+# Historical Hard also gets USS Yorktown (Yorktown Class) II, with one shared cost.
 #
 # Scheduler probe: in a disposable historical start, run event wa_test_capital_queue.2 ENG
 # while ENG is AI. The probe grants both carrier technologies. Check the scope controls in
@@ -219,6 +219,28 @@ country_event = {
 			WA_AI_Capital_Ship_finish_refit = yes
 		}
 		WA_TEST_capital_refit_report = yes
+	}
+	option = {}
+}
+
+# [capital-refits] On a disposable 1936 observer start, run event wa_test_capital_queue.8 USA.
+# Inspect the launch, then advance one day. Repeat after removing one or both ships before the refit.
+# The two real one-shot events are consumed. Reload the baseline after each run.
+country_event = {
+	id = wa_test_capital_queue.8
+	hidden = yes
+	is_triggered_only = yes
+	trigger = {
+		is_ai = yes
+		WA_AI_DIFFICULTY_is_historical = yes
+		has_country_flag = WA_AI_Capital_Ship_schedule_starting_queue
+	}
+	immediate = {
+		WA_TEST_capital_queue_report = yes
+		log = "  Yorktown launch : before=[?num_ships|.0] expect two ships on Historical Hard, one otherwise"
+		set_country_flag = { flag = WA_TEST_capital_refit_probe value = 1 days = 3 }
+		country_event = { id = WA_AI_Capitals.127 }
+		country_event = { id = WA_AI_Capitals.402 days = 1 }
 	}
 	option = {}
 }

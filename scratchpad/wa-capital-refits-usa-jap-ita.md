@@ -222,6 +222,28 @@
 | .609 | 1940-07-15 | RN Caio Duilio | 1054 → 4979 |
 | .610 | 1940-10-26 | RN Andrea Doria | 1055 → 5103 |
 
+## Historical Hard pairs
+
+| Rule | Evidence |
+|---|---|
+| Launch | **MEASURED** Each new build in `events/WA_AI_Capitals.txt` calls `WA_AI_Capital_Ship_prepare_spawn_ship` once. Only `WA_AI_DIFFICULTY_is_historical_hard` adds another ship with the same hull and design. The manufacturer also receives just one award. |
+| Names | **DERIVED** The 227 events have 454 distinct scripted names. 216 copies add II. The first Ark Royal, Yorktown, Wasp, Hornet and Princeton add the class in parentheses before II to distinguish them from the later ships. The six names already ending in II get a III sister. |
+| Refits | **MEASURED** The 20 events matching a launch by both name and hull call `WA_AI_Capital_Ship_plan_refit_pair` once. Each pass runs its own selection, hull check, replacement, fallback and cleanup. `WA_AI_Capital_Ship_pay_paired_refit` remembers the first successful charge for that event only. The other 98 events remain single. |
+| Offline tests | **DERIVED** The script simulation checked 4,540 launch combinations and 5,460 Hard refit cases, including either ship missing, failed launches, wrong hulls and access recovery. With all eligible ships present the 88 US, Japanese and Italian events made 108 replacements on Hard, with the same 88 charges as Normal. The 30 British events stayed single. |
+| Limitation | **ASSUMED** The engine's selection order when a name is missing still needs a live check. A temporary transfer can move a surviving ship to another fleet. Inspect ship IDs and designs as well as the total count. |
+
+### Yorktown console test
+
+**MEASURED** `event wa_test_capital_queue.8 USA` in `events/wa_test_capital_queue.txt` uses the real launch .127 and refit .402 one day apart. Both are one-shot events. Use a disposable paused 1936 observer save with an AI USA. Reload the starting save between tests. Read the scope controls and Yorktown lines in `logs/game.log`.
+
+| Test | Expected outcome |
+|---|---|
+| Historical Hard | **ASSUMED** The launch adds USS Yorktown and USS Yorktown (Yorktown Class) II. Advance one day. Each gets the Yorktown Class (Yorktown). design. Both passes show `removed=1` and only the first shows `billed=1`. |
+| One survivor | **ASSUMED** Remove either ship between launch and refit and repeat for the opposite ship. Only the survivor changes design. Its pass shows `billed=1` even when it is the second pass. |
+| Neither survives | **ASSUMED** Remove both before the refit. No other carrier should be replaced. Both passes show `removed=0` and `billed=0`. |
+| Historical Normal | **ASSUMED** Only USS Yorktown launches. One pass, one successful refit and one refit charge. |
+| Every case | **ASSUMED** Compare the dockyard timer with the single launch and single refit costs, accounting for the elapsed day. Verify fleet totals across each refit, AIU and DOM empty, previous military access preserved and no extra ship on a failed lookup. |
+
 ### Dominican helper and launch checks
 
 **MEASURED** The earlier campaigns used Haiti. The current second helper is DOM in `WA_AI_Capital_Ship_effects.txt`. State 319 has a level 2 port in `history/states/319-Dominican Republic.txt`. All eight archived saves from April through November 1940 in campaign `fde73f3c` show no Dominican ships.
@@ -230,7 +252,7 @@
 |---|---|
 | Launch names | **DERIVED** All 227 new builds in `WA_AI_Capitals.txt` match the English names in `afo_naval_l_english.yml`. Hiei and the 50 Casablanca launches now specify their designs. |
 | Refits | **DERIVED** With DOM as the second helper, the offline simulation of 118 refits passed 2,124 isolated cases and 30,208 military access cases. Earlier live tests cover Haiti only. |
-| Launch retest | **ASSUMED** In a disposable historical observer game, run `event WA_AI_Capitals.225 JAP` and `event WA_AI_Capitals.169 USA` from separate copies of the starting save. Expect Hiei on `Kongo Class` and USS Casablanca on `Casablanca Class` with one new ship each and no missing variant in `error.log`. |
+| Launch retest | **ASSUMED** In a disposable Historical Normal observer game, run `event WA_AI_Capitals.225 JAP` and `event WA_AI_Capitals.169 USA` from separate copies of the starting save. Expect Hiei on `Kongo Class` and USS Casablanca on `Casablanca Class` with one new ship each and no missing variant in `error.log`. |
 | Helper retest | **ASSUMED** Reload the same baseline for each of `event wa_test_capital_queue.5 ENG`, `event wa_test_capital_queue.6 ENG` and `event wa_test_capital_queue.7 ENG`. Expect no replacement or charge in .5 and .7 and four replacements with one charge each in .6. Check `AIU=0 DOM=0`, unchanged owner fleet size and restored military access after each exchange. |
 
 ## Verification

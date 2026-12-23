@@ -246,6 +246,18 @@ WA_AI_Capital_Ship_schedule_launch = {
 }
 
 
+# [capital-refits] Only refits matching a scripted launch by name and hull use this loop.
+# Pass 0 is the original. Pass 1 independently checks the named Historical Hard copy.
+WA_AI_Capital_Ship_plan_refit_pair = {
+	set_temp_variable = { _refit_passes = 1 }
+	set_temp_variable = { _refit_pass_break = 0 }
+	set_temp_variable = { _refit_pair_billed = 0 }
+	if = {
+		limit = { WA_AI_DIFFICULTY_is_historical_hard = yes }
+		set_temp_variable = { _refit_passes = 2 }
+	}
+}
+
 # [capital-refits] ROOT is the refitting country. A busy helper must never be treated as a failed transfer.
 WA_AI_Capital_Ship_begin_refit = {
 	set_temp_variable = { _refit_ready = 0 }
@@ -454,6 +466,16 @@ WA_AI_Capital_Ship_pay_refit = {
 	else_if = {
 		limit = { is_debug = yes }
 		log = "WA capital refit could not launch the new design. Restoring the original class."
+	}
+}
+
+# [capital-refits] Each pass resets _refit_paid. Keep the first successful charge across passes.
+# An unpaid second launch still uses the event's own fleet-size check for fallback.
+WA_AI_Capital_Ship_pay_paired_refit = {
+	if = {
+		limit = { check_variable = { _refit_pair_billed = 0 } }
+		WA_AI_Capital_Ship_pay_refit = yes
+		set_temp_variable = { _refit_pair_billed = _refit_paid }
 	}
 }
 
