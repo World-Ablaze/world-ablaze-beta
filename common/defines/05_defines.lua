@@ -275,6 +275,7 @@ NDefines.NResistance.MIN_DAMAGE_TO_GARRISONS_MODIFIER = 0.25						-- modifier th
 
 NDefines.NResistance.FOREIGN_MANPOWER_MIN_THRESHOLD = 500000000			 			-- The minimum number of Manpower that AI will accept to give at once, in order to avoid many weird little transfer.
 NDefines.NResistance.RESISTANCE_TARGET_BASE = 60.0
+NDefines.NResistance.RESISTANCE_TARGET_MODIFIER_IS_AT_PEACE = -30.0					-- resistance target modifier when the occupier is at peace
 
 NDefines.NResistance.RESISTANCE_TARGET_MODIFIER_POP_LOW = -5.0						-- how much we reduce the resistance target
 NDefines.NResistance.RESISTANCE_TARGET_MODIFIER_POP_VERY_LOW = -20.0				-- resistance in very low pop states
