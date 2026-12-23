@@ -10,6 +10,7 @@ Use `python tools/wa.py check --plan` for the mechanical subset. Manual checks s
 
 | Skill | Use it for |
 | --- | --- |
+| `.claude/skills/wa-optimization/SKILL.md` | Review new content, polling, target counts, update costs and timing evidence. Look up an owner, field or setting with `python tools/wa.py optimize TERM`. |
 | `.claude/skills/wa-orientation/SKILL.md` | Entry point. Repo layout, `replace_path` hazards, routing a task to its owner, validation matrix. |
 | `.claude/skills/wa-engine-reference/SKILL.md` | How the ENGINE behaves, from outside this repo: version-matched installation files, the defines override layer (`05_defines.lua` rebinds keys over `00_defines.lua` — an unnamed key keeps its vanilla value), Expert AI 5.0 as peer evidence, the wiki as hypothesis only, and the replace_path rule (is a base-game file LIVE in WA or deleted). Read it before asserting any engine fact. |
 | `.claude/skills/wa-engine-decompile/SKILL.md` | Version-specific evidence from the Ghidra-decompiled `hoi4.exe`, used when no text file answers "is this our bug or the base game's?". Explains how to check that a stamped project exists, and how to search it (strings, RTTI, vtables, xrefs, decompile). Installing and analysing require the owner's consent, and decompiled code never leaves the machine. |
@@ -52,6 +53,7 @@ Use this table to find the existing source of truth before adding new logic.
 
 | System | Main Files | Notes |
 | --- | --- | --- |
+| Performance review | `documentation/optimization/triggers.md`, `documentation/optimization/defines.md`, `documentation/optimization/engine.md` | Match the owner and field, compare vanilla and WA values, then verify the caller on the same build. |
 | AI lifecycle and scheduling | `common/on_actions/WA_AI_startup_on_actions.txt`, `common/on_actions/WA_AI_misc_on_actions.txt`, `events/WA_AI_misc.txt` | Startup initializes AI systems, templates, capitals, priority construction, and map data. Daily/weekly/monthly pulses call background AI effects. Add new recurring AI work here only after checking performance and cadence. |
 | AI configuration and country archetypes | `common/scripted_triggers/WA_AI_CONFIG.txt` | THE single point of entry for AI configuration (owner ruling 2026-08-30: one file, never split): difficulty, major/minor classification, doctrine/airforce archetypes, the shared CALENDAR WINDOWS section (named date bounds) and the ALWAYS-FLAGS section (yes/no switches). The only WA_AI home for country tags. Prefer adding reusable config triggers here over scattering `tag =` or `original_tag =` checks. **A trigger whose body reads only OTHER triggers is not configuration** and does not live here: it is a layer-2 verdict and belongs to the system that owns the question — `common/scripted_triggers/WA_AI_COUNTRY_triggers.txt` (`WA_AI_COUNTRY_is_minor`), `WA_AI_DIFFICULTY_triggers.txt` (the verdicts composed from the five difficulty levels; the raw `difficulty` comparisons stay in CONFIG), `WA_AI_NAVY_triggers.txt`, `WA_AI_DOCTRINES_land.txt`, `WA_AI_TEMPLATES_triggers.txt`, `WA_AI_MILITARY_triggers.txt`. CONFIG itself must never read one back — that is a layer inversion. Layer-3 gate triggers (one per ai_strategy gate) live per system: `WA_AI_NAVAL_triggers.txt`, `WA_AI_MILITARY_<DOMAIN>_gate_triggers.txt`, `WA_AI_PRODUCTION_*_triggers.txt` — see `documentation/WA_AI_LAYERS.md`. |
 | Standard AI construction | `events/WA_AI_construction.txt`, `common/scripted_effects/WA_AI_CONSTRUCTION_queue_functions.txt`, `common/scripted_effects/WA_AI_CONSTRUCTION_building_adders.txt`, `common/scripted_effects/WA_AI_CONSTRUCTION_scoring.txt`, `common/scripted_effects/WA_AI_CONSTRUCTION_PRIORITY_strategies.txt`, `common/scripted_triggers/WA_AI_CONSTRUCTION_triggers.txt` | Handles construction queues, target scoring, building adders, and scripted strategy choices. Reuse queue/add/scoring helpers instead of duplicating construction sequences in country files. |
@@ -80,7 +82,7 @@ Use this table to find the existing source of truth before adding new logic.
 | Country events | `events/wa_<tag>_events.txt` for WA events, `events/<VanillaOrDLC>.txt` only when overriding vanilla/DLC content. |
 | AI country events | `events/WA_AI_<TAG>.txt` for country-specific AI event behavior. |
 | National focuses | `common/national_focus/<country>.txt`, with shared trees in files such as `generic.txt`, `nordic_shared.txt`, `china_shared.txt`, and `south_america_generic.txt`. |
-| Decisions | Country files in `common/decisions/<TAG>.txt`; generic systems in underscored files such as `_resource_prospecting.txt`, `_reserves.txt`, `_economy_fatigue.txt`, and `_debug_decisions.txt`; AI decisions in `z_WA_ai*.txt`. |
+| Decisions | Country files in `common/decisions/<TAG>.txt`, generic systems in underscored files such as `_resource_prospecting.txt`, `_reserves.txt`, `_economy_fatigue.txt` and `_debug_decisions.txt`, AI decisions in `z_WA_ai*.txt`. For player-only decisions use `ai_will_do = { factor = 0 }`. Never gate player-only selection on the actor's `is_ai` in `visible` or `available`. See `wa-optimization`. |
 | Ideas | Country files in `common/ideas/<country>.txt`; generic WA/AI ideas in `_WA_ai.txt`, `_spirits_*.txt`, `_economic.txt`, `_trade.txt`, and related underscored files. |
 | Localisation | Follow existing `localisation/replace/*_l_english.yml` naming. Add or update localisation with the content it supports. Preserve existing encoding and formatting. |
 
@@ -107,6 +109,7 @@ Use this table to find the existing source of truth before adding new logic.
 
 | Generated Or Tool-Managed Area | Source Tooling |
 | --- | --- |
+| `documentation/optimization/defines.md` and `documentation/optimization/all-defines.tsv` | `tools/gen/gen_optimization_reference.py` reads the installed and WA Lua files. Review `--dry-run` before `--write`. Keep the trigger table and local engine evidence under manual review. |
 | `common/scripted_effects/WA_AI_MAP_*` lookup data | `tools/gen/run_generators.py` and `tools/gen/map_generators/*.py` |
 | `common/ai_faction_theaters/ai_faction_theaters.txt` | `tools/gen/gen_ai_faction_theaters.py` (`--dry-run` first) |
 | `common/scripted_effects/WA_AI_LANDING_reservations_data.txt` | `tools/gen/gen_ai_landing_reservations.py` (`--dry-run` first) |
@@ -143,6 +146,7 @@ Use the strongest practical validation for the files touched.
 
 | Change Type | Suggested Validation |
 | --- | --- |
+| Optimization reference, a game update or a change to `common/defines/` | Run `python tools/gen/gen_optimization_reference.py --check` against the matching installation and `python -m unittest tools.tests.test_optimization`. Review trigger rates and recheck changed build evidence before relying on the tables. |
 | Map/pathfinding/railway generation | Run the relevant `tools/gen/run_generators.py` generator with `--dry-run`, then run without `--dry-run` only when output changes are intended. Review `documentation/WA_AI_RAILWAY_SYSTEM.md` and related test docs. |
 | Technology or prospecting AI weights | Run the relevant replacer/analyzer in dry-run mode, inspect diff, and verify nested modifiers and indentation are preserved. |
 | Paradox script edits | Check brace balance, event IDs, namespaces, scopes, and trigger/effect names manually. HOI4 parser errors often appear only at game launch. |

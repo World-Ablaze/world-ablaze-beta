@@ -1,4 +1,4 @@
-"""World Ablaze work and engine checks, with an opt-in local pilot."""
+"""World Ablaze work, engine and optimization references, checks and local pilot."""
 from __future__ import annotations
 
 import argparse
@@ -66,9 +66,50 @@ def engine_status(env, campaign_version=None):
     return status
 
 
+def optimize(term):
+    directory = ROOT / "documentation/optimization"
+    guide = ROOT / ".claude/skills/wa-optimization/SKILL.md"
+    sources = [guide, *(directory / name for name in ("triggers.md", "defines.md", "engine.md"))]
+    table = directory / "all-defines.tsv"
+    version = re.search(r"HOI4 [0-9.]+", (directory / "defines.md").read_text(encoding="utf-8"))
+    if not version:
+        raise ValueError("Missing optimization snapshot version")
+    print(version.group(), "snapshot. Check with python tools/gen/gen_optimization_reference.py --check")
+    if not term:
+        for path in [*sources, table]:
+            print(path.relative_to(ROOT).as_posix())
+        print("Search example: python tools/wa.py optimize target_trigger")
+        return 0
+    needle = re.sub(r"^ndefines(?:_graphics|_careerprofile)?\.", "", term.strip().casefold())
+    if not needle:
+        raise ValueError("Enter a trigger or setting name.")
+    found = False
+    for path in [*sources, table]:
+        lines = path.read_text(encoding="utf-8").splitlines()
+        for n, line in enumerate(lines, 1):
+            if path == table:
+                # Classified entries already have a readable row in defines.md.
+                key, default, wa_value, origin, stock, mod, review = line.split("\t")
+                if review != "unclassified" or needle not in key.casefold():
+                    continue
+                line = f"{key}  vanilla {default} ({stock or 'absent'})  WA {wa_value} ({mod or origin})"
+            elif needle not in line.casefold() or line.startswith("| Quick search |"):
+                continue
+            elif path.name == "defines.md" and line.startswith("| `"):
+                key, default, wa_value, note, locations = (s.strip() for s in line.strip("|").split("|"))
+                line = f"{key}  vanilla {default}  WA {wa_value}  {note}  {locations}"
+            print(f"{path.name}:{n}  {line}")
+            found = True
+    if not found:
+        print("No snapshot match. Check the owner and installed documentation.")
+    return int(not found)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
+    performance = commands.add_parser("optimize", help="look up a trigger, setting or performance rule")
+    performance.add_argument("term", nargs="?", help="literal text, case insensitive")
     pilot = commands.add_parser("pilot", help="observe ordinary work without changing the tracker")
     action = pilot.add_mutually_exclusive_group()
     action.add_argument("--init", action="store_true", help="capture the initial working copy once")
@@ -90,6 +131,11 @@ def main():
     for p in (work, engine, pilot):
         p.add_argument("--json", action="store_true")
     args = parser.parse_args()
+    if args.command == "optimize":
+        # Windows redirects stdout through the legacy code page by default.
+        if hasattr(sys.stdout, "reconfigure"):
+            sys.stdout.reconfigure(encoding="utf-8")
+        return optimize(args.term)
     if args.command == "pilot":
         if (args.issue or args.campaign) and not args.finish:
             parser.error("--issue and --campaign require --finish ID")

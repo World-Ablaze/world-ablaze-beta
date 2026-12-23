@@ -7,6 +7,7 @@ WORK, regenerate content, launch the game, install software or start a Ghidra an
 
 | Command | What it answers |
 | --- | --- |
+| `python tools/wa.py optimize target_trigger` | Search the checked-in optimization guide, trigger schedules, engine evidence and settings by literal text. Omit the term for the index. |
 | `python tools/wa.py pilot` | Read progress and review changes to subject evidence since the local baseline. Use `--json` for details. |
 | `python tools/wa.py work` | Which subjects are OPEN, which console runs are explicitly due, which evidence needs review and which recipes overlap? |
 | `python tools/wa.py work espionage-priorities` | Show source lines for the criteria, requests and previous evidence. Check each original line against the intended build. |
@@ -16,6 +17,17 @@ WORK, regenerate content, launch the game, install software or start a Ghidra an
 | `python tools/wa.py check --plan` | Preview the mechanical checks. Omit `--plan` to run. Use `--base REV` to include changes since a revision or `--all` for the whole registered set. |
 | `python tools/check_worklist.py --scripts-only` | Check test headers and script encoding independently of overdue evidence. The combined check remains mandatory during the pilot. |
 | `python -m unittest tools.tests.test_harness` | Run migration, binary identity, routing and malformed-log cases without a game install. |
+
+### Optimization reference
+
+Use `.claude/skills/wa-optimization/SKILL.md` for the review process. The lookup uses the
+checked-in snapshot and works without a local game. Run `python tools/wa.py engine` for the
+build and `python tools/gen/gen_optimization_reference.py --check` for value drift. The
+generator resolves the installation like the engine command. It reads Lua as data.
+Review `--dry-run` before `--write`. The outputs in `documentation/optimization/` are
+`defines.md` and `all-defines.tsv`. Review new timing or performance hints, duplicate
+assignments and WA-only keys. Recheck `triggers.md` and `engine.md` manually for a new
+build. Run `python -m unittest tools.tests.test_optimization` for offline fixtures.
 
 ### Ordinary-session pilot
 

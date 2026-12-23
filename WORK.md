@@ -22,17 +22,7 @@ commits, code comments (`# [slug] ...`), console harness, campaign probe. Rules:
 
 ## OPEN
 
-<<<<<<< HEAD
-### mio-size-up-start — OPEN (2026-12-22)
-- Owner request: every MIO with "Seperate Supply Chains" or "Parrallel Design Teams" starts the game with that trait unlocked.
-- **MEASURED** `common/military_industrial_organization/organizations/`: 12 MIOs carry `mio_seperate_supply_chains` and 8 carry `mio_parrallel_design_teams`. Each trait gives -25% size up requirement and has no parent trait.
-- Change: `WA_MIO_complete_starting_size_up_traits` (`common/scripted_effects/WA_country_startup_effects.txt`), called for every country from `on_startup` in `common/on_actions/100_wa_on_actions.txt`.
-- **ASSUMED** `complete_mio_trait` ignores the trait's `available` block (the AI needs `expanded_industry5` for Parrallel Design Teams) and spends no trait point.
-- Limits: new games only. A country that does not exist at the start date does not get the trait if it appears later.
-- Verification (owner, pending): start a new 1936 game as ENG. Fairey, Short Brothers and Chatham show the trait unlocked with their trait points unchanged. Then `tag JAP` and check Aichi, Kawanishi and Kawasaki Shipbuilding, which were AI at start. No new line in `error.log`.
-- Closed when: the player and AI checks above both pass on a new game.
-=======
-### capital-refits — SHIPPED-UNTESTED (2026-12-22)
+### capital-refits — OPEN (2026-12-22)
 - Owner request (2026-12-22): test 1936 British capital ship refits by name on historical completion dates.
 - **MEASURED** `WA_AI_Capitals.301–330` in `events/WA_AI_Capitals.txt` use the yearly calendar and the capital system's historical AI gate. See [evidence and test plan](scratchpad/wa-capital-refits.md).
 - **DERIVED** Script simulation passed 540 isolated cases. Reversed fallback order replaces a sister, making live verification essential.
@@ -51,7 +41,24 @@ commits, code comments (`# [slug] ...`), console harness, campaign probe. Rules:
 - **MEASURED** Owner correction to `WA_AI_Capital_Ship_effects.txt` retains the base hull's three 40.6 cm batteries on Nelson and Rodney. **DERIVED** The refit estimate is now 3,187 IC per ship, verified offline in both ship orders. This class was outside the live positive probe.
 - **MEASURED** Owner-requested split (2026-12-22). The 30 ship-specific sequences now live in `events/WA_AI_Capitals.txt`. Six shared classes have one helper each in `WA_AI_Capital_Ship_effects.txt`. Four single-ship designs are in their own events. The previous live results predate the split.
 - **DERIVED** All 540 offline scenarios passed. **ASSUMED** Owner retest pending. On a fresh disposable 1936 start with historical AI and Britain AI-controlled, run `event wa_test_capital_queue.5 ENG`, .7 and .6 from separate reloads. Paste the results here. Expect two safe rejections and four named success reports. Reload after .6 because it fires real one-shot events.
-- Closed when: the owner confirms no substitution or cost for absent names or wrong hulls, one named replacement and one penalty per eligible class, both helpers empty, and a dated wartime test with a sunk target leaves its sister intact.
+- **MEASURED** [Observer campaign 321be3c4](scratchpad/wa-capital-refits.md#observer-campaign-through-june-1941), 65 monthly saves. On 1936-04-30, `error.log:86-87` records two rejected moves for HMS Repulse. `game.log:31` reports Britain 316 to 315. All 62 subsequent snapshots through June 1941 show Repulse #109 stranded in AIU and marker #3028 in Haiti. All 18 due events fired, with no replacements.
+- **DERIVED** The occupied helpers block the next 17 exchanges in `WA_AI_Capital_Ship_begin_refit`. Reproduce from the April 1936 save with Repulse at sea. The [matched engine and map checks](scratchpad/wa-capital-refits.md#why-the-repulse-transfer-failed) show neutral strait rules cut off AIU's route home. Compare the same pre-event position with only St George's Channel opened to verify the incident.
+- **MEASURED** Owner ran `event wa_test_capital_queue.8 ENG` in campaign 321be3c4, 1941-06-01 02:00. `game.log:1092-1099` and one refused Repulse move in `error.log:1961`.
+  ```text
+  who   : THIS = United Kingdom   ROOT = United Kingdom   FROM = United Kingdom
+  scope : always=1  I-am-ROOT=1  I-am-THIS=1  ROOT-scope-usable=1  control-false=0
+  STOP if the scope line differs from 1 1 1 1 0. Check scope with event wa_iso.3.
+  Repulse start  AIU=1 HAI=1
+  Repulse control  access=0 AIU=1 HAI=1
+  Repulse retry  access=1 AIU=0 HAI=2
+  Repulse PASS  Transfer succeeded with British access. Verify HMS Repulse in Haiti.
+  Repulse cleanup  Military access cleared. Reload without saving.
+  ```
+- **DERIVED** Immediate British access was sufficient for this stranded ship. Scheduled refits, fallback recovery and a second event with clear helpers still need a live test.
+- **MEASURED** [Temporary access](scratchpad/wa-capital-refits.md#temporary-access-during-scheduled-refits) added to all four marker paths and cleanup in `WA_AI_Capital_Ship_effects.txt`. **DERIVED** All 7,680 access combinations and 540 prior offline cases passed. **ASSUMED** Live verification of the scheduled exchange and Haiti recovery remains pending.
+- **MEASURED** [Observer campaign fd72133a](scratchpad/wa-capital-refits.md#access-fix-observer-campaign-fd72133a) through July 1, 1938. All nine due replacements match name, date, hull and 128 modules. All 29 helper checks show empty navies and no access left. **DERIVED** The Repulse and Cumberland sequence passed. Monthly snapshots cannot isolate every charge. Wartime rejection and recovery remain open.
+- **MEASURED** [June 1941 check](scratchpad/wa-capital-refits.md#june-1941-follow-up) of fd72133a. All 18 events fired. Seventeen replacements matched all 237 fitted slots. Queen Elizabeth sank on July 13, 1940. Her February 1941 event staged without replacing any sister. Exeter completed afterward. The 36 monthly snapshots since July 1938 show both helpers clear of ships and British permissions. **DERIVED** No charge for the sunk ship. Recovery after a refused transfer remains unverified.
+- Closed when: the owner confirms no substitution or cost for absent names or wrong hulls, one named replacement and one penalty per eligible class, both helpers empty, safe recovery after a refused transfer at sea with the next scheduled refit still working, and a dated wartime test with a sunk target leaves its sister intact.
 ### italian-sub-raiding — SHIPPED-UNTESTED (2026-12-22)
 - Owner request after the Atlantic raiding report from 156. Keep Italian submarines in the
   Mediterranean until Italy's side takes Gibraltar or Suez.
@@ -86,7 +93,6 @@ commits, code comments (`# [slug] ...`), console harness, campaign probe. Rules:
 - Closed when: both avoid29 and Axis29 read 0 under protection, revert to their original conditions
   on loss, avoid269 still follows inferior AND lost269, and a convoy delivers supply through 29
   with 269 avoided. A missing port or convoy pool makes the traffic check inconclusive.
->>>>>>> ai-rework
 
 ### competitive-ai-setup — SHIPPED-UNTESTED (2026-12-21)
 - Owner request (2026-12-21): initial Competitive difficulty AI rules (`WA_AI_DIFFICULTY_is_competitive`, `difficulty` 3–4):
