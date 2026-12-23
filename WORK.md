@@ -22,6 +22,7 @@ commits, code comments (`# [slug] ...`), console harness, campaign probe. Rules:
 
 ## OPEN
 
+<<<<<<< HEAD
 ### mio-size-up-start — OPEN (2026-12-22)
 - Owner request: every MIO with "Seperate Supply Chains" or "Parrallel Design Teams" starts the game with that trait unlocked.
 - **MEASURED** `common/military_industrial_organization/organizations/`: 12 MIOs carry `mio_seperate_supply_chains` and 8 carry `mio_parrallel_design_teams`. Each trait gives -25% size up requirement and has no parent trait.
@@ -30,6 +31,62 @@ commits, code comments (`# [slug] ...`), console harness, campaign probe. Rules:
 - Limits: new games only. A country that does not exist at the start date does not get the trait if it appears later.
 - Verification (owner, pending): start a new 1936 game as ENG. Fairey, Short Brothers and Chatham show the trait unlocked with their trait points unchanged. Then `tag JAP` and check Aichi, Kawanishi and Kawasaki Shipbuilding, which were AI at start. No new line in `error.log`.
 - Closed when: the player and AI checks above both pass on a new game.
+=======
+### capital-refits — SHIPPED-UNTESTED (2026-12-22)
+- Owner request (2026-12-22): test 1936 British capital ship refits by name on historical completion dates.
+- **MEASURED** `WA_AI_Capitals.301–330` in `events/WA_AI_Capitals.txt` use the yearly calendar and the capital system's historical AI gate. See [evidence and test plan](scratchpad/wa-capital-refits.md).
+- **DERIVED** Script simulation passed 540 isolated cases. Reversed fallback order replaces a sister, making live verification essential.
+- **MEASURED** Owner console results from `game.log`, 2026-12-22, 1936.1.1.12. Same six results for the original Haiti launch (722752df) and direct AIU launch (08682e7f). Both runs had scopes 1 1 1 1 0 and queue 0/1. The second run overwrote the first set of saves.
+  ```text
+  .5 Missing   refit : stage=2 removed=0 billed=0 before=300 after=300 AIU=0 HAI=0
+  .7 Wrong     refit : stage=2 removed=0 billed=0 before=300 after=300 AIU=0 HAI=0
+  .6 Warspite  refit : stage=2 removed=1 billed=1 before=300 after=300 AIU=0 HAI=0
+  .6 Repulse   refit : stage=2 removed=1 billed=1 before=300 after=300 AIU=0 HAI=0
+  .6 Kent      refit : stage=2 removed=1 billed=1 before=300 after=300 AIU=0 HAI=0
+  .6 Furious   refit : stage=2 removed=1 billed=1 before=300 after=300 AIU=0 HAI=0
+  ```
+- **MEASURED** `refit_test_5.hoi4` and `refit_test_7.hoi4` retain all 300 IDs. Nelson changed fleet (accepted). `refit_test_6.hoi4` has four replacements, all 50 modules, and 113 penalty days. Britain lost 3,901 available manpower, Furious's 30 aircraft moved ashore. Owner accepts the British crew cost. No refund or manpower recovery test required.
+- **MEASURED** Direct AIU launch retest (08682e7f). All five saves show the level 1 AIU port, empty helpers and 300 UK ships. All four marker designs have matching hulls in .6. No refit-related errors in the current `error.log`. At 1936.1.2.08, 20 hours after .6, `refit_test_6_next_day.hoi4` retains all four replacements in reserve, 112 penalty days and 0/50 aircraft on Furious. All 30 aircraft remain ashore. Scheduled wartime selection is still untested.
+- **MEASURED** `refit_test_6_next_weeks.hoi4` (1936.1.20.07) has 18 fighters and two naval bombers on Furious in reserve. All 60 carrier close-support aircraft are ashore in Gloucestershire, including the fleet-wide reduction of 10 on Furious.
+- **MEASURED** Owner correction to `WA_AI_Capital_Ship_effects.txt` retains the base hull's three 40.6 cm batteries on Nelson and Rodney. **DERIVED** The refit estimate is now 3,187 IC per ship, verified offline in both ship orders. This class was outside the live positive probe.
+- **MEASURED** Owner-requested split (2026-12-22). The 30 ship-specific sequences now live in `events/WA_AI_Capitals.txt`. Six shared classes have one helper each in `WA_AI_Capital_Ship_effects.txt`. Four single-ship designs are in their own events. The previous live results predate the split.
+- **DERIVED** All 540 offline scenarios passed. **ASSUMED** Owner retest pending. On a fresh disposable 1936 start with historical AI and Britain AI-controlled, run `event wa_test_capital_queue.5 ENG`, .7 and .6 from separate reloads. Paste the results here. Expect two safe rejections and four named success reports. Reload after .6 because it fires real one-shot events.
+- Closed when: the owner confirms no substitution or cost for absent names or wrong hulls, one named replacement and one penalty per eligible class, both helpers empty, and a dated wartime test with a sunk target leaves its sister intact.
+### italian-sub-raiding — SHIPPED-UNTESTED (2026-12-22)
+- Owner request after the Atlantic raiding report from 156. Keep Italian submarines in the
+  Mediterranean until Italy's side takes Gibraltar or Suez.
+- **MEASURED** `map/adjacency_rules.txt` links the AI decision to both Gibraltar crossings.
+  At enemy Gibraltar the only permitted traffic is submarines. The new decision disables that
+  passage for an Italian homeland AI at war until its side holds 118 or 923. See military spec §27.
+- **DERIVED** The two-way rule can strand submarines already outside. Neutral passage stays
+  open to avoid blocking trade. Libya and the existing German restriction are independent.
+- **ASSUMED** Actual route selection and the time until a changed strait is used need observation.
+  Cold boot in observer mode, run `event wa_nid.1 ITA` and paste the Strait line with scope 1 1 1 1 0.
+  Check both exits, the last loss and existing Atlantic boats. Compare a non-Italian AI via `event wa_nid.2`.
+- Closed when: enemy Gibraltar stops new Italian submarine crossings while neither exit is held,
+  either friendly capture lifts the extra restriction, losing both restores it, and unrelated traffic
+  keeps its original access. Verify the map and submarine missions alongside the decision.
+
+### libya-sea-access — SHIPPED-UNTESTED (2026-12-22)
+- **MEASURED** Playthrough report from 156, screenshot at 11:04. The player reported zones 29
+  and 269 blocked and no supply reaching Libya in late 1940. No campaign save or build supplied.
+- **MEASURED** The generated lost-sea decision (+500) and the separate Axis precaution (+100)
+  now exempt 29 while an Italian homeland power or its subject controls a playable Libyan tile.
+  See `documentation/WA_AI_MILITARY_SYSTEM.md` §27. No change to 269 or raiding.
+- **DERIVED** From the map and subject setup, the request “if they own any tiles in libya”
+  includes the starting subject and a last province in a contested state. Mine covers it because
+  control of any of the 61 playable provinces qualifies. Paper ownership alone does not.
+- **MEASURED** Map adjacency from `map/provinces.bmp` and strategic regions 29/269 puts the
+  level-4 Tripoli port (1149) on 29 via 14028 and the level-1 port (9980) on 269 via 5733.
+  The sea-control, home-defense and landing-support generators all pass `--check`.
+- **ASSUMED** Convoy recovery and fleet exposure need a campaign check. Cold boot, use
+  `event wa_nid.1 ITA` after a monthly pulse and paste the Libya line here. Require scope 1 1 1 1 0.
+  Check direct and subject control with inferior=lost29=Axis=1, then last loss and a non-Italian
+  control via `event wa_nid.2`. Inspect the supply route to a working Tripoli port in observer mode.
+- Closed when: both avoid29 and Axis29 read 0 under protection, revert to their original conditions
+  on loss, avoid269 still follows inferior AND lost269, and a convoy delivers supply through 29
+  with 269 avoided. A missing port or convoy pool makes the traffic check inconclusive.
+>>>>>>> ai-rework
 
 ### competitive-ai-setup — SHIPPED-UNTESTED (2026-12-21)
 - Owner request (2026-12-21): initial Competitive difficulty AI rules (`WA_AI_DIFFICULTY_is_competitive`, `difficulty` 3–4):

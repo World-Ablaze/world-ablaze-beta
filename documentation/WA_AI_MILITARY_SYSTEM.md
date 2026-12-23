@@ -2025,6 +2025,46 @@ Fleet side:
 | N6 | `MAX_FULLY_TRAINED_SHIP_RATIO_FOR_TRAINING` 0.8 → 0.99 (owner decision) | `05_defines.lua` |
 | N7 | Mediterranean Fleet `naval_dominance` normalised to the documented 100 ceiling | §21 |
 
+**Strait of Sicily supply exception [libya-sea-access].** The N3-B avoidance decision for 29
+and the Axis Royal Navy precaution for 29 (+100) both yield to
+`WA_AI_NAVAL_should_keep_libya_route_open`. An Italian homeland power (§11) qualifies when
+it or a subject controls any province in Libya or Cyrenaica (regions 215 and 328). The
+generator reads states 448–451 and 661–663. Province control covers a contested state's last
+tile. An ally alone, legal ownership without control and impassable desert 273 do not qualify.
+The decisions check current control when evaluated. Monthly lost-sea flags, the Ionian Basin
+(269) and all other seas retain their existing rules.
+
+The Axis precaution for 29 lives in `WA_AI_NAVAL_FACTION_AXIS.txt` and reuses the original
+German faction decision. Home defense and landing support read both updated decisions. A lost
+strait can therefore become a home-defense target off Sicily. **ASSUMED** Removing avoidance
+can expose ships to attack. It cannot establish that supplies reach a port. Use the Libya
+line of `event wa_nid.1 ITA` to check the decisions and inspect actual traffic separately.
+
+**Italian submarine passage [italian-sub-raiding].** Both Gibraltar crossings use
+`GIBRALTAR_STRAIT` in `map/adjacency_rules.txt`. With enemy-held Gibraltar (118), the enemy
+and contested rules already bar surface fleets, troops and trade. The extra disable condition
+closes the remaining submarine passage for a wartime Italian homeland AI (§11). The existing
+`GIBRALTER_BLOCKED_FOR_COUNTRY` flag remains independent.
+
+| State control at evaluation | Extra Italian restriction |
+| --- | --- |
+| Enemy Gibraltar, Suez (923) outside our side | On |
+| Either exit controlled by us, a subject, faction ally or country fighting alongside us | Off |
+| Both lost again to enemies | On |
+| Neutral Gibraltar, human Italy, peace or another homeland | Off |
+
+This decision is independent of Libya. State control releases the extra restriction even if
+the canal itself is damaged. Ordinary access rules still apply. Both directions share a rule,
+so submarines already outside may be unable to return. Neutral routes remain open for trade
+and may also carry submarines. This does not cancel missions or relocate existing fleets.
+
+**MEASURED** In 1.20.2.1, the convoy raid objective's importance calculation at
+`1420864a0.c:32–50` reads `convoy_raiding_target` (0x6c). The strategy table at
+`142a51cb0` maps `naval_convoy_raid_region` to 0x59. **ASSUMED** The effect of that regional
+weight on mission assignment remains unverified. The passage rule does not depend on it.
+Use `event wa_nid.1 ITA` to inspect the two controllers and the decision, then verify actual
+passage and missions in observer mode.
+
 **Accepted coarseness.** WEST lumps the Eastern Front with the Channel and the Mediterranean: a
 Germany advancing in Russia holds organic landings against Britain too, unless a named plan
 (Sealion, Norway, Denmark) is live. That is the owner's "no dispersion" rule, not a defect.
