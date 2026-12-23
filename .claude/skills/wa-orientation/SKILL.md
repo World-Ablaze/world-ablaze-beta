@@ -23,6 +23,7 @@ Check `descriptor.mod` when unsure whether a folder is replaced — it is a flat
 
 | The task is about… | Go to |
 | --- | --- |
+| Performance review, trigger timing, content volume, targeting, simulation speed, UI, load time or save size | skill `wa-optimization`, lookup `python tools/wa.py optimize TERM` |
 | PDXScript syntax, scopes, variables, arrays, `meta_trigger`, why a trigger silently does nothing | skill `wa-pdxscript` |
 | Any `WA_AI_*` system: construction, railway, military strategy, templates, research, production, config triggers, on-action cadence | skill `wa-ai-systems` |
 | Writing or fixing tests, `tests/*.txt` bundles, `WA_TEST_*` harnesses, reading test logs | skill `wa-testing` |

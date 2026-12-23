@@ -263,6 +263,7 @@ WA_AI_Capital_Ship_begin_refit = {
 			has_navy_size = { size = _refit_before }
 			country_exists = AIU
 			country_exists = HAI
+			NOT = { OR = { has_war_with = AIU has_war_with = HAI } }
 			AIU = { is_ai = yes has_capitulated = no has_navy_size = { size = 0 } }
 			HAI = { is_ai = yes has_capitulated = no has_navy_size = { size = 0 } }
 			1107 = { is_owned_by = AIU is_fully_controlled_by = AIU naval_base > 0 }
@@ -273,6 +274,31 @@ WA_AI_Capital_Ship_begin_refit = {
 			limit = { check_variable = { _days_idea > 0 } }
 			set_temp_variable = { _refit_ready = 1 }
 		}
+	}
+}
+
+# [capital-refits] Called in the owner's scope once the marker exists. A ship at sea
+# needs a route home from each helper, including Haiti on a rejected candidate.
+WA_AI_Capital_Ship_enable_refit_transfers = {
+	set_temp_variable = { _refit_granted_aiu = 0 }
+	set_temp_variable = { _refit_granted_hai = 0 }
+	if = {
+		limit = { NOT = { gives_military_access_to = AIU } }
+		give_military_access = AIU
+		set_temp_variable = { _refit_granted_aiu = 1 }
+	}
+	if = {
+		limit = { NOT = { gives_military_access_to = HAI } }
+		give_military_access = HAI
+		set_temp_variable = { _refit_granted_hai = 1 }
+	}
+	if = {
+		limit = { gives_military_access_to = AIU gives_military_access_to = HAI }
+		set_temp_variable = { _refit_ready = 2 }
+	}
+	else = {
+		# No real ship has moved. Clear the marker and any partial grant.
+		WA_AI_Capital_Ship_finish_refit = yes
 	}
 }
 
@@ -298,7 +324,7 @@ WA_AI_Capital_Ship_stage_carrier = {
 	if = {
 		limit = { AIU = { has_navy_size = { size = 1 unit = carrier } } }
 		AIU = { set_country_flag = WA_AI_Capital_Ship_marker_carrier }
-		set_temp_variable = { _refit_ready = 2 }
+		WA_AI_Capital_Ship_enable_refit_transfers = yes
 	}
 	else_if = {
 		limit = { AIU = { has_navy_size = { size = 0 } } }
@@ -329,7 +355,7 @@ WA_AI_Capital_Ship_stage_battleship = {
 	if = {
 		limit = { AIU = { has_navy_size = { size = 1 unit = battleship } } }
 		AIU = { set_country_flag = WA_AI_Capital_Ship_marker_battleship }
-		set_temp_variable = { _refit_ready = 2 }
+		WA_AI_Capital_Ship_enable_refit_transfers = yes
 	}
 	else_if = {
 		limit = { AIU = { has_navy_size = { size = 0 } } }
@@ -360,7 +386,7 @@ WA_AI_Capital_Ship_stage_battle_cruiser = {
 	if = {
 		limit = { AIU = { has_navy_size = { size = 1 unit = battle_cruiser } } }
 		AIU = { set_country_flag = WA_AI_Capital_Ship_marker_battle_cruiser }
-		set_temp_variable = { _refit_ready = 2 }
+		WA_AI_Capital_Ship_enable_refit_transfers = yes
 	}
 	else_if = {
 		limit = { AIU = { has_navy_size = { size = 0 } } }
@@ -391,7 +417,7 @@ WA_AI_Capital_Ship_stage_heavy_cruiser = {
 	if = {
 		limit = { AIU = { has_navy_size = { size = 1 unit = heavy_cruiser } } }
 		AIU = { set_country_flag = WA_AI_Capital_Ship_marker_heavy_cruiser }
-		set_temp_variable = { _refit_ready = 2 }
+		WA_AI_Capital_Ship_enable_refit_transfers = yes
 	}
 	else_if = {
 		limit = { AIU = { has_navy_size = { size = 0 } } }
@@ -525,6 +551,24 @@ WA_AI_Capital_Ship_finish_refit = {
 					}
 				}
 			}
+		}
+	}
+	# Keep access until the last recovery move. Cancel from the recipient, preserving
+	# both pre-existing grants and any access ROOT holds in the opposite direction.
+	if = {
+		limit = { check_variable = { _refit_granted_aiu = 1 } gives_military_access_to = AIU }
+		AIU = { diplomatic_relation = { country = ROOT relation = military_access active = no } }
+		if = {
+			limit = { is_debug = yes gives_military_access_to = AIU }
+			log = "WA capital refit incomplete. Temporary access for AIU remains."
+		}
+	}
+	if = {
+		limit = { check_variable = { _refit_granted_hai = 1 } gives_military_access_to = HAI }
+		HAI = { diplomatic_relation = { country = ROOT relation = military_access active = no } }
+		if = {
+			limit = { is_debug = yes gives_military_access_to = HAI }
+			log = "WA capital refit incomplete. Temporary access for HAI remains."
 		}
 	}
 	if = {

@@ -2,7 +2,151 @@
 
 **MEASURED** The UK trial is in `WA_AI_Capitals.301–330`, `WA_KDE_AI_effects.txt` and `WA_AI_Capital_Ship_effects.txt`. Each event is a single opportunity. No retry is queued.
 
-**MEASURED** Both owner runs passed the three console tests before the event refactor. The revised run confirms direct AIU launch in the new test saves. **MEASURED** The January 20 save shows 20 aircraft aboard Furious. **ASSUMED** The revised events and wartime scheduling await in-game verification.
+**MEASURED** Both owner runs passed the three console tests before the event refactor. The revised run confirms direct AIU launch in the new test saves. **MEASURED** The January 20 save shows 20 aircraft aboard Furious. **MEASURED** In the pre-fix observer campaign, the June 1941 save records all 18 due events and still places Repulse in AIU.
+
+## Access fix observer campaign fd72133a
+
+**MEASURED** The new observer campaign has ID `fd72133a-9b22-4a55-884c-7cafb3120546` and checksum `4b35`. Monthly autosave filenames rotate. The dates below come from the new ships' saved history entries, checked against `WA_KDE_AI_effects.txt` and the designs in `WA_AI_Capital_Ship_effects.txt`.
+
+| Completion | Ship | Old to new ID | Refit design | UK penalty days at next monthly save |
+|---|---|---|---|---|
+| **MEASURED** 1936-04-30 | Repulse | 109 to 3032 | Renown | 29 |
+| **MEASURED** 1936-07-31 | Cumberland | 385 to 3242 | County | 11 |
+| **MEASURED** 1936-08-31 | Royal Oak | 105 to 3260 | Revenge | 21 |
+| **MEASURED** 1936-12-31 | Suffolk and Malaya | 250 to 3338 and 318 to 3336 | County and Queen Elizabeth | 35 combined |
+| **MEASURED** 1937-06-30 | Warspite | 316 to 3456 | Queen Elizabeth | 27 including Ark Royal |
+| **MEASURED** 1937-12-31 | Cornwall | 398 to 3599 | County | 6 |
+| **MEASURED** 1938-05-25 | Kent | 397 to 3722 | County | None active |
+| **MEASURED** 1938-06-30 | Effingham | 224 to 3764 | Hawkins | 5 |
+
+| Check | Evidence |
+|---|---|
+| Fleet | **MEASURED** The 30 monthly observations from February 1936 through July 1, 1938 include May 1938 before the autosave rotated. All nine ships match the intended name, hull and date, with 128 matching modules. No sister went missing. Ark Royal #3396 was the only additional capital ship, bringing Britain to 36. |
+| Repulse | **MEASURED** April 1, 1936 placed #109 at 14525 in the Irish Sea. The replacement #3032 records April 30 at noon. **DERIVED** The monthly snapshots do not establish the original position at the instant of transfer. |
+| Cleanup | **MEASURED** All 29 independently checked diplomatic snapshots, including each first save after a refit, have zero helper ships and no military access or docking rights between either helper and Britain in either direction. May 1938 had rotated out before this pass. No transfer refusals or incomplete refit messages in the logs through July 1. |
+| Billing | **DERIVED** The nine scripted prices total 18,473 IC. Warspite accounts for 19 additional days given 38 remaining on June 1, 1937 and 27 on July 1. The monthly saves cannot separate the December 1936 pair or confirm a short Kent charge that could have expired by June 1. |
+
+### June 1941 follow-up
+
+**DERIVED** Across both checks, 17 of 17 available targets were replaced on the scheduled day with all 237 fitted slots matching. One target was already sunk. These are cumulative results, including ships subsequently lost.
+
+| Scheduled date | HMS | Ship ID | Design | Matched slots |
+|---|---|---|---|---:|
+| **MEASURED** 1938-11-30 | Berwick | 374 to 3920 | County | 13 |
+| **MEASURED** 1939-05-31 | Furious | 102 to 4149 | Courageous | 9 |
+| **MEASURED** 1939-08-28 | Renown | 110 to 4247 | Renown | 12 |
+| **MEASURED** 1939-11-25 | Valiant | 153 to 4448 | Queen Elizabeth | 16 |
+| **MEASURED** 1939-12-23 | Hawkins | 155 to 4502 | Hawkins | 16 |
+| **MEASURED** 1940-06-12 | Hood | 108 to 4818 | Admiral | 16 |
+| **MEASURED** 1941-02-12 | London | 233 to 5222 | County | 13 |
+| **MEASURED** 1941-02-20 | Queen Elizabeth | 152 sunk, no replacement | No change | ? |
+| **MEASURED** 1941-03-10 | Exeter | 384 to 5255 | York | 14 |
+
+| Check | Evidence |
+|---|---|
+| Fleet | **MEASURED** 36 monthly snapshots from July 1938 through June 1941, campaign `fd72133a`. The final save has 31 British capitals. The March 1941 save records six subsequent losses among the refitted ships in January and February 1941, Berwick, Renown, Effingham, Kent, Cornwall and Hood. |
+| Sunk target | **MEASURED** Five Italian `sunk_ship` records in the August 1940 save date the sinking of Queen Elizabeth to July 13 at 18:00. Her February 20, 1941 event fired and AIU's battleship marker flag updated. No new Queen Elizabeth appeared. Barham #317, Valiant #4448, Warspite #3456 and Malaya #3336 kept their IDs and equipment across the event. |
+| Possible side effect | **MEASURED** All 12 battleships retained their task force IDs from February to March 1941. Anson #4602 went from first to last battleship within task force #18615 and lost more organization than the other five battleships. **ASSUMED** A temporary transfer could explain Anson's change. The monthly snapshots cannot establish which ship, if any, moved. |
+| Billing | **MEASURED** The County design flag updated February 12, the Queen Elizabeth flag retained Valiant's November 1939 date, and the York flag updated March 10. The penalty read 228, 203 and 175 days on February 1, March 1 and April 1. **DERIVED** Each interval added three days above calendar decline. Together with the payment condition in `WA_AI_Capitals.txt:5914-5918`, this supports charges for London and Exeter only. The 17 completed ships' scripted prices sum to 37,800 IC. |
+| Cleanup | **MEASURED** All 36 saves showed no ships held by AIU or Haiti and no military access or docking rights between either helper and Britain in either direction. No transfer errors or incomplete-refit messages appeared in the logs. Exeter completed after the rejected attempt. |
+| Carrier | **MEASURED** Furious #102 in May 1939 and #4149 on June 1 both carried 19 fighters and 10 naval bombers. The new ship had five new wing IDs at zero experience. By July 1 she rejoined Task force 4. She had aircraft in all 25 post-refit monthly saves and her ship history records sinking Mitragliere on July 11, 1940. In June 1941 she carried 19 fighters and 19 naval bombers in reserve. **ASSUMED** Individual airframes were retained. |
+| Next dates | **MEASURED** The saves record Resolution and Royal Sovereign sunk in July 1940. Ramillies #107 remained in service on June 1, 1941. Their scheduled dates are October 15 for Royal Sovereign, November 24 for Resolution and November 30 for Ramillies. |
+
+## Observer campaign through June 1941
+
+**DERIVED** Zero of 18 scheduled events completed a refit. The calendar continued after the first event stranded HMS Repulse. The remaining 17 events could not start their ship exchanges.
+
+| Check | Evidence |
+|---|---|
+| Sample | **MEASURED** Campaign `321be3c4-5836-4f17-b3d5-a5c4023cce58`, checksum `8822`. 65 monthly saves from `autosave_64.hoi4` (1936-02-01 02:00) through `autosave.hoi4` (1941-06-01 02:00). |
+| Before | **MEASURED** February through April 1936 saves show both helper navies empty and Repulse #109 in British task force #1033. On April 1 she was training in the Irish Sea. April and May saves show controlled naval bases in both AIU and Haiti. |
+| First event | **MEASURED** At noon on April 30, 1936, `logs/error.log:86-87` records two refusals to separate HMS Repulse from her task force. `logs/game.log:31` reports 316 British ships before, 315 after, AIU 1 and Haiti 1. |
+| Original | **MEASURED** In all 62 monthly saves from May 1936 onward, AIU holds Repulse #109 with original equipment #924. Task force #5434 has no movement path and has `is_sea_locked=yes` at 14527, Irish Sea (`map/strategicregions/241-Irish Sea.txt`). Its home port is 14524. |
+| Decoy | **MEASURED** The same 62 saves show Haiti holding `WA_REFIT_MARKER` #3028 with generic battlecruiser equipment #3317. It reached port 4641 by October 1936. |
+| Failure sequence | **DERIVED** The IDs, errors, `events/WA_AI_Capitals.txt:5283-5301` and `WA_AI_Capital_Ship_effects.txt:494-541` fit an initial successful transfer to AIU, a refused onward move to Haiti, a successful move of the decoy to Haiti during cleanup and a second refusal to move Repulse. The original stayed in AIU. Clearing both navies would destroy her. |
+| Limit of evidence | **MEASURED** In the matching 1.20.2.1 engine, the refusal follows selection and a move check (`140380a40.c:46-77`). The check has multiple failure paths (`141408ae0.c:28-398`). **DERIVED** The [engine and map checks](#why-the-repulse-transfer-failed) identify a blocked route to AIU's base. The first post-event save is 14 game hours later and cannot establish which check failed. |
+| Calendar | **MEASURED** All 18 events appear in the saved list of fired events in the expected monthly windows. The June 1941 save still queues .319 through .321. Britain retained its starting queue flag throughout. No British refit design flags or upgraded class variants appeared. |
+| Dockyards | **MEASURED** Britain had no dockyard penalty on April 1 or May 1, 1936. The first visible penalty was 97 days on April 1, 1937. The April 1, 1940 and June 1, 1941 balances were 471 and 45 days. **DERIVED** The 426-day decrease matches elapsed game time across .315 through .318. |
+| Cost and blocking | **DERIVED** Both helpers must be empty to begin. Payment requires confirmed removal and a restored ship count (`WA_AI_Capital_Ship_effects.txt:250-276,407-433`, `WA_AI_Capitals.txt:5289-5295`). The stranded pair explains the later skips and the absence of any refit charge. These single-use events have no retry. |
+| Next test | Reproduce .301 with Repulse at sea from `autosave_62.hoi4`. Verify that a refused move returns the original without a charge and clears the decoy. Then check that Cumberland can refit on July 31. Repeat a missing-name test with both helpers empty. |
+
+### Why the Repulse transfer failed
+
+**DERIVED** WA's strait restrictions are sufficient to deny the second transfer in the observed configuration. The ship needs a legal route back to the sending fleet's base even though the effect only asks for a change of owner. The campaign evidence supports this interaction. The precise April 30 rejection remains unobserved.
+
+| Question | Evidence |
+|---|---|
+| Which version? | **MEASURED** Local HOI4 1.20.2.1, SHA-256 `d4584fdaf6593ca08696715c8fb773a87bde28727c92b6b7f796c9b01aab16fe`, matching Ghidra project, WA checkout `497a57a233`. Installed `documentation/effects_documentation.md:8317-8333` describes the transfer and name preference. The checks below are from the matched engine. |
+| What logs the error? | **MEASURED** `140380a40.c:46-77` selects a ship, asks to split it into a new task force at its current location and logs the separation error when validation returns false. The ownership change follows a successful check. `1413ff930.c:21-28,61-63` sets up the single-ship command. |
+| What else can fail? | **MEASURED** `141408ae0.c:28-157,160-274` checks task force and ship references, group membership and permission to move the ships. `1407283c0.c:10-22` accepts a new destination when the source passes `140c59850.c:8`. **DERIVED** A bad existing destination or mixed source groups cannot explain this one-ship, new-group command. The error omits the individual failed check. |
+| Why did the console tests pass? | **MEASURED** After the initial checks, a naval base at the requested location suffices (`141408ae0.c:311-314`, `140dd0440.c:16-35`). Otherwise the command needs a fleet base and a valid move there (`141408ae0.c:316-364`, `140ddb2a0.c:10-14`). **DERIVED** A ship already in port can bypass the route check. An in-port result does not establish success at sea. |
+| Whose port? | **MEASURED** The ownership change detaches the group and creates a fleet when needed (`14071bfe0.c:15-48`, `140dc5020.c:83`, `140de3540.c:17-20`). An empty fleet without a base selects from the receiving country's bases (`140dbc800.c:38-48`, `140dd4c60.c:20-21,52-73`, `140dc5630.c:97-101`). **DERIVED** Britain supplies the first move's permissions. AIU supplies the second move's permissions. Haiti's distance is immaterial to that check. |
+| Does the move require a path? | **MEASURED** Task force method 17 at `1429ec070` calls `140dd2c50.c:10-11`. It requires a positive route length from `140dd80d0.c:22-64`. This checks a valid destination, general movement conditions, regional connectivity and then a route. Failure at any stage returns zero. |
+| Is distance decisive? | **MEASURED** `140c53930.c:23-56`, `140c54a70.c:8`, `140c53b30.c:139-152` and `140dd31f0.c:11-19` test the destination. A usable destination base disables the optional distance check in `140ddbba0.c:26-40,62-91`. An own-country base passes the ownership check (`140f1a0e0.c:44-54`, `140749a60.c:11-22`). **DERIVED** The displayed operational range around AIU's port does not have to reach Repulse's current tile for this return route. Other orders can check range. |
+| Where do straits matter? | **MEASURED** `140f21f80.c:109-159` and `141a878c0.c:14-33` check connected areas. Crossings use country permissions via `141a85320.c:162-215` and `1415ead50.c:14-32`. The detailed route checks neighboring provinces in `1413ed5d0.c:215-234` and rejects forbidden crossings in `1413e93b0.c:21-30`. `1415eaf00.c:23-32` separates naval categories. `1415eb620.c:27-47` and `1415ebad0.c:64-124,160-211` resolve the relationship to the controllers. **DERIVED** Either connectivity or the detailed route can reject a trapped ship. The log does not distinguish them. |
+| Did AIU block the region? | **MEASURED** `autosave_62` and `autosave_61` have empty AIU `strategic_navy.per_region_access`. The transfer route passes zero for the optional region handling in `140dd80d0.c:55`, `1413f86f0.c:46-53,84-95` and `1413e93b0.c:35-38`. **DERIVED** No self-imposed regional block is needed. The saved `is_sea_locked=yes` is consistent with no legal route. It does not identify the exact failed check. |
+
+#### Independent map check
+
+| Input or comparison | Result |
+|---|---|
+| Ownership | **MEASURED** April and May saves show British control of 276, 3329, 3373 and 11361, Irish control of 337 and 285. AIU has no recorded war, faction tie, military access or docking rights with either country. Its only port is 14524. |
+| Neutral rules | **MEASURED** `map/adjacencies.csv:272-274` and `map/adjacency_rules.txt:1-7,1598-1666` deny neutral surface ships all three crossings. Both allow trade and submarines. `map/buildings.txt:59546` links AIU's base to 2287 in the Bering Sea. |
+| Method | **DERIVED** I built a graph from shared pixel edges in `map/provinces.bmp`, sea types in `map/definition.csv`, east-west wrapping and neutral naval permissions for named crossings. I excluded impassable connections. The search tests map connectivity only, without simulating game orders, range or diplomacy changes. |
+| Unchanged rules | **DERIVED** From 14527 only five sea tiles are reachable. All are in region 241. The only exits are 8340 to 3590, 3990 to 4212 and 3990 to 8314. No route to 2287. |
+| Open one passage | **DERIVED** Opening only St George's Channel yields a route with 82 sea tiles including both endpoints. Opening only the northern passage yields 84. Both use Cape Horn. **MEASURED** `map/adjacency_rules.txt:3010-3048` permits neutral passage there. Neither save has AIU's Cape Horn block flag. |
+| In-game comparison pending | Use the same paused pre-.301 save twice with Repulse #109 at sea in the Irish Sea, helpers empty and AIU's sole port unchanged. Compare normal rules with a disposable copy changing only `ST_GEORGES_CHANNEL` neutral `navy` at `map/adjacency_rules.txt:1657` to yes. Restart between rule sets. Record location, both refusal logs, UK ship ID and design, helper counts and dockyard penalty immediately after the event. A successful exchange only with passage open would isolate strait access. Failure with the passage verified open requires checking the other movement conditions. This global rule change is a diagnostic only. |
+| Design consequence | **DERIVED** Retrying the same transfer to a different recipient still checks the current sender's route. A workaround has to preserve a legal way home during the handoff, including recovery. Giving a dummy extra port access changes multiple conditions and would be a separate test. |
+
+#### June 1941 access test
+
+| Step | Check |
+|---|---|
+| Start | **MEASURED** Campaign 321be3c4, June 1 1941, has Repulse #109 in AIU and the marker #3028 in Haiti. Keep this save paused. Run `event wa_test_capital_queue.8 ENG` once. Check `logs/game.log` for scope 1 1 1 1 0. Restart and reload if the scope checks fail after an automatic reload. |
+| Compare | **MEASURED** `WA_TEST_capital_refit_access` tries the same AIU to Haiti transfer first without access and then, only if counts remain 1/1, with confirmed British military access. It attempts to revoke the grant and logs any access left. No deletion, refit or billing. |
+| Interpret | **DERIVED** Control 1/1 followed by retry 0/2 supports an immediate access workaround if Haiti holds both named ships. Control 0/2 means the original refusal did not reproduce. Retry 1/1 means the immediate grant did not suffice. This cannot isolate a single strait or exclude a delayed route update. Reload the original save without saving over it. |
+| Verification | **DERIVED** Offline simulation of the parsed script passed 24 transfer and access combinations and nine invalid starting conditions. |
+| Owner run | **MEASURED** `game.log:1092-1099` at 1941-06-01 02:00 shows scope 1 1 1 1 0, control 1/1, retry 0/2, access cleared. `error.log:1961` records one refusal for HMS Repulse. |
+| Identity | **MEASURED** `autosave.hoi4` and `BHU_1941_06_01_02.hoi4`, campaign 321be3c4, checksum 8822, same game hour. Repulse #109 moved from AIU to Haiti with equipment #924, experience 45.24697, strength 395.9, crew 950 and location 14527 unchanged. Home changed from 14524 to 4641. The old task force recorded a sea lock. The new one has no such field. Haiti retained marker #3028. |
+| Side effects | **MEASURED** Both saves show no British military access or docking rights with AIU in either direction. All 520 British ship IDs and equipment, all 103 country flags and the 45-day dockyard penalty remained unchanged. Two British task forces changed location and ten ships changed organization slightly. |
+| Conclusion | **DERIVED** The same transfer succeeded immediately after the grant. British access is a demonstrated workaround for this particular move. The test did not separate passage permissions from port access or exercise returning an original from Haiti on rejection. Do not use the test branch as a repaired campaign. |
+
+#### Temporary access during scheduled refits
+
+| Check | Evidence |
+|---|---|
+| Timing | **MEASURED** In `WA_AI_Capital_Ship_effects.txt`, each successful marker launch now calls `WA_AI_Capital_Ship_enable_refit_transfers`. The owner grants missing access to AIU and Haiti and checks both before permitting the first transfer. An owner at war with either helper skips the attempt. A failed grant goes straight to `WA_AI_Capital_Ship_finish_refit` with only the marker present. |
+| Cleanup | **MEASURED** Two temporary variables record which permissions were missing. After all ship moves, each helper cancels its temporary access to the owner. Debug logging identifies a grant still present after cancellation. The opposite direction is left alone. |
+| Direction | **DERIVED** On the matched 1.20.2.1 build, `1403717f0.c:79-89`, `141187310.c:17-20`, `1401b6e90.c:8`, `1403203d0.c:8`, `14118f980.c:475-477,510-518` and `140d8ba60.c:34-36` place the recipient first in an access relation. Cancellation in `14036ebd0.c:26-27,52-58` puts the acting country first. `140d8ae30.c:12-24`, `140d8aeb0.c:30-39` and the military access relation's method 10 (`14011d780.c:8`) require direction to match. The June probe tried a fallback so its log alone could not distinguish orientations. |
+| Offline checks | **DERIVED** The parsed script passed 540 prior cases and 7,680 combinations of 30 ships, 16 access configurations and 16 outcomes. These included denied grants, a failed marker launch, absent names, wrong hulls, failed transfers, launch failure and war with each helper. Both simulated cleanup failures triggered diagnostics. The sequential schedule still charged 68,420 IC. |
+| Live verification pending | Replay from before April 30, 1936 with Repulse at sea and both helpers empty. Check exactly one named replacement and charge, empty helpers and unchanged access in both directions. Repeat .5 and .7 for return via Haiti. Verify Cumberland on July 31. The June probe tested a single transfer with AIU, outside the new shared sequence. |
+
+### Event-by-event comparison
+
+**MEASURED** Scheduled dates come from `common/scripted_effects/WA_KDE_AI_effects.txt:9-13,43-44,73-75,101-104,132,170-172`. The numbers in the save column are the suffixes of the monthly autosaves either side of the event. Each pair shows the event newly recorded as fired. No named replacement appeared.
+
+| Event | Due | Ship | Ship / equipment IDs | Saves | Observed result |
+|---|---|---|---|---|---|
+| .301 | 1936-04-30 | Repulse | 109 / 924 | 62 to 61 | **MEASURED** Original transferred to AIU |
+| .302 | 1936-07-31 | Cumberland | 385 / 921 | 59 to 58 | **MEASURED** Unchanged in British fleet |
+| .303 | 1936-08-31 | Royal Oak | 105 / 927 | 58 to 57 | **MEASURED** Unchanged at event, absent by August 1940 |
+| .304 | 1936-12-31 | Suffolk | 250 / 921 | 54 to 53 | **MEASURED** Unchanged in British fleet |
+| .305 | 1936-12-31 | Malaya | 318 / 928 | 54 to 53 | **MEASURED** Unchanged in British fleet |
+| .306 | 1937-06-30 | Warspite | 316 / 928 | 48 to 47 | **MEASURED** Unchanged in British fleet |
+| .307 | 1937-12-31 | Cornwall | 398 / 921 | 42 to 41 | **MEASURED** Unchanged in British fleet |
+| .308 | 1938-05-25 | Kent | 397 / 921 | 37 to 36 | **MEASURED** Unchanged in British fleet |
+| .309 | 1938-06-30 | Effingham | 224 / 920 | 36 to 35 | **MEASURED** Unchanged in British fleet |
+| .310 | 1938-11-30 | Berwick | 374 / 921 | 31 to 30 | **MEASURED** Unchanged in British fleet |
+| .311 | 1939-05-31 | Furious | 102 / 931 | 25 to 24 | **MEASURED** Unchanged in British fleet |
+| .312 | 1939-08-28 | Renown | 110 / 924 | 22 to 21 | **MEASURED** Unchanged in British fleet |
+| .313 | 1939-11-25 | Valiant | 153 / 928 | 19 to 18 | **MEASURED** Unchanged at event, absent by August 1940 |
+| .314 | 1939-12-23 | Hawkins | 155 / 920 | 18 to 17 | **MEASURED** Unchanged in British fleet |
+| .315 | 1940-06-12 | Hood | 108 / 925 | 12 to 11 | **MEASURED** Unchanged in British fleet |
+| .316 | 1941-02-12 | London | 233 / 921 | 4 to 3 | **MEASURED** Unchanged in British fleet |
+| .317 | 1941-02-20 | Queen Elizabeth | 152 / 928 | 4 to 3 | **MEASURED** Already absent from British fleet |
+| .318 | 1941-03-10 | Exeter | 384 / 922 | 3 to 2 | **MEASURED** Unchanged in British fleet |
+
+**DERIVED** Queen Elizabeth's absence cannot validate the missing-name fallback. The occupied helpers already prevented the attempt. The July and August 1940 fleet snapshots establish departures, without establishing why those ships left.
 
 ## Editing a refit
 

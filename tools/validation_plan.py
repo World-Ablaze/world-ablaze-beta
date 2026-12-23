@@ -11,6 +11,7 @@ COMMANDS = {
     "reference-tests": ["tools/check_skill_refs.py", "--selftest"],
     "ledger-tests": ["tools/check_worklist.py", "--selftest"],
     "harness-tests": ["-m", "unittest", "tools.tests.test_harness"],
+    "optimization-tests": ["-m", "unittest", "tools.tests.test_optimization"],
     "home-defense-tests": ["-m", "unittest", "tools.tests.test_naval_home_defense"],
     "ledger": ["tools/check_worklist.py"],
     "engine-docs": ["tools/check_engine_docs.py"],
@@ -56,8 +57,13 @@ def select(paths):
                 selected.add("references")
         elif path == "tools/check_engine_docs.py" or path.startswith(".claude/skills/wa-engine-decompile/scripts/"):
             selected.update(("references", "engine-docs", "harness-tests"))
+        elif (path.startswith(("documentation/optimization/", ".claude/skills/wa-optimization/"))
+              or path in {"tools/gen/gen_optimization_reference.py", "tools/tests/test_optimization.py"}):
+            selected.update(("references", "optimization-tests"))
         elif path in HARNESS:
             selected.update(("references", "reference-tests", "ledger-tests", "harness-tests"))
+            if path in ("tools/wa.py", "tools/validation_plan.py"):
+                selected.add("optimization-tests")
             if path in ("tools/check_worklist.py", "tools/work_view.py", "tools/validation_plan.py"):
                 selected.add("ledger")
         elif path.endswith(".md") and (path.startswith(("documentation/", ".claude/", "tools/"))
