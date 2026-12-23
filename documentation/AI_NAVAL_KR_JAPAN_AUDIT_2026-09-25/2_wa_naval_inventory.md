@@ -245,7 +245,7 @@ in history/units, events or scripted_effects).
 
 | Piece | File (MEASURED) |
 | --- | --- |
-| Yearly scheduler | `common/on_actions/WA_KDE_on_actions.txt`: `on_startup` fires 1936 on the dummy tag **AIU**; `on_monthly_AIU` detects the year change and calls `WA_KDE_yearly_event_fire_<year>` via `meta_effect` |
+| Yearly scheduler | `common/on_actions/WA_KDE_on_actions.txt`: `on_startup` fires 1936 on the dummy tag **AIU**; `on_monthly_AIU` detects the year change and calls `WA_KDE_AI_yearly_event_fire_<year>` via `meta_effect` |
 | Schedule | `common/scripted_effects/WA_KDE_AI_effects.txt:1-333` — per country, `country_event = { id = WA_AI_invasions.N days = D }` |
 | Operations | `events/WA_AI_invasions.txt` — 86 `country_event`s, 201 `WA_AI_DIVISION_spawn_invasion` calls |
 | Executor | `WA_AI_DIVISION_spawn_invasion` (`WA_AI_DIVISION_CREATOR_effects.txt:2681`): flips the target province controller, `create_unit` on it, takes equipment/manpower from stockpile, adds 1-day `WA_AI_scripted_invasion_fix` (reinforce rate) |
