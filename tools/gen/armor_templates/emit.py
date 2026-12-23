@@ -76,8 +76,18 @@ def family_file(registry, family_id, selections, game=None, declared=()):
         index[sel.signature] = len(groups)
         groups.append((sel, [sel]))
     ladder = fam.get("tier_ladder")
+    legacy = fam.get("reserved_pair", {}).get("legacy_codes", ())
     for first, members in groups:
         codes = [m.code for m in members]
+        # [armor-reachability] A shared composition stays active if any alias can still select it.
+        if all(R.reserved_pair(fam, m.facts.variant, m.facts.arty) and m.code not in legacy
+               for m in members):
+            block = _target_block(registry, fam, first, codes)
+            out.append("\n\t# [armor-reachability] Opposite requirements on %s. Keep the code reserved.\n"
+                       % fam["reserved_pair"]["unlock"])
+            out.extend("\t# " + line.removeprefix(TAB)
+                       for line in block.lstrip("\n").splitlines(keepends=True))
+            continue
         if ladder:
             out.append(_tier_blocks(registry, fam, first, codes, ladder))
         else:
@@ -332,6 +342,10 @@ def _digit_block(registry, family_id, axis, values, stride, depth, form="mechani
     for index, value in enumerate(values):
         if index == 0:
             continue
+        if axis == "variant_arty" and R.reserved_pair(registry.families[family_id], *value):
+            lines.append("%s# [armor-reachability] Digit %d reserved for mutually exclusive unlocks.\n"
+                         % (TAB * depth, index))
+            continue
         terms = _axis_terms(registry, family_id, axis, value, form)
         lines.append("%sif = {\n%slimit = {\n" % (TAB * depth, TAB * (depth + 1)))
         lines.append(_terms(terms, depth + 2))
@@ -511,12 +525,15 @@ def manifest(registry, per_family_selections, stats, extra=None, declared=None):
             # One row per code: what the engine will field, and which categorical point produced
             # it. The ladder computes the code arithmetically, so the per-target trigger
             # conjunction is not part of the contract and is not carried here.
-            "targets": [_manifest_row(s) for s in sels],
+            "targets": [_manifest_row(s) for s in sels
+                        if not R.reserved_pair(fam, s.facts.variant, s.facts.arty)],
             # Declared targets carry their own pinned codes; they are listed apart so a reader
             # can tell an enumerated composition from a conversion phase at a glance.
             "declared_targets": [_manifest_row(s)
                                  for s in (declared or {}).get(family_id, [])],
         }
+        if "reserved_pair" in fam:
+            data["families"][family_id]["legacy_codes"] = fam["reserved_pair"]["legacy_codes"]
     # One target per LINE. The manifest is committed and check_templates.py reads it, so an
     # indented dump of 2016 targets would put 75k lines of diff noise in every axis change.
     rows = {}

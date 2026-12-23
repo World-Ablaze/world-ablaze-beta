@@ -1,4 +1,4 @@
-"""Offline tests for the performance tables and the agent lookup."""
+"""Offline tests for performance references, decision guards and agent lookup."""
 from __future__ import annotations
 
 import contextlib
@@ -11,6 +11,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from tools.equipment_evaluator.pdx import Node, parse_file
 from tools.gen import gen_optimization_reference as gen
 
 sys.path.insert(0, str(gen.ROOT / "tools"))
@@ -107,6 +108,34 @@ NDefines.NCountry.NEW = 1
         (self.mod / "05_defines.lua").write_text("NDefines.NCountry.EVENT_PROCESS_OFFSET = 9")
         self.assertEqual(run("--check"), 1)
         self.assertIn("20\t7", (docs / "all-defines.tsv").read_text(encoding="utf-8"))
+
+
+class DecisionGuards(unittest.TestCase):
+    def test_yugoslav_coup_target_is_guarded_in_each_block(self):
+        category = parse_file(gen.ROOT / "common/decisions/YUG.txt").get_block("YUG_peasant_uprisings")
+        target = "event_target:YUG_communist_coup_target"
+
+        def check_order(block, mandatory=True):
+            # Only mandatory checks can protect a later sibling. A read under
+            # NOT still needs a guard before entering the saved country.
+            for key, op, value in block.items():
+                if mandatory and (key, op, value) == ("country_exists", "=", target):
+                    return True
+                if key == target:
+                    self.fail(f"Missing country_exists before {target}")
+                if isinstance(value, Node):
+                    if check_order(value, mandatory and key in ("hidden_trigger", "AND")):
+                        return True
+            return False
+
+        for name in ("YUG_arm_communist_militants", "YUG_communist_coup"):
+            decision = category.get_block(name)
+            for field in ("visible", "available"):
+                with self.subTest(decision=name, field=field):
+                    blocks = list(decision.all(field))
+                    self.assertTrue(blocks)
+                    for _, _, block in blocks:
+                        self.assertTrue(check_order(block), f"No mandatory guard for {target}")
 
 
 class Lookup(unittest.TestCase):

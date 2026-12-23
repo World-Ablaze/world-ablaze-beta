@@ -148,8 +148,15 @@ def main(argv=None):
         findings.append(validate.Finding(validate.ERROR, "RESOLVE",
                                          "%s %s: %s" % (item[0], item[1], item[2])))
 
-    print("targets: %d  (%s)" % (stats["targets"], ", ".join(
+    print("allocated codes: %d  (%s)" % (stats["targets"], ", ".join(
         "%s %d" % kv for kv in stats["per_family"].items())))
+    for family_id, sels in per_family.items():
+        fam = registry.families[family_id]
+        if "reserved_pair" in fam:
+            reserved = sum(resolve.reserved_pair(fam, s.facts.variant, s.facts.arty) for s in sels)
+            legacy = len(fam["reserved_pair"]["legacy_codes"])
+            print("%s: %d selectable codes, %d legacy, %d inactive"
+                  % (family_id, len(sels) - reserved, legacy, reserved - legacy))
     print("emitted: %s (others modelled only)" % ", ".join(stats["emitted"]))
     print("ladders: %d" % stats["ladder_groups"])
     for family_id, planes in sorted(stats["planes"].items()):
