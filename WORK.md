@@ -23,6 +23,7 @@ commits, code comments (`# [slug] ...`), console harness, campaign probe. Rules:
 ## OPEN
 
 ### capital-refits — OPEN (2026-12-22)
+- 2026-12-23 · `64f1aa8d` · **NOT CHECKED** — **DERIVED** The [optimization sample](scratchpad/optimization-live-64f1aa8d.md) reconciles Italian ship losses through October 1940. It does not verify refit substitutions or charges.
 - Owner request (2026-12-22): test 1936 British capital ship refits by name on historical completion dates.
 - **MEASURED** `WA_AI_Capitals.301–330` in `events/WA_AI_Capitals.txt` use the yearly calendar and the capital system's historical AI gate. See [evidence and test plan](scratchpad/wa-capital-refits.md).
 - **DERIVED** Script simulation passed 540 isolated cases. Reversed fallback order replaces a sister, making live verification essential.
@@ -102,6 +103,12 @@ commits, code comments (`# [slug] ...`), console harness, campaign probe. Rules:
   with 269 avoided. A missing port or convoy pool makes the traffic check inconclusive.
 
 ### competitive-ai-setup — SHIPPED-UNTESTED (2026-12-21)
+- 2026-12-23 · `64f1aa8d` · **MEASURED** June 1941 active/requested Soviet T-50 factories were 5/5 versus 359/359 in `227f963b`. Support equipment was 28/28 versus 2/2. **DERIVED** [Different campaigns](scratchpad/optimization-live-64f1aa8d.md) show the intended direction. The matched replay and console checks remain open.
+- Owner experiment (2026-12-23, pending campaign verification). This supersedes the original cancellation values recorded below.
+  - **MEASURED** The two WA_AI_PRODUCTION_DEFAULT files for tanks and air now use −100 for the 34 tank and eight aircraft variant penalties introduced as −1000 by 8776ec0d0f, including the scout. Earlier cancellations retain their values.
+  - **MEASURED** SOV campaign 227f963b, January 1944, 434 active and 438 requested T-50 factories, 205,729 stored light support tanks, one support equipment factory. Screenshot 3 shows the light support cancellation active.
+  - **DERIVED** HOI4 1.20.2.1, 141c31d80 and 141c317e0. A net −100 gives zero demand. Lower totals can reverse a land surplus. Check ordinary light tanks separately for a possible −35 heavy focus overlap.
+  - Replay the same July 1940 save twice per version after a cold start. In observer mode compare August and September light support need, requested and active factories, and support equipment. With cancellation active alone, expect zero light support need and no runaway requests. Check closed aircraft and allowed carrier lines alongside the console tests below.
 - Owner request (2026-12-21): initial Competitive difficulty AI rules (`WA_AI_DIFFICULTY_is_competitive`, `difficulty` 3–4):
   1. ENG & SOV: no tanks before 1942, heavy tanks ONLY from 1942 (`date > 1941.12.31`, 100% of armor budget on heavy); heavy armor + heavy variants + mechanized + maintenance research stays active before 1942.
   2. JAP, ITA, and all minors: no tanks ever (templates, role_ratio, research, maintenance floors). Disband 1936 OOB tank templates and purge starting tank production lines at `on_startup`.
@@ -1378,6 +1385,7 @@ commits, code comments (`# [slug] ...`), console harness, campaign probe. Rules:
   and the hand-written `production_upgrade_desire_offset` in CHI/FRA/SOV/PRC).
 
 ### sov-conscript-troops — OPEN (2026-09-11)
+- 2026-12-23 · `64f1aa8d` · **NOT EXERCISED** — **MEASURED** June–August 1941 saves show 327/418/448 deployed divisions, zero conscript divisions and no completed `SOV_rebuild_the_army`. **DERIVED** Deployed manpower was 5.79/7.18/7.34 M.
 - **Campaign `73c03fd3` scored 2026-09-23** (cloud, build proven through `cddb2f605d`): NOT EXERCISED. "Prízyvnaya dívízíya" template exists from 1942.6, 0 divisions on it in all 47 monthly saves 1941.6-1945.4; SOV army manpower 4.14 M at 1941.6 and 5.36-6.42 M after (report `army_manpower`, equated with `has_army_manpower` ASSUMED) - the < 4 M gate never opened, so no wave and nothing outside a wave.
 - Owner order 2026-09-11 ("SOV_Army_conscript_troops a été cassé par le rework des templates").
   Intended behaviour: the Soviet AI and the human player take the same conscript-wave decision on
@@ -2312,6 +2320,7 @@ commits, code comments (`# [slug] ...`), console harness, campaign probe. Rules:
 - Closed when: (1) pasted with the counter returning to 0, (2) clean, (3) observed on one campaign.
 
 ### ger-labour-law — OPEN (2026-09-09)
+- 2026-12-23 · `64f1aa8d` · **NOT CHECKED** — **MEASURED** The [optimization sample](scratchpad/optimization-live-64f1aa8d.md) has gaps between months and ends before the final law check.
 - **Campaign `73c03fd3` scored 2026-09-23** (cloud, build proven through `cddb2f605d`): law leg MET: GER on `mandatory_army_service` from 1936.9 to its last live save 1945.1, 0 changes, never `factory_conscription` (MEASURED `ideas GER` x111). Trade pricing: MIL / free pool 612 / 1.33 M (1942.6), 698 / 518 k (1943.1), 751 / 1.03 M (1944.1); the `1ac7e4ea` baseline is unrecoverable (saves overwritten) - NOT CHECKED. Closes on the owner's ruling on the trade.
 - Owner order 2026-09-09 ("testons de garder l'allemagne 100% en mandatory army service").
   Intended behaviour: the German AI holds `mandatory_army_service` in the `ministry_of_labour`
@@ -2342,6 +2351,7 @@ commits, code comments (`# [slug] ...`), console harness, campaign probe. Rules:
   rules on the output-versus-manpower trade the run measures.
 
 ### repeatable-pp-decisions — OPEN (2026-09-08)
+- 2026-12-23 · `64f1aa8d` · **NOT CHECKED** — **DERIVED** The [optimization sample](scratchpad/optimization-live-64f1aa8d.md) identifies cooldowns. Those records do not establish political power at purchase.
 - **Campaign `73c03fd3` scored 2026-09-23** (cloud, build proven through `cddb2f605d`): literal criterion NOT MET, probe unfit. 201 APPLY-list takings detected (217 decisions, `decision_status` counter rises, 47 tags): 120 read PP < 350 at the save BEFORE, median 343 - a monthly save cannot show PP at the taking instant (SOV_Workers_* x17 all at 285-343 = fill-to-350-and-spend, consistent with the gate). 5 strong cases with PP < 200 a month before (HOL `attract_east_indies_oil` 7.6, UKO `infrastructure_building_slot` 170, DOM `SA_investment_319` 183, BRA `economy_integrate_state` x2 166) - DERIVED. `1ac7e4ea` timing leg NOT CHECKED (saves gone). Needs a save-visible PP-at-taking stamp to be scoreable.
 - Owner order 2026-09-08 ("certaines pays IA ont des décisions répétables qui coutent des PP ... ces
   décisions empêchent les IAs de faire les choses importantes"). Intended behaviour: an AI spends PP on
