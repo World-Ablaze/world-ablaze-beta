@@ -34,6 +34,13 @@ short verdict — never a summary of the rulebooks. The lessons-log is **not** y
    the naming convention (Default / Region / Faction / Country; `tag =` gating forbidden outside
    Country files).
 
+6. For added content, recurring work, target scans or define changes, read the relevant rows of
+   `.claude/skills/wa-optimization/SKILL.md` and `documentation/optimization/triggers.md`.
+   Compare eligible countries, cadence and candidates before and after. Flag missed transitions,
+   unsafe static filters, bypassed activation guards and unsupported speed claims.
+   For player-only decisions, flag actor `is_ai` checks in either `visible` or `available`.
+   Check for a constant zero `ai_will_do` weight. Distinguish target restrictions and mission logic.
+
 Do not read savegames, and do not open more code than the change itself references.
 
 ## The rulebook you check against

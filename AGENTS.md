@@ -60,6 +60,9 @@ This repository is the World Ablaze HOI4 mod root. Read the relevant sections of
 rules 1–16, generated-file ownership and validation matrix remain binding.
 Read the task's guide under `.claude/skills/`. Start with `wa-orientation` if unsure.
 
+- Before adding or reviewing content, recurring script, target scans or defines, use
+  `wa-optimization`. Look up the owner and field with `python tools/wa.py optimize TERM`.
+  Compare the schedule and candidate count, preserve outcomes and label unmeasured costs.
 - Use `python tools/wa.py work` for a read-only summary. Inspect the specific subject and
   its original evidence, including pending tests under PARKED. No view changes a verdict.
 - If `.cache/harness-pilot/baseline.json` exists, observe ordinary mod development and

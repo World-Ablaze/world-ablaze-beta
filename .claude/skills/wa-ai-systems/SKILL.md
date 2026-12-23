@@ -41,7 +41,7 @@ AI work is driven from on-actions, not from the effects themselves. Always ident
 
 Rules of thumb for adding recurring work:
 
-- Everything under a pulse runs for **every AI country, every tick**. Gate on `is_ai = yes` and on the cheapest discriminating trigger first.
+- Read `wa-optimization` before scheduling work. Count eligible countries at the actual interval. Guard AI-only work with `is_ai = yes` and a cheap discriminating test. **MEASURED** In `common/on_actions/WA_AI_misc_on_actions.txt:285–294,920` the monthly support update precedes the AI filter and a separate weekly hook names one country.
 - Prefer a counter/interval inside the system over a more frequent on-action. The railway system runs weekly but only *acts* every 8 weeks at war / 12 at peace, by decrementing an interval counter.
 - Country flags are used as cheap re-entry guards (`WA_AI_construction_timer` style). Clear them on the same path that sets them.
 
