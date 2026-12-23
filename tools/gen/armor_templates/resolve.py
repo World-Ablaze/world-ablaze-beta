@@ -414,6 +414,12 @@ def wins_trigger_name(family_id, chain_id, candidate_id):
 AXIS_ORDER = ("variant_arty", "td", "spaa", "rockets", "industrial", "waves")
 
 
+def reserved_pair(fam, variant, arty):
+    """Keep the arithmetic slot even when the two winners require opposite unlocks."""
+    pair = fam.get("reserved_pair")
+    return bool(pair and (variant, arty) == (pair["line"], pair["artillery"]))
+
+
 def variant_arty_pairs(registry, family_id, form):
     """The (line winner, artillery winner) pairs ONE eligibility set can actually produce.
 

@@ -381,6 +381,24 @@ class HeavyAAAntiTank(unittest.TestCase):
 
 
 class Rendering(unittest.TestCase):
+    def test_reservation_needs_opposite_conditions_in_live_scripts(self):
+        from copy import deepcopy
+        registry = deepcopy(REGISTRY)
+        sels = resolve.enumerate_family("heavy", registry, GAME)[0]
+        registry.families["heavy"]["reserved_pair"]["unlock"] = "changed_unlock"
+        errors = validate._reserved_pair(registry, GAME, "heavy", sels)
+        self.assertEqual([err.code for err in errors], ["RESERVED-PAIR"])
+
+    def test_heavy_conflict_preserves_old_saves_and_following_plane(self):
+        sels, _, planes = resolve.enumerate_family("heavy", REGISTRY, GAME)
+        self.assertEqual(validate._reserved_pair(REGISTRY, GAME, "heavy", sels), [])
+        text = emit.family_file(REGISTRY, "heavy", sels, GAME)
+        for s in sels:
+            commented = 28200 <= s.code <= 28215
+            prefix = "\t# " if commented else "\t"
+            self.assertIn("\n%s%s = {" % (prefix, s.name), text)
+        self.assertEqual(planes[-1].base, 28216)
+
     def test_output_is_deterministic(self):
         sels, _e, planes = resolve.enumerate_family("heavy", REGISTRY, GAME)
         first = emit.family_file(REGISTRY, "heavy", sels, GAME)
@@ -745,7 +763,7 @@ class ReinforcePriority(unittest.TestCase):
             if "ai_templates" not in path:
                 continue
             for line in body.split("\n"):
-                if "reinforce_prio" in line:
+                if "reinforce_prio" in line and not line.lstrip().startswith("#"):
                     seen += 1
                     self.assertEqual(line.split("=")[1].strip(), "2", path)
         # Count follows the emitted target set, so it moves whenever a family's axes move.
@@ -757,7 +775,8 @@ class ReinforcePriority(unittest.TestCase):
         # 2286 -> 4482 with [modern-tier-ladder] (every modern composition emitted once per tier)
         # and [armor-12-3] (motorized wave twins, tier ceiling 12).
         # [heavy-aa-at-company] 432 additional codes share 324 distinct targets.
-        self.assertEqual(seen, 4482 + 324)
+        # [armor-reachability] Eight of 24 reserved codes still serve older saves.
+        self.assertEqual(seen, 4482 + 324 - 16)
 
     def test_a21_every_chain_candidate_owns_the_slot_it_fills(self):
         """The mechanism, not the instance.

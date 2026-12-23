@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import re
 
+from .resolve import reserved_pair
+
 ERROR, WARN, INFO = "ERROR", "WARN", "INFO"
 
 HEAVY_PREFIXES = ("heavy_tank_chassis", "heavy_tank_destroyer_chassis",
@@ -80,6 +82,8 @@ def run(registry, game, per_family_selections, stats, declared_by_family=None):
     findings += _inputs(registry, game)
     for family_id, sels in sorted(per_family_selections.items()):
         findings += _family(registry, game, family_id, sels)
+        if "reserved_pair" in registry.families[family_id]:
+            findings += _reserved_pair(registry, game, family_id, sels)
     for family_id, sels in sorted((declared_by_family or {}).items()):
         findings += _declared(registry, game, family_id, sels)
     findings += _handoff(registry, per_family_selections, declared_by_family or {})
@@ -87,6 +91,27 @@ def run(registry, game, per_family_selections, stats, declared_by_family=None):
     findings += _doctrine(registry, game, per_family_selections)
     findings += _growth(registry, stats)
     return findings
+
+
+def _reserved_pair(registry, game, family_id, sels):
+    """Require a direct contradiction in the live triggers before disabling a route."""
+    fam = registry.families[family_id]
+    pair = fam["reserved_pair"]
+    codes = {s.code for s in sels if reserved_pair(fam, s.facts.variant, s.facts.arty)}
+    if not codes or not set(pair["legacy_codes"]) <= codes:
+        return [Finding(ERROR, "RESERVED-PAIR", "Review the saved codes for " + family_id)]
+
+    def gate(slot):
+        name = registry.candidate(pair[slot])["eligibility"]
+        if name in game.triggers:
+            return game.pdx.parse_file(game.root / game.triggers[name]).get_block(name)
+
+    line, arty = gate("line"), gate("artillery")
+    required = (pair["unlock"], "=", "yes")
+    if (line and arty and required in line.entries and
+            any(key == "NOT" and block.entries == [required] for key, block in arty.named_blocks())):
+        return []
+    return [Finding(ERROR, "RESERVED-PAIR", "Opposite unlocks no longer proven for " + family_id)]
 
 
 def _inputs(registry, game):

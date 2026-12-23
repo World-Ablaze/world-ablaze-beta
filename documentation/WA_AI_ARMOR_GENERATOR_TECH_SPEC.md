@@ -203,6 +203,8 @@ The manifest maps `(flag, code)` to one deterministic target selection. Produce 
 
 ### Runtime code selection
 
+**MEASURED** The heavy line gun requires `WA_AI_TEMPLATES_has_heavy_spg_unlocked` while the regimental assault gun forbids it in `common/scripted_triggers/WA_AI_TEMPLATES_triggers.txt`. **DERIVED** Their joint digit 8 cannot win. Keep the arithmetic slot reserved so motorized codes still begin at 28216. The generator checks both trigger conditions and comments out targets 28200–28215. Codes 28192–28199 remain active for older saves because the calculator at `6f04283f85` could write those values. The manifest separates these legacy values from current selections. If either condition changes, revisit the heavy family's `reserved_pair` in the registry.
+
 Compile the resolver into a nested decision tree over reusable predicates and selected categorical values. Each leaf writes a literal `_template_value`, with a disabled default. Avoid a flat repeated conjunction for every target; share prefixes and component tests. Initialize every `_wa_ag_*` temporary at entry and clear owned scratch at exit; public `_template_type_code` and `_template_value` follow the existing writer contract.
 
 **MEASURED (2026-09-19, `--apply`)** — all five families are generated, in two modes. ENUMERATED: medium 1368, modern 402 and heavy 200 targets. DECLARED: light 30 targets on retained 5100-5222 selector values and light_support 18 on 15000-15016. Current output totals 2018 targets; the manifest declares no ordinary-light transition. The arithmetic encoding keeps the runtime ladder compact by sharing prefixes instead of emitting one full conjunction per target.
