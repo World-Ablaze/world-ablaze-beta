@@ -1,7 +1,7 @@
 # ============================================================================
 # [air-budget] Air production lines, DEFAULT tier. One block per LINE, enabled by the layer-3
 # decision WA_AI_PRODUCTION_should_keep_<line>_line (WA_AI_PRODUCTION_air.txt) = that line is
-# open OR maintained; a CANCEL block is its complement (-1000 on an archetype no kept line funds).
+# open OR maintained; a CANCEL block is its complement (a penalty on an archetype no kept line funds).
 # [air-budget] `keep`, not `open`, on purpose: a line whose park reached its cap keeps its
 # archetype factor and its floor so the park still modernises. What retires at the cap is the
 # unit_ratio weight and the category factor, both read from should_fund_<type>_type, which stays
@@ -76,7 +76,7 @@ WA_AI_PRODUCTION_air_line_interceptor_CANCEL = {
 	enable = { WA_AI_PRODUCTION_should_cancel_interceptor_line = yes }
 	abort_when_not_enabled = yes
 
-	ai_strategy = { type = equipment_variant_production_factor id = small_fighter_interceptor_airframe	value = -1000 }
+	ai_strategy = { type = equipment_variant_production_factor id = small_fighter_interceptor_airframe	value = -100 }
 }
 
 ########################## close support ##########################
@@ -95,14 +95,12 @@ WA_AI_PRODUCTION_air_line_cas = {
 	ai_strategy = { type = equipment_production_min_factories id = cas									value = 1 }
 }
 
-# [competitive-ai-setup] Suppresses land CAS when no land CAS line is kept; assumes -1000
-# zeroes perceived need and leaves cv_small_bomber_airframe untouched (gone if Competitive
-# ENG/SOV keep MILs on small_bomber_airframe before 1942).
+# [competitive-ai-setup] Cancel land CAS independently so carrier CAS remains available.
 WA_AI_PRODUCTION_air_line_cas_CANCEL = {
 	enable = { WA_AI_PRODUCTION_should_cancel_cas_line = yes }
 	abort_when_not_enabled = yes
 
-	ai_strategy = { type = equipment_variant_production_factor id = small_bomber_airframe				value = -1000 }
+	ai_strategy = { type = equipment_variant_production_factor id = small_bomber_airframe				value = -100 }
 }
 
 # Carrier close support: the carrier strike power's own line. The land `cas` min-factory term stays
@@ -157,7 +155,7 @@ WA_AI_PRODUCTION_air_line_cv_naval_bomber_CANCEL = {
 	enable = { NOT = { WA_AI_PRODUCTION_should_keep_cv_naval_bomber_line = yes } }
 	abort_when_not_enabled = yes
 
-	ai_strategy = { type = equipment_variant_production_factor id = cv_small_naval_bomber_airframe		value = -1000 }
+	ai_strategy = { type = equipment_variant_production_factor id = cv_small_naval_bomber_airframe		value = -100 }
 }
 
 ########################## heavy fighters ##########################
@@ -171,13 +169,12 @@ WA_AI_PRODUCTION_air_line_heavy_fighter = {
 	ai_strategy = { type = equipment_production_min_factories id = heavy_fighter							value = 1 }
 }
 
-# [competitive-ai-setup] Suppresses heavy fighters when no heavy-fighter line is kept; assumes
-# -1000 zeroes engine allocation (gone if any Competitive AI assigns MILs to medium_fighter_airframe).
+# [competitive-ai-setup] Zero heavy fighter demand when the heavy fighter line is closed.
 WA_AI_PRODUCTION_air_line_heavy_fighter_CANCEL = {
 	enable = { WA_AI_PRODUCTION_should_cancel_heavy_fighter_line = yes }
 	abort_when_not_enabled = yes
 
-	ai_strategy = { type = equipment_variant_production_factor id = medium_fighter_airframe				value = -1000 }
+	ai_strategy = { type = equipment_variant_production_factor id = medium_fighter_airframe				value = -100 }
 }
 
 WA_AI_PRODUCTION_air_line_attacker = {
@@ -273,14 +270,13 @@ WA_AI_PRODUCTION_air_line_strategic_bomber = {
 	ai_strategy = { type = equipment_production_min_factories id = strategic_bomber						value = 1 }
 }
 
-# [competitive-ai-setup] Suppresses both strategic airframes when no strategic line is kept;
-# assumes -1000 zeroes need (gone if a fighters-only AI assigns MILs to large*_bomber_airframe).
+# [competitive-ai-setup] Cancel both airframes because each receives the strategic bomber demand.
 WA_AI_PRODUCTION_air_line_strategic_bomber_CANCEL = {
 	enable = { NOT = { WA_AI_PRODUCTION_should_keep_strategic_bomber_line = yes } }
 	abort_when_not_enabled = yes
 
-	ai_strategy = { type = equipment_variant_production_factor id = large_bomber_airframe				value = -1000 }
-	ai_strategy = { type = equipment_variant_production_factor id = large_heavy_bomber_airframe			value = -1000 }
+	ai_strategy = { type = equipment_variant_production_factor id = large_bomber_airframe				value = -100 }
+	ai_strategy = { type = equipment_variant_production_factor id = large_heavy_bomber_airframe			value = -100 }
 }
 
 # [strategic-archetype-split] large_bomber_airframe and large_heavy_bomber_airframe share the engine
@@ -329,7 +325,7 @@ WA_AI_PRODUCTION_air_line_scout_plane_CANCEL = {
 	enable = { NOT = { WA_AI_PRODUCTION_should_keep_scout_plane_line = yes } }
 	abort_when_not_enabled = yes
 
-	ai_strategy = { type = equipment_variant_production_factor id = medium_scout_airframe				value = -1000 }
+	ai_strategy = { type = equipment_variant_production_factor id = medium_scout_airframe				value = -100 }
 }
 
 WA_AI_PRODUCTION_air_line_transport = {
@@ -339,13 +335,12 @@ WA_AI_PRODUCTION_air_line_transport = {
 	ai_strategy = { type = equipment_variant_production_factor id = transport_plane_equipment			value = 1 }
 }
 
-# [competitive-ai-setup] Suppresses transport planes when no transport line is kept; assumes
-# -1000 zeroes need (gone if a fighters-only AI assigns MILs to transport_plane_equipment).
+# [competitive-ai-setup] Zero transport demand when the transport line is cancelled.
 WA_AI_PRODUCTION_air_line_transport_CANCEL = {
 	enable = { WA_AI_PRODUCTION_should_cancel_transport_line = yes }
 	abort_when_not_enabled = yes
 
-	ai_strategy = { type = equipment_variant_production_factor id = transport_plane_equipment			value = -1000 }
+	ai_strategy = { type = equipment_variant_production_factor id = transport_plane_equipment			value = -100 }
 }
 
 ########################## maintenance floors, one pair per TYPE ##########################
