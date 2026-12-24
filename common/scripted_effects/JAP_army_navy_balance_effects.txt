@@ -1,0 +1,110 @@
+# Army-Navy Balance of Power synchronization with domestic faction influence.
+# Influence diff = Navy (JAP_kantaiha_influence) - Army (JAP_toseiha_influence, or JAP_kodoha_influence if Kodoha is alive).
+# Each point of difference maps to 0.25 on JAP_army_navy_balance (clamped to -1..1):
+#   diff <= -3 : -0.75 / -1.00 (Army Dominant:  -1.0 .. -0.6)
+#   diff -2..-1: -0.50 / -0.25 (Army Ascendant: -0.6 .. -0.2)
+#   diff == 0  :  0.00         (Balanced:       -0.2 ..  0.2)
+#   diff  1..2 :  0.25 /  0.50 (Navy Ascendant:  0.2 ..  0.6)
+#   diff >= 3  :  0.75 /  1.00 (Navy Dominant:   0.6 ..  1.0)
+
+JAP_army_navy_balance_clear_policies_effect = {
+	clr_country_flag = JAP_bop_policy_active
+	if = {
+		limit = { has_idea = JAP_bop_policy_continental_mobilization }
+		remove_ideas = JAP_bop_policy_continental_mobilization
+	}
+	if = {
+		limit = { has_idea = JAP_bop_policy_arsenal_mass_production }
+		remove_ideas = JAP_bop_policy_arsenal_mass_production
+	}
+	if = {
+		limit = { has_idea = JAP_bop_policy_army_air_allocation }
+		remove_ideas = JAP_bop_policy_army_air_allocation
+	}
+	if = {
+		limit = { has_idea = JAP_bop_policy_joint_operations_conference }
+		remove_ideas = JAP_bop_policy_joint_operations_conference
+	}
+	if = {
+		limit = { has_idea = JAP_bop_policy_navy_air_allocation }
+		remove_ideas = JAP_bop_policy_navy_air_allocation
+	}
+	if = {
+		limit = { has_idea = JAP_bop_policy_fleet_refit_priority }
+		remove_ideas = JAP_bop_policy_fleet_refit_priority
+	}
+	if = {
+		limit = { has_idea = JAP_bop_policy_decisive_fleet_preparation }
+		remove_ideas = JAP_bop_policy_decisive_fleet_preparation
+	}
+}
+
+JAP_army_navy_balance_sync_effect = {
+	if = {
+		limit = {
+			has_power_balance = { id = JAP_army_navy_balance }
+		}
+		set_temp_variable = { temp_bop_diff = JAP_kantaiha_influence }
+		if = {
+			limit = { JAP_kodoha_faction_alive_trigger = no }
+			subtract_from_temp_variable = { temp_bop_diff = JAP_toseiha_influence }
+		}
+		else = {
+			subtract_from_temp_variable = { temp_bop_diff = JAP_kodoha_influence }
+		}
+		if = {
+			limit = { check_variable = { temp_bop_diff < -4 } }
+			set_temp_variable = { temp_bop_diff = -4 }
+		}
+		else_if = {
+			limit = { check_variable = { temp_bop_diff > 4 } }
+			set_temp_variable = { temp_bop_diff = 4 }
+		}
+
+		if = {
+			limit = {
+				OR = {
+					NOT = { has_country_flag = JAP_bop_synced_once }
+					NOT = { check_variable = { JAP_bop_synced_diff = temp_bop_diff } }
+				}
+			}
+			set_country_flag = JAP_bop_synced_once
+			set_variable = { JAP_bop_synced_diff = temp_bop_diff }
+			if = {
+				limit = { check_variable = { temp_bop_diff < -3 } }
+				set_power_balance = { id = JAP_army_navy_balance set_value = -1 }
+			}
+			else_if = {
+				limit = { check_variable = { temp_bop_diff = -3 } }
+				set_power_balance = { id = JAP_army_navy_balance set_value = -0.75 }
+			}
+			else_if = {
+				limit = { check_variable = { temp_bop_diff = -2 } }
+				set_power_balance = { id = JAP_army_navy_balance set_value = -0.5 }
+			}
+			else_if = {
+				limit = { check_variable = { temp_bop_diff = -1 } }
+				set_power_balance = { id = JAP_army_navy_balance set_value = -0.25 }
+			}
+			else_if = {
+				limit = { check_variable = { temp_bop_diff = 0 } }
+				set_power_balance = { id = JAP_army_navy_balance set_value = 0 }
+			}
+			else_if = {
+				limit = { check_variable = { temp_bop_diff = 1 } }
+				set_power_balance = { id = JAP_army_navy_balance set_value = 0.25 }
+			}
+			else_if = {
+				limit = { check_variable = { temp_bop_diff = 2 } }
+				set_power_balance = { id = JAP_army_navy_balance set_value = 0.5 }
+			}
+			else_if = {
+				limit = { check_variable = { temp_bop_diff = 3 } }
+				set_power_balance = { id = JAP_army_navy_balance set_value = 0.75 }
+			}
+			else = {
+				set_power_balance = { id = JAP_army_navy_balance set_value = 1 }
+			}
+		}
+	}
+}
