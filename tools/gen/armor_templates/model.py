@@ -33,7 +33,7 @@ FAMILY_FIELDS = {"chassis", "main_tank", "medium_support_unit", "role", "role_gr
                  "custom_icon", "code_range", "waves", "heavy_divisional_company", "enumerate",
                  "mirror_of", "emit", "front_role_override",
                  "mode", "profiles", "reinforce_prio", "can_upgrade_in_field", "_comment",
-                 "tier_ladder"}
+                 "tier_ladder", "heavy_aa_at", "reserved_pair"}
 
 # [modern-tier-ladder] A family may declare a ladder on its main line unit: every target is then
 # emitted once per tier (see emit._tier_blocks) and a latch steps the flag.
@@ -129,6 +129,24 @@ class Registry:
         for fid, fam in self.families.items():
             extra = set(fam) - FAMILY_FIELDS
             _require(not extra, "family %s: unknown fields %s" % (fid, sorted(extra)))
+            if "reserved_pair" in fam:
+                pair = fam["reserved_pair"]
+                _require(set(pair) == {"line", "artillery", "unlock", "legacy_codes"}
+                         and pair["line"] in fam["enumerate"]["line_variant"]
+                         and pair["artillery"] in fam["enumerate"]["regimental_artillery"],
+                         "reserved_pair needs two chain members, an unlock and legacy codes")
+            if "heavy_aa_at" in fam:
+                rule = fam["heavy_aa_at"]
+                _require(fid == "medium" and set(rule) == {
+                    "eligibility", "unit", "variant", "tank_destroyer"},
+                    "heavy_aa_at needs a medium family, eligibility, unit, variant and tank_destroyer")
+                _require(rule["variant"] in fam["enumerate"]["line_variant"]
+                         and self.unit_of(rule["variant"], "divisional"),
+                         "heavy_aa_at needs a line variant with a divisional company")
+                tds = rule["tank_destroyer"]
+                _require(tds and tds[0] == "none" and len(set(tds)) == len(tds)
+                         and set(tds[1:]) <= set(fam["enumerate"]["tank_destroyer"]),
+                         "heavy_aa_at needs a unique list of tank destroyers starting with none")
             ladder = fam.get("tier_ladder")
             if ladder:
                 extra = set(ladder) - TIER_LADDER_FIELDS
@@ -231,6 +249,8 @@ class Registry:
                     names.add(cand[key])
         for fam in self.families.values():
             names.add(fam["admission"])
+            if "heavy_aa_at" in fam:
+                names.add(fam["heavy_aa_at"]["eligibility"])
             if fam.get("extra_admission"):
                 names.add(fam["extra_admission"])
         for form in self.mobile_infantry.values():
@@ -247,6 +267,8 @@ class Registry:
             units.update(cand.get("units", {}).values())
         for fam in self.families.values():
             units.add(fam["main_tank"])
+            if "heavy_aa_at" in fam:
+                units.add(fam["heavy_aa_at"]["unit"])
             if fam.get("medium_support_unit"):
                 units.add(fam["medium_support_unit"])
         for entry in self.support_spine:

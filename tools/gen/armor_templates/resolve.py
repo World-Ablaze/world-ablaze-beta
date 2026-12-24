@@ -21,10 +21,10 @@ class Facts:
     """One categorical point of the enumeration: who won each chain, plus the state axes."""
 
     __slots__ = ("family", "mobile_infantry", "variant", "td", "spaa", "rockets", "quota",
-                 "quota_states", "waves", "heavy_company", "arty")
+                 "quota_states", "waves", "heavy_company", "arty", "heavy_aa_at")
 
     def __init__(self, family, mobile_infantry, variant, td, spaa, rockets, quota, waves,
-                 heavy_company, quota_states=None, arty=EMPTY):
+                 heavy_company, quota_states=None, arty=EMPTY, heavy_aa_at=False):
         self.family = family
         self.mobile_infantry = mobile_infantry
         self.variant = variant
@@ -39,11 +39,12 @@ class Facts:
         self.heavy_company = heavy_company
         # A21: the regimental-artillery chain winner, resolved independently of `variant`.
         self.arty = arty
+        self.heavy_aa_at = heavy_aa_at
 
     def key(self):
         return (self.family, self.mobile_infantry, self.variant, self.td, self.spaa,
                 int(self.rockets), self.quota, int(self.waves), int(self.heavy_company),
-                self.arty)
+                self.arty) + (("heavy_aa_at",) if self.heavy_aa_at else ())
 
     def __repr__(self):
         return "Facts%r" % (self.key(),)
@@ -118,11 +119,19 @@ def mobile_forms(registry, family_id):
 
 # --------------------------------------------------------------------------- resolver
 
+def admits_heavy_aa_at(fam, facts):
+    rule = fam.get("heavy_aa_at")
+    return (rule is not None and facts.mobile_infantry == "mechanized"
+            and facts.variant == rule["variant"] and facts.td in rule["tank_destroyer"])
+
+
 def resolve(family_id, facts, registry, game=None):
     """Pure: Facts -> Selection. `game` is optional and only used for real unit widths."""
     fam = registry.families[family_id]
     comp = registry.composition
     sel = Selection(family_id, facts)
+    if facts.heavy_aa_at and not admits_heavy_aa_at(fam, facts):
+        raise ResolveError("heavy AA in the anti-tank role is unavailable for %r" % facts)
 
     # 1. family restriction: no heavy component outside the heavy family, with the single
     #    A6 exception handled separately below.
@@ -242,7 +251,10 @@ def resolve(family_id, facts, registry, game=None):
             if cid == EMPTY:
                 cid = registry.chains[chain_id]["empty"] if not entry.get("optional") else None
             if cid is not None:
-                unit = registry.unit_of(cid, "divisional")
+                if chain_id == "line_variant" and facts.heavy_aa_at:
+                    unit = fam["heavy_aa_at"]["unit"]
+                else:
+                    unit = registry.unit_of(cid, "divisional")
                 if unit is None and not entry.get("optional"):
                     raise ResolveError("%s has no divisional unit for %s" % (chain_id, cid))
         if unit:
@@ -319,6 +331,8 @@ def compose_name(registry, family_id, facts, game=None):
         parts.append("ROC")
     if facts.heavy_company:
         parts.append("HSUP")
+    if facts.heavy_aa_at:
+        parts.append("HAAT")
     if facts.waves:
         parts.append("WAVES")
     return "_".join(parts)
@@ -339,6 +353,8 @@ def conditions(registry, family_id, facts):
 
     mech = registry.mobile_infantry["mechanized"]["eligibility"]
     out.append(("yes" if facts.mobile_infantry == "mechanized" else "no", mech))
+    if admits_heavy_aa_at(fam, facts):
+        out.append(("yes" if facts.heavy_aa_at else "no", fam["heavy_aa_at"]["eligibility"]))
 
     chains_named = [("line_variant", facts.variant), ("tank_destroyer", facts.td),
                     ("spaa", facts.spaa)]
@@ -398,6 +414,12 @@ def wins_trigger_name(family_id, chain_id, candidate_id):
 AXIS_ORDER = ("variant_arty", "td", "spaa", "rockets", "industrial", "waves")
 
 
+def reserved_pair(fam, variant, arty):
+    """Keep the arithmetic slot even when the two winners require opposite unlocks."""
+    pair = fam.get("reserved_pair")
+    return bool(pair and (variant, arty) == (pair["line"], pair["artillery"]))
+
+
 def variant_arty_pairs(registry, family_id, form):
     """The (line winner, artillery winner) pairs ONE eligibility set can actually produce.
 
@@ -453,11 +475,12 @@ def variant_block_count(registry, variant_id, game, default):
 class Plane:
     """One rectangular sub-space of a family's codes: a mobile-infantry form and its axes."""
 
-    __slots__ = ("family", "form", "axes", "base", "strides", "size")
+    __slots__ = ("family", "form", "axes", "base", "strides", "size", "heavy_aa_at")
 
-    def __init__(self, family, form, axes, base):
+    def __init__(self, family, form, axes, base, heavy_aa_at=False):
         self.family = family
         self.form = form
+        self.heavy_aa_at = heavy_aa_at
         self.axes = axes
         self.base = base
         self.strides = {}
@@ -519,6 +542,15 @@ def build_planes(registry, family_id):
         plane = Plane(family_id, form, axes, base)
         planes.append(plane)
         base += plane.size
+    # [heavy-aa-at-company] Append only the affected combinations. Existing saves
+    # keep their codes, including the motorized range immediately after mechanized.
+    rule = registry.families[family_id].get("heavy_aa_at")
+    if rule:
+        mech = next(p for p in planes if p.form == "mechanized")
+        axes = dict(mech.axes)
+        axes["variant_arty"] = [pair for pair in axes["variant_arty"] if pair[0] == rule["variant"]]
+        axes["td"] = rule["tank_destroyer"]
+        planes.append(Plane(family_id, mech.form, list(axes.items()), base, heavy_aa_at=True))
     return planes
 
 
@@ -543,7 +575,7 @@ def enumerate_family(family_id, registry, game=None):
             variant, arty = chosen["variant_arty"]
             facts = Facts(family_id, plane.form, variant, chosen["td"],
                           chosen["spaa"], chosen["rockets"], quota,
-                          chosen["waves"], company, arty=arty)
+                          chosen["waves"], company, arty=arty, heavy_aa_at=plane.heavy_aa_at)
             try:
                 sel = resolve(family_id, facts, registry, game)
             except ResolveError as exc:

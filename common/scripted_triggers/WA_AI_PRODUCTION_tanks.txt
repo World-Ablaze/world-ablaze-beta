@@ -160,6 +160,17 @@ WA_AI_PRODUCTION_should_build_medium_main_as_legacy = {
 	WA_AI_TEMPLATES_modern_chassis_owns_medium_role = yes
 }
 
+# [competitive-ai-setup] Medium chassis line for heavy-only majors whose heavy templates mount
+# medium-tank engineer (12) and maintenance (10) support companies (22 essential chassis/div).
+# Mirrors WA_AI_PRODUCTION_should_build_heavy_armor_support (+20 instead of main-gun +50).
+# Assumes +20 + armor +100 suffices without a need-blind floor; gone if a 1942+ Competitive save
+# shows heavy divisions stalled on medium_tank_chassis while heavy_tank_chassis is stocked.
+WA_AI_PRODUCTION_should_build_medium_armor_support = {
+	WA_AI_PRODUCTION_tanks_is_enabled = yes
+	NOT = { WA_AI_TEMPLATES_can_field_medium_armor = yes }
+	WA_AI_TEMPLATES_use_heavy_armor_templates = yes
+}
+
 WA_AI_PRODUCTION_build_medium_armor_td = {
 	WA_AI_PRODUCTION_tanks_is_enabled = yes
 	WA_AI_TEMPLATES_use_medium_td_armor = yes
@@ -322,6 +333,9 @@ WA_AI_PRODUCTION_should_focus_modern_main_gun = {
 WA_AI_PRODUCTION_focus_on_heavy_armor = {
 	WA_AI_PRODUCTION_tanks_is_enabled = yes
 	WA_AI_CONFIG_DIVISIONS_focus_on_heavy_armor = yes
+	# [competitive-ai-setup] Do not boost heavy tank lines while the country is still under the
+	# pre-1942 Competitive armour ban (ENG, SOV).
+	WA_AI_TEMPLATES_can_field_heavy_armor = yes
 	# [heavy-in-support] The block behind this gate pushes the heavy TD / assault / infantry-support
 	# / artillery variants too, and a country that mounts heavies as a support company fields none
 	# of them - an unconsumed push is factories spent on equipment no template asks for. Its
@@ -329,6 +343,213 @@ WA_AI_PRODUCTION_focus_on_heavy_armor = {
 	NOT = { WA_AI_TEMPLATES_use_heavy_armor_support_templates = yes }
 }
 
+# ============================================================================
+# LINE CANCELS - one per tank chassis archetype
+# ============================================================================
+# [armor-class-decision] Same shape as the air lines: a chassis is denied when its class may not be
+# fielded AND no open gate still wants it (the "kept" term). That second term is what leaves the
+# light and medium chassis of a heavy-only major open for its heavy support companies, and any
+# component a template ladder still mounts. Per archetype and never on the `armor` category, which
+# also holds scout and combat cars. Check factory minimums separately from demand.
+
+WA_AI_PRODUCTION_should_cancel_light_tank_line = {
+	WA_AI_PRODUCTION_tanks_is_enabled = yes
+	NOT = { WA_AI_TEMPLATES_can_field_light_armor = yes }
+	NOT = { WA_AI_PRODUCTION_build_light_armor = yes }
+}
+
+WA_AI_PRODUCTION_should_cancel_light_tank_destroyer_line = {
+	WA_AI_PRODUCTION_tanks_is_enabled = yes
+	NOT = { WA_AI_TEMPLATES_can_field_light_armor = yes }
+	NOT = { WA_AI_PRODUCTION_build_light_armor_td = yes }
+}
+
+WA_AI_PRODUCTION_should_cancel_light_assault_tank_line = {
+	WA_AI_PRODUCTION_tanks_is_enabled = yes
+	NOT = { WA_AI_TEMPLATES_can_field_light_armor = yes }
+	NOT = { WA_AI_PRODUCTION_build_light_armor_assault = yes }
+}
+
+WA_AI_PRODUCTION_should_cancel_light_infantry_support_tank_line = {
+	WA_AI_PRODUCTION_tanks_is_enabled = yes
+	NOT = { WA_AI_TEMPLATES_can_field_light_armor = yes }
+	NOT = { WA_AI_PRODUCTION_build_light_armor_inf_support = yes }
+}
+
+WA_AI_PRODUCTION_should_cancel_light_tank_artillery_line = {
+	WA_AI_PRODUCTION_tanks_is_enabled = yes
+	NOT = { WA_AI_TEMPLATES_can_field_light_armor = yes }
+	NOT = { WA_AI_PRODUCTION_build_light_armor_spg = yes }
+}
+
+WA_AI_PRODUCTION_should_cancel_light_spaa_tank_line = {
+	WA_AI_PRODUCTION_tanks_is_enabled = yes
+	NOT = { WA_AI_TEMPLATES_can_field_light_armor = yes }
+	NOT = { WA_AI_PRODUCTION_build_light_armor_spaa = yes }
+}
+
+# Also off once its fielded cap is reached or its role has ended, on every difficulty. The
+# maintenance floor (should_maintain_light_tank_support) stays armed through this cancel on purpose:
+# it replaces losses while divisions still require the chassis, and retires when they stop.
+WA_AI_PRODUCTION_should_cancel_light_tank_support_line = {
+	WA_AI_PRODUCTION_tanks_is_enabled = yes
+	OR = {
+		NOT = { WA_AI_TEMPLATES_can_field_light_armor = yes }
+		WA_AI_PRODUCTION_light_support_armor_line_off = yes
+	}
+}
+
+WA_AI_PRODUCTION_should_cancel_medium_tank_line = {
+	WA_AI_PRODUCTION_tanks_is_enabled = yes
+	NOT = { WA_AI_TEMPLATES_can_field_medium_armor = yes }
+	NOT = { WA_AI_PRODUCTION_should_build_medium_armor_support = yes }
+}
+
+WA_AI_PRODUCTION_should_cancel_medium_tank_destroyer_line = {
+	WA_AI_PRODUCTION_tanks_is_enabled = yes
+	NOT = { WA_AI_TEMPLATES_can_field_medium_armor = yes }
+	NOT = { WA_AI_PRODUCTION_build_medium_armor_td = yes }
+}
+
+WA_AI_PRODUCTION_should_cancel_medium_assault_tank_line = {
+	WA_AI_PRODUCTION_tanks_is_enabled = yes
+	NOT = { WA_AI_TEMPLATES_can_field_medium_armor = yes }
+	NOT = { WA_AI_PRODUCTION_build_medium_armor_assault = yes }
+}
+
+WA_AI_PRODUCTION_should_cancel_medium_infantry_support_tank_line = {
+	WA_AI_PRODUCTION_tanks_is_enabled = yes
+	NOT = { WA_AI_TEMPLATES_can_field_medium_armor = yes }
+	NOT = { WA_AI_PRODUCTION_build_medium_armor_inf_support = yes }
+}
+
+WA_AI_PRODUCTION_should_cancel_medium_tank_artillery_line = {
+	WA_AI_PRODUCTION_tanks_is_enabled = yes
+	NOT = { WA_AI_TEMPLATES_can_field_medium_armor = yes }
+	NOT = { WA_AI_PRODUCTION_build_medium_armor_spg = yes }
+}
+
+WA_AI_PRODUCTION_should_cancel_medium_spaa_tank_line = {
+	WA_AI_PRODUCTION_tanks_is_enabled = yes
+	NOT = { WA_AI_TEMPLATES_can_field_medium_armor = yes }
+	NOT = { WA_AI_PRODUCTION_build_medium_armor_spaa = yes }
+}
+
+WA_AI_PRODUCTION_should_cancel_medium_tank_support_line = {
+	WA_AI_PRODUCTION_tanks_is_enabled = yes
+	NOT = { WA_AI_TEMPLATES_can_field_medium_armor = yes }
+}
+
+WA_AI_PRODUCTION_should_cancel_medium_tank_rocket_line = {
+	WA_AI_PRODUCTION_tanks_is_enabled = yes
+	NOT = { WA_AI_TEMPLATES_can_field_medium_armor = yes }
+}
+
+WA_AI_PRODUCTION_should_cancel_heavy_tank_line = {
+	WA_AI_PRODUCTION_tanks_is_enabled = yes
+	NOT = { WA_AI_TEMPLATES_can_field_heavy_armor = yes }
+	NOT = { WA_AI_PRODUCTION_build_heavy_armor = yes }
+}
+
+WA_AI_PRODUCTION_should_cancel_heavy_tank_destroyer_line = {
+	WA_AI_PRODUCTION_tanks_is_enabled = yes
+	NOT = { WA_AI_TEMPLATES_can_field_heavy_armor = yes }
+	NOT = { WA_AI_PRODUCTION_build_heavy_armor_td = yes }
+}
+
+WA_AI_PRODUCTION_should_cancel_heavy_assault_tank_line = {
+	WA_AI_PRODUCTION_tanks_is_enabled = yes
+	NOT = { WA_AI_TEMPLATES_can_field_heavy_armor = yes }
+	NOT = { WA_AI_PRODUCTION_build_heavy_armor_assault = yes }
+}
+
+WA_AI_PRODUCTION_should_cancel_heavy_infantry_support_tank_line = {
+	WA_AI_PRODUCTION_tanks_is_enabled = yes
+	NOT = { WA_AI_TEMPLATES_can_field_heavy_armor = yes }
+	NOT = { WA_AI_PRODUCTION_build_heavy_armor_inf_support = yes }
+}
+
+WA_AI_PRODUCTION_should_cancel_heavy_tank_artillery_line = {
+	WA_AI_PRODUCTION_tanks_is_enabled = yes
+	NOT = { WA_AI_TEMPLATES_can_field_heavy_armor = yes }
+	NOT = { WA_AI_PRODUCTION_build_heavy_armor_spg = yes }
+}
+
+WA_AI_PRODUCTION_should_cancel_heavy_spaa_tank_line = {
+	WA_AI_PRODUCTION_tanks_is_enabled = yes
+	NOT = { WA_AI_TEMPLATES_can_field_heavy_armor = yes }
+}
+
+WA_AI_PRODUCTION_should_cancel_heavy_tank_support_line = {
+	WA_AI_PRODUCTION_tanks_is_enabled = yes
+	NOT = { WA_AI_TEMPLATES_can_field_heavy_armor = yes }
+}
+
+WA_AI_PRODUCTION_should_cancel_modern_tank_line = {
+	WA_AI_PRODUCTION_tanks_is_enabled = yes
+	NOT = { WA_AI_TEMPLATES_can_field_modern_armor = yes }
+	NOT = { WA_AI_PRODUCTION_build_modern_armor = yes }
+}
+
+WA_AI_PRODUCTION_should_cancel_modern_tank_destroyer_line = {
+	WA_AI_PRODUCTION_tanks_is_enabled = yes
+	NOT = { WA_AI_TEMPLATES_can_field_modern_armor = yes }
+	NOT = { WA_AI_PRODUCTION_build_modern_armor_td = yes }
+}
+
+WA_AI_PRODUCTION_should_cancel_modern_assault_tank_line = {
+	WA_AI_PRODUCTION_tanks_is_enabled = yes
+	NOT = { WA_AI_TEMPLATES_can_field_modern_armor = yes }
+	NOT = { WA_AI_PRODUCTION_build_modern_armor_assault = yes }
+}
+
+WA_AI_PRODUCTION_should_cancel_modern_infantry_support_tank_line = {
+	WA_AI_PRODUCTION_tanks_is_enabled = yes
+	NOT = { WA_AI_TEMPLATES_can_field_modern_armor = yes }
+	NOT = { WA_AI_PRODUCTION_build_modern_armor_inf_support = yes }
+}
+
+WA_AI_PRODUCTION_should_cancel_modern_tank_artillery_line = {
+	WA_AI_PRODUCTION_tanks_is_enabled = yes
+	NOT = { WA_AI_TEMPLATES_can_field_modern_armor = yes }
+	NOT = { WA_AI_PRODUCTION_build_modern_armor_spg = yes }
+}
+
+WA_AI_PRODUCTION_should_cancel_modern_spaa_tank_line = {
+	WA_AI_PRODUCTION_tanks_is_enabled = yes
+	NOT = { WA_AI_TEMPLATES_can_field_modern_armor = yes }
+	NOT = { WA_AI_PRODUCTION_build_modern_armor_spaa = yes }
+}
+
+WA_AI_PRODUCTION_should_cancel_super_heavy_tank_line = {
+	WA_AI_PRODUCTION_tanks_is_enabled = yes
+	NOT = { WA_AI_TEMPLATES_can_field_heavy_armor = yes }
+}
+
+WA_AI_PRODUCTION_should_cancel_super_heavy_tank_destroyer_line = {
+	WA_AI_PRODUCTION_tanks_is_enabled = yes
+	NOT = { WA_AI_TEMPLATES_can_field_heavy_armor = yes }
+}
+
+WA_AI_PRODUCTION_should_cancel_super_heavy_tank_artillery_line = {
+	WA_AI_PRODUCTION_tanks_is_enabled = yes
+	NOT = { WA_AI_TEMPLATES_can_field_heavy_armor = yes }
+}
+
+WA_AI_PRODUCTION_should_cancel_super_heavy_spaa_tank_line = {
+	WA_AI_PRODUCTION_tanks_is_enabled = yes
+	NOT = { WA_AI_TEMPLATES_can_field_heavy_armor = yes }
+}
+
+WA_AI_PRODUCTION_should_cancel_landkruiser_tank_line = {
+	WA_AI_PRODUCTION_tanks_is_enabled = yes
+	NOT = { WA_AI_TEMPLATES_can_field_heavy_armor = yes }
+}
+
+WA_AI_PRODUCTION_should_cancel_amphibious_tank_line = {
+	WA_AI_PRODUCTION_tanks_is_enabled = yes
+	NOT = { WA_AI_TEMPLATES_can_field_armor = yes }
+}
 
 # [armor-prod-category] Gate of the armour CATEGORY demand push. One trigger, no industrial
 # bands: a production factor scales the engine's own perceived need, so it needs none of the

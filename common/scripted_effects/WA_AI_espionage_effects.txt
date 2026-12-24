@@ -11,6 +11,17 @@
 # Single reader in this file: WA_AI_set_rescue_operative_target.
 @RESCUE_WINDOW_DAYS = 180
 @RESCUE_COOLDOWN_DAYS = 180
+# [espionage-priorities] army-first window: how long the other operation STARTS on the primary target
+# (and, with operatives short, its secondary network) wait for a startable army infiltration, then
+# the pause before the wait can reopen. Bounds a stall when the engine never launches the army
+# operation. Single reader in this file: WA_AI_update_army_first_window.
+@ARMY_FIRST_WINDOW_DAYS = 60
+@ARMY_FIRST_COOLDOWN_DAYS = 60
+# [phoney-war-no-reich-bombing] Weekly army_intel injected into the decaying EVENT pool
+# (0.985/day, cap 40 -> steady state 23.3-25.9%, mean 24.6% ~25% organic air recon). Single
+# reader in this file: WA_AI_ESPIONAGE_apply_blackout_recon_compensation (add_intel unvalidated
+# for constant:). Obsolete if HOI4 adds mission-filtered air priority or Reich blackout is removed.
+@BLACKOUT_RECON_WEEKLY_ARMY_INTEL = 2.6
 
 WA_AI_set_boost_resistance_target = {
 
@@ -124,10 +135,15 @@ WA_AI_set_rescue_operative_target = {
 }
 
 # [intel-adversary-targeting] COUNTRY scope (ROOT = the spying AI), every background pulse. Names
-# the two strongest adversaries as the intel-network targets WA_AI_espionage_strategies.txt reads:
-# at war its living enemies, at peace the majors WA_AI_THIS_is_threat_to_PREV names; power is
-# WA_AI_MATH_country_power_score. How to tell it is wrong: the AI builds its networks on a minor
-# while at war with a major.
+# the two most dangerous adversaries as the intel-network targets WA_AI_espionage_strategies.txt
+# reads. Candidates: at war its living enemies (any ideology) PLUS the non-enemy majors
+# WA_AI_THIS_is_threat_to_PREV names that reach land class >= 2 (a local war must not hide the
+# major on the border); at peace the majors WA_AI_THIS_is_threat_to_PREV names. Order: land class
+# first (WA_AI_rank_intel_candidate), then WA_AI_MATH_country_power_score inside a class; the
+# second slot is the best OTHER candidate. Also stores WA_AI_intel_target_1/2_land_class and runs
+# the army-first window. No tag, no profile: the same rule for every AI.
+# How to tell it is wrong: the AI builds its networks on a minor or an overseas power while a major
+# sits on its home-area border (harness "cand" lines, class column).
 WA_AI_set_intel_network_targets = {
 	set_temp_variable = { _intel_prev_1 = 0 }
 	set_temp_variable = { _intel_prev_2 = 0 }
@@ -135,19 +151,36 @@ WA_AI_set_intel_network_targets = {
 	if = { limit = { has_variable = WA_AI_intel_target_2 } set_temp_variable = { _intel_prev_2 = WA_AI_intel_target_2 } }
 	clear_variable = WA_AI_intel_target_1
 	clear_variable = WA_AI_intel_target_2
+	clear_variable = WA_AI_intel_target_1_land_class
+	clear_variable = WA_AI_intel_target_2_land_class
 
 	if = { limit = { check_variable = { operatives > 0 } }
 
 		set_temp_variable = { _intel_score_1 = -1 }
 		set_temp_variable = { _intel_score_2 = -1 }
+		set_temp_variable = { _intel_class_1 = 0 }
+		set_temp_variable = { _intel_class_2 = 0 }
+		set_temp_variable = { _intel_land_1 = 0 }
+		set_temp_variable = { _intel_land_2 = 0 }
 		set_temp_variable = { _intel_tag_1 = 0 }
 		set_temp_variable = { _intel_tag_2 = 0 }
+		set_temp_variable = { _intel_need_land = 0 }
 
 		if = { limit = { has_war = yes }
 			every_enemy_country = {
 				limit = {
 					exists = yes
 					has_capitulated = no
+				}
+				WA_AI_rank_intel_candidate = yes
+			}
+			# non-enemy threats compete only from land class 2 up (filter inside the ranker)
+			set_temp_variable = { _intel_need_land = 1 }
+			every_other_country = {
+				limit = {
+					is_major = yes
+					NOT = { has_war_with = ROOT }
+					WA_AI_THIS_is_threat_to_PREV = yes
 				}
 				WA_AI_rank_intel_candidate = yes
 			}
@@ -164,37 +197,211 @@ WA_AI_set_intel_network_targets = {
 
 		if = { limit = { NOT = { check_variable = { _intel_tag_1 = 0 } } }
 			set_variable = { WA_AI_intel_target_1 = _intel_tag_1 }
+			set_variable = { WA_AI_intel_target_1_land_class = _intel_land_1 }
 		}
 		if = { limit = { NOT = { check_variable = { _intel_tag_2 = 0 } } }
 			set_variable = { WA_AI_intel_target_2 = _intel_tag_2 }
+			set_variable = { WA_AI_intel_target_2_land_class = _intel_land_2 }
+		}
+	}
+
+	WA_AI_update_army_first_window = yes
+}
+
+# [intel-adversary-targeting] COUNTRY scope, THIS = one candidate, ROOT = the spying AI, called only
+# by WA_AI_set_intel_network_targets. Land class (_intel_land):
+#   4 = major at war with ROOT, bordering ROOT's home area
+#   3 = major not at war, bordering ROOT's home area
+#   2 = enemy (any size) bordering the home area; or, not at war, preparing a war on ROOT (justifying
+#       or holding a wargoal); or a major whose faction member / subject borders the home area
+#   1 = every other candidate (overseas, far away): the pre-2026-12 power ranking applies unchanged
+# Rank class (_intel_class) = land class, except 5 for the current target_1 while ROOT runs one of
+# the five primary-target operations on it (4 infiltrations, capture_cipher): a launched operation
+# is never orphaned by a re-rank (resistance/rescue operations do not pin the target). Inside a class the power
+# score decides, a current target scoring x @INTEL_INCUMBENT_FACTOR. With _intel_need_land = 1
+# (non-enemy threats during a war) a class-1 candidate is skipped. Contact is tested with the cheap
+# is_neighbor_of first, the home-area walk only on a hit; the bloc walk runs for majors only.
+WA_AI_rank_intel_candidate = {
+	set_temp_variable = { _intel_cand = THIS.id }
+	set_temp_variable = { _intel_land = 1 }
+	set_temp_variable = { _intel_contact = 0 }
+	if = {
+		limit = {
+			is_neighbor_of = ROOT
+			ROOT = { any_home_area_neighbor_country = { tag = var:_intel_cand } }
+		}
+		set_temp_variable = { _intel_contact = 1 }
+	}
+	if = { limit = { check_variable = { _intel_contact = 1 } is_major = yes }
+		set_temp_variable = { _intel_land = 3 }
+		if = { limit = { has_war_with = ROOT }
+			set_temp_variable = { _intel_land = 4 }
+		}
+	}
+	else_if = {
+		limit = {
+			OR = {
+				AND = {
+					check_variable = { _intel_contact = 1 }
+					has_war_with = ROOT
+				}
+				AND = {
+					NOT = { has_war_with = ROOT }
+					OR = {
+						is_justifying_wargoal_against = ROOT
+						has_wargoal_against = ROOT
+					}
+				}
+				AND = {
+					is_major = yes
+					ROOT = {
+						any_home_area_neighbor_country = {
+							OR = {
+								is_in_faction_with = var:_intel_cand
+								is_subject_of = var:_intel_cand
+							}
+						}
+					}
+				}
+			}
+		}
+		set_temp_variable = { _intel_land = 2 }
+	}
+	set_temp_variable = { _intel_class = _intel_land }
+	if = {
+		limit = {
+			check_variable = { _intel_prev_1 = THIS.id }
+			ROOT = {
+				OR = {
+					is_running_operation = { target = var:_intel_cand operation = operation_infiltrate_armed_forces_army }
+					is_running_operation = { target = var:_intel_cand operation = operation_infiltrate_armed_forces_navy }
+					is_running_operation = { target = var:_intel_cand operation = operation_infiltrate_armed_forces_airforce }
+					is_running_operation = { target = var:_intel_cand operation = operation_infiltrate_civilian }
+					is_running_operation = { target = var:_intel_cand operation = operation_capture_cipher }
+				}
+			}
+		}
+		set_temp_variable = { _intel_class = 5 }
+	}
+
+	if = {
+		limit = {
+			OR = {
+				check_variable = { _intel_need_land = 0 }
+				NOT = { check_variable = { _intel_class < constant:wa_ai_espionage.profile.land_threat_min_class } }
+			}
+		}
+		WA_AI_MATH_country_power_score = yes
+		set_temp_variable = { _intel_score = _power_score_ }
+		if = {
+			limit = {
+				OR = {
+					check_variable = { _intel_prev_1 = THIS.id }
+					check_variable = { _intel_prev_2 = THIS.id }
+				}
+			}
+			multiply_temp_variable = { _intel_score = @INTEL_INCUMBENT_FACTOR }
+		}
+
+		# lexicographic (class, score) comparison against the two slots
+		set_temp_variable = { _intel_beats_1 = 0 }
+		if = { limit = { check_variable = { _intel_class > _intel_class_1 } }
+			set_temp_variable = { _intel_beats_1 = 1 }
+		}
+		else_if = { limit = { check_variable = { _intel_class = _intel_class_1 } check_variable = { _intel_score > _intel_score_1 } }
+			set_temp_variable = { _intel_beats_1 = 1 }
+		}
+		set_temp_variable = { _intel_beats_2 = 0 }
+		if = { limit = { check_variable = { _intel_class > _intel_class_2 } }
+			set_temp_variable = { _intel_beats_2 = 1 }
+		}
+		else_if = { limit = { check_variable = { _intel_class = _intel_class_2 } check_variable = { _intel_score > _intel_score_2 } }
+			set_temp_variable = { _intel_beats_2 = 1 }
+		}
+
+		if = { limit = { check_variable = { _intel_beats_1 = 1 } }
+			set_temp_variable = { _intel_score_2 = _intel_score_1 }
+			set_temp_variable = { _intel_class_2 = _intel_class_1 }
+			set_temp_variable = { _intel_land_2 = _intel_land_1 }
+			set_temp_variable = { _intel_tag_2 = _intel_tag_1 }
+			set_temp_variable = { _intel_score_1 = _intel_score }
+			set_temp_variable = { _intel_class_1 = _intel_class }
+			set_temp_variable = { _intel_land_1 = _intel_land }
+			set_temp_variable = { _intel_tag_1 = THIS.id }
+		}
+		else_if = { limit = { check_variable = { _intel_beats_2 = 1 } }
+			set_temp_variable = { _intel_score_2 = _intel_score }
+			set_temp_variable = { _intel_class_2 = _intel_class }
+			set_temp_variable = { _intel_land_2 = _intel_land }
+			set_temp_variable = { _intel_tag_2 = THIS.id }
 		}
 	}
 }
 
-# [intel-adversary-targeting] COUNTRY scope, THIS = one candidate, called only by
-# WA_AI_set_intel_network_targets. Keeps the two best scores in its _intel_* temps; a current
-# target scores x @INTEL_INCUMBENT_FACTOR.
-WA_AI_rank_intel_candidate = {
-	WA_AI_MATH_country_power_score = yes
-	set_temp_variable = { _intel_score = _power_score_ }
+# [espionage-priorities] COUNTRY scope (ROOT = the spying AI), end of every
+# WA_AI_set_intel_network_targets pass. Opens the army-first window (flag WA_AI_army_first_window,
+# read by WA_AI_ESPIONAGE_should_defer_for_army) when the army infiltration of target_1 becomes
+# startable; closes it as soon as nothing is startable (army launched, token won, target or rescue changed);
+# after @ARMY_FIRST_WINDOW_DAYS without a launch it gives up for @ARMY_FIRST_COOLDOWN_DAYS, so a
+# launch the engine never makes cannot freeze the other operations for good.
+WA_AI_update_army_first_window = {
+	if = { limit = { WA_AI_ESPIONAGE_can_start_primary_army_infiltration = yes }
+		if = {
+			limit = {
+				NOT = { has_country_flag = WA_AI_army_first_open }
+				NOT = { has_country_flag = WA_AI_army_first_cooldown }
+			}
+			set_country_flag = { flag = WA_AI_army_first_open value = 1 }
+			set_country_flag = { flag = WA_AI_army_first_window days = @ARMY_FIRST_WINDOW_DAYS value = 1 }
+		}
+		else_if = {
+			limit = {
+				has_country_flag = WA_AI_army_first_open
+				NOT = { has_country_flag = WA_AI_army_first_window }
+			}
+			clr_country_flag = WA_AI_army_first_open
+			set_country_flag = { flag = WA_AI_army_first_cooldown days = @ARMY_FIRST_COOLDOWN_DAYS value = 1 }
+		}
+	}
+	else = {
+		clr_country_flag = WA_AI_army_first_open
+		clr_country_flag = WA_AI_army_first_window
+	}
+}
+
+# [phoney-war-no-reich-bombing] COUNTRY scope (ROOT = AI, on_weekly). Hidden AI recon cheat:
+# feeds weekly army_intel into the decaying EVENT pool (0.985/day) against bordering enemies
+# holding Reich near-ring regions 6/7/8 while the Reich blackout blocks scout_plane recon.
+# Stops on blackout lift or WEU contest so intel decays smoothly as real recon/combat take over.
+# Rationale & decay curve: documentation/WA_AI_MILITARY_SYSTEM.md section 18.
+WA_AI_ESPIONAGE_apply_blackout_recon_compensation = {
 	if = {
-		limit = {
-			OR = {
-				check_variable = { _intel_prev_1 = THIS.id }
-				check_variable = { _intel_prev_2 = THIS.id }
+		limit = { WA_AI_ESPIONAGE_should_compensate_blackout_recon = yes }
+		every_enemy_country = {
+			limit = {
+				exists = yes
+				has_capitulated = no
+				is_neighbor_of = ROOT
+			}
+			set_temp_variable = { _recon_enemy = THIS.id }
+			if = {
+				limit = {
+					ROOT = { any_home_area_neighbor_country = { tag = var:_recon_enemy } }
+					any_controlled_state = {
+						OR = {
+							region = 6
+							region = 7
+							region = 8
+						}
+					}
+				}
+				ROOT = {
+					add_intel = {
+						target = PREV
+						army_intel = @BLACKOUT_RECON_WEEKLY_ARMY_INTEL
+					}
+				}
 			}
 		}
-		multiply_temp_variable = { _intel_score = @INTEL_INCUMBENT_FACTOR }
-	}
-
-	if = { limit = { check_variable = { _intel_score > _intel_score_1 } }
-		set_temp_variable = { _intel_score_2 = _intel_score_1 }
-		set_temp_variable = { _intel_tag_2 = _intel_tag_1 }
-		set_temp_variable = { _intel_score_1 = _intel_score }
-		set_temp_variable = { _intel_tag_1 = THIS.id }
-	}
-	else_if = { limit = { check_variable = { _intel_score > _intel_score_2 } }
-		set_temp_variable = { _intel_score_2 = _intel_score }
-		set_temp_variable = { _intel_tag_2 = THIS.id }
 	}
 }

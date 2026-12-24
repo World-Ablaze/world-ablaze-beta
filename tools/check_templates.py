@@ -585,6 +585,10 @@ def merge_generated_manifest(root, reachable, issues):
         if not family.get("emitted", True):
             continue
         codes = set(x["code"] for x in family.get("targets", []))
+        # Older saves can still carry these values. Keep checking the live arithmetic separately.
+        legacy = set(family.get("legacy_codes", []))
+        if legacy:
+            reachable.setdefault(family["flag"], set()).update(legacy)
         if codes:
             declared.setdefault(family["flag"], set()).update(codes)
     for flag in sorted(set(declared) | set(derived)):
@@ -844,6 +848,19 @@ def _write_fixture(root, effects=None, templates=None):
         effects or FIXTURE_EFFECTS, encoding="utf-8")
     (root / "common" / "ai_templates" / "WA_AI_TEMPLATES_infantry.txt").write_text(
         templates or FIXTURE_TEMPLATES, encoding="utf-8")
+    # [armor-reachability] Only the current code is computed. A save can still select the other.
+    root.joinpath(*GENERATED_EFFECTS).write_text(
+        "WA_AI_TEMPLATES_ARMOR_calculate_heavy_armor_template = {\n"
+        "\tset_temp_variable = { _template_value = 28000 }\n}\n", encoding="utf-8")
+    manifest = root.joinpath(*GENERATED_MANIFEST)
+    manifest.parent.mkdir(parents=True, exist_ok=True)
+    manifest.write_text('{"families":{"heavy":{"flag":"WA_HEAVY_ARMOR_TEMPLATE",'
+                        '"targets":[{"code":28000}],"legacy_codes":[28192]}}}', encoding="utf-8")
+    (root / "common" / "ai_templates" / "WA_AI_TEMPLATES_armored_heavy.txt").write_text(
+        "WA_heavy_armor_role = {\n\trole = heavy_armor\n" + "".join(
+            "\tWA_T_%d = {\n\t\tenable = { has_country_flag = { flag = WA_HEAVY_ARMOR_TEMPLATE "
+            "value = %d } }\n\t\ttarget_template = { regiments = { heavy_armor_battalion_line = 1 } }\n\t}\n"
+            % (code, code) for code in (28000, 28192)) + "}\n", encoding="utf-8")
 
 
 def selftest():

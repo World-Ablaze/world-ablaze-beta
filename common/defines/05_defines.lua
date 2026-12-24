@@ -1,4 +1,14 @@
 -- Force a checksum change by editing this line.
+
+-- DEPRECATED DEFINES - do not set these here. hoi4.exe 1.20.2.0 loads them but no game code reads
+-- them (decompile 2026-12-18: only the loader, the destructor and static init touch the global,
+-- and the NAI:: name getter is referenced only by the define registry). Any value has no effect.
+--   NAI.MAX_MISSION_PER_TASKFORCE                 (WA set 0/1.5/6/1.5/4/2/2/0/0/10 - removed 2026-12-18)
+--   NAI.MAX_PATROL_TO_STRIKE_FORCE_RATIO          (WA set 50 - removed 2026-12-18)
+--   NAI.STRIKE_FORCE_TARGET_RECALC_DAYS           (never set by WA)
+--   NAI.NAVAL_STRIKE_FORCE_OBJECTIVE_IMPORTANCE   (never set by WA)
+-- Re-check after a game patch before relying on any of them (see wa-engine-decompile skill).
+
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- Game
 
 NDefines.NGame.END_DATE = "1952.1.1.1"
@@ -336,6 +346,8 @@ NDefines.NMilitary.PLANNING_DECAY = 0.001
 NDefines.NMilitary.PLAYER_ORDER_PLANNING_DECAY = 0.03								-- Amount of planning lost due to player manual order
 NDefines.NMilitary.PLANNING_GAIN = 0.01
 NDefines.NMilitary.PLANNING_MAX = 0.1                           					-- can get more from techs
+NDefines.NMilitary.PLANNING_CAP_NO_HQ_SCALING = 0.95								-- Max planning scaling when no Army HQ is deployed (vanilla 0.8 = -20%; WA -5%)
+NDefines.NMilitary.PLANNING_SPEED_NO_HQ_SCALING = 0.95								-- Same as PLANNING_CAP_NO_HQ_SCALING but for planning speed
 NDefines.NMilitary.DIG_IN_FACTOR = 0.01						   						-- bonus factor for each dug-in level
 
 NDefines.NMilitary.ZERO_ORG_MOVEMENT_MODIFIER = -0.25								-- speed impact at 0 org.
@@ -465,7 +477,7 @@ NDefines.NMilitary.LEND_LEASE_FIELD_EXPERIENCE_SCALE = 0.000						-- Experience 
 NDefines.NMilitary.SUPPLY_GRACE = 168												-- troops always carry 10 days of food and supply (HARDCODED, DO NOT CHANGE)
 NDefines.NMilitary.SUPPLY_GRACE_MAX_REDUCE_PER_HOUR = 1         					-- supply grace is not decreased instantly when it is buffed temporarily and buff is removed
 
-NDefines.NMilitary.ATTRITION_EQUIPMENT_LOSS_CHANCE = 0.0015							-- Chance for loosing equipment when suffer attrition. Scaled up the stronger attrition is. Then scaled down by equipment reliability.
+NDefines.NMilitary.ATTRITION_EQUIPMENT_LOSS_CHANCE = 0.0035							-- Chance for loosing equipment when suffer attrition. Scaled up the stronger attrition is. Then scaled down by equipment reliability. (Was 0.0015; raised to 0.0035 to clear the engine's 10^-5 fixed-point truncation dead zone on high-reliability armor while staying below vanilla's 0.005)
 
 NDefines.NMilitary.ARMY_EXP_BASE_LEVEL = 10
 
@@ -474,7 +486,7 @@ NDefines.NMilitary.DEPLOY_TRAINING_MAX_LEVEL = 10
 NDefines.NMilitary.UNIT_EXP_LEVELS = { 0.10,	0.12,	0.13,	0.14,	0.15,	0.16,	0.17,	0.18,	0.19,	0.2,	0.25,	0.3,	0.35,	0.4,	0.45,	0.5,	0.55,	0.6,	0.65,	0.7,	0.75,	0.8,	0.85,	0.9,	0.95 }		-- Experience needed to progress to the next level
 NDefines.NMilitary.EXPERIENCE_COMBAT_FACTOR = 0.03
 NDefines.NMilitary.TRAINING_EXPERIENCE_SCALE = 30.0
-NDefines.NMilitary.TRAINING_ATTRITION = 0.12
+NDefines.NMilitary.TRAINING_ATTRITION = 0.02
 NDefines.NMilitary.TRAINING_MIN_STRENGTH = 0.95										-- if strength is less than this, the unit will pause training until it's been reinforced
 NDefines.NMilitary.UNIT_EXPERIENCE_SCALE = 0.3
 
@@ -532,7 +544,7 @@ NDefines.NMilitary.NUM_DAYS_FOR_OPERATION_ENTRY = 30								--Number of days tha
 NDefines.NMilitary.LAND_COMBAT_COLLATERAL_FORT_FACTOR = 0.03						-- Factor to scale collateral damage to forts with.
 
 NDefines.NMilitary.ARMY_MOVEMENT_FUEL_MULT = 1.0                                    -- fuel consumption ratio while moving
-NDefines.NMilitary.ARMY_COMBAT_FUEL_MULT = 0                                      -- fuel consumption ratio in combat (plus ARMY_MOVEMENT_FUEL_MULT if you are also moving. ie offensive combat)
+NDefines.NMilitary.ARMY_COMBAT_FUEL_MULT = -0.5                                     -- fuel consumption ratio in combat (plus ARMY_MOVEMENT_FUEL_MULT if you are also moving. ie offensive combat)
 NDefines.NMilitary.ARMY_MAX_FUEL_FLOW_MULT = 0.52
 ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- Air
 NDefines.NAir.AIR_INVASION_PREPARE_DAYS = 30										-- base days needed to prepare an airborne invasion
@@ -1018,6 +1030,8 @@ NDefines.NAI.AREA_DEFENSE_SETTING_RAILWAYS = true -- [sov-hub-defense] Score sup
 NDefines.NAI.RESERVE_TO_COMMITTED_BALANCE = 1.0										-- How many reserve divisions in combat compared to number of committed divisions in a combat (1.0 = as many as reserves as committed), if ratio is not fulfilled ai will support attack.
 
 NDefines.NAI.MAX_MICRO_ATTACKS_PER_ORDER = 5										-- AI goes through its orders and checks if there are situations to take advantage of
+NDefines.NAI.HOURS_BETWEEN_ENCIRCLEMENT_DISCOVERY = 24								-- [anti-snaking-micro] vanilla 72; refreshes per-army _EncirclementPoints 3x faster so front distribution weights corridor shoulders sooner (1.20.2.0 1415766f0.c:343, 141579c20.c:440); verify CPU day-tick cost in campaign
+NDefines.NAI.MIN_PLAN_VALUE_TO_MICRO_INACTIVE = 0.0									-- [anti-snaking-micro] vanilla 0.25; enables cutoff detection (140f74090) in HandleAIMicroAttacks on inactive fronts once balanced (>= 0.0) (1.20.2.0 141116370.c:244,874); watch thin-front advance (141119700.c:147, bypasses manual_attack = no) and fort/river hold in campaign
 
 NDefines.NAI.PLAN_ATTACK_DEPTH_FACTOR = 1.0											-- Factor applied to size or enemy being attacked, makes AI draw attack orders deeper into enemy territory.
 
@@ -1184,28 +1198,6 @@ NDefines.NAI.MIN_MAIN_SHIP_RATIO_TO_MERGE = 0.7            							-- try merge t
 NDefines.NAI.MAX_MAIN_SHIP_RATIO_TO_MERGE = 1.001          							-- if resulting main ship ratio would be at most this, allow merging into this task force.
 NDefines.NAI.MAIN_SHIP_RATIO_TO_SPLIT = 1.8                 						-- if main ship ratio in a task force is larger than this, split it. (If a carrier TF wants 4 carriers (see defines above), but it has more than [this * 4] carriers, then we try to split the TF.)
 
-NDefines.NAI.MAX_MISSION_PER_TASKFORCE = {  -- max mission region/taskforce ratio
-	0, -- HOLD (consumes fuel HOLD_MISSION_MOVEMENT_COST fuel while moving)
-	1.5, -- PATROL
-	6, -- STRIKE FORCE
-	1.5, -- CONVOY RAIDING
-	-- Fix 53b (2026-08-13, checklist R36): was 1, vanilla is 4. At 1 an escort task
-	-- force may cover a single strategic region, so covering N regions costs N task
-	-- forces - against a hard cap of MAX_SCREEN_TASKFORCES_FOR_CONVOY_DEFENSE_MAX
-	-- (0.7) of all screen task forces. That ceiling is what R36's coverage leg was
-	-- measuring: ENG covered 15 of its 42 convoy-demand regions and the USA 5 of 63.
-	-- Patrol sits at 1.5 and convoy raiding at 1.5 here, so escort was the single
-	-- most region-hungry mission in the mod.
-	4, -- CONVOY ESCORT
-	2, -- MINES PLANTING
-	2, -- MINES SWEEPING
-	0, -- TRAIN
-	0, -- RESERVE_FLEET
-	10, -- NAVAL INVASION SUPPORT
-}
-
-NDefines.NAI.MAX_PATROL_TO_STRIKE_FORCE_RATIO = 50									-- maximum patrol/strike force ratio --was 4
-
 -- [convoy-region-block] the AI marks a sea region avoided/blocked for its convoys once the region's
 -- convoy danger (REGION_THREAT_PER_SUNK_CONVOY per sinking, minus REGION_CONVOY_DANGER_DAILY_DECAY
 -- per day) crosses these. Design: 1000 net sinkings, i.e. never in practice - a blocked home
@@ -1355,9 +1347,6 @@ NDefines.NAI.REFIT_SHIP_PERCENTAGE_OF_FORCES = 1.0									-- How big part of th
 NDefines.NAI.MAX_FACTORY_TO_SPARE_FOR_MISSION_FUEL_TRADE_IN_PEACE = 0.1 			-- amount of factories to spend on oil trade in case of fuel need for missions in peace time
 NDefines.NAI.MAX_FACTORY_TO_SPARE_FOR_CRITICAL_MISSION_FUEL_TRADE_IN_PEACE = 0.2 	-- amount of factories to spend on oil trade in case of fuel need for prio missions in peace time
 NDefines.NAI.MAX_FACTORY_TO_TRADE_FOR_FUEL_IN_PEACE = 0.5
-NDefines.NAI.FUEL_CONSUMPTION_MULT_FOR_FUEL_SAVING_MODE = 4.0						-- fuel consumptions will be limited by this ratio in fuel saving mode
-NDefines.NAI.FUEL_CONSUMPTION_MULT_REGULAR_FUEL_MODE = 4.0							-- fuel consumptions will be limited by this ratio in regular fuel mode
-NDefines.NAI.FUEL_CONSUMPTION_MULT_AGRESSIVE_FUEL_MODE = 10.0						-- fuel consumptions will be limited by this ratio in aggressive fuel usage mode
 NDefines.NAI.WANTED_MAX_FUEL_BUFFER_IN_DAYS_FOR_ARMY_MAX_CONSUMPTION = 60	  		-- AI will try to buffer at least this amount of days on max consumption, will trade if necesarry and will go into fuel saving mode/aggresive mode using this buffer
 NDefines.NAI.WANTED_MAX_FUEL_BUFFER_IN_DAYS_FOR_AIR_MAX_CONSUMPTION = 60  			-- AI will try to buffer at least this amount of days on max consumption, will trade if necesarry and will go into fuel saving mode/aggresive mode using this buffer
 NDefines.NAI.WANTED_MAX_FUEL_BUFFER_IN_DAYS_FOR_NAVY_MAX_CONSUMPTION = 60 	 		-- AI will try to buffer at least this amount of days on max consumption, will trade if necesarry and will go into fuel saving mode/aggresive mode using this buffer
@@ -1403,7 +1392,7 @@ NDefines.NAI.PLAN_FACTION_WEAK_TO_ABORT = 0.3										-- % or more of units in 
 NDefines.NAI.ORG_UNIT_WEAK = 0.05													-- Organization % for unit to be considered weak
 NDefines.NAI.STR_UNIT_WEAK = 0.8													-- Strength (equipment) % for unit to be considered weak
 
-NDefines.NAI.PLAN_ATTACK_MIN_ORG_FACTOR_LOW = 0.85									-- Minimum org % for a unit to actively attack an enemy unit when executing a plan
+NDefines.NAI.PLAN_ATTACK_MIN_ORG_FACTOR_LOW = 0.75									-- [anti-snaking-micro] was 0.85 (vanilla 0.85); lowered to 0.75 (matching MED = 0.75 so LOW >= MED > HIGH) so careful divisions at 75-85% org are not skipped before HandleAIMicroAttacks checks empty corridor necks (1.20.2.0 141116370.c:838-845)
 NDefines.NAI.PLAN_ATTACK_MIN_STRENGTH_FACTOR_LOW = 0.85								-- Minimum strength for a unit to actively attack an enemy unit when executing a plan
 
 NDefines.NAI.PLAN_ATTACK_MIN_ORG_FACTOR_MED = 0.75									-- (LOW,MED,HIGH) corresponds to the plan execution agressiveness level.
@@ -1474,6 +1463,24 @@ NDefines.NAI.UPGRADE_PERCENTAGE_OF_FORCES = 0.2										-- How big part of the 
 
 NDefines.NAI.UPGRADES_DEFICIT_LIMIT_DAYS = 90 	                    				-- Ai will avoid upgrading units in the field to new templates if it takes longer than this to fullfill their equipment need
 
+-- [ger-armor-training] Wartime deployed-army manpower buffer (vanilla 0.20) paired with
+-- MIN_MANPOWER_TO_BUILD_UNITS (vanilla 0.70), engine 1.20.2.1 FUN_14139a1d0 -> training 1413aba30
+-- & field upgrades 1413af780 (naval refit 1413a9020 also reads it with inverted war polarity, so
+-- peacetime) and FUN_141397080:544-638 (average manpower fill across deployed + training lines).
+-- Owner experiment 2026-12-20: set deployed buffer to 0.0 so brief free-manpower dips (e.g.
+-- annexation garrisons before a Reichskommissariat spawns) never cross the hardcoded -2*avg_div
+-- cancellation threshold in 1413aba30, and rely on MIN_MANPOWER_TO_BUILD_UNITS = 0.9 to halt new
+-- training (and drop <25%-filled lines while sparing manpower-full lines) once army fill drops
+-- below 90%. Registered as advisory against constant:wa_ai_law.pool.army_share = 0.10 in
+-- constants_registry.json; MAX_AVAILABLE_MANPOWER_RATIO_TO_BUFFER_WARTIME = 0.40 and
+-- MIN_FIELD_TO_TRAINING_MANPOWER_RATIO = 0.15 stay active.
+-- How to tell it bit: (1) premature all_adults_serve (-50% IC) / scraping_the_barrel (-75% IC)
+-- escalation and economic fatigue; (2) front-line manpower troughs during 1-2 mo mobilization ramp
+-- or under law locks (queue >= 250k, scraping_the_barrel cap, date/focus locks); (3) recruitment
+-- freeze / <25% line cancellation on 85-89% combat fill or small armies opening >10% new lines;
+-- (4) WA_TEST_armor_budget convert: stalls under UPGRADES_DEFICIT_LIMIT_DAYS = 90.
+NDefines.NAI.DEPLOYED_UNIT_MANPOWER_RATIO_TO_BUFFER_WARTIME = 0.0					-- deployment will try to buffer a ratio of deployed manpower (for reinforcements) during war time
+NDefines.NAI.MIN_MANPOWER_TO_BUILD_UNITS = 0.9										-- Cancel unit production if below this to get resources out to units in the field
 NDefines.NAI.MAX_AVAILABLE_MANPOWER_RATIO_TO_BUFFER_WARTIME = 0.4					-- deployment will try to buffer a ratio of manpower (for reinforcements) during war time
 NDefines.NAI.MAX_AVAILABLE_MANPOWER_RATIO_TO_BUFFER_PEACETIME = 0.01				-- deployment will try to buffer a ratio of manpower (for reinforcements) during peace time
 

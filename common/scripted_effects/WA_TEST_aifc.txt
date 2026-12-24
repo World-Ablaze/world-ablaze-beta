@@ -64,16 +64,47 @@ WA_TEST_AIFC_probe_candidate = {
 			}
 		}
 
+		# [aifc-fortress-line] manned fortress line - independent re-typing of
+		# WA_AI_AIFC_is_held_fortress_line (contract rule 4): any province bunker > 10 AND
+		# the controller holds 3+ divisions in the state. A fortress has no eligible pad.
+		set_temp_variable = { _aifct_fort = 0 }
+		if = {
+			limit = {
+				any_province_building_level = {
+					province = { all_provinces = yes }
+					building = bunker
+					level > 10
+				}
+				CONTROLLER = { divisions_in_state = { state = PREV size > 2 } }
+			}
+			set_temp_variable = { _aifct_fort = 1 }
+			add_to_temp_variable = { _aifct_nfort = 1 }
+		}
+		# The shipped trigger, for localisation when it disagrees with the re-typed test.
+		set_temp_variable = { _aifct_fort_sh = 0 }
+		if = {
+			limit = { WA_AI_AIFC_is_held_fortress_line = yes }
+			set_temp_variable = { _aifct_fort_sh = 1 }
+		}
+
 		# Anchor feasibility floor ([aifc-traction])
 		set_temp_variable = { _aifct_okflag = 0 }
 		if = {
-			limit = { check_variable = { _aifct_pad > constant:wa_ai_aifc.selection.min_pad } }
+			limit = {
+				check_variable = { _aifct_pad > constant:wa_ai_aifc.selection.min_pad }
+				check_variable = { _aifct_fort < 1 }
+			}
 			set_temp_variable = { _aifct_okflag = 1 }
 			add_to_temp_variable = { _aifct_ok = 1 }
 		}
 
+		# [aifc-fortress-line] the shipped 1b prepass ignores manned fortress lines, so
+		# native-maxpad (the expeditionary gate input) does too.
 		if = {
-			limit = { check_variable = { _aifct_pad > _aifct_max_pad } }
+			limit = {
+				check_variable = { _aifct_fort < 1 }
+				check_variable = { _aifct_pad > _aifct_max_pad }
+			}
 			set_temp_variable = { _aifct_max_pad = _aifct_pad }
 		}
 
@@ -107,7 +138,7 @@ WA_TEST_AIFC_probe_candidate = {
 
 		if = {
 			limit = { check_variable = { _aifct_n < 16 } }
-			log = "  cand  : [This.GetName]  pad=[?_aifct_pad|.0]  anchor-eligible=[?_aifct_okflag|.0]"
+			log = "  cand  : [This.GetName]  pad=[?_aifct_pad|.0]  fortress=[?_aifct_fort|.0](shipped [?_aifct_fort_sh|.0])  anchor-eligible=[?_aifct_okflag|.0]"
 		}
 	}
 }
@@ -188,6 +219,7 @@ WA_TEST_AIFC_report = {
 	set_temp_variable = { _aifct_n = 0 }
 	set_temp_variable = { _aifct_ok = 0 }
 	set_temp_variable = { _aifct_max_pad = 0 }
+	set_temp_variable = { _aifct_nfort = 0 }
 
 	every_controlled_state = {
 		every_neighbor_state = {
@@ -245,6 +277,28 @@ WA_TEST_AIFC_report = {
 		limit = { check_variable = { WA_AI_AIFC_sector_states^num > 0 } }
 		set_temp_variable = { _aifct_corr = WA_AI_AIFC_sector_states^num }
 		log = "  stored: sector LIVE  anchor=[?WA_AI_AIFC_sector_anchor|.0]  corridor=[?_aifct_corr|.0]  age=[?WA_AI_AIFC_sector_age|.0]wk"
+		# [aifc-fortress-line] corridor states that are manned fortress lines NOW (re-typed test).
+		# Nonzero right after a re-selection = DEFECT. On an older sector a NON-anchor corridor state
+		# can have been re-garrisoned since: only the anchor invalidates the sector (core validity),
+		# so it stays until age > constant:wa_ai_aifc.sector.max_age (at most 4 weekly ticks).
+		set_temp_variable = { _aifct_cfort = 0 }
+		for_each_loop = { array = WA_AI_AIFC_sector_states value = _aifct_csid
+			if = {
+				limit = {
+					var:_aifct_csid = {
+						any_province_building_level = {
+							province = { all_provinces = yes }
+							building = bunker
+							level > 10
+						}
+						CONTROLLER = { divisions_in_state = { state = PREV size > 2 } }
+					}
+				}
+				add_to_temp_variable = { _aifct_cfort = 1 }
+				var:_aifct_csid = { log = "  stored: corridor state [This.GetName] is a manned fortress line" }
+			}
+		}
+		log = "  stored: manned-fortress states in corridor = [?_aifct_cfort|.0] (expect 0)"
 		if = {
 			limit = { has_variable = WA_AI_AIFC_sector_enemy }
 			var:WA_AI_AIFC_sector_enemy = {
@@ -256,7 +310,7 @@ WA_TEST_AIFC_report = {
 		log = "  stored: NO sector on [Root.GetName] (weekly tick last wrote nothing, or cleared)"
 	}
 
-	log = "  sum   : cand_native=[?_aifct_n_native|.0]  native-maxpad=[?_aifct_native_maxpad|.0]  cand_total=[?_aifct_n|.0]  exp-gate(native-maxpad<=[?_aifct_gate_bar|.0])=[?_aifct_exp_gate|.0]  ally-states-with-5+div=[?_aifct_pad_src|.0]  anchor-eligible(pad>floor)=[?_aifct_ok|.0]  max_pad=[?_aifct_max_pad|.0]"
+	log = "  sum   : cand_native=[?_aifct_n_native|.0]  native-maxpad=[?_aifct_native_maxpad|.0]  cand_total=[?_aifct_n|.0]  exp-gate(native-maxpad<=[?_aifct_gate_bar|.0])=[?_aifct_exp_gate|.0]  ally-states-with-5+div=[?_aifct_pad_src|.0]  anchor-eligible(pad>floor, not fortress)=[?_aifct_ok|.0]  manned-fortress=[?_aifct_nfort|.0]  max_pad=[?_aifct_max_pad|.0]"
 
 	# Election readout ([aifc-traction]): one line per enemy with floor-eligible candidates,
 	# then the elected main enemy (largest sum). Computed over ALL candidates (walk is
@@ -328,6 +382,7 @@ WA_TEST_AIFC_report = {
 	}
 
 	log = "  read  : elig 0 -> gate; cand_total 0 -> no land contact; anchor-eligible 0 with cand_total > 0 -> the feasibility floor (or all pads 0) - and for an expeditionary power check ally-states-with-5+div first"
+	log = "  read  : [aifc-fortress-line] fortress=1 must never be anchor-eligible nor in the stored corridor; fortress differing from shipped = the trigger and the re-typed test disagree - localise there"
 	log = "=== AIFC SECTOR TEST END === [Root.GetName]"
 
 	clear_temp_array = _aifct_seen

@@ -3,20 +3,20 @@ name: wa-engine-decompile
 description: Read the compiled HOI4 engine (hoi4.exe) to decide whether a misbehaviour is caused by the mod or by the base game. Covers checking whether a decompiled Ghidra project of the installed game exists, searching it (strings, RTTI classes, vtables, cross-references, decompiled functions), the owner-consent rule for installing Ghidra/JDK and running the analysis, and the rule that decompiled code never leaves the local machine. Use it when the script, the install's documentation files and the defines cannot settle a question about engine internals - AI decision logic (naval task forces, fronts, production arbitration), what an engine define actually gates, whether an engine path can leave units stuck - or when someone asks "is this a vanilla bug or ours?".
 ---
 
-# Engine decompilation - the last rung of the evidence ladder
+# Engine decompilation and versioned evidence
 
-`wa-engine-reference` covers what the game ships in text form: documentation files, defines,
-vanilla script. This skill covers what exists only as compiled code. Use it when an AI question
-comes down to "what does the engine do in this situation" and no text file answers it.
+Start with a precise question and two possible explanations. Inspect the mod's request and
+the installation's documentation and defines. Choose the next source by what would distinguish
+the explanations. A live window can establish the active state. A matched binary can establish
+a mechanism. A campaign claim needs evidence that its conditions actually held.
 
-**It never replaces the cheaper rungs.** Before decompiling anything, read:
-
-1. the mod script;
-2. the install's documentation and defines (`wa-engine-reference`);
-3. the owner-run imgui windows (`wa-diagnosis`).
-
-The code is the most expensive evidence there is. It confirms a mechanism. It does not go looking
-for one in the dark.
+Run `python tools/wa.py engine` before using compiled evidence. Optionally add
+`--campaign-version VERSION` to catch a version mismatch. Confirm a remote build separately.
+Read the project status independently of document drift. Only MATCH allows a local lookup.
+Use `references/known-entry-points.md` to locate the relevant anchor. Treat unmatched entries
+as historical. Record the question, anchor, version and full binary hash, caller, condition,
+counterexample and discriminating observation when adding findings. Revalidate only the
+entries needed for this decision. Keep output files in the local work directory.
 
 ## Rules that are not negotiable
 

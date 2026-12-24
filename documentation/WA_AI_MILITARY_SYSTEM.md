@@ -62,7 +62,7 @@ Every country and every faction with content in more than one domain is split in
 | --- | --- | --- |
 | Front | `_FRONT` | `front_unit_request`, `front_control`, `front_armor_score`, `force_concentration_front_factor`, `force_concentration_target_weight`, `garrison` (small/normal cases). **`force_ratio` and `infantry` are NOT `ai_strategy` types** and were removed from this list 2026-08-18 - see the note under §4 |
 | Invasion | `_INVASION` | `invasion_unit_request`, `invade`, `naval_invasion_focus` |
-| Naval | `WA_AI_NAVAL_*` | `naval_avoid_region`, `naval_convoy_raid_region`, `naval_dominance`, `naval_mission_threshold`, `strike_force_home_base`, `naval_invasion_dominance_weight`, `naval_invasion_support_priority`, `strategic_air_importance` (when the rule is sea-facing) |
+| Naval | `WA_AI_NAVAL_*` | `naval_avoid_region`, `naval_convoy_raid_region`, `naval_dominance`, `naval_invasion_dominance_weight`, `naval_invasion_support_priority`, `strategic_air_importance` (when the rule is sea-facing) |
 | Air | `_AIR` | `strategic_air_importance` (when the rule is land-theatre-facing). **The type ranks regions for the planes the engine already requests; it does not create demand** — requests come from own combats/armies, enemy planes in a combat region, enemy factories, ships (verified `a232d96c`, checklist R15 RECUT 2026-08-16), so a pull decides where wanted planes go and cannot stage an air force ahead of the ground war. **The demand side is the `NDefines.NAI` air block of `common/defines/05_defines.lua`, and WA overrides it.** Since 2026-08-18 that includes two request FLOORS: `NAVAL_MIN_EXCORT_PLANES = 100` (vanilla **0** - a floor where the engine had none) and `LAND_COMBAT_MIN_EXCORT_PLANES = 200` (vanilla **80**), alongside the older `STR_BOMB_MIN_EXCORT_PLANES = 500` (vanilla 200), `LAND_COMBAT_CAS_PER_COMBAT = 300` (vanilla 60) and `LAND_COMBAT_BOMBERS_PER_LAND_FORT_LEVEL = 30` (vanilla 6). A define is **global**: unlike an `ai_strategy` type it reaches every country at engine cadence and cannot be gated, so it is the wrong instrument whenever a type would do. None of these numbers is campaign-calibrated - they are **ASSUMED**. Generic theatre pulls live in `WA_AI_MILITARY_DEFAULT_AIR_theatres.txt`; coalition policy in `WA_AI_MILITARY_FACTION_ALLIES_AIR.txt` — the Reich ladder (gated on deployed strategic-bomber count rather than dates) and, since Phase 7d, the whole former ENG.txt Allied family (Channel-coast push/avoidance, Sicily push, home-islands threat/lost, occupied-Europe and out-of-theatre avoidance) gated on `WA_AI_MILITARY_is_allies_member` plus state triggers (staging armies, footholds, human enemy on the far shore) instead of tag lists and dates — all switches in `WA_AI_MILITARY_triggers.txt`; Phase 7e did the same for the GER.txt family: Axis-wide avoidance (front not open, unfronted France, British Isles outside the Battle-of-Britain window) in `WA_AI_MILITARY_FACTION_AXIS_AIR.txt`, the Reich air-defence pull in `WA_AI_MILITARY_COUNTRY_GER_AIR.txt` (the +100k schwerpunkt push was not carried over: the +50k contested pull composed with the -40k unfronted-France suppression already yields the north/south differential); contest detection in `WA_AI_MILITARY_AIR_theatre_contested_*` (`WA_AI_MILITARY_triggers.txt`). The companion state-membership triggers `WA_AI_MILITARY_AIR_theatre_state_*` (same file, must-match the contested lists) feed `WA_AI_build_theatre_air_bases` in the construction system, which builds the air-base capacity the pulls need — a pull with no friendly basing in range is inert. **Membership is a geographic block, not a target list:** since **Fix 114** (2026-08-20) that builder walks its ladder twice, admitting only states on the contested edge (`WA_AI_PC_state_is_near_contested_edge`, two neighbour rings from enemy-held ground) before falling back to the whole theatre, because campaign `3d68a183` put three of four North African air-base projects in Morocco while front-line Constantine ran at 150 % of nominal capacity. Probe: `WA_TLM_r114_thair_near_n` / `_far_n`, checklist R78. |
 | Diplomacy | `_DIPLOMACY` | `conquer`, `antagonize`, `prepare_for_war`, `protect`, `contain`, `ignore`, `ignore_claim`, `declare_war`, `diplo_action_desire`, `diplo_action_acceptance`, `dont_defend_ally_borders`, `force_defend_ally_borders` |
 | Theatre | `_THEATRE` | `theatre_distribution_demand_increase`, `area_priority`, `put_unit_buffers`, `spare_unit_factor` |
@@ -75,6 +75,7 @@ A given country only gets a file for the domains in which it actually has conten
 Names follow the pattern `WA_AI_MILITARY_<LAYER>_<DOMAIN>[_<TAG>].txt` for military domains. Naval files use the domain-first pattern `WA_AI_NAVAL_<LAYER>[_<TAG_OR_SCOPE>].txt`. Examples:
 
 - `WA_AI_MILITARY_DEFAULT_FRONT_archetypes.txt`
+- `WA_AI_MILITARY_DEFAULT_DIPLOMACY.txt` (`[frontline-exercise]` narrow-window training halt via `prepare_for_war`/`ignore` on `AIU` when a neutral home-area buffer is imminently threatened or newly attacked; paired with `WA_AI_MILITARY_DEFAULT_INVASION_block_ai_utility` in `WA_AI_MILITARY_DEFAULT_INVASION.txt`)
 - `WA_AI_MILITARY_REGION_SOUTH_AMERICA.txt`
 - `WA_AI_MILITARY_FACTION_ALLIES_INVASION.txt`
 - `WA_AI_NAVAL_COUNTRY_USA.txt`
@@ -113,7 +114,7 @@ This is the master legend. For each `ai_strategy` `type` currently in use, it st
 | `ignore_claim` | **I** - Boolean per target | **Exclusive per target** | Country > Faction > Default | bool |
 | `contain` | **I** - Boolean per target | **Exclusive per target** | Country > Faction > Default | bool |
 | `naval_invasion_focus` | **I** - Boolean | **Exclusive** | Country > Faction > Default | bool |
-| `strike_force_home_base` | **I** - token listed, no engine section | **Exclusive per region** | Country > Faction > Default | bool |
+| `strike_force_home_base` | **Parsed, no engine reader in 1.20.2.0 (decompile 2026-12-18): inert, do not use.** Removed from WA 2026-12-18 | n/a | n/a | n/a |
 | `dont_defend_ally_borders` | **E** per block: binary, ">0 activates, <=0 deactivates" (`documentation.info` section `dont_defend_ally_borders`). **Engine silent on multi-writer resolution** - "highest value wins" was an inference and is withdrawn; if the engine sums first, a -100 and a +100 cancel | **Exclusive per ally** | Country > Faction > Default | bool |
 | `force_defend_ally_borders` | **I** - no engine section; assumed to mirror `dont_defend_ally_borders` | **Exclusive per ally** | Country > Faction > Default | bool |
 | `invasion_unit_request` | **I** - Sums | Additive | n/a | 0 to 50 |
@@ -125,7 +126,7 @@ This is the master legend. For each `ai_strategy` `type` currently in use, it st
 | `naval_avoid_region` | **I** - no engine section; the signed convention below is grounded in a 402-entry measurement, not in engine text | Additive per region | n/a | -10000 to +2000 — see the convention note below |
 | `naval_convoy_raid_region` | **I** - token listed, no engine section | Additive per region | n/a | -1000 to +1000 (negative = suppress raiding there) |
 | `naval_dominance` | **E** - "used to **set** the naval dominance for an AI area", `value` a "Percentage between 0 and 100" (`documentation.info` section `naval_dominance`). The engine states no additive behaviour; "Additive" is an inference | Additive per region | n/a | 70 - 100 (Atlantic corridors 70 / 80, Mediterranean Fleet 100) |
-| `naval_mission_threshold` | **I** - token listed, no engine section | Additive | n/a | -100 to +100 |
+| `naval_mission_threshold` | **Parsed, no engine reader in 1.20.2.0 (decompile 2026-12-18): inert, do not use.** Removed from WA 2026-12-18 | n/a | n/a | n/a |
 | `naval_invasion_dominance_weight` | **I** - Sums | Additive | n/a | 0 to +100 |
 | `naval_invasion_support_priority` | **Real type, undocumented.** Absent from both editions of `documentation.info`, but the literal string is present in `hoi4.exe` (1.19.2) and vanilla's own `ENG.txt` writes 7 entries of it. Combination and range: **I**, and untested - **WA has zero uses** | Additive per region | n/a | vanilla uses 200 / 25 / -100 keyed by `id = <strategic region>` |
 | `put_unit_buffers` | **E** - `ratio` is a **fraction of the country's whole army**; blocks sharing an `order_id` **share** one ratio rather than summing; `states` places the garrison order, `area` chooses which orders may draw on the pool (`documentation.info` section `put_unit_buffers`). Combination across *different* order_ids: engine silent | Additive per **order** | n/a | 0.01 to 1.0. `1.0` is deliberate in the five "everything home" blocks (`ENG_germany_has_won`, `FRA_paris_commune_sit_tight`, `MAN_pacify_part_1`, `USA_oh_shit`, `ALLIES_commonwealth_stage_usa_east`) |
@@ -195,7 +196,7 @@ There are two mechanisms in play, and they are not interchangeable.
 `front_control` carries a native integer: `priority = 0  # Default 0, higher prio strats will
 override lower` (`common/ai_strategy/documentation.info` section `front_control`). It is the only
 Exclusive type in this mod's vocabulary that has one - `protect`, `ignore`, `ignore_claim`,
-`contain`, `naval_invasion_focus`, `strike_force_home_base`, `dont_defend_ally_borders` and
+`contain`, `naval_invasion_focus`, `dont_defend_ally_borders` and
 `force_defend_ally_borders` have no `priority` parameter in either documentation edition. That is
 why the scripted gates cannot be replaced by the engine field: they carry 42 of their 49 slugs for
 types the engine gives no precedence field at all.
@@ -268,7 +269,7 @@ posture block at 300 outranks a Country block at 100 or 0. Do not "fix" this by 
 layer - the single integer is already carrying the brake/posture/routine meaning, and a layer
 scheme written into the same field would silently disarm the brakes.
 
-### 6.2 The scripted ownership gates - all nine Exclusive types
+### 6.2 The scripted ownership gates - all eight Exclusive types
 
 For Exclusive-policy types, scripted triggers guard layers so that the Country layer takes
 precedence over Faction, and Faction over Default, on a per-key basis (per target, per area, per
@@ -285,7 +286,6 @@ Additive types are never gated by these triggers. The slug inventory as shipped:
 | `ddab_<TAG>` | `dont_defend_ally_borders` | 36 | no |
 | `fc_area_<area>` / `fc_state_<id>` | `front_control` | 7 | yes - see 6.1 |
 | `fdab_<TAG>` / `fdab_target_<area>` | `force_defend_ally_borders` | 4 | no |
-| `sfhb_<region>` | `strike_force_home_base` | 2 | no |
 | `contain_<TAG>` | `contain` | 1 | no |
 
 A slug encodes **ownership, not intention**: add a tag to a trigger only when a Country-layer block
@@ -547,6 +547,15 @@ the 1943 flip keeps the ITA tag, RIT is a released tag, and ITL is annexed the s
 
 ---
 
+### Greek reinforcements while Libya needs troops [ita-greece-africa]
+
+| Question | Answer |
+| --- | --- |
+| Baseline | **DERIVED** From campaign `6a16d58d`, 4 of 33 Italian divisions in Libya and Egypt on 1940.10.1 appear on Greek orders in the next three monthly saves. Three reached Albania. The orders predate completion of the Greek focus. |
+| Decision | **MEASURED** In `WA_AI_MILITARY_COUNTRY_ITA_FRONT.txt`, `WA_AI_MILITARY_COUNTRY_ITA_FRONT_greece_extra_units` keeps the focus and Greek existence checks. Italy forgoes the region 25 bonus of +75 while `WA_AI_MILITARY_should_ita_north_africa_offensive_units_front` requests +60. The same test covers any enemy holding the Egyptian anchors. Germany retains the old rule. |
+| Release | **DERIVED** The bonus returns if the Libyan foothold is lost, the Egyptian enemy leaves, or home defence takes precedence, provided the Greek condition still holds. Plan execution and diplomacy retain their own original condition. |
+| Limit | **ASSUMED** Normal demand can fill the Greek front from nearby divisions. Measure origins by division ID and verify that the Greek line is manned. The rule cannot specify where replacements come from. |
+
 ## 12. East Africa - a theatre, not a sink (Fix 97, 2026-08-17)
 
 Campaign `0edbc955`: Italy lost the 1936 Ethiopian war, ITS never existed, and every East-Africa rule on both sides
@@ -562,7 +571,7 @@ Sudan/Kenya out of supply for three years; the Allies never fielded more than on
 | Triggers | `WA_AI_MILITARY_triggers.txt`: `WA_AI_MILITARY_AIR_theatre_contested_east_africa` (+ `_theatre_state_`), `_east_africa_theatre_contested`, `_east_africa_enemy_held` (AOI core), `_holds_east_africa_colony` (self / subject / ally-Italy owns-or-controls 550 or 559 - PREV-relative), `_east_africa_offensive_viable` (the north_africa pattern) |
 | Allied side | `WA_AI_MILITARY_ALLIES_east_africa_contested_FRONT` (+150) / `_THEATRE` (+100, parity with the Commonwealth north_africa support) / `_exec_FRONT` (posture-gated; anchors = the colonial coast 550/559/268/269, minor bar > 4 states as in the posture calculus) - Faction, every Allies member; replaces the ITS/date `war_against_ITA_central_africa` family and the SAF/RAJ Country execs; RAJ keeps an "Asia first" -100 and an ITS-forced `conquer` block; ENG `africa_war_1` -50 (user decision), `africa_war_no_RAJ_*` deleted, `africa_war_2_*` DELETED (its `OR{...} AND NOT{...}` gate was X AND NOT X since the first authoring - never live; reviving it would triple-stack +200 north_africa) |
 | Default | baseline +100 / non-African -90 on the corridor alias; the sinks that mean "stay out" (CAPS x3, COMINTERN x2, CO_PROSPERITY x2, AXIS minors) name the theatre alias explicitly; `naval_majors_global_balance`, `european_continental_majors_focus_landfronts`, `minors_home_first` and the `CORE_secondary_sink` caps do not (they also match ENG / SAF / RAJ - the countries the theatre is fought by); the `italy_ethiopian_war_active` exemption on the two CORE caps was removed with its reason |
-| Axis side | `AXIS_abandon_east_africa_*` gated `holds_east_africa_colony`, aimed at the theatre alias; ITA `east_africa_garrison_THEATRE` (0.10 on 550/559, buffer `area` = `WA_AI_MILITARY_east_africa_colony_regions` {17} - put_unit_buffers `area` names the orders that MAY DRAW on the buffer, so the Sudan offensive in 217 may not) and `ignore_neutral_ethiopia_DIPLOMACY/_FRONT` |
+| Axis side | `AXIS_abandon_east_africa_*` gated by `holds_east_africa_colony`, ITA `east_africa_garrison_THEATRE` (five states, region 17, see the static settings under `ita-aoi-front` below) and `ignore_neutral_ethiopia_DIPLOMACY/_FRONT` |
 | Probe | none. Checklist R62 was retired early by owner decision (1 of 3) and its `WA_TLM_r97_ea_*` family was deleted with it on 2026-08-18. Re-instrument before scoring this theatre again. |
 
 `NOT = { A B C }` is a **NOR** in PDXScript (see the lessons log) - the `africa_war_2` gate had been `OR{A B C} AND NOT{A B C ...}` since its first authoring. Post-code review (2 angles) fixed: minors/continental archetypes not re-adding the alias, the viable trigger's anchors and bar, THEATRE +100, RAJ conquer split, the buffer's `area`.
@@ -684,6 +693,20 @@ with the front forming (in `15176ce6` both brakes were on and no front formed; i
 was). Both are the campaign probe's job.
 
 ---
+
+### Italian prepositioning and defence of the colonial border [ita-aoi-front]
+
+| Question | Answer |
+| --- | --- |
+| Baseline | **MEASURED** In `6a16d58d`, Army 9 had 10 Italian divisions on area defence on 1940.6.1. **DERIVED** The July and November saves contain no local Italian front order. |
+| Before entry | **MEASURED** `autosave.hoi4`, session 2372, 1940.6.1.2, had 20 Italian divisions on fronts, 9 more in reserve and 10 separate ITS divisions. **DERIVED** Even the fronts alone exceeded floor(68 × 0.25) = 17. |
+| Garrisons | **MEASURED** In `WA_AI_MILITARY_THEATRE_gate_triggers.txt`, Italian reserve 9607 is disabled during preparation and war whenever the non-capitulated subject ITS controls any of the five states. Otherwise it asks for 0.20, shared with the local fronts. `WA_AI_MILITARY_ITS_release_garrison_FRONT` writes `garrison` −5000 on ITS in the same window, because ITS kept 3 of 10 divisions on its own area defence in trial 1. **MEASURED** It empties an order that already exists: 5 of 10 ITS divisions on area defence in `1940.2_Feb`, 0 in trial 2. |
+| Static trial | **MEASURED** `front_unit_request` −35 in region 17, read by Italy through `WA_AI_MILITARY_should_cover_east_africa_colony`. Trial 1 (session 2275, 1940.6.1) and trial 2 (session 1762, 1940.6.8) each gave 19 Italian divisions of 69 in the colony plus 1 inbound. The owner accepted about 19 in total, which replaces the 25% cap. Trial 2 put 8 of them opposite French Somaliland, where FRP has no army, so trial 3 adds −65 on state 268 while ITS holds the colony and 268 stays foreign with no massed army (`WA_AI_MILITARY_should_ita_leave_french_somaliland`). |
+| Calibration | Use owner-run saves to check the target of about 19 divisions. Count distinct Italian-owned divisions present in 550/559/271/909/910 across all orders, including idle units. Divide by the Italian-owned fielded army. Exclude ITS and record inbound transports separately. Compare the same dates and agree on the next adjustment from the order breakdown. |
+| Border defence | **MEASURED** `WA_AI_MILITARY_should_defend_east_african_subject` in the DIPLOMACY gates requires the Italian homeland power, the initial Ethiopian war finished and a non-capitulated ITS subject controlling at least one of the five states. In peace it uses the staging window. Any Italian war keeps it open, whether ITS has joined or not. The same decision enables Italy's +500 commitment and disables the Axis refusal to defend ITS. |
+| Entry | **DERIVED** The commitment no longer drops between the Italian and the ITS declarations. Reserve 9607 and the commitment read the same ITS observation, so a capitulated, independent or absent ITS brings the reserve back. With the buffer gone, only the commitment holds the army there once Suez is hostile and region 17 carries −200 `area_priority`. Check both directions of sea traffic after entry. |
+| Other setups | **DERIVED** Direct administration needs no subject commitment. An unrelated ally receives no exemption. The original staging window, adjacent-region penalties, hostile-Suez theatre penalty and sea avoidance remain in place. |
+| Verification | **ASSUMED** Fronts stay staffed and the physical share stays within 25%. Run `event wa_ita_africa.1 ITA` from another country and expect `reserve-percent=0 defend-ITS=1 ignore-ITS=0 colony-trim=1 ITS-no-garrison=1`. Check actual orders with `plans.py ITA,ITS` using `--where`, `--oob` and `--fronts`. |
 
 **[east-africa-stand-down] (2026-08-31, campaign `5ee2d112`) - the faction-wide conquest drive
 retires against a rump.**
@@ -1352,6 +1375,29 @@ ally's foothold is exactly the pull that softens a target before our own landing
 The positive half of the campaign is `WA_AI_MILITARY_ENG_strategic_bombing_focus_THEATRE`, which
 writes `area_priority` and is a separate axis.
 
+**[phoney-war-no-reich-bombing] Hidden AI blackout recon compensation (2026-12-19).**
+Why this hidden AI cheat exists:
+- **Engine constraint:** HOI4 exposes only a single air-assignment `ai_strategy` token (`strategic_air_importance`, install `common/ai_strategy/_documentation.md:124-126`), keyed solely by strategic region ID with no mission (`recon`) or aircraft-type (`scout_plane`) filter.
+- **Measured side effect (`753b1a53`, `1940.1`–`1940.5`):** `WA_AI_MILITARY_ALLIES_AIR_reich_blackout` (`-150 000`) + `_reich_raid_too_costly` (`-40 000`) = `-190 000` on German regions `6/7/8/296/38/294` successfully stopped Phoney-War Allied tactical/strike bombing of Germany, but also prevented AI France's 3 deployed `scout_plane` wings (75 aircraft) from flying `recon` over Western Germany (before the blackout armed on `1939.9.1`, all 3 wings were over regions `7`/`8`; once armed, they sat idle or drifted to Norway `11`/`297`). As a result, France entered May 1940 with `2.3%` organic recon army intel on Germany instead of `~20–25%`, compounding Germany's `+15%` land-combat intel advantage.
+- **Why the blackout cannot simply be lifted:** lifting `-190 000` on region `7` re-opens Western Germany to French fighters and tactical/strike bombers during the Phoney War (`1939.9.1` save proof).
+- **Mechanism (smooth decaying `EVENT` pool — never on/off):**
+  - Gate: `WA_AI_ESPIONAGE_should_compensate_blackout_recon` (`common/scripted_triggers/WA_AI_ESPIONAGE_triggers.txt`) — AI-only (`is_ai = yes`, a human player can fly recon manually), live belligerent (`has_capitulated = no`, `has_war = yes`), subject to the active Reich blackout (`WA_AI_MILITARY_AIR_should_avoid_reich = yes` + `WA_AI_MILITARY_AIR_should_black_out_reich = yes`), Western Europe not yet contested (`NOT = { WA_AI_MILITARY_AIR_theatre_contested_western_europe = yes }`), and actually fielding deployed recon wings (`has_deployed_air_force_size = { size > 0 type = scout_plane }`, global proxy since HOI4 lacks an in-region wing-type trigger; conservative in the 451–700 bomber hysteresis band because it reads the 450 enable bar).
+  - Effect: `WA_AI_ESPIONAGE_apply_blackout_recon_compensation` (`common/scripted_effects/WA_AI_espionage_effects.txt`, called from `on_weekly` in `common/on_actions/WA_AI_misc_on_actions.txt`) injects `@BLACKOUT_RECON_WEEKLY_ARMY_INTEL = 2.6` via `add_intel` against every living, uncapitulated enemy bordering `ROOT`'s home area (`any_home_area_neighbor_country`) that controls any state in the near-ring Reich regions `6/7/8`.
+  - Calibration (`00_defines.lua:3846-3852`, none overridden in WA `05_defines.lua`): `DYNAMIC_INTEL_SOURCE_EVENT` uses `FLAT_DECAY = 0.0`, `MULT_DECAY = 0.985`/day (`0.985^7 = 0.89962` per week), `AGGREGAT_LOG_FACTOR = 0`, `AGGREGAT_DIVISOR = 1`, `MAXIMUMS = { 40, 40, 40, 40 }`. Under `2.6/week`, steady state is **`23.3%` (pre-pulse) – `25.9%` (post-pulse), mean `24.6%`** (matching the `~25%` recon scale; `DYNAMIC_INTEL_SOURCE_AIR_RECON_ABSOLUTE_MAXIMUMS` army slot = `25`, cap = `20`).
+  - **Smooth handoff & bounded overlap (`EVENT + AIR_RECON`):** when Western Europe becomes contested (e.g. May 10, 1940) or the blackout lifts, weekly injection stops immediately. The `EVENT` pool decays organically at `0.985^days` while real `scout_plane` recon climbs in its separate `AIR_RECON` pool (`753b1a53` measured FRA→GER `p5` = `2.3%` at `1940.5.1` → `4.6%` at `1940.6.1`, +21d):
+
+| Time after WEU contest / blackout lift | `EVENT` pool (`0.985^d`) | Organic `AIR_RECON` (measured / cap) | Combined `EVENT + AIR_RECON` |
+| --- | ---: | ---: | ---: |
+| `t1 + 0 d` | `24.6 %` | `2.3 %` (measured `1940.5.1`) | `~26.9 %` |
+| `t1 + 7 d` | `22.5 %` | `~3 %` | `~25.5 %` |
+| `t1 + 14 d` | `20.2 %` | `~4 %` | `~24.2 %` |
+| `t1 + 21 d` (`1940.6.1`) | `18.2 %` | `4.6 %` (measured `1940.6.1`) | `~22.8 %` |
+| `t1 + 30 d` | `15.9 %` | `~7 %` (or `20 %` cap) | `~22.9 %` (max `35.9 %`) |
+| `t1 + 60 d` | `10.1 %` | up to `20.0 %` cap | `<= 30.1 %` |
+| `t1 + 90 d` | `6.4 %` | up to `20.0 %` cap | `<= 26.4 %` |
+
+- **Retirement condition:** delete `WA_AI_ESPIONAGE_should_compensate_blackout_recon`, `WA_AI_ESPIONAGE_apply_blackout_recon_compensation`, `@BLACKOUT_RECON_WEEKLY_ARMY_INTEL`, and the `on_weekly` call if Paradox adds a mission-/aircraft-filtered `strategic_air_importance` lever or if `WA_AI_MILITARY_ALLIES_AIR_reich_blackout` is ever removed.
+
 ---
 
 ## 19. Allied convoy interdiction in the Mediterranean (Fix 122, 2026-08-21)
@@ -1372,7 +1418,7 @@ dent over three years of running the entire Libyan supply line, while 35-42 Ital
 
 | Piece | File |
 | --- | --- |
-| Faction blocks | `common/ai_strategy/WA_AI_NAVAL_FACTION_ALLIES.txt`: `WA_AI_NAVAL_FACTION_ALLIES_med_lifeline_raid` (29 + 269 at +250, `naval_avoid_region` -250, `naval_mission_threshold "MISSION_CONVOY_RAIDING" -100`) and `_tobruk_route_raid` (327 at +250, avoid -250) |
+| Faction blocks | `common/ai_strategy/WA_AI_NAVAL_FACTION_ALLIES.txt`: `WA_AI_NAVAL_FACTION_ALLIES_med_lifeline_raid` (29 + 269 at +250, `naval_avoid_region` -250) and `_tobruk_route_raid` (327 at +250, avoid -250) |
 | Switches (control panel) | `WA_AI_MILITARY_triggers.txt`, the Fix 122 section next to the NAVAL corridor triggers: `WA_AI_MILITARY_NAVAL_med_raid_base_held` (Malta 116, Tunis 458 or Bizerte 1061 held by our side), `_axis_african_lifeline_active` (an enemy holds 448/450/451/458/1061 - the convoys exist), `_tobruk_held_by_enemy` (state 451). Same PREV.PREV "our side" idiom as the Fix 99 family |
 | Capability gate | `WA_AI_MILITARY_has_ocean_going_fleet` (`has_navy_size = { size > 100 }`) in each block's `enable` - **owner ruling 2026-08-21: only large, major navies raid the narrows**. MEASURED 1941.6: ENG 494 hulls and USA 476 pass; AST 11, FRA 21, NZL 7, CAN 2, RAJ 1, SAF 0 do not |
 | Probe | checklist R83 |
@@ -1383,17 +1429,10 @@ dent over three years of running the entire Libyan supply line, while 35-42 Ital
   already decided to raid in; it cannot stage a task force that is committed elsewhere. **ASSUMED**, by
   analogy with the documented behaviour of `strategic_air_importance` (section 18). R83 leg 1 measures
   the outcome (the Italian convoy pool) precisely because the arming is not observable.
-- **The surface-fleet lever is `naval_mission_threshold "MISSION_CONVOY_RAIDING"`**, which lowers the
-  strength ratio the AI demands before committing a task force to that mission. The magnitude `-100`
-  copies vanilla's own `MISSION_PATROL -100` (`ENG.txt:1378`) and is ASSUMED. Removing that one line
-  turns the interdiction back into a submarine campaign.
-  **The key is `MISSION_CONVOY_RAIDING`, and `MISSION_CONVOY_RAID` shipped here first and was rejected
-  at boot** — `Error: "bad mission type: MISSION_CONVOY_RAID, near line: 860"`. It had been "verified
-  present in `hoi4.exe`" with `grep -c` plus a negative control, and **grep matches substrings**, so
-  the hit was the longer name. The mission enum is named in the install's `common/defines/00_defines.lua`
-  `MISSION_FUEL_COSTS` comment block (HOLD, PATROL, STRIKE FORCE, CONVOY RAIDING, CONVOY ESCORT, MINES
-  PLANTING, MINES SWEEPING, TRAIN, RESERVE_FLEET, NAVAL_INVASION_SUPPORT), and the exact literals come
-  out of the binary by extracting whole `MISSION_[A-Z_]+` matches, never by counting substring hits.
+- **There is no surface-fleet mission lever.** The block once carried
+  `naval_mission_threshold "MISSION_CONVOY_RAIDING" -100`; that type is parsed but has no engine reader
+  in 1.20.2.0 (decompile 2026-12-18), so it was inert and was removed. The substring-grep lesson it
+  produced (`MISSION_CONVOY_RAID` rejected at boot) stays in `wa-lessons-learned`.
 - **It does not fight `ENG_med_is_lost`.** That legacy block writes `naval_avoid_region 29 = +2000`, but
   it needs Malta **lost**, and `med_raid_base_held` needs Malta or a Tunisian port **held**. Lose Malta
   with no Tunisian port and this block aborts in the same pass the other arms. MEASURED on `8c0fea4c`:
@@ -1480,9 +1519,10 @@ heavy cruiser / carrier). Where every one of them was:
 the other 21 sat in port in fleets with no admiral. The Mediterranean was a destroyer-and-submarine
 war.
 
-**The script line.** ENG's `strike_force_home_base` set is `{ 16 North Sea, 365 Southern Bight,
-18 English Channel, 112 Azores, 249 Alboran }` (`WA_AI_NAVAL_COUNTRY_ENG.txt:105-270`). **Nothing in
-the mod based a strike force east of Gibraltar**, and a census of `common/ai_strategy/` finds **no
+**The script line.** ENG's `strike_force_home_base` set was `{ 16 North Sea, 365 Southern Bight,
+18 English Channel, 112 Azores, 249 Alboran }` - nothing east of Gibraltar. (That type is parsed but
+has no engine reader in 1.20.2.0, decompile 2026-12-18, so the set never did anything; every
+`strike_force_home_base` was removed from WA on 2026-12-18.) A census of `common/ai_strategy/` finds **no
 `naval_dominance` on 29 / 269 / 327 / 69 anywhere** - Allied sea-control blocks cover the Atlantic
 corridors (43/55/50/247/243/244/44 at 80; 54/57/112/47/48/61/356/371/370/53 at 70) and, in the Med,
 only 249 Alboran and 68 Algerian Coast at 70.
@@ -1493,7 +1533,7 @@ Mediterranean Fleet HQ), against **259** for the nearest province of any other M
 
 | Piece | File |
 | --- | --- |
-| Faction blocks | `common/ai_strategy/WA_AI_NAVAL_FACTION_ALLIES.txt`: `WA_AI_NAVAL_FACTION_ALLIES_med_fleet_alexandria` (`strike_force_home_base 69`, `naval_dominance` 69 / 327 at 100, `naval_avoid_region` -1000 on both) and `_med_narrows_sea_control` (`naval_dominance` 269 / 29 at 100, `naval_avoid_region` -1000 on both). 100 is the documented 0-100 ceiling of the type; the code carried 500 before `[naval-invasion-discipline]` normalised it |
+| Faction blocks | `common/ai_strategy/WA_AI_NAVAL_FACTION_ALLIES.txt`: `WA_AI_NAVAL_FACTION_ALLIES_med_fleet_alexandria` (`naval_dominance` 69 / 327 at 100, `naval_avoid_region` -1000 on both) and `_med_narrows_sea_control` (`naval_dominance` 269 / 29 at 100, `naval_avoid_region` -1000 on both). 100 is the documented 0-100 ceiling of the type; the code carried 500 before `[naval-invasion-discipline]` normalised it |
 | Switch (control panel) | `WA_AI_MILITARY_triggers.txt`, Fix 136 section: `WA_AI_MILITARY_NAVAL_med_fleet_base_held` = `controls_state = 447` |
 | Capability gate | `WA_AI_MILITARY_has_ocean_going_fleet`, the same Fix 122 owner ruling |
 | Probe | checklist R97 |
@@ -1502,9 +1542,9 @@ Mediterranean Fleet HQ), against **259** for the nearest province of any other M
 
 - **`controls_state = 447` is the tag-free way to mean "the Royal Navy".** MEASURED 1941.6: ENG 494
   hulls and USA 476 both clear `is_major_naval`, but only Britain holds Alexandria - so only Britain
-  gets told to keep a strike force there, and the block releases by itself the day Egypt falls. This
-  is deliberate: a `strike_force_home_base` handed to the USN at Alexandria would pull the fleet that
-  has to invade Sicily out of the western basin.
+  gets the eastern-basin dominance, and the block releases by itself the day Egypt falls. This is
+  deliberate: handing that pull to the USN would draw the fleet that has to invade Sicily out of the
+  western basin.
 - **The two blocks have different lives on purpose.** The eastern pair keys on Alexandria; the
   narrows pair keys on the Fix 122 raid gate (Malta 116, or Tunis 458 / Bizerte 1061). Losing Malta
   must stop the push into the narrows without evicting the fleet from its own base.
@@ -1514,14 +1554,12 @@ Mediterranean Fleet HQ), against **259** for the nearest province of any other M
   -1000 plus Fix 122's -250 = -1250 while its gates hold. `ENG_med_is_lost`'s +2000 on 29 cannot be
   live at the same time as the narrows block (it needs Malta **lost**, `_med_raid_base_held` needs
   Malta or Tunis **held**).
-- **What neither type can do. ASSUMED**, and it is the same honesty Fix 122 owes: `strike_force_home_base`
-  is a boolean with no engine documentation section, and `naval_dominance` is documented only as
-  "used to set the naval dominance for an AI area", value "a Percentage between 0 and 100". Neither
-  recruits a task force out of a fleet with no admiral - and 21 of ENG's 46 heavy hulls were exactly
-  that. If R97 comes back with the base taken and the heavies still in port, the next lever is
-  `naval_mission_threshold "MISSION_STRIKE_FORCE"`, **not** more dominance. That literal was verified
-  as a whole `MISSION_[A-Z_]+` token extracted from `hoi4.exe` 1.19.2, never by a substring count -
-  see section 19 for the boot error a substring count already shipped once.
+- **What the type cannot do. ASSUMED**, and it is the same honesty Fix 122 owes: `naval_dominance` is
+  documented only as "used to set the naval dominance for an AI area", value "a Percentage between 0
+  and 100". It does not recruit a task force out of a fleet with no admiral - and 21 of ENG's 46 heavy
+  hulls were exactly that. Neither `strike_force_home_base` (once on 69 here) nor
+  `naval_mission_threshold "MISSION_STRIKE_FORCE"` is a fallback lever: both are parsed with no engine
+  reader in 1.20.2.0 (decompile 2026-12-18) and were removed from WA.
 
 **Known residual, recorded rather than silently edited.**
 `WA_AI_NAVAL_COUNTRY_ENG_legacy_ENG_try_to_avoid_the_med` still writes `naval_avoid_region 218`
@@ -1987,6 +2025,46 @@ Fleet side:
 | N6 | `MAX_FULLY_TRAINED_SHIP_RATIO_FOR_TRAINING` 0.8 → 0.99 (owner decision) | `05_defines.lua` |
 | N7 | Mediterranean Fleet `naval_dominance` normalised to the documented 100 ceiling | §21 |
 
+**Strait of Sicily supply exception [libya-sea-access].** The N3-B avoidance decision for 29
+and the Axis Royal Navy precaution for 29 (+100) both yield to
+`WA_AI_NAVAL_should_keep_libya_route_open`. An Italian homeland power (§11) qualifies when
+it or a subject controls any province in Libya or Cyrenaica (regions 215 and 328). The
+generator reads states 448–451 and 661–663. Province control covers a contested state's last
+tile. An ally alone, legal ownership without control and impassable desert 273 do not qualify.
+The decisions check current control when evaluated. Monthly lost-sea flags, the Ionian Basin
+(269) and all other seas retain their existing rules.
+
+The Axis precaution for 29 lives in `WA_AI_NAVAL_FACTION_AXIS.txt` and reuses the original
+German faction decision. Home defense and landing support read both updated decisions. A lost
+strait can therefore become a home-defense target off Sicily. **ASSUMED** Removing avoidance
+can expose ships to attack. It cannot establish that supplies reach a port. Use the Libya
+line of `event wa_nid.1 ITA` to check the decisions and inspect actual traffic separately.
+
+**Italian submarine passage [italian-sub-raiding].** Both Gibraltar crossings use
+`GIBRALTAR_STRAIT` in `map/adjacency_rules.txt`. With enemy-held Gibraltar (118), the enemy
+and contested rules already bar surface fleets, troops and trade. The extra disable condition
+closes the remaining submarine passage for a wartime Italian homeland AI (§11). The existing
+`GIBRALTER_BLOCKED_FOR_COUNTRY` flag remains independent.
+
+| State control at evaluation | Extra Italian restriction |
+| --- | --- |
+| Enemy Gibraltar, Suez (923) outside our side | On |
+| Either exit controlled by us, a subject, faction ally or country fighting alongside us | Off |
+| Both lost again to enemies | On |
+| Neutral Gibraltar, human Italy, peace or another homeland | Off |
+
+This decision is independent of Libya. State control releases the extra restriction even if
+the canal itself is damaged. Ordinary access rules still apply. Both directions share a rule,
+so submarines already outside may be unable to return. Neutral routes remain open for trade
+and may also carry submarines. This does not cancel missions or relocate existing fleets.
+
+**MEASURED** In 1.20.2.1, the convoy raid objective's importance calculation at
+`1420864a0.c:32–50` reads `convoy_raiding_target` (0x6c). The strategy table at
+`142a51cb0` maps `naval_convoy_raid_region` to 0x59. **ASSUMED** The effect of that regional
+weight on mission assignment remains unverified. The passage rule does not depend on it.
+Use `event wa_nid.1 ITA` to inspect the two controllers and the decision, then verify actual
+passage and missions in observer mode.
+
 **Accepted coarseness.** WEST lumps the Eastern Front with the Channel and the Mediterranean: a
 Germany advancing in Russia holds organic landings against Britain too, unless a named plan
 (Sealion, Norway, Denmark) is live. That is the owner's "no dispersion" rule, not a defect.
@@ -2060,29 +2138,121 @@ the air file also cancels, for the beneficiary only, every negative air writer o
 `documentation/WA_AI_SCRIPTED_LANDING_SUPPORT_SPEC.md` §7 and `WA_AI_SCRIPTED_LANDING_SUPPORT_CATALOGUE.md`.
 **Probe**: `events/wa_test_explain_landing_support.txt` (`--interpret landing`).
 
-## 29. Soviet hub defence (`[sov-hub-defense]`)
+## 29. Home supply hub defence (`[sov-hub-defense]`)
 
-**MEASURED** — `WA_AI_MILITARY_should_defend_sov_hubs` in
-`WA_AI_MILITARY_THEATRE_gate_triggers.txt` requires AI SOV, before 1 January 1942,
-war with any major and surrender progress strictly above 1%. The same window
-applies against Germany or an ahistorical major. The geography stays fixed.
+**MEASURED** The three `WA_AI_CONFIG_uses_<profile>_hub_defense` switches in
+`WA_AI_CONFIG.txt` select the current country independently of construction or
+doctrine. Change the corresponding `always = yes` to `always = no` to disable one.
+The three plans require an AI that has not capitulated and war with any major.
+SOV and CHI require surrender progress strictly above 1%. France arms on an OR of
+three conditions: (1) own surrender progress strictly above 2% (`fra_hubs.surrender`),
+(2) its Belgian glacis (`WA_AI_CONFIG_is_fra_hub_glacis` = `BEL`) fighting a common
+enemy with surrender progress strictly above 20% (`fra_hubs.bel_surrender`) and
+enemy-controlled Belgian core soil (`WA_AI_MILITARY_is_fra_glacis_collapsing` — live
+surrender and territory control, never `has_capitulated`, so post-liberation recovery
+disarms it), or (3) historical setup in calendar year 1940
+(`WA_AI_CONFIG_is_fra_hub_historical_1940`: `is_historical_focus_on = yes`,
+`1940.1.1`–`1940.12.31`). The two dynamic branches keep ahistorical coverage intact.
 
-**MEASURED** — `THEATRE` in `tools/gen/gen_sov_hub_defense.py` lists 83 states
-along the Baltic–Leningrad, Minsk–Moscow and Ukraine–Rostov axes, including
-Crimea. The rear margin extends to Yaroslavl, Ivanovo, Vladimir, Ryazan, Tambov,
-the lower Don, Stalingrad and Krasnodar. The same list defines the weekly walk,
-live handover, generated orders and console test. Northern Finland and the
-Far East are outside this list.
+**MEASURED** The maps in `tools/gen/gen_sov_hub_defense.py` and the groups
+`sov_hubs`, `fra_hubs` and `chi_hubs` in `common/script_constants/wa_ai_theatre.txt`
+define the following requests. Depth counts state borders behind contact.
 
-**MEASURED** — `on_weekly` in `WA_AI_misc_on_actions.txt` calls
-`WA_AI_MILITARY_refresh_sov_hubs` in `WA_AI_MILITARY_sov_hubs.txt`. It clears the
-previous plan through the country's saved state references, including lost states.
-Depth zero means a passable, Soviet-controlled state in the theatre next to a
-passable enemy-controlled state, which may be outside it. Two more steps
-through Soviet-controlled states stay inside the theatre, even in transit
-states without hubs. The scan does not detect a front entirely
-inside one state. Within a depth, first discovery wins. Only held provinces
-with a supply node count, including new construction. A port alone does not count.
+| Profile | Eligible geography | Rear depth | Per held land node | Total request ceiling | Nodes per state |
+|---|---|---:|---:|---:|---:|
+| SOV | 123 states from the western approaches through the Volga to Perm, Sverdlovsk, Chelyabinsk and Magnitogorsk. Excludes Tyumen and the Far East | 2 | 3% | 150% | 4 |
+| FRA | 24 mainland states including Paris (32 starting nodes; state 28 Alsace-Lorraine is transit-only and excluded from hub funding), excluding Corsica (no land links) and colonies | 1 | 4.5% | 150% | 3 |
+| CHI | 74 states in north, central, southern and inland China (23 starting nodes). Excludes Manchuria, Xinjiang, Hainan and Taiwan | 2 | 5.5% | 150% | 2 |
+
+**DERIVED / ASSUMED** France's 4.5% (`45/1000`) share is calibrated on four May 1940
+BHU saves (102–105 FRA divisions) and June 1940 campaigns (98–101 divisions) so the
+engine's initial minimum request `int(N × 0.045 × 0.5)` stays `>= 2` divisions per hub
+down to 89 divisions (2/4/6–7 divs for 1/2/3-hub states). `budget_permille = 1500`
+(33 hubs > 29 fundable mainland nodes) removes any artificial budget cutoff across the
+mainland states; state `28` (Alsace-Lorraine, 3 nodes) stays in `is_fra_hub_state` for
+Ring-0 contact and traversal into `17`/`18` but is skipped unconditionally by
+`WA_AI_MILITARY_should_keep_fra_reserve` so hub buffers do not stack on top of active
+Maginot front divisions. `rear_depth = 1` keeps orders focused on the active contact
+ring plus one state behind (5 hubs / 22.5% in Phoney War → 10–11 hubs / 45–49.5% during
+Fall Gelb → 16 hubs / 72% if Italy joins). **ASSUMED** Where the 6 buffer divisions
+freed from `28` reallocate, actual assigned divisions per hub, and front-line drain
+under GER+ITA remain unmeasured until verified with `plans.py` on a live May–June 1940
+campaign save. China's 5.5% (`55/1000`) share and `budget_permille = 1500` (27 hubs >
+23 starting nodes) are calibrated on BHU `753b1a53` (125–164 CHI divisions in 1937–1938,
+73–79 divisions in 1939–1944) so the engine initial minimum `int(N × 0.055 × 0.5)` stays
+`>= 2` divisions per hub down to 73 divisions; actual assigned placement and front-line
+drain after warlord absorption remain **ASSUMED** until measured in `plans.py`.
+
+**MEASURED** In `WA_AI_misc_on_actions.txt`, the weekly `WA_AI_MILITARY_refresh_hubs`
+runs after `WA_AI_MILITARY_update_posture`. Its cleanup stays outside the AI and
+capitulation checks. It clears each country's saved state references and its own
+profile's state markers, including lost states. A current or former participant
+with markers is revisited even after peace, disablement or player takeover.
+
+**MEASURED** In `WA_AI_MILITARY_THEATRE_gate_triggers.txt` and
+`WA_AI_MILITARY_sov_hubs.txt`, depth zero starts at a passable controlled state
+in the map bordering a passable enemy-controlled state, even beyond the map.
+The walk extends through directly controlled states, including transit states
+without hubs. Allied or warlord control does not count. A breakthrough entirely
+within one state can escape detection. Each depth is visited before the next,
+with first discovery breaking ties. Only held land nodes count, including new
+construction. A port alone does not count.
+
+**MEASURED** France, China and pre-1942 SOV accept all such contacts. Starting
+on 1 January 1942, `WA_AI_MILITARY_is_defensive_hub_contact` accepts a Soviet
+contact only against a non-capitulated enemy with a published hold (0). For
+a major or an enemy controlling more than four states it reads the rating
+against that controller. Smaller minors use the overall rating because the
+writer can leave old individual ratings behind. An absent rating fails. Keep
+`unrated_max_states` aligned with the filter in `WA_AI_MILITARY_posture_effects.txt`.
+The planner remains eligible with an empty list. After 1941, suspension of the
+old national reserves also requires a funded list from the weekly walk.
+
+**DERIVED** From the weekly writer and the contact filter, a change from hold to
+levels 1–4 removes that enemy's starting states on the next refresh. A second
+defensive front can still cover shared states. Returning to hold can restart
+from zero. A Soviet push against Japan alone cannot cancel a hold against a
+rated European opponent. A minor without an individual rating does inherit
+the effect of offensives elsewhere. The rating represents WA's decision,
+not proof of a counterattack or the direction the front actually moved.
+
+**MEASURED** Existing French and Chinese orders take priority during allocation
+and live checks when active. For France, once `WA_AI_MILITARY_should_defend_fra_hubs`
+is true, metropolitan buffer reserves (`WA_AI_MILITARY_FRA_garrison_the_maginot` on
+17/18/28 and `WA_AI_MILITARY_FRA_pre_fall_rot_THEATRE` on 785 via
+`WA_AI_MILITARY_should_fra_pre_fall_rot_reserve`, leaving `pre_fall_rot_FRONT`
+untouched) cancel immediately (`abort_when_not_enabled = yes`), and
+`WA_AI_MILITARY_COUNTRY_FRA_FRONT_hub_defense_release_garrison` writes `garrison = -5000`
+(bare and `id = "FRA"`) so metropolitan area-defence divisions release into active
+fronts and the hub `put_unit_buffers` (which serve as catcher buffers). The civil-war
+Commune enclave (`855`/`16`) stays independent. **DERIVED** Real-cadence timeline for France on the historical 1940 path (`t0`/`t1`/`t2`):
+
+| Step | Cadence | Active reserves & garrison release | Hub markers (`rear_depth = 1`) |
+|---|---|---|---|
+| `t0` (`1940.1.1`) | Immediate (`enable`) | Maginot (17/18/28) and Picardy (785) buffers cancel; `garrison = -5000` arms | 0 markers until next `on_weekly` (0–6 days); live fronts hold |
+| `t1` (`1940.1.2`–`.8`) | First `on_weekly` | Same; Picardy (785) stays unbuffered while BEL is neutral (by owner design); `28` transit-only | 17 (2), 18 (3) = **5 hubs** (22.5% requested; ~10 min divs at N=105) |
+| `t2` (Fall Gelb `1940.5.10+`) | Weekly after GER takes BEL/LUX states | Same; `bel_glacis` (> 20%) and `surrender > 2%` reinforce the gate | 10 hubs (45%, covers 855 Paris & 1016 Normandy) → 11 hubs (49.5%) on `1940.6` → 16 hubs (72%) with ITA war |
+
+**MEASURED** For China, once `WA_AI_MILITARY_should_defend_chi_hubs` is true, all seven
+inland city garrison orders (`kunming` 325, `nanning` 594, `wuhan` 620,
+`changde_changsha` 750/602, `chonqing` 605/928, `chengdu` 929, `sichuan` 1076) cancel
+immediately (`abort_when_not_enabled = yes`), and `WA_AI_MILITARY_CHI_garrison`
+(`garrison = -5000`) is already always-on. The coastal anti-landing port guard
+(`WA_AI_MILITARY_CHI_guard_ports` at 3% across `596`/`613`/`595`/`593`/`592`), Hainan
+(`591`) and Taiwan (`524`) stay independent: while `guard_ports` is active, coastal hub
+states `596`/`613`/`592` remain yielded to `guard_ports` (0.03 shared across 5 states,
+accepted trade-off to keep coastal anti-landing cover). **DERIVED** Real-cadence
+timeline for China (`t0`/`t1`/`t2`):
+
+| Step | Cadence | Active reserves & limits | Hub markers (`rear_depth = 2`, 5.5%/hub) |
+|---|---|---|---|
+| `t0` (`surrender > 1 %`) | Immediate (`enable`) | 7 inland city reserves cancel (`594`/`750`/`602`/`928`/`1076` have 0 starting hubs and rely on fronts); `guard_ports` stays on | 0 markers until next `on_weekly` (0–6 days); inland city triggers have not armed yet at 1% surrender |
+| `t1` (1938, N≈153) | Weekly `on_weekly` | Warlord-controlled states (`SHX`/`YUN`/`XSM`/`PRC`) cannot be crossed by `every_controlled_state` | Directly held hubs in depth 0..2 (e.g. `743`, `620`, `605`, `929`: 2–4 hubs = 11%–22% requested; ~8–16 min divs, **ASSUMED**) |
+| `t2` (1939–1944, N≈73–79) | Weekly after interior retreat / warlord absorption | Same; if CHI absorbs more warlord hubs, `budget_permille = 1500` lets requests grow uncapped | 3 held hubs (`620`, `605`, `929` = 16.5% requested; ~6 min divs = 2/hub at N=73, **ASSUMED**) |
+
+The walk can continue past a reserved state.
+Each profile keeps its own `WA_AI_<profile>_hub_states` and
+`WA_AI_<profile>_hub_count`, retaining the Soviet save keys.
 
 **DERIVED** — In campaign `6a16d58d-c4ea-4c01-9f51-31fa7386ce3b`, the SOV
 deployed divisions in `1940.9_Sep.hoi4` and `1941.9_Sep.hoi4` numbered 235
@@ -2095,8 +2265,7 @@ after the engine assigned only about the minimum (half the request) per state.
 
 **DERIVED** — From `wa_ai_theatre.sov_hubs`, each funded hub costs 30/1000
 of the army, regardless of current army size. `budget_permille = 1500` only
-stops the request at 50 hubs, above the army on purpose; at most 36 held hubs were eligible
-at once, so every eligible hub is funded. A replay of the weekly walk on the
+stops the request at 50 hubs, above the army on purpose; the old western-map trial saw up to 36 held hubs at once. The wider map can exhaust this budget. A replay of the weekly walk on the
 1941.8.1 autosave found 32 hubs on the front and two rear states: a requested
 ratio sum of 0.96 at 3% on top of the surviving city and Stalin Line orders. What the
 engine assigns when buffers and fronts compete is unmeasured. Two funded hubs
@@ -2109,7 +2278,7 @@ limited by that cap and the number of provinces (`supply_node` has
 **MEASURED** — In `WA_AI_MILITARY_THEATRE_gate_triggers.txt`,
 `WA_AI_MILITARY_should_sov_defense_of_stalingrad` suspends the old 14% city
 reserve (order 2) whenever `WA_AI_MILITARY_should_defend_sov_hubs` is true.
-This includes a war against any major even when no western hub qualifies.
+Through 1941 this includes a war against any major even when no western hub qualifies.
 State 217 can still qualify for the ordinary hub order 10217. Outside the
 window the original pre-October 1942 and Leningrad conditions apply again.
 If the front is far away, Stalingrad can lose its dedicated cover.
@@ -2117,6 +2286,15 @@ The same suspension applies to Moscow (order 17, 12%) and to the single-state
 reserves of Mozyr (20), Luga (36), Zaporozhe (41) and Krasnodar (43): outside
 the front + 2 ring they kept about half their ratio (80 of 378 divisions in a
 1941.8.1 save) while the hub orders received their minimum.
+
+**MEASURED** In `WA_AI_MILITARY_COUNTRY_SOV_THEATRE.txt`, Leningrad keeps order 6
+at 5% with `subtract_fronts_from_need = no` (dedicated city reserve so the Finnish front cannot zero it out). The city gate requires control of province 3151
+and keeps its existing war and calendar conditions independently of the Soviet
+custom build. While that gate is true, `WA_AI_MILITARY_should_keep_city_reserve`
+excludes state 195 from both weekly funding and live hub orders. The weekly walk
+still visits neighbours through 195. Check `event wa_sov_hubs.1 SOV` after the
+weekly refresh and compare the two Leningrad gates with orders 6 and 10195.
+**ASSUMED** Actual troop placement requires a separate check at the city.
 
 **MEASURED** — The Country THEATRE file yields other city and Stalin Line
 orders only where the state has a current plan and the window is open. Remaining
@@ -2135,10 +2313,10 @@ The effect appends entries and the reserve consumer reads a separate data record
 There is no verified inverse for that operation. Keep the switchable static orders
 until a replacement can retire them. See `wa-engine-decompile`, known entry points,
 “AI state reserves”. Each generated gate tests the funded count before the live
-checks shared with the old reserves in `WA_AI_MILITARY_can_hold_sov_hub`.
+checks shared with the old reserves in `WA_AI_MILITARY_can_hold_sov_hub` for SOV.
 
 **DERIVED** — The 1.20.2.0 pool calculation checks the two subtraction flags
-inside a loop over declared AI areas. The 323 hub variants declare none. The
+inside a loop over declared AI areas. The generated hub variants declare none. The
 front subtraction switch alone therefore cannot recover missing hub divisions
 in that pass. The allocator processes minimum, desired and maximum requests
 per accessible pool. See the "Buffer requests and distribution" entry in
@@ -2165,8 +2343,10 @@ port or supply node may leave an order with no candidate. Unmeasured outside SOV
 **ASSUMED** — Actual assignment, time to arrive and distribution between hub
 provinces require a campaign check. The main risks are weaker city defence,
 front thinning, and the cost of evaluating the generated orders. From another
-country fire `event wa_sov_hubs.1 SOV` after a weekly tick. Read
-`python tools/read_harness_log.py --marker "SOV HUBS" --errors`. During the
-window require `city_gate=0` regardless of `hub_217_eligible`. These fields
+country fire `event wa_sov_hubs.1 SOV` after a weekly tick and repeat for FRA and CHI.
+Use `event wa_sov_hubs.2 SOV` (or FRA or CHI) to rebuild from the last published
+posture and distinguish old markers from an allocation error. Read
+`python tools/read_harness_log.py --marker "HOME HUBS" --errors`. During the
+Soviet window require `city_gate=0` regardless of `hub_217_eligible`. These fields
 test script conditions only. Compare the province IDs on the map with the
 state totals, which include ordinary front units.

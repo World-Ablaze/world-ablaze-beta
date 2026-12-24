@@ -292,14 +292,14 @@ WA_AI_MILITARY_FRA_no_saar_offensive = {
 		tag = FRA
 	}
 	enable = {
-		WA_AI_MILITARY_should_fra_saar_offensive = no
+		WA_AI_MILITARY_should_fra_no_saar_offensive = yes
 	}
 	abort_when_not_enabled = yes
 
 	ai_strategy = {
 		type = force_concentration_front_factor
 		state = 42  # Moselland
-		state = 901  # Baden
+		state = 801  # Baden - [aifc-fortress-line] was 901 (Hatay), a typo that left Baden unsuppressed
 		state = 800  # Saarland
 		state = 51  #
 		state = 799  #
@@ -312,7 +312,7 @@ WA_AI_MILITARY_FRA_no_saar_offensive = {
 	ai_strategy = {
 		type = force_concentration_target_weight
 		state = 42  # Moselland
-		state = 901  # Baden
+		state = 801  # Baden - [aifc-fortress-line] was 901 (Hatay), a typo that left Baden unsuppressed
 		state = 51  #
 		state = 799  #
 		state = 800  # Saarland
@@ -327,6 +327,7 @@ WA_AI_MILITARY_FRA_no_saar_offensive = {
 		state = 42
 		ordertype = front
 		execute_order = no
+		manual_attack = no	# [aifc-fortress-line] MEASURED install ai_strategy/_documentation.md: default yes = manual pokes
 	}
 
 	ai_strategy = {
@@ -334,6 +335,7 @@ WA_AI_MILITARY_FRA_no_saar_offensive = {
 		state = 800
 		ordertype = front
 		execute_order = no
+		manual_attack = no	# [aifc-fortress-line] MEASURED install ai_strategy/_documentation.md: default yes = manual pokes
 	}
 
 	ai_strategy = {
@@ -341,6 +343,7 @@ WA_AI_MILITARY_FRA_no_saar_offensive = {
 		state = 55
 		ordertype = front
 		execute_order = no
+		manual_attack = no	# [aifc-fortress-line] MEASURED install ai_strategy/_documentation.md: default yes = manual pokes
 	}
 
 	ai_strategy = {
@@ -498,5 +501,34 @@ WA_AI_MILITARY_FRA_home_war_first_296_FRONT = {
 		strategic_region = 296  # Poland
 
 		value = -100
+	}
+}
+
+# purpose: [sov-hub-defense] release engine area-defence garrisons while French hub defense is
+#          armed so divisions feed active fronts and the hub put_unit_buffers (which act as the
+#          catcher buffers required by the lessons log). Assumes garrison = -5000 suppresses new
+#          home areadef orders (bare form MEASURED on RAJ/ITS; id = "FRA" mirrors SOV/GER/ITA,
+#          ASSUMED); falsifier: plans.py shows FRA metropolitan areadef divisions staying flat
+#          after hub defense arms while fronts/hubs remain unfilled.
+# range:   -5000 (WA negative-garrison release convention, doc §16/§25, Economy E7)
+# policy:  Additive
+# domain:  FRONT
+WA_AI_MILITARY_COUNTRY_FRA_FRONT_hub_defense_release_garrison = {
+	allowed = {
+		tag = FRA
+	}
+	enable = {
+		WA_AI_MILITARY_should_defend_fra_hubs = yes
+	}
+	abort_when_not_enabled = yes
+
+	ai_strategy = {
+		type = garrison
+		value = -5000
+	}
+	ai_strategy = {
+		type = garrison
+		id = "FRA"
+		value = -5000
 	}
 }

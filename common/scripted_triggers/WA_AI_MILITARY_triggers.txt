@@ -111,9 +111,9 @@ WA_AI_MILITARY_NAVAL_tobruk_held_by_enemy = {
 ############################################################################################################
 # [med-axis-posture] (2026-08-21) - the Mediterranean Fleet's base and its sea-control target.
 #
-# Protects: the eastern-Mediterranean strike force has somewhere to live. "Our side holds it" is not
-# enough for a HOME BASE - `strike_force_home_base` parks OUR OWN hulls, so the enquiring country must
-# hold the port itself. Alexandria 447 carries the level-4 naval base and the Mediterranean Fleet HQ
+# Protects: the eastern-Mediterranean sea-control push (med_fleet_alexandria) runs only for a navy that
+# can operate from Alexandria, so the enquiring country must hold the port itself - "our side holds it"
+# is not enough. Alexandria 447 carries the level-4 naval base and the Mediterranean Fleet HQ
 # (`history/states/447-Alexandria.txt`), and strategic region 69 (Levantine Sea) is the water it opens
 # onto - MEASURED: 69's province 13330 sits 79 map units from Alexandria's port province 4076, against
 # 259 for the nearest province of any other Mediterranean region.
@@ -210,7 +210,7 @@ WA_AI_MILITARY_is_southeast_asia_sink_state = {
 # (the AXIS abandon-east-africa family reads it from Italy's ALLIES - a self-relative
 # `NOT has_war_with = ETH` would read "finished" for an ally on day 1). Ahistorical no-war games read
 # "finished" from day 1, which is what every reader wants (readers: WA_AI_MILITARY_ITA_africa_pull /
-# protect_periphery / protect_libya_THEATRE, WA_AI_NAVAL_COUNTRY_ITA_protect_home, the
+# protect_periphery / protect_libya_THEATRE, WA_AI_NAVAL_COUNTRY_ITA_war_against_ENG, the
 # AXIS_abandon_east_africa family, italy_ethiopian_war_active). Review 2026-08-17 (angles A/B/C).
 WA_AI_MILITARY_ethiopian_war_finished = {
 	OR = {
@@ -1109,8 +1109,8 @@ WA_AI_MILITARY_commonwealth_east_africa_available = {
 # reactive - WA_AI_MILITARY_ALLIES_east_africa_contested_FRONT ([med-axis-posture]) needs
 # WA_AI_MILITARY_east_africa_theatre_contested, which needs an ENEMY already holding East-African
 # ground, and WA_AI_MILITARY_ENG_el_alamein_guard_active needs an enemy on Libyan ground - so NEITHER
-# frontier can be manned before the declaration. The Axis side has no such gap: ITA's
-# east_africa_garrison_THEATRE stands on 550/559 in peace.
+# frontier can be manned before the declaration. The Axis side has no such gap: ITA mans
+# the colony's borders in peace ([ita-aoi-front]).
 #
 # The Italian and German powers share an ideology group, i.e. Italy is likely to come in on the
 # German side. Enumerated over the four groups because HOI4 1.19.2 has NO "same ideology as"
@@ -2155,6 +2155,40 @@ WA_AI_MILITARY_east_africa_enemy_is_substantial = {
 			num_divisions_in_states = {
 				count > @WA_AI_EA_RUMP_ARMY_BAR
 				states = { 550 559 268 269 271 909 910 }
+			}
+		}
+	}
+}
+
+# [ita-aoi-front] ROOT's subject ITS still fights for at least one of the five states. Border
+# commitment and reserve 9607 both read it, so one of them always covers the colony. Enable-block use only.
+WA_AI_MILITARY_is_east_africa_held_by_its = {
+	country_exists = ITS
+	ITS = {
+		is_subject_of = ROOT
+		has_capitulated = no
+		OR = {
+			controls_state = 550
+			controls_state = 559
+			controls_state = 271
+			controls_state = 909
+			controls_state = 910
+		}
+	}
+}
+
+# [ita-aoi-front] French Somaliland 268 is not ours and no foreign country masses an army in it, more
+# than the bar ITS can screen alone. Gone once 268 is garrisoned or taken. Enable-block use only.
+@WA_AI_EA_ENCLAVE_ARMY_BAR = 2
+WA_AI_MILITARY_is_french_somaliland_undefended = {
+	NOT = { 268 = { CONTROLLER = { OR = { tag = ROOT is_subject_of = ROOT is_in_faction_with = ROOT } } } }
+	NOT = {
+		any_other_country = {
+			NOT = { is_subject_of = ROOT }
+			NOT = { is_in_faction_with = ROOT }
+			num_divisions_in_states = {
+				count > @WA_AI_EA_ENCLAVE_ARMY_BAR
+				states = { 268 }
 			}
 		}
 	}
@@ -4063,4 +4097,83 @@ WA_AI_MILITARY_is_allied_naval_corridor_user = {
 # own homeland - the push blocks of that family are open to every member, the suppressions are not.
 WA_AI_MILITARY_is_western_allies_air_power = {
 	WA_AI_CONFIG_MILITARY_is_western_allied_power = yes
+}
+
+# [frontline-exercise] Layer 2 observation - ROOT-relative (caller must be the evaluated country).
+# True only during the narrow window when ROOT is at war AND a non-enemy home-area neighbor is
+# imminently threatened or newly attacked by an enemy of ROOT, risking zero-org border defenders
+# or CArmyGroup::AddArmy training contamination on front merge (engine 1.20.2.1 140c44150.c:32-36).
+# Preserves free Phoney War exercising before GER_western_war_plans starts (120d lock by
+# GER_lack_of_offensive_plans) and exits automatically once the buffer falls or GER_gelb/_ai ends.
+# Assumes any_home_area_neighbor_country reads live home-theatre border controllers (1403ef040.c).
+# Falsifier: FRA still halted in Oct 1939 before GER_western_war_plans, or still halted after
+# Benelux falls / GER_gelb timer expires with no enemy justification active.
+WA_AI_MILITARY_has_imminent_buffer_expansion = {
+	has_war = yes
+	OR = {
+		# 1. Generic / setup-agnostic (historical & ahistorical): an enemy of ROOT is actively
+		# justifying or holds a wargoal against a non-enemy home-area neighbor of ROOT.
+		any_home_area_neighbor_country = {
+			NOT = { has_war_with = ROOT }
+			ROOT = {
+				any_enemy_country = {
+					OR = {
+						is_justifying_wargoal_against = PREV.PREV
+						has_wargoal_against = PREV.PREV
+					}
+				}
+			}
+		}
+
+		# 2. Fall Gelb focus lead-time (pre-click): GER_gelb / GER_gelb_ai is an instant 0-PP
+		# decision with no wargoal, unlocked by GER_western_war_plans (28d focus). Arms when the
+		# bordering enemy starts the focus and hands off to #3 as soon as Benelux is attacked.
+		AND = {
+			any_home_area_neighbor_country = {
+				has_war_with = ROOT
+				OR = {
+					focus_progress = {
+						focus = GER_western_war_plans
+						progress > 0.01
+					}
+					has_completed_focus = GER_western_war_plans
+				}
+			}
+			any_home_area_neighbor_country = {
+				WA_AI_CONFIG_is_benelux_buffer = yes
+				NOT = { has_war_with = ROOT }
+				NOT = {
+					any_enemy_country = {
+						has_war_with = ROOT
+						OR = {
+							focus_progress = {
+								focus = GER_western_war_plans
+								progress > 0.01
+							}
+							has_completed_focus = GER_western_war_plans
+						}
+					}
+				}
+			}
+		}
+
+		# 3. Post-click Fall Gelb transition window (safe cutoff): stays armed while GER_gelb
+		# (30d human) or GER_gelb_ai (60d AI) is actively ticking AND a non-enemy home-area
+		# neighbor is fighting an enemy of ROOT. Exits when the buffer falls or the timer ends.
+		AND = {
+			any_home_area_neighbor_country = {
+				has_war_with = ROOT
+				OR = {
+					has_decision = GER_gelb
+					has_decision = GER_gelb_ai
+				}
+			}
+			any_home_area_neighbor_country = {
+				NOT = { has_war_with = ROOT }
+				any_enemy_country = {
+					has_war_with = ROOT
+				}
+			}
+		}
+	}
 }

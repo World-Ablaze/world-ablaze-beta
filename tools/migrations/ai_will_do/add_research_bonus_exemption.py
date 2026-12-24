@@ -46,21 +46,32 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from ai_replacer_base.generator import (
+    URGENT_AHEAD2_CATEGORIES,
+    research_bonus_exemption_lines,
+    urgent_ahead2_boost_lines,
+)
+
 REPO = Path(__file__).resolve().parents[3]
 TECH_DIR = REPO / "common" / "technologies"
 
 RE_TECH_HEADER = re.compile(r"^\s*([A-Za-z0-9_]+)\s*=\s*\{")
 RE_CATEGORIES_OPEN = re.compile(r"^\s*categories\s*=\s*\{(.*)$")
+RE_MODIFIER_OPEN = re.compile(r"^(\s*)modifier\s*=\s*\{\s*$")
 RE_FACTOR_0 = re.compile(r"^(\s*)factor\s*=\s*0\s*$")
 RE_OR_OPEN = re.compile(r"^\s*OR\s*=\s*\{\s*$")
 RE_AND_OPEN = re.compile(r"^\s*AND\s*=\s*\{\s*$")
 RE_SLOT_FLAG = re.compile(r"^\s*NOT\s*=\s*\{\s*has_country_flag\s*=\s*WA_AI_unused_research_slots\s*\}\s*$")
 RE_DATE = re.compile(r"^\s*date\s*<\s*(\d{4})\.1\.1\s*$")
+_URGENT_TRIGGERS = "|".join(re.escape(v[0]) for v in URGENT_AHEAD2_CATEGORIES.values())
 # a line that may belong to an exemption span (any earlier shape or the current one)
 RE_SPAN_LINE = re.compile(
-    r"^\s*(OR\s*=\s*\{|NOT\s*=\s*\{|\}|NOT\s*=\s*\{\s*has_tech_bonus\s*=.*\}\s*\}|"
-    r"has_tech_bonus\s*=\s*\{.*\}|check_variable\s*=\s*\{\s*WA_rb_\w+\s*>\s*0\s*\}|date\s*<\s*\d{4}\.1\.1)\s*$")
-MAX_SPAN = 60
+    r"^\s*(OR\s*=\s*\{|AND\s*=\s*\{|NOT\s*=\s*\{|\}|NOT\s*=\s*\{\s*has_tech_bonus\s*=.*\}\s*\}|"
+    r"has_tech_bonus\s*=\s*\{.*\}|check_variable\s*=\s*\{\s*WA_rb_\w+\s*>\s*0\s*\}|"
+    + (rf"(?:{_URGENT_TRIGGERS})\s*=\s*yes|" if _URGENT_TRIGGERS else "")
+    + r"date\s*<\s*\d{4}\.\d{1,2}\.1)\s*$")
+MAX_SPAN = 80
 
 
 def _strip(line: str) -> str:
@@ -87,13 +98,35 @@ def _find_date_gate(lines, start):
 
 
 def counter_block(ind: str, tech: str, categories, start_year: int, nl: str):
-    keys = list(categories) + [f"t_{tech}"]
-    out = []
-    for fam, years in (("uses", 1), ("ahead2", 2)):
-        out += [f"{ind}OR = {{{nl}", f"{ind}\tNOT = {{{nl}", f"{ind}\t\tOR = {{{nl}"]
-        out += [f"{ind}\t\t\tcheck_variable = {{ WA_rb_{fam}_{k} > 0 }}{nl}" for k in keys]
-        out += [f"{ind}\t\t}}{nl}", f"{ind}\t}}{nl}", f"{ind}\tdate < {start_year - years}.1.1{nl}", f"{ind}}}{nl}"]
-    return out
+    return [f"{l}{nl}" for l in research_bonus_exemption_lines(categories, start_year, ind, tech)]
+
+
+def _find_preceding_urgent_boost(out: list[str], date_mod_idx: int):
+    """If an urgent ahead2 boost modifier immediately precedes `out[date_mod_idx]`, return
+    `(start_idx, end_idx)` spanning its leading blank line (if any) through its closing `}`."""
+    if not _URGENT_TRIGGERS:
+        return None
+    j = date_mod_idx - 1
+    while j >= 0 and _strip(out[j]) == "":
+        j -= 1
+    if j < 0 or _strip(out[j]).strip() != "}":
+        return None
+    end_idx = j + 1
+    depth = 0
+    k = j
+    while k >= 0:
+        code = _strip(out[k]).split("#", 1)[0]
+        depth += code.count("}") - code.count("{")
+        if depth == 0:
+            break
+        k -= 1
+    if k < 0 or not RE_MODIFIER_OPEN.match(_strip(out[k])):
+        return None
+    body = "".join(out[k:end_idx])
+    if "WA_rb_ahead2_" in body and re.search(rf"\b(?:{_URGENT_TRIGGERS})\s*=\s*yes\b", body):
+        start_idx = k - 1 if k > 0 and _strip(out[k - 1]) == "" else k
+        return (start_idx, date_mod_idx)
+    return None
 
 
 def _tech_categories(lines):
@@ -145,12 +178,32 @@ def process(data: bytes):
             k = _find_date_gate(lines, i + 1)
             if k is not None:
                 year = int(RE_DATE.match(_strip(lines[k + 3])).group(1))
-                block = counter_block(fm.group(1), tech, cats.get(tech, []), year, line[len(_strip(line)):] or "\n")
+                nl = line[len(_strip(line)):] or "\n"
+                tech_cats = cats.get(tech, [])
+                block = counter_block(fm.group(1), tech, tech_cats, year, nl)
                 span = lines[i + 1:k]
-                if span == block:
+                changed_boost = False
+                # Sync optional urgent ahead2 boost modifier right before the date gate's `modifier = {`
+                if len(out) >= 2 and RE_MODIFIER_OPEN.match(_strip(out[-2])):
+                    date_mod_idx = len(out) - 2
+                    mod_ind = RE_MODIFIER_OPEN.match(_strip(out[date_mod_idx])).group(1)
+                    boost_raw = urgent_ahead2_boost_lines(tech_cats, mod_ind, tech)
+                    expected_boost = ([nl] + [f"{l}{nl}" for l in boost_raw] + [nl]) if boost_raw else []
+                    existing = _find_preceding_urgent_boost(out, date_mod_idx)
+                    if existing is not None:
+                        s_idx, e_idx = existing
+                        if out[s_idx:e_idx] != expected_boost:
+                            out[s_idx:e_idx] = expected_boost if expected_boost else [nl]
+                            changed_boost = True
+                    elif expected_boost:
+                        # Replace any single blank line right before date_mod_idx with expected_boost
+                        ins_idx = date_mod_idx - 1 if date_mod_idx > 0 and _strip(out[date_mod_idx - 1]) == "" else date_mod_idx
+                        out[ins_idx:date_mod_idx] = expected_boost
+                        changed_boost = True
+                if span == block and not changed_boost:
                     st["already"] += 1
                 else:
-                    st["inserted" if not span else "upgraded"] += 1
+                    st["inserted" if (not span and not changed_boost) else "upgraded"] += 1
                 out += block
                 i = k  # continue at the date gate (it is copied unchanged)
                 continue

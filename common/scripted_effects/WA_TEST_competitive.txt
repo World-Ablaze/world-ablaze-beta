@@ -1,0 +1,362 @@
+############################################################################################################
+#	COMPETITIVE AI SETUP - console harness ([competitive-ai-setup]).
+#	Events: events/wa_test_competitive.txt (wa_comp.1 one country, wa_comp.2 full 9-tag sweep).
+#	harness-contract: v1 (wa-testing SKILL). Cold boot only; do not run after script reload.
+#	Checks armour bans/heavy-only, heavy-fighter/attacker cut, ENG/SOV fighters-only (CV exempt),
+#	and motorized support across majors, Commonwealth and minors on both Competitive and Historical.
+############################################################################################################
+
+WA_TEST_COMPETITIVE_report = {
+	log = "=== COMPETITIVE AI SETUP TEST ([GetDateText]) ==="
+
+	### CONTEXT HEADER - printed FIRST, on every run. harness-contract: v1 (wa-testing SKILL).
+	log = "  who   : THIS = [This.GetName]   ROOT = [Root.GetName]   FROM = [From.GetName]"
+	set_temp_variable = { _cmp_e1_ = 0 }
+	set_temp_variable = { _cmp_e2_ = 0 }
+	set_temp_variable = { _cmp_e3_ = 0 }
+	set_temp_variable = { _cmp_e4_ = 0 }
+	set_temp_variable = { _cmp_e5_ = 0 }
+	if = { limit = { always = yes } set_temp_variable = { _cmp_e1_ = 1 } }
+	if = { limit = { tag = ROOT } set_temp_variable = { _cmp_e2_ = 1 } }
+	if = { limit = { tag = THIS } set_temp_variable = { _cmp_e3_ = 1 } }
+	if = { limit = { ROOT = { always = yes } } set_temp_variable = { _cmp_e4_ = 1 } }
+	if = { limit = { NOT = { always = yes } } set_temp_variable = { _cmp_e5_ = 1 } }
+	log = "  scope : always=[?_cmp_e1_|.0]  I-am-ROOT=[?_cmp_e2_|.0]  I-am-THIS=[?_cmp_e3_|.0]  ROOT-scope-usable=[?_cmp_e4_|.0]  control-false=[?_cmp_e5_|.0]"
+	log = "            (anything but 1 1 1 1 0 here: STOP. Nothing below is a measurement. Re-fire from events/wa_test_competitive.txt before reading anything.)"
+
+	# Mode & calendar inputs
+	set_temp_variable = { _cmp_is_comp = 0 }
+	set_temp_variable = { _cmp_is_chard = 0 }
+	set_temp_variable = { _cmp_cheats = 0 }
+	set_temp_variable = { _cmp_houtput = 0 }
+	set_temp_variable = { _cmp_from42 = 0 }
+	set_temp_variable = { _cmp_is_ai = 0 }
+	if = { limit = { WA_AI_DIFFICULTY_is_competitive = yes } set_temp_variable = { _cmp_is_comp = 1 } }
+	if = { limit = { WA_AI_DIFFICULTY_is_competitive_hard = yes } set_temp_variable = { _cmp_is_chard = 1 } }
+	if = { limit = { WA_AI_DIFFICULTY_has_cheats_enabled = yes } set_temp_variable = { _cmp_cheats = 1 } }
+	if = { limit = { has_dynamic_modifier = WA_AI_DIFFICULTY_historical_hard_output } set_temp_variable = { _cmp_houtput = 1 } }
+	if = { limit = { WA_AI_CONFIG_from_1942 = yes } set_temp_variable = { _cmp_from42 = 1 } }
+	if = { limit = { is_ai = yes } set_temp_variable = { _cmp_is_ai = 1 } }
+
+	# Armor Layer 1 / Templates / Research / Production / Maintenance
+	set_temp_variable = { _cmp_cfg_arm = 0 }
+	set_temp_variable = { _cmp_cfg_noarm = 0 }
+	set_temp_variable = { _cmp_cfg_hvyonly = 0 }
+	set_temp_variable = { _cmp_t_arm = 0 }
+	set_temp_variable = { _cmp_t_lgt = 0 }
+	set_temp_variable = { _cmp_t_med = 0 }
+	set_temp_variable = { _cmp_t_hvy = 0 }
+	set_temp_variable = { _cmp_has_lgt = 0 }
+	set_temp_variable = { _cmp_has_med = 0 }
+	set_temp_variable = { _cmp_r_lgt = 0 }
+	set_temp_variable = { _cmp_r_med = 0 }
+	set_temp_variable = { _cmp_r_hvy = 0 }
+	set_temp_variable = { _cmp_r_mech = 0 }
+	set_temp_variable = { _cmp_r_mnt = 0 }
+	set_temp_variable = { _cmp_r_hart = 0 }
+	set_temp_variable = { _cmp_p_supall = 0 }
+	set_temp_variable = { _cmp_p_supnh = 0 }
+	set_temp_variable = { _cmp_p_medsup = 0 }
+	set_temp_variable = { _cmp_m_tank = 0 }
+	set_temp_variable = { _cmp_m_nonh = 0 }
+	if = { limit = { WA_AI_CONFIG_DIVISIONS_use_armored_divisions = yes } set_temp_variable = { _cmp_cfg_arm = 1 } }
+	if = { limit = { WA_AI_CONFIG_DIVISIONS_no_armored_divisions = yes } set_temp_variable = { _cmp_cfg_noarm = 1 } }
+	if = { limit = { WA_AI_CONFIG_DIVISIONS_heavy_armor_only = yes } set_temp_variable = { _cmp_cfg_hvyonly = 1 } }
+	if = { limit = { WA_AI_TEMPLATES_use_armor_templates = yes } set_temp_variable = { _cmp_t_arm = 1 } }
+	if = { limit = { WA_AI_TEMPLATES_use_light_armor_templates = yes } set_temp_variable = { _cmp_t_lgt = 1 } }
+	if = { limit = { WA_AI_TEMPLATES_use_medium_armor_templates = yes } set_temp_variable = { _cmp_t_med = 1 } }
+	if = { limit = { WA_AI_TEMPLATES_use_heavy_armor_templates = yes } set_temp_variable = { _cmp_t_hvy = 1 } }
+	if = { limit = { WA_AI_TEMPLATES_has_light_armor_unlocked = yes } set_temp_variable = { _cmp_has_lgt = 1 } }
+	if = { limit = { WA_AI_TEMPLATES_has_medium_armor_unlocked = yes } set_temp_variable = { _cmp_has_med = 1 } }
+	if = { limit = { WA_AI_RESEARCH_needs_light_armor = yes } set_temp_variable = { _cmp_r_lgt = 1 } }
+	if = { limit = { WA_AI_RESEARCH_needs_medium_armor = yes } set_temp_variable = { _cmp_r_med = 1 } }
+	if = { limit = { WA_AI_RESEARCH_needs_heavy_armor = yes } set_temp_variable = { _cmp_r_hvy = 1 } }
+	if = { limit = { WA_AI_RESEARCH_needs_mechanized = yes } set_temp_variable = { _cmp_r_mech = 1 } }
+	if = { limit = { WA_AI_RESEARCH_needs_maintenance_company = yes } set_temp_variable = { _cmp_r_mnt = 1 } }
+	if = { limit = { WA_AI_RESEARCH_needs_heavy_artillery = yes } set_temp_variable = { _cmp_r_hart = 1 } }
+	if = { limit = { WA_AI_PRODUCTION_should_cancel_heavy_tank_line = yes } set_temp_variable = { _cmp_p_supall = 1 } }
+	if = { limit = { WA_AI_PRODUCTION_should_cancel_modern_tank_line = yes } set_temp_variable = { _cmp_p_supnh = 1 } }
+	if = { limit = { WA_AI_PRODUCTION_should_build_medium_armor_support = yes } set_temp_variable = { _cmp_p_medsup = 1 } }
+	if = { limit = { WA_AI_PRODUCTION_can_maintain_heavy_tank_chassis = yes } set_temp_variable = { _cmp_m_tank = 1 } }
+	if = { limit = { WA_AI_PRODUCTION_can_maintain_light_tank_chassis = yes } set_temp_variable = { _cmp_m_nonh = 1 } }
+	# Class decision and the support-chassis lines a heavy-only major must keep open
+	set_temp_variable = { _cmp_c_lgt = 0 }
+	set_temp_variable = { _cmp_c_med = 0 }
+	set_temp_variable = { _cmp_c_hvy = 0 }
+	set_temp_variable = { _cmp_c_mod = 0 }
+	set_temp_variable = { _cmp_x_lgt = 0 }
+	set_temp_variable = { _cmp_x_med = 0 }
+	set_temp_variable = { _cmp_x_ltd = 0 }
+	set_temp_variable = { _cmp_x_mtd = 0 }
+	set_temp_variable = { _cmp_x_lsup = 0 }
+	set_temp_variable = { _cmp_lsup_off = 0 }
+	set_temp_variable = { _cmp_lsup_mnt = 0 }
+	if = { limit = { WA_AI_PRODUCTION_should_cancel_light_tank_destroyer_line = yes } set_temp_variable = { _cmp_x_ltd = 1 } }
+	if = { limit = { WA_AI_PRODUCTION_should_cancel_medium_tank_destroyer_line = yes } set_temp_variable = { _cmp_x_mtd = 1 } }
+	if = { limit = { WA_AI_PRODUCTION_should_cancel_light_tank_support_line = yes } set_temp_variable = { _cmp_x_lsup = 1 } }
+	if = { limit = { WA_AI_PRODUCTION_light_support_armor_line_off = yes } set_temp_variable = { _cmp_lsup_off = 1 } }
+	if = { limit = { WA_AI_PRODUCTION_should_maintain_light_tank_support = yes } set_temp_variable = { _cmp_lsup_mnt = 1 } }
+	if = { limit = { WA_AI_TEMPLATES_can_field_light_armor = yes } set_temp_variable = { _cmp_c_lgt = 1 } }
+	if = { limit = { WA_AI_TEMPLATES_can_field_medium_armor = yes } set_temp_variable = { _cmp_c_med = 1 } }
+	if = { limit = { WA_AI_TEMPLATES_can_field_heavy_armor = yes } set_temp_variable = { _cmp_c_hvy = 1 } }
+	if = { limit = { WA_AI_TEMPLATES_can_field_modern_armor = yes } set_temp_variable = { _cmp_c_mod = 1 } }
+	if = { limit = { WA_AI_PRODUCTION_should_cancel_light_tank_line = yes } set_temp_variable = { _cmp_x_lgt = 1 } }
+	if = { limit = { WA_AI_PRODUCTION_should_cancel_medium_tank_line = yes } set_temp_variable = { _cmp_x_med = 1 } }
+
+	# Air Layer 1 / Research / Wants (land + CV exception)
+	set_temp_variable = { _cmp_cfg_hf = 0 }
+	set_temp_variable = { _cmp_cfg_fonly = 0 }
+	set_temp_variable = { _cmp_r_hf = 0 }
+	set_temp_variable = { _cmp_r_atk = 0 }
+	set_temp_variable = { _cmp_w_hf = 0 }
+	set_temp_variable = { _cmp_w_atk = 0 }
+	set_temp_variable = { _cmp_w_cas = 0 }
+	set_temp_variable = { _cmp_w_tac = 0 }
+	set_temp_variable = { _cmp_w_str = 0 }
+	set_temp_variable = { _cmp_w_nav = 0 }
+	set_temp_variable = { _cmp_w_cvf = 0 }
+	set_temp_variable = { _cmp_w_cvn = 0 }
+	if = { limit = { WA_AI_PRODUCTION_is_heavy_fighter_allowed = yes } set_temp_variable = { _cmp_cfg_hf = 1 } }
+	if = { limit = { WA_AI_CONFIG_AIRFORCE_fighters_only = yes } set_temp_variable = { _cmp_cfg_fonly = 1 } }
+	if = { limit = { WA_AI_RESEARCH_needs_heavy_fighters = yes } set_temp_variable = { _cmp_r_hf = 1 } }
+	if = { limit = { WA_AI_RESEARCH_needs_attackers = yes } set_temp_variable = { _cmp_r_atk = 1 } }
+	if = { limit = { WA_AI_PRODUCTION_wants_heavy_fighters = yes } set_temp_variable = { _cmp_w_hf = 1 } }
+	if = { limit = { WA_AI_PRODUCTION_wants_attackers = yes } set_temp_variable = { _cmp_w_atk = 1 } }
+	if = { limit = { WA_AI_PRODUCTION_wants_cas = yes } set_temp_variable = { _cmp_w_cas = 1 } }
+	if = { limit = { WA_AI_PRODUCTION_wants_tactical_bombers = yes } set_temp_variable = { _cmp_w_tac = 1 } }
+	if = { limit = { WA_AI_PRODUCTION_wants_strategic_bombers = yes } set_temp_variable = { _cmp_w_str = 1 } }
+	if = { limit = { WA_AI_PRODUCTION_wants_naval_bombers = yes } set_temp_variable = { _cmp_w_nav = 1 } }
+	if = { limit = { WA_AI_PRODUCTION_wants_cv_fighters = yes } set_temp_variable = { _cmp_w_cvf = 1 } }
+	if = { limit = { WA_AI_PRODUCTION_wants_cv_naval_bombers = yes } set_temp_variable = { _cmp_w_cvn = 1 } }
+
+	# Air lines whose _CANCEL is armed on EVERY difficulty (0 = cancelled, 1 = kept or left to the engine)
+	set_temp_variable = { _cmp_k_int = 0 }
+	set_temp_variable = { _cmp_k_cas = 0 }
+	set_temp_variable = { _cmp_k_hf = 0 }
+	set_temp_variable = { _cmp_k_str = 0 }
+	set_temp_variable = { _cmp_k_trn = 0 }
+	set_temp_variable = { _cmp_k_sct = 0 }
+	set_temp_variable = { _cmp_k_cvn = 0 }
+	if = { limit = { NOT = { WA_AI_PRODUCTION_should_cancel_interceptor_line = yes } } set_temp_variable = { _cmp_k_int = 1 } }
+	if = { limit = { NOT = { WA_AI_PRODUCTION_should_cancel_cas_line = yes } } set_temp_variable = { _cmp_k_cas = 1 } }
+	if = { limit = { NOT = { WA_AI_PRODUCTION_should_cancel_heavy_fighter_line = yes } } set_temp_variable = { _cmp_k_hf = 1 } }
+	if = { limit = { WA_AI_PRODUCTION_should_keep_strategic_bomber_line = yes } set_temp_variable = { _cmp_k_str = 1 } }
+	if = { limit = { NOT = { WA_AI_PRODUCTION_should_cancel_transport_line = yes } } set_temp_variable = { _cmp_k_trn = 1 } }
+	if = { limit = { WA_AI_PRODUCTION_should_keep_scout_plane_line = yes } set_temp_variable = { _cmp_k_sct = 1 } }
+	if = { limit = { WA_AI_PRODUCTION_should_keep_cv_naval_bomber_line = yes } set_temp_variable = { _cmp_k_cvn = 1 } }
+
+	# Motorized support
+	set_temp_variable = { _cmp_mot = 0 }
+	set_temp_variable = { _cmp_mot_l = 0 }
+	if = { limit = { WA_AI_CONFIG_DIVISIONS_can_motorize_support = yes } set_temp_variable = { _cmp_mot = 1 } }
+	if = { limit = { has_country_flag = WA_AI_TEMPLATES_motorized_support_earned } set_temp_variable = { _cmp_mot_l = 1 } }
+
+	# Independent invariant checks (1 = pass, 0 = violation)
+	set_temp_variable = { _cmp_pass_arm = 1 }
+	set_temp_variable = { _cmp_pass_air = 1 }
+	set_temp_variable = { _cmp_pass_mot = 1 }
+	set_temp_variable = { _cmp_pass_hrd = 1 }
+	# Armor invariants on Competitive:
+	# - JAP / ITA / minors: no_arm=1, t_arm=0, r_lgt/r_med/r_hvy=0, p_supall=1, m_tank=0
+	# - ENG / SOV before 1942: no_arm=1, hvy_only=1, t_arm=0, r_hvy=1, p_supall=1,
+	#   r_lgt = NOT has_lgt, r_med = NOT has_med (unlock ONE basic chassis for heavy support companies)
+	# - ENG / SOV from 1942: no_arm=0, hvy_only=1, t_lgt=0, t_med=0, r_hvy=1, p_supnh=1, p_medsup=t_hvy
+	if = {
+		limit = { check_variable = { _cmp_is_comp = 1 } }
+		if = {
+			limit = {
+				OR = {
+					original_tag = JAP
+					original_tag = ITA
+					NOT = { WA_AI_CONFIG_is_major_country = yes }
+				}
+				OR = {
+					check_variable = { _cmp_cfg_noarm = 0 }
+					check_variable = { _cmp_t_arm = 1 }
+					check_variable = { _cmp_r_lgt = 1 }
+					check_variable = { _cmp_r_med = 1 }
+					check_variable = { _cmp_r_hvy = 1 }
+					check_variable = { _cmp_p_supall = 0 }
+					check_variable = { _cmp_p_supnh = 0 }
+					check_variable = { _cmp_x_lgt = 0 }
+					check_variable = { _cmp_x_med = 0 }
+					check_variable = { _cmp_x_ltd = 0 }
+					check_variable = { _cmp_x_mtd = 0 }
+					check_variable = { _cmp_x_lsup = 0 }
+					check_variable = { _cmp_m_tank = 1 }
+					check_variable = { _cmp_m_nonh = 1 }
+				}
+			}
+			set_temp_variable = { _cmp_pass_arm = 0 }
+		}
+		if = {
+			limit = {
+				OR = { original_tag = ENG original_tag = SOV }
+				check_variable = { _cmp_from42 = 0 }
+				OR = {
+					check_variable = { _cmp_cfg_noarm = 0 }
+					check_variable = { _cmp_cfg_hvyonly = 0 }
+					check_variable = { _cmp_t_arm = 1 }
+					check_variable = { _cmp_r_hvy = 0 }
+					check_variable = { _cmp_r_lgt = _cmp_has_lgt }
+					check_variable = { _cmp_r_med = _cmp_has_med }
+					check_variable = { _cmp_p_supall = 0 }
+				}
+			}
+			set_temp_variable = { _cmp_pass_arm = 0 }
+		}
+		if = {
+			limit = {
+				OR = { original_tag = ENG original_tag = SOV }
+				check_variable = { _cmp_from42 = 1 }
+				OR = {
+					check_variable = { _cmp_cfg_noarm = 1 }
+					check_variable = { _cmp_cfg_hvyonly = 0 }
+					check_variable = { _cmp_t_lgt = 1 }
+					check_variable = { _cmp_t_med = 1 }
+					check_variable = { _cmp_r_hvy = 0 }
+					check_variable = { _cmp_r_lgt = _cmp_has_lgt }
+					check_variable = { _cmp_r_med = _cmp_has_med }
+					check_variable = { _cmp_p_supnh = 0 }
+					check_variable = { _cmp_c_hvy = 0 }
+					check_variable = { _cmp_x_ltd = 0 }
+					check_variable = { _cmp_x_mtd = 0 }
+					AND = {
+						check_variable = { _cmp_t_hvy = 1 }
+						OR = {
+							check_variable = { _cmp_x_lgt = 1 }
+							check_variable = { _cmp_x_med = 1 }
+						}
+					}
+				}
+			}
+			set_temp_variable = { _cmp_pass_arm = 0 }
+		}
+		# Every other major (GER, USA, FRA...) keeps all four classes on Competitive
+		if = {
+			limit = {
+				WA_AI_CONFIG_is_major_country = yes
+				NOT = { original_tag = JAP }
+				NOT = { original_tag = ITA }
+				NOT = { original_tag = ENG }
+				NOT = { original_tag = SOV }
+				OR = {
+					check_variable = { _cmp_cfg_noarm = 1 }
+					check_variable = { _cmp_cfg_hvyonly = 1 }
+					check_variable = { _cmp_c_lgt = 0 }
+					check_variable = { _cmp_c_med = 0 }
+					check_variable = { _cmp_c_hvy = 0 }
+					check_variable = { _cmp_c_mod = 0 }
+					check_variable = { _cmp_x_lgt = 1 }
+					check_variable = { _cmp_x_med = 1 }
+					check_variable = { _cmp_x_ltd = 1 }
+					check_variable = { _cmp_x_mtd = 1 }
+					check_variable = { _cmp_p_supall = 1 }
+					check_variable = { _cmp_p_supnh = 1 }
+				}
+			}
+			set_temp_variable = { _cmp_pass_arm = 0 }
+		}
+		# Air invariants on Competitive:
+		# - Everyone: allow_hf=0, r_hf=0, r_atk=0, w_hf=0, w_atk=0
+		# - ENG / SOV before 1942: f_only=1, w_cas/tac/str/nav=0
+		if = {
+			limit = {
+				OR = {
+					check_variable = { _cmp_cfg_hf = 1 }
+					check_variable = { _cmp_r_hf = 1 }
+					check_variable = { _cmp_r_atk = 1 }
+					check_variable = { _cmp_w_hf = 1 }
+					check_variable = { _cmp_w_atk = 1 }
+					check_variable = { _cmp_k_hf = 1 }
+				}
+			}
+			set_temp_variable = { _cmp_pass_air = 0 }
+		}
+		if = {
+			limit = {
+				OR = { original_tag = ENG original_tag = SOV }
+				check_variable = { _cmp_from42 = 0 }
+				OR = {
+					check_variable = { _cmp_cfg_fonly = 0 }
+					check_variable = { _cmp_w_cas = 1 }
+					check_variable = { _cmp_w_tac = 1 }
+					check_variable = { _cmp_w_str = 1 }
+					check_variable = { _cmp_w_nav = 1 }
+				}
+			}
+			set_temp_variable = { _cmp_pass_air = 0 }
+		}
+		# Motorized support + research invariant on Competitive: every major AI, Commonwealth AI, or Allied AI -> mot=1, r_mnt=1, r_hart=1
+		if = {
+			limit = {
+				check_variable = { _cmp_is_ai = 1 }
+				OR = {
+					WA_AI_CONFIG_is_major_country = yes
+					WA_AI_CONFIG_MILITARY_is_commonwealth_member = yes
+					# latch=0 on a fresh Allied joiner is pending until the monthly pulse, not a failure
+					AND = {
+						WA_AI_CONFIG_is_in_allies = yes
+						check_variable = { _cmp_mot_l = 1 }
+					}
+				}
+				OR = {
+					check_variable = { _cmp_mot = 0 }
+					check_variable = { _cmp_r_mnt = 0 }
+					check_variable = { _cmp_r_hart = 0 }
+				}
+			}
+			set_temp_variable = { _cmp_pass_mot = 0 }
+		}
+		# Competitive Hard invariant: AI carries has_cheats_enabled=1 and hard output dynamic modifier
+		if = {
+			limit = {
+				check_variable = { _cmp_is_chard = 1 }
+				check_variable = { _cmp_is_ai = 1 }
+				OR = {
+					check_variable = { _cmp_cheats = 0 }
+					check_variable = { _cmp_houtput = 0 }
+				}
+			}
+			set_temp_variable = { _cmp_pass_hrd = 0 }
+		}
+	}
+	else = {
+		# Historical control: no Competitive bans may ever fire
+		if = {
+			limit = {
+				OR = {
+					check_variable = { _cmp_cfg_noarm = 1 }
+					check_variable = { _cmp_cfg_hvyonly = 1 }
+					check_variable = { _cmp_p_supall = 1 }
+					check_variable = { _cmp_p_supnh = 1 }
+					check_variable = { _cmp_p_medsup = 1 }
+					check_variable = { _cmp_c_lgt = 0 }
+					check_variable = { _cmp_c_med = 0 }
+					check_variable = { _cmp_c_hvy = 0 }
+					check_variable = { _cmp_c_mod = 0 }
+					check_variable = { _cmp_x_lgt = 1 }
+					check_variable = { _cmp_x_med = 1 }
+				}
+			}
+			set_temp_variable = { _cmp_pass_arm = 0 }
+		}
+		if = {
+			limit = {
+				OR = {
+					check_variable = { _cmp_cfg_hf = 0 }
+					check_variable = { _cmp_cfg_fonly = 1 }
+				}
+			}
+			set_temp_variable = { _cmp_pass_air = 0 }
+		}
+	}
+
+	log = "  mode  : comp=[?_cmp_is_comp|.0]  chard=[?_cmp_is_chard|.0]  cheats=[?_cmp_cheats|.0]  h_out=[?_cmp_houtput|.0]  from42=[?_cmp_from42|.0]  is_ai=[?_cmp_is_ai|.0]"
+	log = "  armor : cfg(use=[?_cmp_cfg_arm|.0] no=[?_cmp_cfg_noarm|.0] hvyonly=[?_cmp_cfg_hvyonly|.0])  tmpl(arm=[?_cmp_t_arm|.0] l=[?_cmp_t_lgt|.0] m=[?_cmp_t_med|.0] h=[?_cmp_t_hvy|.0])  has(l=[?_cmp_has_lgt|.0] m=[?_cmp_has_med|.0])  res(l=[?_cmp_r_lgt|.0] m=[?_cmp_r_med|.0] h=[?_cmp_r_hvy|.0] mech=[?_cmp_r_mech|.0])  prod(sup_all=[?_cmp_p_supall|.0] sup_nh=[?_cmp_p_supnh|.0] medsup=[?_cmp_p_medsup|.0] m_tank=[?_cmp_m_tank|.0] m_nh=[?_cmp_m_nonh|.0])"
+	log = "  class : field(l=[?_cmp_c_lgt|.0] m=[?_cmp_c_med|.0] h=[?_cmp_c_hvy|.0] mod=[?_cmp_c_mod|.0])  cancel(l=[?_cmp_x_lgt|.0] m=[?_cmp_x_med|.0] h=[?_cmp_p_supall|.0] mod=[?_cmp_p_supnh|.0] ltd=[?_cmp_x_ltd|.0] mtd=[?_cmp_x_mtd|.0])  lsup(cancel=[?_cmp_x_lsup|.0] line_off=[?_cmp_lsup_off|.0] floor=[?_cmp_lsup_mnt|.0])"
+	log = "  keep  : int=[?_cmp_k_int|.0] cas=[?_cmp_k_cas|.0] hf=[?_cmp_k_hf|.0] str=[?_cmp_k_str|.0] trn=[?_cmp_k_trn|.0] sct=[?_cmp_k_sct|.0] cvn=[?_cmp_k_cvn|.0]  (0 = this air line is cancelled, on Historical too)"
+	log = "  air   : cfg(allow_hf=[?_cmp_cfg_hf|.0] f_only=[?_cmp_cfg_fonly|.0])  res(hf=[?_cmp_r_hf|.0] atk=[?_cmp_r_atk|.0])  wants(hf=[?_cmp_w_hf|.0] atk=[?_cmp_w_atk|.0] cas=[?_cmp_w_cas|.0] tac=[?_cmp_w_tac|.0] str=[?_cmp_w_str|.0] nav=[?_cmp_w_nav|.0] cvf=[?_cmp_w_cvf|.0] cvn=[?_cmp_w_cvn|.0])"
+	log = "  motsup: can_mot=[?_cmp_mot|.0]  latch=[?_cmp_mot_l|.0]  res(mnt=[?_cmp_r_mnt|.0] hart=[?_cmp_r_hart|.0])"
+	log = "  PASS? : arm=[?_cmp_pass_arm|.0]  air=[?_cmp_pass_air|.0]  mot=[?_cmp_pass_mot|.0]  hard=[?_cmp_pass_hrd|.0]"
+}

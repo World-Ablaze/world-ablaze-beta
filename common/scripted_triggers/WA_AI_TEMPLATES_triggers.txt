@@ -29,6 +29,26 @@ WA_AI_TEMPLATES_use_heavy_infantry = {
 	num_of_military_factories > 5
 }
 
+# [fin-infantry-20w] Only line infantry has a cutoff. Light infantry stays 20 width.
+WA_AI_TEMPLATES_should_use_20w_heavy_infantry = {
+	WA_AI_CONFIG_DIVISIONS_use_20w_infantry = yes
+}
+
+# [fin-infantry-20w] The mixed 20-width design needs reduced artillery width.
+WA_AI_TEMPLATES_should_use_20w_mixed_infantry = {
+	WA_AI_TEMPLATES_should_use_20w_heavy_infantry = yes
+	WA_AI_CONFIG_DIVISIONS_use_snow_support_companies = yes
+	has_doctrine = pre_assault_bombardment
+}
+
+# [fin-infantry-20w] The 30-width snow design needs both companies and reduced artillery width.
+WA_AI_TEMPLATES_should_use_30w_snow_infantry = {
+	WA_AI_CONFIG_DIVISIONS_use_snow_support_companies = yes
+	has_doctrine = pre_assault_bombardment
+	has_tech = winter_logistics_support_tech
+	has_tech = long_range_patrol_support_tech
+}
+
 # [jap-infantry-at] CONFIG owns both the participating countries and the window.
 WA_AI_TEMPLATES_should_use_infantry_without_at = {
 	WA_AI_CONFIG_DIVISIONS_use_infantry_without_at = yes
@@ -68,9 +88,28 @@ WA_AI_TEMPLATES_use_suppression_templates = {
 
 # [suppression-template-alignment] Does this country already hold the 25-cavalry occupation
 # template that WA_AI_TEMPLATES_create_war_suppression_template builds at war entry? Its holder must
-# aim at the 25-cavalry target (14001): the 4-cavalry one had the designer strip it, MP first.
+# aim at a 25-cavalry target (14001 or 14002): the 4-cavalry one had the designer strip it, MP first.
 WA_AI_TEMPLATES_has_full_suppression_template = {
 	has_template = "Suppression template"
+}
+
+# [suppression-template-alignment] Keep full targets after spending XP or issuing scout cars.
+WA_AI_TEMPLATES_should_use_full_suppression = {
+	OR = {
+		has_army_experience > 300
+		WA_AI_TEMPLATES_has_full_suppression_template = yes
+		has_country_flag = { flag = WA_SUPPRESSION_TEMPLATE value = 14001 }
+		has_country_flag = { flag = WA_SUPPRESSION_TEMPLATE value = 14002 }
+	}
+}
+
+# [regimental-scout-cars] Allow the first template to create demand before there are spare cars.
+WA_AI_TEMPLATES_can_equip_scout_suppression = {
+	has_tech = tech_military_police
+	WA_AI_TECHTREE_has_scout_car = yes
+	WA_AI_PRODUCTION_can_produce_armour_chassis = yes
+	WA_AI_CONFIG_TEMPLATES_use_scout_cars = yes
+	NOT = { has_country_flag = AI_purge_scout_car_chassis_production }
 }
 
 WA_AI_TEMPLATES_use_marines = {
@@ -95,6 +134,37 @@ WA_AI_TEMPLATES_use_mountaineers = {
 	NOT = { WA_AI_TEMPLATES_use_marines = yes }
 	NOT = { WA_AI_CONFIG_early_game_army_expansion_override = yes }
 	WA_AI_CONFIG_DIVISIONS_no_special_forces = no
+}
+
+# [mountaineer-line-support] Pack artillery sits at 2 width instead of 3 once pre_assault_bombardment
+# is held (artillery_subdoctrines.txt). Live read, monotone by construction (only sub-doctrine in
+# tier_0_artillery, no clear path). Routes 7/2/1-10/3/2 (with) vs 6/2/1-11/2/1 (without), both 20/30w.
+WA_AI_TEMPLATES_has_pack_artillery_width_cut = {
+	has_doctrine = pre_assault_bombardment
+}
+
+# [mountaineer-line-support] COUNTRY scope. Seed a clean AI-only mountaineer cadre (6 MNT 20w, 10 MNT
+# + 2 PACK + 1 AT 30w) so the 1-slot editor never clones 5-column infantry into FUN_141144f10 deadlock.
+# Gone if a future HOI4 patch fixes cross-group row-0 scoring and REMOVE > ADD in the 1-slot editor.
+WA_AI_TEMPLATES_should_seed_mountaineer_template = {
+	is_ai = yes
+	NOT = { has_country_flag = WA_AI_TEMPLATES_mountaineer_seeded }
+	WA_AI_TEMPLATES_use_mountaineers = yes
+	WA_AI_TECHTREE_has_special_forces = yes
+	has_design_based_on = infantry_equipment
+	has_design_based_on = heavy_infantry_equipment
+}
+
+WA_AI_TEMPLATES_should_seed_mountaineer_20w = {
+	WA_AI_CONFIG_DIVISIONS_is_expected_marshes_or_mountains = yes
+}
+
+WA_AI_TEMPLATES_has_regimental_pack_artillery_equipment = {
+	has_design_based_on = pack_artillery_equipment
+}
+
+WA_AI_TEMPLATES_has_regimental_anti_tank_equipment = {
+	has_design_based_on = anti_tank_equipment
 }
 
 ############################################################################################################
@@ -146,6 +216,10 @@ WA_AI_TEMPLATES_has_motorized_unlocked = {
 # ([mot-divisions-config-only] dropped the second reader, use_motorized_templates.)
 WA_AI_TEMPLATES_mechanization_line_open = {
 	WA_AI_TEMPLATES_has_mechanized_unlocked = yes
+	# [competitive-ai-setup] Countries permanently barred from armour on Competitive (JAP, ITA,
+	# minors) must not open mechanized factory floors for tanks they never build. Heavy-only
+	# majors (ENG, SOV) stay eligible so mechanized equipment is ready for 1942 heavy divisions.
+	WA_AI_TEMPLATES_can_eventually_field_armor = yes
 	OR = {
 		WA_AI_CONFIG_DIVISIONS_use_mechanized_divisions = yes
 		num_of_military_factories > 100
@@ -212,7 +286,44 @@ WA_AI_TEMPLATES_use_mechanized_division_templates = {
 	WA_AI_CONFIG_DIVISIONS_is_expeditionary_mechanized_major = yes
 }
 
+# [armor-class-decision] The one answer to "may this country field armour of class X", read by the
+# template, research, production and maintenance triggers alike. A difficulty or doctrine ban on a
+# class goes HERE (terms in WA_AI_CONFIG_DIVISIONS_*), never in a reader. A permission, not a want:
+# true for every country no rule bars, so use_*_templates still decides who fields the class.
+WA_AI_TEMPLATES_can_field_armor = {
+	NOT = { WA_AI_CONFIG_DIVISIONS_no_armored_divisions = yes }
+}
+
+WA_AI_TEMPLATES_can_field_light_armor = {
+	WA_AI_TEMPLATES_can_field_armor = yes
+	NOT = { WA_AI_CONFIG_DIVISIONS_heavy_armor_only = yes }
+}
+
+WA_AI_TEMPLATES_can_field_medium_armor = {
+	WA_AI_TEMPLATES_can_field_armor = yes
+	NOT = { WA_AI_CONFIG_DIVISIONS_heavy_armor_only = yes }
+}
+
+WA_AI_TEMPLATES_can_field_heavy_armor = {
+	WA_AI_TEMPLATES_can_field_armor = yes
+}
+
+WA_AI_TEMPLATES_can_field_modern_armor = {
+	WA_AI_TEMPLATES_can_field_armor = yes
+	NOT = { WA_AI_CONFIG_DIVISIONS_heavy_armor_only = yes }
+}
+
+# Field armour now, or after a ban that lifts later in the campaign: research and the mechanized
+# buffer must start before the ban ends.
+WA_AI_TEMPLATES_can_eventually_field_armor = {
+	OR = {
+		WA_AI_TEMPLATES_can_field_armor = yes
+		WA_AI_CONFIG_DIVISIONS_heavy_armor_only = yes
+	}
+}
+
 WA_AI_TEMPLATES_use_armor_templates = {
+	WA_AI_TEMPLATES_can_field_armor = yes
 	OR = {
 		WA_AI_CONFIG_DIVISIONS_use_armored_divisions = yes
 		OR = {
@@ -236,6 +347,7 @@ WA_AI_TEMPLATES_use_light_support_armor_templates = {
 	# [sov-light-support-retire] A retired park never reopens: the flag is written once by the
 	# retire effect, so no branch below may re-arm a light-support target after it.
 	NOT = { has_country_flag = WA_AI_TEMPLATES_light_support_park_retired }
+	WA_AI_TEMPLATES_can_field_light_armor = yes
 	OR = {
 		AND = {
 			WA_AI_TEMPLATES_use_armor_templates = yes
@@ -282,6 +394,7 @@ WA_AI_TEMPLATES_light_support_armor_owns_light_role = {
 # takes the light slot the same way, which is the intent, not a leak.
 WA_AI_TEMPLATES_use_light_armor_templates = {
 	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_TEMPLATES_can_field_light_armor = yes
 	WA_AI_TEMPLATES_has_light_armor_unlocked = yes
 	NOT = { WA_AI_TEMPLATES_switch_from_light_to_medium_armor = yes }
 	NOT = { WA_AI_TEMPLATES_light_support_armor_owns_light_role = yes }
@@ -290,6 +403,7 @@ WA_AI_TEMPLATES_use_light_armor_templates = {
 
 WA_AI_TEMPLATES_use_medium_support_armor_templates = {
 	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_TEMPLATES_can_field_medium_armor = yes
 	WA_AI_TEMPLATES_has_medium_support_armor_unlocked = yes
 	WA_AI_CONFIG_TEMPLATES_admits_medium_armor = yes
 	NOT = { WA_AI_CONFIG_early_game_army_expansion_override = yes }
@@ -297,6 +411,7 @@ WA_AI_TEMPLATES_use_medium_support_armor_templates = {
 
 WA_AI_TEMPLATES_use_medium_armor_templates = {
 	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_TEMPLATES_can_field_medium_armor = yes
 	WA_AI_TEMPLATES_has_medium_armor_unlocked = yes
 	WA_AI_CONFIG_TEMPLATES_admits_medium_armor = yes
 	NOT = { WA_AI_CONFIG_early_game_army_expansion_override = yes }
@@ -451,6 +566,7 @@ WA_AI_TEMPLATES_use_modern_armor = {
 # stops being sufficient and the gap returns.
 WA_AI_TEMPLATES_switch_from_light_to_medium_armor = {
 	WA_AI_TEMPLATES_use_armor_templates = yes
+	WA_AI_TEMPLATES_can_field_medium_armor = yes
 	WA_AI_CONFIG_switch_from_light_to_medium_armor = yes
 	WA_AI_TEMPLATES_has_medium_armor_unlocked = yes
 	NOT = { WA_AI_CONFIG_early_game_army_expansion_override = yes }
@@ -657,7 +773,11 @@ WA_AI_TEMPLATES_use_mechanized_td_armor = {
 # first unit exists the stock / in-armies terms hold the mount, so a shortage that the line's own
 # draw creates retires the component by attrition, never by a template flip. Assumes every variant
 # archetype draws chromium (x_tank_chassis.txt); a chromium-free variant is seeded the same way.
+# [armor-class-decision] A component is barred with its class, except medium SPG, medium SPAA and
+# modern SPAA: the heavy template mounts those three (WA_AI_TEMPLATES_armored_heavy.txt), so they
+# carry no class term and stay open for a heavy-only major.
 WA_AI_TEMPLATES_use_light_td_armor = {
+	WA_AI_TEMPLATES_can_field_light_armor = yes
 	WA_AI_TEMPLATES_use_armor_templates = yes
 	WA_AI_TEMPLATES_has_light_td_unlocked = yes
 	OR = {
@@ -669,6 +789,7 @@ WA_AI_TEMPLATES_use_light_td_armor = {
 }
 
 WA_AI_TEMPLATES_use_medium_td_armor = {
+	WA_AI_TEMPLATES_can_field_medium_armor = yes
 	WA_AI_TEMPLATES_use_armor_templates = yes
 	WA_AI_TEMPLATES_has_medium_td_unlocked = yes
 	OR = {
@@ -691,6 +812,7 @@ WA_AI_TEMPLATES_use_heavy_td_armor = {
 }
 
 WA_AI_TEMPLATES_use_modern_td_armor = {
+	WA_AI_TEMPLATES_can_field_modern_armor = yes
 	WA_AI_TEMPLATES_use_armor_templates = yes
 	WA_AI_TEMPLATES_has_modern_td_unlocked = yes
 	OR = {
@@ -702,6 +824,7 @@ WA_AI_TEMPLATES_use_modern_td_armor = {
 }
 
 WA_AI_TEMPLATES_use_light_assault_armor = {
+	WA_AI_TEMPLATES_can_field_light_armor = yes
 	OR = {
 		WA_AI_TEMPLATES_use_light_armor_templates = yes
 		NOT = { WA_AI_TEMPLATES_has_medium_assault_unlocked = yes }
@@ -719,6 +842,7 @@ WA_AI_TEMPLATES_use_light_assault_armor = {
 }
 
 WA_AI_TEMPLATES_use_medium_assault_armor = {
+	WA_AI_TEMPLATES_can_field_medium_armor = yes
 	OR = {
 		WA_AI_TEMPLATES_use_medium_armor_templates = yes
 		NOT = { WA_AI_TEMPLATES_has_modern_assault_unlocked = yes }
@@ -750,6 +874,7 @@ WA_AI_TEMPLATES_use_heavy_assault_armor = {
 }
 
 WA_AI_TEMPLATES_use_modern_assault_armor = {
+	WA_AI_TEMPLATES_can_field_modern_armor = yes
 	WA_AI_TEMPLATES_use_modern_armor = yes
 	WA_AI_TEMPLATES_has_modern_assault_unlocked = yes
 	NOT = { WA_AI_TEMPLATES_has_modern_spg_unlocked = yes }
@@ -762,6 +887,7 @@ WA_AI_TEMPLATES_use_modern_assault_armor = {
 }
 
 WA_AI_TEMPLATES_use_light_inf_support_armor = {
+	WA_AI_TEMPLATES_can_field_light_armor = yes
 	#OR = {
 	#	WA_AI_TEMPLATES_use_light_armor_templates = yes
 	#	NOT = { WA_AI_TEMPLATES_has_medium_inf_support_unlocked = yes }
@@ -781,6 +907,7 @@ WA_AI_TEMPLATES_use_light_inf_support_armor = {
 }
 
 WA_AI_TEMPLATES_use_medium_inf_support_armor = {
+	WA_AI_TEMPLATES_can_field_medium_armor = yes
 	#OR = {
 	#	WA_AI_TEMPLATES_use_medium_armor_templates = yes
 	#	NOT = { WA_AI_TEMPLATES_has_modern_inf_support_unlocked = yes }
@@ -813,6 +940,7 @@ WA_AI_TEMPLATES_use_heavy_inf_support_armor = {
 }
 
 WA_AI_TEMPLATES_use_modern_inf_support_armor = {
+	WA_AI_TEMPLATES_can_field_modern_armor = yes
 	WA_AI_TEMPLATES_use_modern_armor = yes
 	WA_AI_TEMPLATES_has_modern_inf_support_unlocked = yes
 	#NOT = { WA_AI_TEMPLATES_has_modern_spg_unlocked = yes }
@@ -840,6 +968,7 @@ WA_AI_TEMPLATES_use_mechanized_spg_armor = {
 }
 
 WA_AI_TEMPLATES_use_light_spg_armor = {
+	WA_AI_TEMPLATES_can_field_light_armor = yes
 	WA_AI_TEMPLATES_use_armor_templates = yes
 	WA_AI_TEMPLATES_has_light_spg_unlocked = yes
 	OR = {
@@ -874,6 +1003,7 @@ WA_AI_TEMPLATES_use_heavy_spg_armor = {
 }
 
 WA_AI_TEMPLATES_use_modern_spg_armor = {
+	WA_AI_TEMPLATES_can_field_modern_armor = yes
 	WA_AI_TEMPLATES_use_armor_templates = yes
 	WA_AI_TEMPLATES_has_modern_spg_unlocked = yes
 	OR = {
@@ -890,6 +1020,7 @@ WA_AI_TEMPLATES_use_mechanized_spaa_armor = {
 }
 
 WA_AI_TEMPLATES_use_light_spaa_armor = {
+	WA_AI_TEMPLATES_can_field_light_armor = yes
 	WA_AI_TEMPLATES_use_armor_templates = yes
 	WA_AI_TEMPLATES_has_light_spaa_unlocked = yes
 	OR = {
@@ -1090,6 +1221,15 @@ WA_AI_TEMPLATES_has_heavy_at_unlocked = {
 # Heavy Anti-Air Equipment
 WA_AI_TEMPLATES_has_heavy_aa_unlocked = {
 	WA_AI_TECHTREE_has_heavy_aa = yes
+}
+
+# [heavy-aa-at-company] Motorization unlocks the company, heavy AA supplies its guns.
+# An adopter missing either unlock keeps the ordinary divisional support company.
+WA_AI_TEMPLATES_can_use_heavy_aa_at = {
+	WA_AI_CONFIG_TEMPLATES_use_heavy_aa_at_on_german_tree = yes
+	WA_AI_TECHTREE_has_ger_armour_folder = yes
+	WA_AI_TEMPLATES_has_motorized_unlocked = yes
+	WA_AI_TEMPLATES_has_heavy_aa_unlocked = yes
 }
 
 # Mechanized Anti-Tank Equipment
@@ -1293,5 +1433,8 @@ WA_AI_TEMPLATES_has_motorized_hq = {
 		WA_AI_CONFIG_DIVISIONS_use_armored_divisions = yes
 		WA_AI_CONFIG_DIVISIONS_use_motorized_divisions = yes
 		WA_AI_CONFIG_DIVISIONS_use_mechanized_divisions = yes
+		# [competitive-ai-setup] Keeps Competitive SOV on Motorized HQ from 1936 so it does not
+		# flip HQ templates on 1942.1.1 when heavy armour opens.
+		WA_AI_CONFIG_DIVISIONS_heavy_armor_only = yes
 	}
 }

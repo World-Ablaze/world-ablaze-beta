@@ -2,8 +2,7 @@
 #	[air-budget] BATTLE OF BRITAIN LATCH. ROOT = country. Weekly; monthly (lag up to ~30 d) under the
 #	WA_AI_performance_mode global flag, which no mod script sets (console only). Sole writer of
 #	WA_bob_production_flag. Readers: WA_AI_PRODUCTION_should_run_bob_programme (the closed lines),
-#	WA_AI_PRODUCTION_has_lost_its_bomber_bases (every needs_british_bases country reads ENG's flag),
-#	can_be_produced of cv_small_fighter_airframe in plane_airframes.txt / x_plane_airframes.txt.
+#	WA_AI_PRODUCTION_has_lost_its_bomber_bases (every needs_british_bases country reads ENG's flag).
 ############################################################################################################
 
 WA_AI_PRODUCTION_update_bob_programme = {
@@ -14,6 +13,45 @@ WA_AI_PRODUCTION_update_bob_programme = {
 	else_if = {
 		limit = { has_country_flag = WA_bob_production_flag }
 		clr_country_flag = WA_bob_production_flag
+	}
+}
+
+# [competitive-ai-setup] One-shot startup purge of 1936 starting production lines disallowed on
+# Competitive (tank chassis for no_armored_divisions, heavy fighters/attackers globally, and land
+# non-fighters for fighters_only ENG/SOV; carrier lines stay untouched). Country scope, AI only.
+WA_AI_PRODUCTION_purge_competitive_starting_lines = {
+	if = {
+		limit = {
+			is_ai = yes
+			WA_AI_DIFFICULTY_is_competitive = yes
+		}
+		if = {
+			limit = { NOT = { WA_AI_PRODUCTION_is_heavy_fighter_allowed = yes } }
+			set_country_flag = { flag = AI_purge_heavy_fighter_production value = 1 days = 2 }
+			set_country_flag = { flag = AI_purge_attacker_fighter_production value = 1 days = 2 }
+		}
+		if = {
+			limit = { WA_AI_CONFIG_AIRFORCE_fighters_only = yes }
+			set_country_flag = { flag = AI_purge_small_bomber_production value = 1 days = 2 }
+			set_country_flag = { flag = AI_purge_fast_multirole_production value = 1 days = 2 }
+			set_country_flag = { flag = AI_purge_medium_multirole_production value = 1 days = 2 }
+			set_country_flag = { flag = AI_purge_medium_bomber_production value = 1 days = 2 }
+			set_country_flag = { flag = AI_purge_large_bomber_production value = 1 days = 2 }
+			set_country_flag = { flag = AI_purge_small_naval_bomber_production value = 1 days = 2 }
+			set_country_flag = { flag = AI_purge_scout_plane_production value = 1 days = 2 }
+			set_country_flag = { flag = AI_purge_transport_production value = 1 days = 2 }
+		}
+		if = {
+			limit = { WA_AI_CONFIG_DIVISIONS_no_armored_divisions = yes }
+			set_country_flag = { flag = AI_purge_light_tank_chassis_production value = 1 days = 2 }
+			set_country_flag = { flag = AI_purge_light_tank_support_chassis_production value = 1 days = 2 }
+			set_country_flag = { flag = AI_purge_light_infantry_support_tank_chassis_production value = 1 days = 2 }
+			set_country_flag = { flag = AI_purge_medium_tank_chassis_production value = 1 days = 2 }
+			set_country_flag = { flag = AI_purge_medium_tank_support_chassis_production value = 1 days = 2 }
+			set_country_flag = { flag = AI_purge_medium_infantry_support_tank_chassis_production value = 1 days = 2 }
+			set_country_flag = { flag = AI_purge_heavy_tank_chassis_production value = 1 days = 2 }
+			set_country_flag = { flag = AI_purge_heavy_infantry_support_tank_chassis_production value = 1 days = 2 }
+		}
 	}
 }
 

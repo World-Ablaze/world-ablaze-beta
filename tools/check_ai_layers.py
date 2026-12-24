@@ -345,6 +345,9 @@ def run(repo, update_baseline=False, as_json=False, baseline_path=None):
     for rule in RATCHET_RULES:
         cur = counts[rule]
         if rule not in baseline:
+            if not update_baseline:
+                findings.append(("ERROR", rule, "missing baseline entry; restore the reference before checking"))
+                continue
             baseline[rule] = cur
             dirty = True
             findings.append(("INFO", rule, f"baseline initialized at {cur}"))

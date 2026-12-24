@@ -42,6 +42,9 @@ on_actions = {
 
 			### ai scripts
 
+			# [naval-home-defense] Cleanup must also run when a human takes over.
+			WA_AI_NAVAL_HOME_update = yes
+
 			if = { limit = { is_ai = yes }
 
 				### train navy (game AI never training its navy workaround)
@@ -68,17 +71,6 @@ on_actions = {
 	}
 	on_weekly = {
 		effect = {
-
-			# [sov-hub-defense] Run cleanup even after peace, a player takeover or the date cutoff.
-			if = {
-				limit = {
-					OR = {
-						WA_AI_MILITARY_should_defend_sov_hubs = yes
-						check_variable = { WA_AI_sov_hub_states^num > 0 }
-					}
-				}
-				WA_AI_MILITARY_refresh_sov_hubs = yes
-			}
 
 			if = { limit = { check_variable = { WA_AI_prepare_for_war_targets^num > 0 } }
 
@@ -192,7 +184,27 @@ on_actions = {
 					# to have LAND ACCESS (capital-to-capital state A*, pathfind type 3) - sea pairs are
 					# the engine's native lend-lease. Cost: <= 1 A* per starving recipient per week.
 					WA_AI_LEND_LEASE_request_surplus_relief = yes
+
+					### [phoney-war-no-reich-bombing] Hidden AI blackout recon compensation (weekly)
+					# Simulates ~25% army_intel from deployed scout_plane wings blocked from Western
+					# Germany by WA_AI_MILITARY_ALLIES_AIR_reich_blackout (-190k). Uses the decaying
+					# EVENT pool (add_intel, 0.985/day) so it never cuts off abruptly when WEU opens.
+					# Full rationale: documentation/WA_AI_MILITARY_SYSTEM.md section 18.
+					WA_AI_ESPIONAGE_apply_blackout_recon_compensation = yes
 				}
+			}
+
+			# [sov-hub-defense] Use this week's posture. Keep cleanup outside the AI and capitulation gates.
+			if = {
+				limit = {
+					OR = {
+						WA_AI_MILITARY_can_plan_hubs = yes
+						check_variable = { WA_AI_sov_hub_states^num > 0 }
+						check_variable = { WA_AI_fra_hub_states^num > 0 }
+						check_variable = { WA_AI_chi_hub_states^num > 0 }
+					}
+				}
+				WA_AI_MILITARY_refresh_hubs = yes
 			}
 
 			### AI Force Concentration - weekly sector maintenance
@@ -279,6 +291,10 @@ on_actions = {
 
 			if = {
 				limit = { is_ai = yes }
+				if = {
+					limit = { WA_AI_DIFFICULTY_has_cheats_enabled = yes }
+					WA_AI_DIFFICULTY_refresh_output_bonus = yes
+				}
 				# [templates-admission] deadline latch must run before the calculate so a country
 				# admitted this month designs this month, not next.
 				WA_AI_TEMPLATES_update_design_deadline_latch = yes

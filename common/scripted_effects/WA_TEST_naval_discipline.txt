@@ -103,6 +103,38 @@ WA_TEST_NID_report = {
 	if = { limit = { WA_AI_NAVAL_has_lost_home_sea = yes } set_temp_variable = { _t_hl = 1 } }
 	log = "  seas  : enemy-controlled sea regions (last sweep)=[?WA_AI_NAVAL_lost_sea_n|.0]   one of them on our shore=[?_t_hl|.0]"
 
+	# [libya-sea-access] Tripoli is an independent positive control. Check a last inland tile on the map.
+	set_temp_variable = { _nid_tripoli = 0 }
+	set_temp_variable = { _nid_subject = 0 }
+	set_temp_variable = { _nid_route = 0 }
+	set_temp_variable = { _nid_lost29 = 0 }
+	set_temp_variable = { _nid_avoid29 = 0 }
+	set_temp_variable = { _nid_axis = 0 }
+	set_temp_variable = { _nid_axis29 = 0 }
+	set_temp_variable = { _nid_lost269 = 0 }
+	set_temp_variable = { _nid_avoid269 = 0 }
+	if = { limit = { controls_province = 1149 } set_temp_variable = { _nid_tripoli = 1 } }
+	if = { limit = { any_subject_country = { controls_province = 1149 } } set_temp_variable = { _nid_subject = 1 } }
+	if = { limit = { WA_AI_NAVAL_should_keep_libya_route_open = yes } set_temp_variable = { _nid_route = 1 } }
+	if = { limit = { has_country_flag = WA_AI_NAVAL_lost_sea_29 } set_temp_variable = { _nid_lost29 = 1 } }
+	if = { limit = { WA_AI_NAVAL_should_avoid_lost_sea_29 = yes } set_temp_variable = { _nid_avoid29 = 1 } }
+	if = { limit = { WA_AI_NAVAL_should_ger_axis_stay_away_from_the_royal_navy = yes } set_temp_variable = { _nid_axis = 1 } }
+	if = { limit = { WA_AI_NAVAL_should_avoid_sicily_strait = yes } set_temp_variable = { _nid_axis29 = 1 } }
+	if = { limit = { has_country_flag = WA_AI_NAVAL_lost_sea_269 } set_temp_variable = { _nid_lost269 = 1 } }
+	if = { limit = { WA_AI_NAVAL_should_avoid_lost_sea_269 = yes } set_temp_variable = { _nid_avoid269 = 1 } }
+	log = "  Libya : Tripoli direct=[?_nid_tripoli|.0] subject=[?_nid_subject|.0] protect=[?_nid_route|.0] inferior=[?_t_pi|.0] lost29=[?_nid_lost29|.0] avoid29=[?_nid_avoid29|.0] Axis=[?_nid_axis|.0] Axis29=[?_nid_axis29|.0] lost269=[?_nid_lost269|.0] avoid269=[?_nid_avoid269|.0]"
+
+	# [italian-sub-raiding] Compare the two controllers and the independent blockade flag with the decision.
+	set_temp_variable = { _nid_gib_enemy = 0 }
+	set_temp_variable = { _nid_gib_flag = 0 }
+	set_temp_variable = { _nid_gib_subs = 0 }
+	if = { limit = { 118 = { CONTROLLER = { has_war_with = ROOT } } } set_temp_variable = { _nid_gib_enemy = 1 } }
+	if = { limit = { has_country_flag = GIBRALTER_BLOCKED_FOR_COUNTRY } set_temp_variable = { _nid_gib_flag = 1 } }
+	if = { limit = { WA_AI_NAVAL_should_block_italian_subs_at_gibraltar = yes } set_temp_variable = { _nid_gib_subs = 1 } }
+	118 = { CONTROLLER = { log = "  Gibraltar held by [This.GetTag]" } }
+	923 = { CONTROLLER = { log = "  Suez held by [This.GetTag]" } }
+	log = "  Strait: enemyGibraltar=[?_nid_gib_enemy|.0] otherBlock=[?_nid_gib_flag|.0] ItalianSubBlock=[?_nid_gib_subs|.0]"
+
 	### 4. R1 permission, term by term (independent re-reading of the flags), then the shipped verdict
 	set_temp_variable = { _t_a = 0 }
 	set_temp_variable = { _t_b = 0 }

@@ -13,7 +13,8 @@ prose. This makes the file-reference half mechanical.
     python tools/check_skill_refs.py --selftest  # prove the rule fires, and only when it should
 
 What is checked: every backtick-quoted, path-looking token in .claude/skills/*/SKILL.md,
-.claude/agents/*.md, AGENTS.md and CLAUDE.md must resolve inside the repo - as a root-relative
+.claude/agents/*.md, AGENTS.md, CLAUDE.md and documentation/AGENT_REFERENCE.md must resolve
+inside the repo (except explicit local inputs and outputs) as a root-relative
 path, a path relative to the citing file's directory, a glob (>= 1 match), or a bare filename
 that exists anywhere in the tree.
 
@@ -35,7 +36,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 
-SCAN = ("AGENTS.md", "CLAUDE.md")
+SCAN = ("AGENTS.md", "CLAUDE.md", "documentation/AGENT_REFERENCE.md")
 SCAN_GLOBS = (".claude/skills/*/SKILL.md", ".claude/agents/*.md")
 
 # A candidate is a path-looking run inside a backtick span: has a known suffix, or contains a
@@ -82,6 +83,12 @@ def candidates(line: str) -> list[str]:
 
 
 def resolves(tok: str, base_dir: Path, filenames: set[str]) -> bool:
+    # Local prerequisites and named campaign outputs are intentionally absent in Git.
+    if tok in {"descriptor.mod", "tools/campaign_report/output/campaign_digest.md",
+               "tools/campaign_report/output/campaign.json"}:
+        return True
+    if tok == "campaign.json" and base_dir == REPO / ".claude/skills/wa-savegame-analysis":
+        return True
     if "*" in tok:
         try:
             if list(REPO.glob(tok)) or list(base_dir.glob(tok)):
@@ -134,6 +141,9 @@ def selftest() -> int:
     with tempfile.TemporaryDirectory() as td:
         root = Path(td)
         (root / "common").mkdir()
+        (root / "documentation").mkdir()
+        reference = root / "documentation/AGENT_REFERENCE.md"
+        reference.write_text("See `common/wrong-owner.txt` and `descriptor.mod`\n", encoding="utf-8")
         (root / "common/live_file.txt").write_text("x", encoding="utf-8")
         skill = root / ".claude/skills/demo"
         skill.mkdir(parents=True)
@@ -152,10 +162,11 @@ def selftest() -> int:
         finally:
             REPO = saved
         toks = [t for _, _, t in dead]
-        if toks != ["common/definitely_dead.txt"]:
-            failures.append(f"expected exactly the one dead ref, got {toks}")
+        if sorted(toks) != ["common/definitely_dead.txt", "common/wrong-owner.txt"]:
+            failures.append(f"expected both dead refs, got {toks}")
         REPO = root
         try:
+            reference.write_text("See `common/live_file.txt`\n", encoding="utf-8")
             (skill / "SKILL.md").write_text("only `common/live_file.txt` here\n", encoding="utf-8")
             if scan(root):
                 failures.append("clean tree reported findings")

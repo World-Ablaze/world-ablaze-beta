@@ -1,7 +1,7 @@
 # ============================================================================
 # [air-budget] Air production lines, DEFAULT tier. One block per LINE, enabled by the layer-3
 # decision WA_AI_PRODUCTION_should_keep_<line>_line (WA_AI_PRODUCTION_air.txt) = that line is
-# open OR maintained; a CANCEL block is its complement (-1000 on an archetype no kept line funds).
+# open OR maintained; a CANCEL block is its complement (a penalty on an archetype no kept line funds).
 # [air-budget] `keep`, not `open`, on purpose: a line whose park reached its cap keeps its
 # archetype factor and its floor so the park still modernises. What retires at the cap is the
 # unit_ratio weight and the category factor, both read from should_fund_<type>_type, which stays
@@ -70,6 +70,15 @@ WA_AI_PRODUCTION_air_line_small_fighter_multirole_CANCEL = {
 	ai_strategy = { type = equipment_variant_production_factor id = small_fighter_multirole_airframe	value = -1000 }
 }
 
+# The third land fighter archetype, left to the engine under the industry bar. The interceptor block above is its only
+# funder: role_ratio writes no factory, so a closed line would otherwise keep the engine's own need.
+WA_AI_PRODUCTION_air_line_interceptor_CANCEL = {
+	enable = { WA_AI_PRODUCTION_should_cancel_interceptor_line = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = equipment_variant_production_factor id = small_fighter_interceptor_airframe	value = -100 }
+}
+
 ########################## close support ##########################
 
 WA_AI_PRODUCTION_air_line_cas_lowered = {
@@ -84,6 +93,14 @@ WA_AI_PRODUCTION_air_line_cas = {
 	abort_when_not_enabled = yes
 
 	ai_strategy = { type = equipment_production_min_factories id = cas									value = 1 }
+}
+
+# [competitive-ai-setup] Cancel land CAS independently so carrier CAS remains available.
+WA_AI_PRODUCTION_air_line_cas_CANCEL = {
+	enable = { WA_AI_PRODUCTION_should_cancel_cas_line = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = equipment_variant_production_factor id = small_bomber_airframe				value = -100 }
 }
 
 # Carrier close support: the carrier strike power's own line. The land `cas` min-factory term stays
@@ -120,14 +137,25 @@ WA_AI_PRODUCTION_air_line_land_cas_CANCEL_for_carrier_power = {
 
 ########################## carrier fighters ##########################
 
-# [carrier-needs-config] Unguarded on purpose, same rule as carrier close support. This DOES cover
-# navies that hold carriers outside the archetype (ENG): giving them the aircraft is an archetype
-# decision, not something the absence of a suppression should grant.
+# [carrier-needs-config] Unguarded on purpose. The line follows the DECK and the tech rung, not an
+# archetype: this suppresses a country with no carrier or no rung worth a factory, never a deck
+# holder that has one (ENG from its 1937 rung).
 WA_AI_PRODUCTION_air_line_cv_fighter_CANCEL = {
 	enable = { NOT = { WA_AI_PRODUCTION_should_keep_cv_fighter_line = yes } }
 	abort_when_not_enabled = yes
 
 	ai_strategy = { type = equipment_variant_production_factor id = cv_small_fighter_airframe			value = -1000 }
+}
+
+########################## carrier naval bombers ##########################
+
+# Same terms as the carrier fighter: the line follows the deck and the tech rung. The floors live in
+# WA_AI_PRODUCTION_DEFAULT_cv_plane.txt and retire with the line, so the two never fight.
+WA_AI_PRODUCTION_air_line_cv_naval_bomber_CANCEL = {
+	enable = { NOT = { WA_AI_PRODUCTION_should_keep_cv_naval_bomber_line = yes } }
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = equipment_variant_production_factor id = cv_small_naval_bomber_airframe		value = -100 }
 }
 
 ########################## heavy fighters ##########################
@@ -139,6 +167,14 @@ WA_AI_PRODUCTION_air_line_heavy_fighter = {
 	abort_when_not_enabled = yes
 
 	ai_strategy = { type = equipment_production_min_factories id = heavy_fighter							value = 1 }
+}
+
+# [competitive-ai-setup] Zero heavy fighter demand when the heavy fighter line is closed.
+WA_AI_PRODUCTION_air_line_heavy_fighter_CANCEL = {
+	enable = { WA_AI_PRODUCTION_should_cancel_heavy_fighter_line = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = equipment_variant_production_factor id = medium_fighter_airframe				value = -100 }
 }
 
 WA_AI_PRODUCTION_air_line_attacker = {
@@ -157,11 +193,14 @@ WA_AI_PRODUCTION_air_line_attacker_CANCEL = {
 
 ########################## medium bombers ##########################
 
+# [tactical-archetype-split] Per-archetype min_factories (not category id = tactical_bomber): a
+# category floor sums across all three blocks and applies to every buildable tactical airframe,
+# leaking factories through -1000 CANCEL onto closed siblings and multiplying maintenance 3x.
 WA_AI_PRODUCTION_air_line_tactical_bomber = {
 	enable = { WA_AI_PRODUCTION_should_keep_tactical_bomber_line = yes }
 	abort_when_not_enabled = yes
 
-	ai_strategy = { type = equipment_production_min_factories id = tactical_bomber						value = 1 }
+	ai_strategy = { type = equipment_production_min_factories_archetype id = medium_heavy_bomber_airframe	value = 1 }
 }
 
 WA_AI_PRODUCTION_air_line_tactical_bomber_CANCEL = {
@@ -175,7 +214,7 @@ WA_AI_PRODUCTION_air_line_fast_bomber = {
 	enable = { WA_AI_PRODUCTION_should_keep_fast_bomber_line = yes }
 	abort_when_not_enabled = yes
 
-	ai_strategy = { type = equipment_production_min_factories id = tactical_bomber						value = 1 }
+	ai_strategy = { type = equipment_production_min_factories_archetype id = fast_bomber_airframe			value = 1 }
 }
 
 WA_AI_PRODUCTION_air_line_fast_bomber_CANCEL = {
@@ -189,7 +228,7 @@ WA_AI_PRODUCTION_air_line_strike_bomber = {
 	enable = { WA_AI_PRODUCTION_should_keep_strike_bomber_line = yes }
 	abort_when_not_enabled = yes
 
-	ai_strategy = { type = equipment_production_min_factories id = tactical_bomber						value = 1 }
+	ai_strategy = { type = equipment_production_min_factories_archetype id = medium_bomber_airframe			value = 1 }
 }
 
 WA_AI_PRODUCTION_air_line_strike_bomber_CANCEL = {
@@ -199,6 +238,29 @@ WA_AI_PRODUCTION_air_line_strike_bomber_CANCEL = {
 	ai_strategy = { type = equipment_variant_production_factor id = medium_bomber_airframe				value = -1000 }
 }
 
+# [tactical-archetype-split] medium_heavy_bomber_airframe, fast_bomber_airframe and
+# medium_bomber_airframe share type = tactical_bomber, and the engine gives EACH open archetype the
+# role's whole build_airplane. _SPLIT_2 (-50) and _SPLIT_3 (-67) are mutually exclusive and bring 2
+# or 3 open lines back to one role's worth (100% / 99%); any closed or vetoed sibling already
+# carries -1000 from its _CANCEL block (Harris and Commonwealth vetoes close wants_* directly).
+WA_AI_PRODUCTION_air_line_tactical_bomber_SPLIT_2 = {
+	enable = { WA_AI_PRODUCTION_should_split_tactical_bomber_need_2 = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = equipment_variant_production_factor id = medium_heavy_bomber_airframe		value = -50 }
+	ai_strategy = { type = equipment_variant_production_factor id = fast_bomber_airframe				value = -50 }
+	ai_strategy = { type = equipment_variant_production_factor id = medium_bomber_airframe				value = -50 }
+}
+
+WA_AI_PRODUCTION_air_line_tactical_bomber_SPLIT_3 = {
+	enable = { WA_AI_PRODUCTION_should_split_tactical_bomber_need_3 = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = equipment_variant_production_factor id = medium_heavy_bomber_airframe		value = -67 }
+	ai_strategy = { type = equipment_variant_production_factor id = fast_bomber_airframe				value = -67 }
+	ai_strategy = { type = equipment_variant_production_factor id = medium_bomber_airframe				value = -67 }
+}
+
 ########################## strategic bombers ##########################
 
 WA_AI_PRODUCTION_air_line_strategic_bomber = {
@@ -206,6 +268,15 @@ WA_AI_PRODUCTION_air_line_strategic_bomber = {
 	abort_when_not_enabled = yes
 
 	ai_strategy = { type = equipment_production_min_factories id = strategic_bomber						value = 1 }
+}
+
+# [competitive-ai-setup] Cancel both airframes because each receives the strategic bomber demand.
+WA_AI_PRODUCTION_air_line_strategic_bomber_CANCEL = {
+	enable = { NOT = { WA_AI_PRODUCTION_should_keep_strategic_bomber_line = yes } }
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = equipment_variant_production_factor id = large_bomber_airframe				value = -100 }
+	ai_strategy = { type = equipment_variant_production_factor id = large_heavy_bomber_airframe			value = -100 }
 }
 
 # [strategic-archetype-split] large_bomber_airframe and large_heavy_bomber_airframe share the engine
@@ -254,7 +325,7 @@ WA_AI_PRODUCTION_air_line_scout_plane_CANCEL = {
 	enable = { NOT = { WA_AI_PRODUCTION_should_keep_scout_plane_line = yes } }
 	abort_when_not_enabled = yes
 
-	ai_strategy = { type = equipment_variant_production_factor id = medium_scout_airframe				value = -500 }
+	ai_strategy = { type = equipment_variant_production_factor id = medium_scout_airframe				value = -100 }
 }
 
 WA_AI_PRODUCTION_air_line_transport = {
@@ -262,6 +333,14 @@ WA_AI_PRODUCTION_air_line_transport = {
 	abort_when_not_enabled = yes
 
 	ai_strategy = { type = equipment_variant_production_factor id = transport_plane_equipment			value = 1 }
+}
+
+# [competitive-ai-setup] Zero transport demand when the transport line is cancelled.
+WA_AI_PRODUCTION_air_line_transport_CANCEL = {
+	enable = { WA_AI_PRODUCTION_should_cancel_transport_line = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = equipment_variant_production_factor id = transport_plane_equipment			value = -100 }
 }
 
 ########################## maintenance floors, one pair per TYPE ##########################
@@ -275,23 +354,34 @@ WA_AI_PRODUCTION_air_line_transport = {
 # band. Gated on WA_AI_PRODUCTION_should_maintain_<type>_type, which is false whenever any line of
 # that role is OPEN - a role being funded normally never reaches these blocks.
 #
-# Two known deviations from the 2 / 5 pair, both deliberate:
-#   - tactical_bomber: fast, strike and tactical are non-exclusive when open, so a country running
-#     all three archetypes carries all three line floors and lands above 5. Three airframes to
-#     modernise, three floors.
+# Three known deviations from the 2 / 5 pair, all deliberate:
+#   - tactical_bomber: [tactical-archetype-split] uses per-archetype floors (1 line + 1 maintained
+#     = 2 per maintained airframe -> 2 / 4 / 6 total across 1 / 2 / 3 lines) via
+#     equipment_production_min_factories_archetype; the old category floor summed across all 3 lines
+#     and applied 7 to each airframe (21 MILs total on GER, 12 on SOV). All three lines already
+#     require > tier_large_mils, so no separate small-band block is needed.
 #   - fighter with the interceptor line alone maintained: the interceptor block carries no
 #     min_factories of its own (it never did), so that country floors at 1 / 4 instead of 2 / 5.
+#   - scout_plane: 1 / 3 instead of 2 / 5 (owner ruling 2026-12-21, after GER reached 625-800
+#     deployed scouts on a 150 cap at 5 MILs). No base maintenance block - air_line_scout_plane
+#     already supplies 1 MIL (WA_TEST_air_budget `scout=1` still reflects
+#     should_maintain_scout_type = yes at 1 MIL), and _scout_large adds +2 above tier_large_mils
+#     for 3 total. Protects: modernisation and late-war attrition recovery while cutting ~40 % of
+#     the 5-factory drift. Assumes: 3 MILs' slower upward drift in zero-attrition peace stays
+#     acceptable (~60 % of the old 5-factory rate). Gone when: scout parks still sit far above
+#     scout_cap in a save -> remove _scout_large for 1 flat. Twin support role air_transport was
+#     checked and intentionally left at 2 / 5 (out of scope of the scout-only order).
 #
 # WHAT THIS FLOOR ASSUMES, and how to tell the assumption is gone. A floor is a REPLACEMENT rate
 # only while it is small against the park it maintains, and the same pair of numbers is not small
 # against every park: 5 factories are about 1 % a month of a 5000-plane fighter park and several
 # times that of the 150-plane scout park or the 200-plane transport park (scout_cap /
 # transport_cap, common/script_constants/wa_ai_production.txt). A maintained line keeps producing
-# while the park stays above its cap and neither support role takes attrition, so both drift well
-# past their bar: at the deep floor, +380 scouts and +652 transports over three years, i.e. 3.5x
-# and 4.3x their cap. That is an accepted cost, not an oversight.
-# The fact is gone when a support park reads far above its cap in a save; the fix is 1 flat for
-# scout and transport, not a change to the six combat roles.
+# while the park stays above its cap and neither support role takes attrition, so support roles
+# drift past their bar (at 5 factories, +652 transports over three years, 4.3x cap; scout_plane
+# was stepped down to 1 / 3 above). The fact is gone when a support park reads far above its cap
+# in a save; the fix is a lower flat floor on that support role, not a change to the six combat
+# roles.
 #
 # The carrier roles are NOT here: their volume lever is the deck-derived ladder of
 # WA_AI_PRODUCTION_DEFAULT_cv_plane.txt behind the saturation brake, and that ladder now survives
@@ -339,18 +429,29 @@ WA_AI_PRODUCTION_air_maintenance_floor_heavy_fighter_large = {
 	ai_strategy = { type = equipment_production_min_factories id = heavy_fighter							value = 3 }
 }
 
-WA_AI_PRODUCTION_air_maintenance_floor_tactical = {
-	enable = { WA_AI_PRODUCTION_should_maintain_tactical_type = yes }
+# [tactical-archetype-split] Per-archetype maintenance floors: 1 (kept line) + 1 (here) = 2 per
+# maintained tactical airframe (2 / 4 / 6 total across 1 / 2 / 3 lines). Assumes
+# equipment_production_min_factories_archetype scopes strictly to the named airframe; gone when
+# tactical_bomber has only one archetype.
+WA_AI_PRODUCTION_air_maintenance_floor_tactical_bomber = {
+	enable = { WA_AI_PRODUCTION_should_maintain_tactical_bomber_line = yes }
 	abort_when_not_enabled = yes
 
-	ai_strategy = { type = equipment_production_min_factories id = tactical_bomber						value = 1 }
+	ai_strategy = { type = equipment_production_min_factories_archetype id = medium_heavy_bomber_airframe	value = 1 }
 }
 
-WA_AI_PRODUCTION_air_maintenance_floor_tactical_large = {
-	enable = { WA_AI_PRODUCTION_should_deepen_tactical_maintenance = yes }
+WA_AI_PRODUCTION_air_maintenance_floor_fast_bomber = {
+	enable = { WA_AI_PRODUCTION_should_maintain_fast_bomber_line = yes }
 	abort_when_not_enabled = yes
 
-	ai_strategy = { type = equipment_production_min_factories id = tactical_bomber						value = 3 }
+	ai_strategy = { type = equipment_production_min_factories_archetype id = fast_bomber_airframe			value = 1 }
+}
+
+WA_AI_PRODUCTION_air_maintenance_floor_strike_bomber = {
+	enable = { WA_AI_PRODUCTION_should_maintain_strike_bomber_line = yes }
+	abort_when_not_enabled = yes
+
+	ai_strategy = { type = equipment_production_min_factories_archetype id = medium_bomber_airframe			value = 1 }
 }
 
 WA_AI_PRODUCTION_air_maintenance_floor_strategic = {
@@ -381,18 +482,13 @@ WA_AI_PRODUCTION_air_maintenance_floor_naval_large = {
 	ai_strategy = { type = equipment_production_min_factories id = naval_bomber							value = 3 }
 }
 
-WA_AI_PRODUCTION_air_maintenance_floor_scout = {
-	enable = { WA_AI_PRODUCTION_should_maintain_scout_type = yes }
-	abort_when_not_enabled = yes
-
-	ai_strategy = { type = equipment_production_min_factories id = scout_plane							value = 1 }
-}
-
+# Scout base maintenance floor (<= tier_large_mils) is 1 flat, already supplied by
+# WA_AI_PRODUCTION_air_line_scout_plane; _scout_large adds +2 above tier_large_mils -> 1 / 3.
 WA_AI_PRODUCTION_air_maintenance_floor_scout_large = {
 	enable = { WA_AI_PRODUCTION_should_deepen_scout_maintenance = yes }
 	abort_when_not_enabled = yes
 
-	ai_strategy = { type = equipment_production_min_factories id = scout_plane							value = 3 }
+	ai_strategy = { type = equipment_production_min_factories id = scout_plane							value = 2 }
 }
 
 # The transport line block carries no min_factories of its own, so this pair is the whole floor:

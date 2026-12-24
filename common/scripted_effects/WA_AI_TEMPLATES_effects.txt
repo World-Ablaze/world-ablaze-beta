@@ -529,10 +529,23 @@ WA_AI_TEMPLATES_update_motorized_support_latch = {
 		limit = {
 			NOT = { has_country_flag = WA_AI_TEMPLATES_motorized_support_earned }
 			OR = {
-				is_in_faction_with = USA
-				is_in_faction_with = ENG
+				AND = {
+					WA_AI_CONFIG_is_in_allies = yes
+					num_of_military_factories > 20
+				}
+				# [competitive-ai-setup] On Competitive every major AI (adds GER, ITA, JAP),
+				# Commonwealth AI (adds MAL) and Allied AI latches motorized support (one-way
+				# latch prevents template decommission on exile; runs in on_startup and monthly).
+				AND = {
+					WA_AI_DIFFICULTY_is_competitive = yes
+					is_ai = yes
+					OR = {
+						WA_AI_CONFIG_is_major_country = yes
+						WA_AI_CONFIG_MILITARY_is_commonwealth_member = yes
+						WA_AI_CONFIG_is_in_allies = yes
+					}
+				}
 			}
-			num_of_military_factories > 20
 		}
 		set_country_flag = WA_AI_TEMPLATES_motorized_support_earned
 	}
@@ -672,8 +685,8 @@ WA_AI_TEMPLATES_update_motorized_hospital_latch = {
 }
 
 # [mot-field-hospital] +100 turns a 100%-horse target into the same line with a motorised field
-# hospital. Call it ONLY on a value that HAS a mirror block - 1003/1004 (infantry), 2000/2002
-# (mountaineers), 10000/10002 (marines). On any other value it lands on a target that does not
+# hospital. Call it ONLY on a value that HAS a mirror block - 1003/1004 (infantry), 2000/2002/
+# 2004/2006 (mountaineers), 10000/10002 (marines). On any other value it lands on a target that does not
 # exist and the role is left with no enabled template at all.
 WA_AI_TEMPLATES_apply_motorized_hospital_mirror = {
 	if = {
@@ -970,6 +983,14 @@ WA_AI_TEMPLATES_calculate_infantry_template = {
 		set_temp_variable = { _template_value = 1000 }
 		set_temp_variable = { _template_claimed = 1 }
 	}
+	if = {
+		limit = {
+			check_variable = { _template_claimed = 0 }
+			WA_AI_TEMPLATES_should_use_20w_mixed_infantry = yes
+		}
+		set_temp_variable = { _template_value = 1008 }
+		set_temp_variable = { _template_claimed = 1 }
+	}
 	# [templates-motorised-20w] the motorised twin of 1001, the shape 1005/1006 already
 	# have at 30 width. Without it a rich army in marsh or mountain terrain fields the
 	# horse-drawn 20-width line and its motorised regimental companies go unused.
@@ -977,7 +998,7 @@ WA_AI_TEMPLATES_calculate_infantry_template = {
 	if = {
 		limit = {
 			check_variable = { _template_claimed = 0 }
-			WA_AI_CONFIG_DIVISIONS_is_expected_marshes_or_mountains = yes
+			WA_AI_TEMPLATES_should_use_20w_heavy_infantry = yes
 			WA_AI_CONFIG_DIVISIONS_can_motorize_support = yes
 		}
 		set_temp_variable = { _template_value = 1002 }
@@ -986,9 +1007,18 @@ WA_AI_TEMPLATES_calculate_infantry_template = {
 	if = {
 		limit = {
 			check_variable = { _template_claimed = 0 }
-			WA_AI_CONFIG_DIVISIONS_is_expected_marshes_or_mountains = yes
+			WA_AI_TEMPLATES_should_use_20w_heavy_infantry = yes
 		}
 		set_temp_variable = { _template_value = 1001 }
+		set_temp_variable = { _template_claimed = 1 }
+	}
+	# [fin-infantry-20w] Snow support takes priority among 30-width designs only.
+	if = {
+		limit = {
+			check_variable = { _template_claimed = 0 }
+			WA_AI_TEMPLATES_should_use_30w_snow_infantry = yes
+		}
+		set_temp_variable = { _template_value = 1107 }
 		set_temp_variable = { _template_claimed = 1 }
 	}
 	if = {
@@ -1056,16 +1086,224 @@ WA_AI_TEMPLATES_calculate_mechanized_template = {
 	WA_AI_TEMPLATES_update_target_template = yes
 }
 
+# [mountaineer-line-support] COUNTRY scope. One-shot AI-only cadre template (0 divisions, 6 MNT 20w
+# or 10 MNT + equipment-gated 2 PACK / 1 AT 30w, plus equipment-gated regimental companies) so the
+# cadre outscores completed 9-support infantry (19 > 17) with 0 excess on both PAB and _NOPAB.
+# Gone when a 1-slot editor fix lets clones of 5-column infantry converge cleanly.
+WA_AI_TEMPLATES_seed_mountaineer_template = {
+	if = {
+		limit = { WA_AI_TEMPLATES_should_seed_mountaineer_template = yes }
+		set_country_flag = WA_AI_TEMPLATES_mountaineer_seeded
+		if = {
+			limit = { WA_AI_TEMPLATES_should_seed_mountaineer_20w = yes }
+			if = {
+				limit = {
+					WA_AI_TEMPLATES_has_regimental_pack_artillery_equipment = yes
+					WA_AI_TEMPLATES_has_regimental_anti_tank_equipment = yes
+				}
+				division_template = {
+					name = "Mountaineer Cadre"
+					is_locked = no
+					priority = 1
+					regiments = {
+						mountaineer_horse_battalion_line = { x = 0 y = 0 }
+						mountaineer_horse_battalion_line = { x = 0 y = 1 }
+						mountaineer_horse_battalion_line = { x = 0 y = 2 }
+						mountaineer_horse_battalion_line = { x = 1 y = 0 }
+						mountaineer_horse_battalion_line = { x = 1 y = 1 }
+						mountaineer_horse_battalion_line = { x = 1 y = 2 }
+					}
+					regimental_support = {
+						pack_artillery_horse_company_regimental = { x = 0 y = 0 }
+						anti_tank_horse_company_regimental = { x = 0 y = 1 }
+						pack_artillery_horse_company_regimental = { x = 1 y = 0 }
+						anti_tank_horse_company_regimental = { x = 1 y = 1 }
+					}
+				}
+			}
+			else_if = {
+				limit = { WA_AI_TEMPLATES_has_regimental_pack_artillery_equipment = yes }
+				division_template = {
+					name = "Mountaineer Cadre"
+					is_locked = no
+					priority = 1
+					regiments = {
+						mountaineer_horse_battalion_line = { x = 0 y = 0 }
+						mountaineer_horse_battalion_line = { x = 0 y = 1 }
+						mountaineer_horse_battalion_line = { x = 0 y = 2 }
+						mountaineer_horse_battalion_line = { x = 1 y = 0 }
+						mountaineer_horse_battalion_line = { x = 1 y = 1 }
+						mountaineer_horse_battalion_line = { x = 1 y = 2 }
+					}
+					regimental_support = {
+						pack_artillery_horse_company_regimental = { x = 0 y = 0 }
+						pack_artillery_horse_company_regimental = { x = 1 y = 0 }
+					}
+				}
+			}
+			else_if = {
+				limit = { WA_AI_TEMPLATES_has_regimental_anti_tank_equipment = yes }
+				division_template = {
+					name = "Mountaineer Cadre"
+					is_locked = no
+					priority = 1
+					regiments = {
+						mountaineer_horse_battalion_line = { x = 0 y = 0 }
+						mountaineer_horse_battalion_line = { x = 0 y = 1 }
+						mountaineer_horse_battalion_line = { x = 0 y = 2 }
+						mountaineer_horse_battalion_line = { x = 1 y = 0 }
+						mountaineer_horse_battalion_line = { x = 1 y = 1 }
+						mountaineer_horse_battalion_line = { x = 1 y = 2 }
+					}
+					regimental_support = {
+						anti_tank_horse_company_regimental = { x = 0 y = 0 }
+						anti_tank_horse_company_regimental = { x = 1 y = 0 }
+					}
+				}
+			}
+			else = {
+				division_template = {
+					name = "Mountaineer Cadre"
+					is_locked = no
+					priority = 1
+					regiments = {
+						mountaineer_horse_battalion_line = { x = 0 y = 0 }
+						mountaineer_horse_battalion_line = { x = 0 y = 1 }
+						mountaineer_horse_battalion_line = { x = 0 y = 2 }
+						mountaineer_horse_battalion_line = { x = 1 y = 0 }
+						mountaineer_horse_battalion_line = { x = 1 y = 1 }
+						mountaineer_horse_battalion_line = { x = 1 y = 2 }
+					}
+				}
+			}
+		}
+		else = {
+			if = {
+				limit = {
+					WA_AI_TEMPLATES_has_regimental_pack_artillery_equipment = yes
+					WA_AI_TEMPLATES_has_regimental_anti_tank_equipment = yes
+				}
+				division_template = {
+					name = "Mountaineer Cadre"
+					is_locked = no
+					priority = 1
+					regiments = {
+						mountaineer_horse_battalion_line = { x = 0 y = 0 }
+						mountaineer_horse_battalion_line = { x = 0 y = 1 }
+						mountaineer_horse_battalion_line = { x = 0 y = 2 }
+						mountaineer_horse_battalion_line = { x = 0 y = 3 }
+						mountaineer_horse_battalion_line = { x = 1 y = 0 }
+						mountaineer_horse_battalion_line = { x = 1 y = 1 }
+						mountaineer_horse_battalion_line = { x = 1 y = 2 }
+						mountaineer_horse_battalion_line = { x = 2 y = 0 }
+						mountaineer_horse_battalion_line = { x = 2 y = 1 }
+						mountaineer_horse_battalion_line = { x = 2 y = 2 }
+						pack_artillery_horse_battalion_line = { x = 3 y = 0 }
+						pack_artillery_horse_battalion_line = { x = 3 y = 1 }
+						anti_tank_horse_battalion_line = { x = 4 y = 0 }
+					}
+					regimental_support = {
+						pack_artillery_horse_company_regimental = { x = 0 y = 0 }
+						anti_tank_horse_company_regimental = { x = 0 y = 1 }
+						pack_artillery_horse_company_regimental = { x = 1 y = 0 }
+						anti_tank_horse_company_regimental = { x = 1 y = 1 }
+						pack_artillery_horse_company_regimental = { x = 2 y = 0 }
+						anti_tank_horse_company_regimental = { x = 2 y = 1 }
+					}
+				}
+			}
+			else_if = {
+				limit = { WA_AI_TEMPLATES_has_regimental_pack_artillery_equipment = yes }
+				division_template = {
+					name = "Mountaineer Cadre"
+					is_locked = no
+					priority = 1
+					regiments = {
+						mountaineer_horse_battalion_line = { x = 0 y = 0 }
+						mountaineer_horse_battalion_line = { x = 0 y = 1 }
+						mountaineer_horse_battalion_line = { x = 0 y = 2 }
+						mountaineer_horse_battalion_line = { x = 0 y = 3 }
+						mountaineer_horse_battalion_line = { x = 1 y = 0 }
+						mountaineer_horse_battalion_line = { x = 1 y = 1 }
+						mountaineer_horse_battalion_line = { x = 1 y = 2 }
+						mountaineer_horse_battalion_line = { x = 2 y = 0 }
+						mountaineer_horse_battalion_line = { x = 2 y = 1 }
+						mountaineer_horse_battalion_line = { x = 2 y = 2 }
+						pack_artillery_horse_battalion_line = { x = 3 y = 0 }
+						pack_artillery_horse_battalion_line = { x = 3 y = 1 }
+					}
+					regimental_support = {
+						pack_artillery_horse_company_regimental = { x = 0 y = 0 }
+						pack_artillery_horse_company_regimental = { x = 1 y = 0 }
+						pack_artillery_horse_company_regimental = { x = 2 y = 0 }
+					}
+				}
+			}
+			else_if = {
+				limit = { WA_AI_TEMPLATES_has_regimental_anti_tank_equipment = yes }
+				division_template = {
+					name = "Mountaineer Cadre"
+					is_locked = no
+					priority = 1
+					regiments = {
+						mountaineer_horse_battalion_line = { x = 0 y = 0 }
+						mountaineer_horse_battalion_line = { x = 0 y = 1 }
+						mountaineer_horse_battalion_line = { x = 0 y = 2 }
+						mountaineer_horse_battalion_line = { x = 0 y = 3 }
+						mountaineer_horse_battalion_line = { x = 1 y = 0 }
+						mountaineer_horse_battalion_line = { x = 1 y = 1 }
+						mountaineer_horse_battalion_line = { x = 1 y = 2 }
+						mountaineer_horse_battalion_line = { x = 2 y = 0 }
+						mountaineer_horse_battalion_line = { x = 2 y = 1 }
+						mountaineer_horse_battalion_line = { x = 2 y = 2 }
+						anti_tank_horse_battalion_line = { x = 3 y = 0 }
+					}
+					regimental_support = {
+						anti_tank_horse_company_regimental = { x = 0 y = 0 }
+						anti_tank_horse_company_regimental = { x = 1 y = 0 }
+						anti_tank_horse_company_regimental = { x = 2 y = 0 }
+					}
+				}
+			}
+			else = {
+				division_template = {
+					name = "Mountaineer Cadre"
+					is_locked = no
+					priority = 1
+					regiments = {
+						mountaineer_horse_battalion_line = { x = 0 y = 0 }
+						mountaineer_horse_battalion_line = { x = 0 y = 1 }
+						mountaineer_horse_battalion_line = { x = 0 y = 2 }
+						mountaineer_horse_battalion_line = { x = 0 y = 3 }
+						mountaineer_horse_battalion_line = { x = 1 y = 0 }
+						mountaineer_horse_battalion_line = { x = 1 y = 1 }
+						mountaineer_horse_battalion_line = { x = 1 y = 2 }
+						mountaineer_horse_battalion_line = { x = 2 y = 0 }
+						mountaineer_horse_battalion_line = { x = 2 y = 1 }
+						mountaineer_horse_battalion_line = { x = 2 y = 2 }
+					}
+				}
+			}
+		}
+	}
+}
+
 WA_AI_TEMPLATES_calculate_mountaineer_template = {
 	set_temp_variable = { _template_type_code = 11 }
 	set_temp_variable = { _template_value = 0 }
 	set_temp_variable = { _template_claimed = 0 }
+	# [mountaineer-line-support] Each of the four shapes splits on the pack-artillery width: with
+	# pre_assault_bombardment the 7/2/1 - 10/3/2 line (2000-2003), without it the 6/2/1 - 11/2/1
+	# line (2004-2007, +4), so the target is 20/30 wide either way. Doctrine branch FIRST in each
+	# pair: the no-doctrine branch is the same condition set minus that term. Horse leaves take
+	# the +100 hospital mirror (2100/2102, 2104/2106).
 	if = {
 		limit = {
 			check_variable = { _template_claimed = 0 }
 			WA_AI_TEMPLATES_use_mountaineers = yes
 			WA_AI_CONFIG_DIVISIONS_is_expected_marshes_or_mountains = yes
 			WA_AI_CONFIG_DIVISIONS_can_motorize_support = yes
+			WA_AI_TEMPLATES_has_pack_artillery_width_cut = yes
 		}
 		set_temp_variable = { _template_value = 2001 }
 		set_temp_variable = { _template_claimed = 1 }
@@ -1075,6 +1313,17 @@ WA_AI_TEMPLATES_calculate_mountaineer_template = {
 			check_variable = { _template_claimed = 0 }
 			WA_AI_TEMPLATES_use_mountaineers = yes
 			WA_AI_CONFIG_DIVISIONS_is_expected_marshes_or_mountains = yes
+			WA_AI_CONFIG_DIVISIONS_can_motorize_support = yes
+		}
+		set_temp_variable = { _template_value = 2005 }
+		set_temp_variable = { _template_claimed = 1 }
+	}
+	if = {
+		limit = {
+			check_variable = { _template_claimed = 0 }
+			WA_AI_TEMPLATES_use_mountaineers = yes
+			WA_AI_CONFIG_DIVISIONS_is_expected_marshes_or_mountains = yes
+			WA_AI_TEMPLATES_has_pack_artillery_width_cut = yes
 		}
 		set_temp_variable = { _template_value = 2000 }
 		WA_AI_TEMPLATES_apply_motorized_hospital_mirror = yes
@@ -1084,7 +1333,18 @@ WA_AI_TEMPLATES_calculate_mountaineer_template = {
 		limit = {
 			check_variable = { _template_claimed = 0 }
 			WA_AI_TEMPLATES_use_mountaineers = yes
+			WA_AI_CONFIG_DIVISIONS_is_expected_marshes_or_mountains = yes
+		}
+		set_temp_variable = { _template_value = 2004 }
+		WA_AI_TEMPLATES_apply_motorized_hospital_mirror = yes
+		set_temp_variable = { _template_claimed = 1 }
+	}
+	if = {
+		limit = {
+			check_variable = { _template_claimed = 0 }
+			WA_AI_TEMPLATES_use_mountaineers = yes
 			WA_AI_CONFIG_DIVISIONS_can_motorize_support = yes
+			WA_AI_TEMPLATES_has_pack_artillery_width_cut = yes
 		}
 		set_temp_variable = { _template_value = 2003 }
 		set_temp_variable = { _template_claimed = 1 }
@@ -1093,12 +1353,32 @@ WA_AI_TEMPLATES_calculate_mountaineer_template = {
 		limit = {
 			check_variable = { _template_claimed = 0 }
 			WA_AI_TEMPLATES_use_mountaineers = yes
+			WA_AI_CONFIG_DIVISIONS_can_motorize_support = yes
+		}
+		set_temp_variable = { _template_value = 2007 }
+		set_temp_variable = { _template_claimed = 1 }
+	}
+	if = {
+		limit = {
+			check_variable = { _template_claimed = 0 }
+			WA_AI_TEMPLATES_use_mountaineers = yes
+			WA_AI_TEMPLATES_has_pack_artillery_width_cut = yes
 		}
 		set_temp_variable = { _template_value = 2002 }
 		WA_AI_TEMPLATES_apply_motorized_hospital_mirror = yes
 		set_temp_variable = { _template_claimed = 1 }
 	}
+	if = {
+		limit = {
+			check_variable = { _template_claimed = 0 }
+			WA_AI_TEMPLATES_use_mountaineers = yes
+		}
+		set_temp_variable = { _template_value = 2006 }
+		WA_AI_TEMPLATES_apply_motorized_hospital_mirror = yes
+		set_temp_variable = { _template_claimed = 1 }
+	}
 	WA_AI_TEMPLATES_update_target_template = yes
+	WA_AI_TEMPLATES_seed_mountaineer_template = yes
 }
 
 WA_AI_TEMPLATES_calculate_marines_template = {
@@ -1563,13 +1843,20 @@ WA_AI_TEMPLATES_calculate_suppression_template = {
 		limit = {
 			check_variable = { _template_claimed = 0 }
 			WA_AI_TEMPLATES_use_suppression_templates = yes
-			# [suppression-template-alignment] one-way: once on 14001, stay there - every flip of the
-			# enabled target re-runs the engine's decommission pass (lessons log).
+			WA_AI_TEMPLATES_should_use_full_suppression = yes
 			OR = {
-				has_army_experience > 300
-				WA_AI_TEMPLATES_has_full_suppression_template = yes
-				has_country_flag = { flag = WA_SUPPRESSION_TEMPLATE value = 14001 }
+				has_country_flag = { flag = WA_SUPPRESSION_TEMPLATE value = 14002 }
+				WA_AI_TEMPLATES_can_equip_scout_suppression = yes
 			}
+		}
+		set_temp_variable = { _template_value = 14002 }
+		set_temp_variable = { _template_claimed = 1 }
+	}
+	if = {
+		limit = {
+			check_variable = { _template_claimed = 0 }
+			WA_AI_TEMPLATES_use_suppression_templates = yes
+			WA_AI_TEMPLATES_should_use_full_suppression = yes
 		}
 		set_temp_variable = { _template_value = 14001 }
 		set_temp_variable = { _template_claimed = 1 }
@@ -1806,4 +2093,43 @@ WA_AI_TEMPLATES_retire_light_support_park = {
 	# Rewrite the role's target flag today (to nothing) instead of waiting for the monthly pulse.
 	WA_AI_TEMPLATES_calculate_light_support_armor_template = yes
 	log = "[sov-light-support-retire] [ROOT.GetName] retired the light-support park: templates deleted, role closed"
+}
+
+# [competitive-ai-setup] Disband 1936 OOB tank templates/divisions on Competitive for countries
+# barred from armour at game start (JAP, ITA, minors permanently; ENG, SOV before 1942).
+# disband = yes refunds manpower and equipment; infantry/cavalry templates with 1-3 attached tank
+# battalions (Strelkovaya Diviziya, Otsu shidan, Kavaleriyskaya Diviziya) are spared. Country scope.
+WA_AI_TEMPLATES_disband_competitive_starting_armor = {
+	if = {
+		limit = {
+			is_ai = yes
+			WA_AI_CONFIG_DIVISIONS_no_armored_divisions = yes
+		}
+		# ENG
+		if = { limit = { has_template = "Tank Brigade" } delete_unit_template_and_units = { division_template = "Tank Brigade" disband = yes } }
+		# ITA
+		if = { limit = { has_template = "Divisione Celere" } delete_unit_template_and_units = { division_template = "Divisione Celere" disband = yes } }
+		# JAP (non-NSB OOB)
+		if = { limit = { has_template = "Dokuritsu Konsei Ryodan" } delete_unit_template_and_units = { division_template = "Dokuritsu Konsei Ryodan" disband = yes } }
+		# SOV (also marks the light-support park retired so sov_armor.981 never needs to run)
+		if = { limit = { has_template = "Tankovaya brigada" } delete_unit_template_and_units = { division_template = "Tankovaya brigada" disband = yes } }
+		if = { limit = { has_template = "Motostrelkovaya Diviziya" } delete_unit_template_and_units = { division_template = "Motostrelkovaya Diviziya" disband = yes } }
+		if = { limit = { has_template = "Mekhanizirovaniy Korpus" } delete_unit_template_and_units = { division_template = "Mekhanizirovaniy Korpus" disband = yes } }
+		if = { limit = { has_template = "Tyazhelaya tankovaya brigada" } delete_unit_template_and_units = { division_template = "Tyazhelaya tankovaya brigada" disband = yes } }
+		if = {
+			limit = { WA_AI_CONFIG_pursues_historical_tank_park = yes }
+			set_country_flag = WA_AI_TEMPLATES_light_support_park_retired
+		}
+		# Minors (1936 OOB armoured templates)
+		if = { limit = { has_template = "Division de Chars" } delete_unit_template_and_units = { division_template = "Division de Chars" disband = yes } }
+		if = { limit = { has_template = "Bataljon Bornih Kola" } delete_unit_template_and_units = { division_template = "Bataljon Bornih Kola" disband = yes } }
+		if = { limit = { has_template = "Rychlá divize" } delete_unit_template_and_units = { division_template = "Rychlá divize" disband = yes } }
+		if = { limit = { has_template = "Armoured Division" } delete_unit_template_and_units = { division_template = "Armoured Division" disband = yes } }
+		if = { limit = { has_template = "Regimentul de Blindate" } delete_unit_template_and_units = { division_template = "Regimentul de Blindate" disband = yes } }
+		if = { limit = { has_template = "Pansarregemente" } delete_unit_template_and_units = { division_template = "Pansarregemente" disband = yes } }
+		if = { limit = { has_template = " Pansarregemente" } delete_unit_template_and_units = { division_template = " Pansarregemente" disband = yes } }
+		if = { limit = { has_template = "Tenkovski Bataljon" } delete_unit_template_and_units = { division_template = "Tenkovski Bataljon" disband = yes } }
+		if = { limit = { has_template = "Sredniy Korpus" } delete_unit_template_and_units = { division_template = "Sredniy Korpus" disband = yes } }
+		if = { limit = { has_template = "Tyazhelyy Korpus" } delete_unit_template_and_units = { division_template = "Tyazhelyy Korpus" disband = yes } }
+	}
 }

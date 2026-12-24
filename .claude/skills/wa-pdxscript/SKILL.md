@@ -5,6 +5,8 @@ description: How to read and write Hearts of Iron IV PDXScript correctly in the 
 
 # PDXScript in World Ablaze
 
+For condition order, scope scans and the schedule of each caller, use `wa-optimization` and `documentation/optimization/triggers.md`.
+
 Deep reference: `documentation/PDXSCRIPT_LANGUAGE_NOTES.md`. This skill is the working subset — the things that cause real bugs.
 
 ## The core mental model

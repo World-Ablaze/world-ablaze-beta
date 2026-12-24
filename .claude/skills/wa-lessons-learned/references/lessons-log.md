@@ -1355,6 +1355,10 @@ process caveats (stale process, and the absence of a load-time hook).
 
 ### `naval_mission_threshold` is a bar, not a priority — positive SUPPRESSES the mission
 
+- **Historical (2026-12-18):** the type is inert in 1.20.2.0 - parsed, no engine reader
+  (decompile 2026-12-18) - so this sign reading never reached the AI, and WA removed every use.
+  See "two naval ai_strategy types have no engine reader". The duplicate-ids-sum rule still
+  holds for the Additive types that ARE read.
 - **Symptom:** WA's Atlantic escort plan
   (`WA_AI_NAVAL_FACTION_ALLIES_atlantic_north_corridor`) ended with
   `naval_mission_threshold MISSION_CONVOY_ESCORT value = 5000` — a block whose entire
@@ -1422,7 +1426,7 @@ process caveats (stale process, and the absence of a load-time hook).
   present from the first save plus linear git ancestry through `e3629b3f0` → `a2744825d`
   → `88e516780`); checklist R30/R33/R35 history for 2026-08-13.
 
-## 2026-08-13 - `resource@X` reads net available MINUS unmet demand, not the net column
+## 2026-08-13 - `resource@X` reads available supply MINUS industry demand, not the net column
 
 - **Date:** 2026-08-13
 - **Symptom:** R32's `WA_AI_EQUIPMENT_can_absorb_aluminium_shock_large` latch (`resource@aluminium > 50`)
@@ -1430,21 +1434,23 @@ process caveats (stale process, and the absence of a load-time hook).
   +976/day. With the resource bar apparently cleared by 16x, the only remaining term in the
   trigger was `NOT = { WA_AI_industry_overextended = yes }`, so Fix 39's fragility guard was
   written up as a design collision that nailed ENG's latches shut permanently.
-- **Cause:** `resource@X` is `to_use[0] + to_use[2]` - net available **minus** unmet demand -
-  not `to_use[0]`. ENG's aluminium at 1942.6 is net 807.3, deficit −799.0, **effective +8.3**
+- **Cause:** `resource@X` is `to_use[0] + to_use[2]` - available supply **minus** industry demand -
+  not `to_use[0]`. (`to_use[2]` is total factory demand stored negative, **not** unmet demand —
+  corrected 2026-09-20; the unserved shortfall is `effective` only when negative.) ENG's aluminium
+  at 1942.6 is net 807.3, demand −799.0, **effective +8.3**
   against a `> 50` bar. The latch was failing on the resource value itself and Fix 39 never
   came into it: the latch shut in 1938.11, 57 months before ENG's overextension flag was
   first set, and `wa_ai_overext_dbg_active` is absent for ENG/SOV/USA/GER at every sampled
   date before 1944. **Fix 39 is exonerated.**
-- **Rule:** score every `resource@X` guard on **net + deficit** (`savegame.py resources` now
+- **Rule:** score every `resource@X` guard on **net + demand** (`savegame.py resources` now
   prints it as the `EFFECTIVE` column). Two failure modes stack here and both have burned a
   scoring session: reading `produced` alone (nearly a false FAIL on R25) and reading `net`
   alone (a false accusation against Fix 39). Related and more general: **a rule induced from
   a single resource is not a rule.** The superseded "net alone" wording was drawn from ENG
-  *bauxite* in the very same save, whose deficit happens to be −1.0 so both readings agree
+  *bauxite* in the very same save, whose demand happens to be −1.0 so both readings agree
   there; the aluminium row two lines below it disagreed by a factor of 97.
 - **Evidence:** campaign `02bd4445`, 36 discriminating (country, date, resource, bar) cells
-  across ENG/SOV/USA/GER at 1939.6 / 1941.6 / 1942.6 - all consistent with net+deficit, none
+  across ENG/SOV/USA/GER at 1939.6 / 1941.6 / 1942.6 - all consistent with net+demand, none
   with net, pass/fail bracketing the `> 5` / `> 15` / `> 20` / `> 50` bars to within one unit
   (PASS at 6.0, 21.0, 26.0, 28.0; FAIL at 4.0, 9.0, 14.0, 14.2, 15.0). Triggers at
   `common/scripted_triggers/WA_AI_EQUIPMENT_triggers.txt:86-152`; corrected in
@@ -2889,12 +2895,12 @@ process caveats (stale process, and the absence of a load-time hook).
 - **Symptom:** regimental garrison companies carrying `battalion_mult = { category = category_all_infantry suppression = 0.03 }` gave +3 % to the division with 1 company and still +3 % with 5 (expected +15 %).
 - **Cause:** MEASURED (owner, division designer, cold exe restart, 2026-12-04): a `battalion_mult` is applied once per division, whatever the number of companies carrying it. An earlier reading in a hot-reloaded session showed the +3 % line twice in the company tooltip; that duplicate was a reload artefact and disappeared after the restart.
 - **Rule:** a bonus that must grow with the number of support companies goes on the company itself as a flat stat (`suppression = X`), never in `battalion_mult`. Read unit stats only after a full exe restart: a hot reload of `common/units/` stacks old and new definitions in the tooltips.
-- **Evidence:** `[garrison-suppression]` header in `common/units/support_military_police.txt` (light_tank / scout_car `_garrison_company_regimental`).
+- **Evidence:** `[garrison-suppression]` header in `common/units/support_military_police.txt` at commit 7a4e8169ad.
 
 ### A sub-unit's `suppression = 0` does not cancel the suppression its equipment carries
 
 - **Date:** 2026-12-04
-- **Symptom:** with the scout car chassis suppression restored and `suppression = 0` on `scout_car_battalion_line`, the line battalion still showed +5.7 suppression; the garrison company (unit value 1.5, 12 scout cars) showed +16.1.
+- **Symptom:** with the scout car chassis suppression restored and `suppression = 0` on the former scout car line battalion, the line battalion still showed +5.7 suppression; the garrison company (unit value 1.5, 12 scout cars) showed +16.1.
 - **Cause:** MEASURED (owner, division designer, 2026-12-04): the unit value is added to the equipment value, it does not replace it. How the two combine is not a plain sum (16.1 is not 1.5 + 5.7) - ASSUMED a different design or a multiplication, not settled.
 - **Rule:** to keep a stat off one unit while another unit using the same equipment keeps it, put the stat on the sub-units, never on the equipment. A stat on an equipment archetype reaches every sub-unit that needs it.
 - **Evidence:** `[garrison-suppression]` test, scout car chassis in `common/units/equipment/tank_chassis.txt` (suppression kept off the chassis).
@@ -2922,3 +2928,27 @@ process caveats (stale process, and the absence of a load-time hook).
 - **Cause:** MEASURED (`1943.7_Jul.hoi4:758987-758991`): `WA_AI_LANDING_claim_47_0` and `WA_AI_LANDING_claim_5_0` serialized with `value=0` and `days=5`, because `tools/gen/gen_ai_landing_support.py:244` emitted `set_country_flag = { flag = ... days = 8 }` without `value = 1`. DERIVED (by elimination on `AND = { has_country_flag = WA_AI_LANDING_claim_47_0 ENG = { WA_AI_LANDING_has_pending_47 = yes } }`): a timed flag written with `value = 0` evaluates `has_country_flag` as FALSE, silently disabling every reader. Every working timed flag in WA (`WA_AI_NAVAL_posture_pulse`, `WA_AI_LANDING_beachhead_pulse`, `WA_AI_EQUIPMENT_*`, `WA_AI_PC_*`) passes `value = 1` explicitly.
 - **Rule:** always write `value = 1` in every timed block-form `set_country_flag` / `set_global_flag` / `set_state_flag` (`{ flag = X value = 1 days = N }`). Never rely on an implicit default value in the block form.
 - **Evidence:** WORK.md `scripted-landing-support` harness run 1; `tools/gen/gen_ai_landing_support.py:244`.
+
+### Two naval ai_strategy types have no engine reader
+
+- **Date:** 2026-12-18
+- **Symptom:** WA tuned `naval_mission_threshold` (5 entries) and `strike_force_home_base` (26 entries,
+  plus 2 ownership slugs and their mirror trigger) for months - sign audits, Exclusive-per-region
+  ownership, "next lever" comments - with no campaign ever showing an effect attributable to either.
+- **Cause:** MEASURED (two independent decompile searches of hoi4.exe 1.20.2.0; code stays local): the
+  `ai_strategy` parser stores both types (type ids 0x38 and 0x3d), but no AI code reads them - the
+  second search covered every indirect call with the type id passed in a register, the parser's
+  storage and the per-type aggregation pass. Both are in the documented token list, which proves only
+  that they parse.
+- **Rule:** a token listed in `documentation.info` with no engine section is a parse-level fact, not a
+  behaviour. Before building a system on such a type, confirm a reader (decompile, or a save/imgui
+  measurement of the effect). Both types are now marked "inert, do not use" in the WA docs.
+- **Evidence:** removal of every use from `common/ai_strategy/WA_AI_NAVAL_*` (2026-12-18);
+  `WA_AI_MILITARY_SYSTEM.md` section 4; `WA_AI_MILITARY_TYPES_REFERENCE.md`.
+- **Same day, same failure in defines:** `NAI.MAX_MISSION_PER_TASKFORCE` (incl. Fix 53b's escort
+  value), `NAI.MAX_PATROL_TO_STRIKE_FORCE_RATIO`, `NAI.STRIKE_FORCE_TARGET_RECALC_DAYS` and
+  `NAI.NAVAL_STRIKE_FORCE_OBJECTIVE_IMPORTANCE` are loaded but never read (MEASURED: only loader,
+  destructor and static init touch the globals and their neighbours; the `NAI::` name getter is
+  referenced only by the define registry). WA's overrides were removed; the deprecated list sits at
+  the top of `common/defines/05_defines.lua`. A define comment says what Paradox meant, not what the
+  binary does.

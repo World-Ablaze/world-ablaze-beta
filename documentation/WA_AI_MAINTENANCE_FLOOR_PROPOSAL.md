@@ -192,7 +192,7 @@ are not armour-doctrine equipment at all:
 
 | Archetype | Carried by | Who now reserves 5 mils |
 | --- | --- | --- |
-| `scout_car_chassis` | `recon_scout_car_company_divisional` (15/company, `common/units/support_recon.txt`), `scout_car_battalion_line` | **any** AI above `wartime_min_mils` whose divisions take the scout-car recon company — most minors with an industry |
+| `scout_car_chassis` | `recon_scout_car_company_divisional` (15/company, `common/units/support_recon.txt`), `scout_car_company_regimental` | **any** AI above `wartime_min_mils` whose divisions take the scout-car recon company — most minors with an industry |
 | `combat_car_chassis` | armoured-car recon (`common/units/armor_armored_cars.txt`) | same shape |
 | `*_infantry_support_tank_chassis` | `*_infantry_support_armor_battalion_line` | a country with infantry-support armour but no tank arm |
 

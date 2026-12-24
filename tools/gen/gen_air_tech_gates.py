@@ -171,12 +171,13 @@ def wrap(text: str, width: int) -> list[str]:
 def check(reg: dict, rendered: str) -> tuple[list[str], list[str]]:
     errors, warns = [], []
     techs = declared_techs()
+    folders = reg.get("tree_folders", {})
     all_trees: set[str] = set()
     for name, spec in reg["triggers"].items():
         for tree, kinds in spec["trees"].items():
             if not RE_TREE.match(tree):
                 errors.append(f"BAD-TREE      {name}: tree key {tree!r}")
-            if tree != "generic":
+            if tree != "generic" and (not folders or tree in folders):
                 all_trees.add(tree)
             listed = set(kinds.get("base", [])) | set(kinds.get("ad_tech", []))
             for tid in kinds.get("comments", {}):

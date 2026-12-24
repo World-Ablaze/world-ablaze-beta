@@ -2,8 +2,8 @@
 # Read the scope controls in logs/game.log before comparing the reported route.
 # In a fresh 1936 start, expect 0/1 for historical AI and 1/0 for a player or competitive AI.
 # A save from before this change should report event eligibility 0.
-# Compare the fresh-start report with actual production. Historical AI should receive one
-# USS Yorktown in its navy after the scheduled 94 days, with no line in the starting queue.
+# Compare the report with production. After 94 days, expect USS Yorktown without a queue line.
+# Historical Hard also gets USS Yorktown (Yorktown Class) II, with one shared cost.
 #
 # Scheduler probe: in a disposable historical start, run event wa_test_capital_queue.2 ENG
 # while ENG is AI. The probe grants both carrier technologies. Check the scope controls in
@@ -28,6 +28,7 @@ country_event = {
 	immediate = {
 		WA_TEST_capital_queue_report = yes
 	}
+	option = {}
 }
 
 country_event = {
@@ -57,6 +58,7 @@ country_event = {
 		set_temp_variable = { _capital_ship_launch_event = 143 }
 		WA_AI_Capital_Ship_schedule_launch = yes
 	}
+	option = {}
 }
 
 country_event = {
@@ -102,6 +104,7 @@ country_event = {
 		}
 		log = "  capital MIO funds : omitted=[?_capital_test_default_award|.2] (24.60)  partial=[?_capital_test_partial_award|.2] (12.30)  omitted again=[?_capital_test_next_award|.2] (24.60)  Cammell Laird delta=[?_capital_test_control_delta|.2] (0.00)"
 	}
+	option = {}
 }
 
 country_event = {
@@ -132,4 +135,112 @@ country_event = {
 		WA_AI_Capital_Ship_prepare_spawn_ship = yes
 		log = "  capital penalty days : first=[?_capital_test_first_duration|.0]  overlap=[?_capital_test_overlap_duration|.0]  invalid manufacturer=[?_days_idea|.0] (expected -1)"
 	}
+	option = {}
+}
+
+# [capital-refits] Disposable fresh historical AI save only. Pause in observe, reload between probes.
+# event wa_test_capital_queue.5 ENG   force the same-hull fallback with Nelson, then request a missing name
+# event wa_test_capital_queue.6 ENG   Warspite, Repulse, Kent and Furious, consumes their scheduled events
+# event wa_test_capital_queue.7 ENG   real Nelson selected against the wrong Queen Elizabeth hull
+# Inspect the saved roster by name and design as well as the counts. Both helpers must end empty.
+country_event = {
+	id = wa_test_capital_queue.5
+	hidden = yes
+	is_triggered_only = yes
+	immediate = {
+		WA_TEST_capital_queue_report = yes
+		WA_TEST_capital_refit_crew = yes
+		log = "  HMS Missing : expect no removal or charge, both helpers empty"
+		set_temp_variable = { _ship_ic_cost = constant:wa_ai_capital_ship.refit_ic.nelson }
+		WA_AI_Capital_Ship_prepare_battleship_refit = yes
+		if = {
+			limit = { check_variable = { _refit_ready = 2 } }
+			# Make Nelson the fallback candidate regardless of British fleet order. The second lookup must pick the marker.
+			transfer_ship = { type = battleship prefer_name = "HMS Nelson" target = AIU exclude_refitting = yes }
+			AIU = {
+				if = {
+					limit = { has_navy_size = { size = 2 } }
+					transfer_ship = { type = battleship prefer_name = "HMS Missing" target = DOM exclude_refitting = yes }
+				}
+			}
+			WA_AI_Capital_Ship_verify_nelson_refit = yes
+			if = {
+				limit = { check_variable = { _refit_removed = 1 } }
+				create_ship = { type = eng_battleship_hull_3 equipment_variant = "Nelson Class." name = "HMS Missing" }
+				WA_AI_Capital_Ship_pay_refit = yes
+				if = { limit = { check_variable = { _refit_paid = 1 } } set_country_flag = WA_AI_Capital_Ship_nelson_refit_design }
+				else_if = {
+					limit = { has_navy_size = { size = _refit_expected } }
+					create_ship = { type = eng_battleship_hull_3 equipment_variant = "Nelson Class" name = "HMS Missing" }
+				}
+			}
+			WA_AI_Capital_Ship_finish_refit = yes
+		}
+		WA_TEST_capital_refit_report = yes
+	}
+	option = {}
+}
+country_event = {
+	id = wa_test_capital_queue.6
+	hidden = yes
+	is_triggered_only = yes
+	immediate = {
+		WA_TEST_capital_queue_report = yes
+		WA_TEST_capital_refit_crew = yes
+		# Run the actual one-shot events on a disposable save. They report their own temporary values.
+		set_country_flag = { flag = WA_TEST_capital_refit_probe value = 1 days = 1 }
+		country_event = { id = WA_AI_Capitals.306 } # HMS Warspite
+		country_event = { id = WA_AI_Capitals.301 } # HMS Repulse
+		country_event = { id = WA_AI_Capitals.308 } # HMS Kent
+		country_event = { id = WA_AI_Capitals.311 } # HMS Furious
+	}
+	option = {}
+}
+country_event = {
+	id = wa_test_capital_queue.7
+	hidden = yes
+	is_triggered_only = yes
+	immediate = {
+		WA_TEST_capital_queue_report = yes
+		WA_TEST_capital_refit_crew = yes
+		log = "  HMS Nelson : expect no removal or charge, both helpers empty"
+		set_temp_variable = { _ship_ic_cost = constant:wa_ai_capital_ship.refit_ic.queen_elizabeth }
+		WA_AI_Capital_Ship_prepare_battleship_refit = yes
+		if = {
+			limit = { check_variable = { _refit_ready = 2 } }
+			transfer_ship = { type = battleship prefer_name = "HMS Nelson" target = AIU exclude_refitting = yes }
+			AIU = {
+				if = {
+					limit = { has_navy_size = { size = 2 } }
+					transfer_ship = { type = battleship prefer_name = "HMS Nelson" target = DOM exclude_refitting = yes }
+				}
+			}
+			WA_AI_Capital_Ship_verify_queen_elizabeth_refit = yes
+			WA_AI_Capital_Ship_finish_refit = yes
+		}
+		WA_TEST_capital_refit_report = yes
+	}
+	option = {}
+}
+
+# [capital-refits] On a disposable 1936 observer start, run event wa_test_capital_queue.8 USA.
+# Inspect the launch, then advance one day. Repeat after removing one or both ships before the refit.
+# The two real one-shot events are consumed. Reload the baseline after each run.
+country_event = {
+	id = wa_test_capital_queue.8
+	hidden = yes
+	is_triggered_only = yes
+	trigger = {
+		is_ai = yes
+		WA_AI_DIFFICULTY_is_historical = yes
+		has_country_flag = WA_AI_Capital_Ship_schedule_starting_queue
+	}
+	immediate = {
+		WA_TEST_capital_queue_report = yes
+		log = "  Yorktown launch : before=[?num_ships|.0] expect two ships on Historical Hard, one otherwise"
+		set_country_flag = { flag = WA_TEST_capital_refit_probe value = 1 days = 3 }
+		country_event = { id = WA_AI_Capitals.127 }
+		country_event = { id = WA_AI_Capitals.402 days = 1 }
+	}
+	option = {}
 }

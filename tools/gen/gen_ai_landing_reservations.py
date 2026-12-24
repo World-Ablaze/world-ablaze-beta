@@ -56,7 +56,7 @@ KDE_PATH = REPO / "common" / "scripted_effects" / "WA_KDE_AI_effects.txt"
 EVENTS_PATH = REPO / "events" / "WA_AI_invasions.txt"
 OUT_PATH = REPO / "common" / "scripted_effects" / "WA_AI_LANDING_reservations_data.txt"
 
-RE_YEAR = re.compile(r"WA_KDE_yearly_event_fire_(\d{4})\s*=\s*\{")
+RE_YEAR = re.compile(r"WA_KDE_AI_yearly_event_fire_(\d{4})\s*=\s*\{")
 RE_TAG = re.compile(r"^\t([A-Z][A-Z0-9]{2})\s*=\s*\{")
 # The calendar comments read "Sep 4 #Operation Postern"; the date is re-rendered from `days`.
 RE_DATE_PREFIX = re.compile(r"^[A-Z][a-z]{2}\s+\d{1,2}\s*#\s*")

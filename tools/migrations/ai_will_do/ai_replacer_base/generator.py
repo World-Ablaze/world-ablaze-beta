@@ -7,9 +7,56 @@ Provides functions for generating standardized ai_will_do blocks.
 from typing import Optional
 
 
+# [ger-armor-training] Category-level urgent rush extending the 2-year ahead_reduction exemption.
+# Maps category -> (decision_trigger, boost_multiplier, extra_months).
+# With BASE_YEAR_AHEAD_PENALTY_FACTOR = 7 and MAX_AHEAD_RESEARCH_PENALTY = 2 (05_defines.lua),
+# the engine hard-vetoes AI picks past ~104 net days (~3.4 months) before start_year - 2;
+# extra_months = 4 opens the gate at <start_year - 3>.9.1 just ahead of that ceiling, while
+# boost_multiplier counters RESEARCH_AHEAD_OF_TIME_FACTOR = 10.0.
+URGENT_AHEAD2_CATEGORIES: dict[str, tuple[str, int, int]] = {
+    "synth_rubber": ("WA_AI_RESEARCH_should_rush_synth_rubber", 5, 4),
+}
+
+
+def urgent_ahead2_spec(categories: Optional[list[str]]) -> Optional[tuple[str, int, int]]:
+    """Return the first matching (decision_trigger, boost_multiplier, extra_months) for categories."""
+    for c in categories or []:
+        if c in URGENT_AHEAD2_CATEGORIES:
+            return URGENT_AHEAD2_CATEGORIES[c]
+    return None
+
+
+def _urgent_ahead2_date(start_year: int, extra_months: int) -> str:
+    """Date `extra_months` (1..11) before `<start_year - 2>.1.1`."""
+    return f"{start_year - 3}.{13 - extra_months}.1"
+
+
+def urgent_ahead2_boost_lines(
+    categories: Optional[list[str]],
+    ind: str,
+    tech_name: Optional[str] = None,
+) -> list[str]:
+    """Emit the boost modifier for an urgent ahead2 category (`ind` = indent of `modifier = {`)."""
+    spec = urgent_ahead2_spec(categories)
+    if not spec or not tech_name:
+        return []
+    trigger, mult, _ = spec
+    keys = list(categories or []) + [f"t_{tech_name}"]
+    lines = [
+        f"{ind}modifier = {{",
+        f"{ind}\tfactor = {mult}",
+        f"{ind}\t{trigger} = yes",
+        f"{ind}\tOR = {{",
+    ]
+    for k in keys:
+        lines.append(f"{ind}\t\tcheck_variable = {{ WA_rb_ahead2_{k} > 0 }}")
+    lines += [f"{ind}\t}}", f"{ind}}}"]
+    return lines
+
+
 def research_bonus_exemption_lines(categories: Optional[list[str]], start_year: int, ind: str,
                                    tech_name: Optional[str] = None) -> list[str]:
-    """[research-rush] The two exemption blocks, `ind` = indent of the gate's `factor = 0` line.
+    """[research-rush] The two (or three, for urgent categories) exemption blocks, `ind` = indent of `factor = 0`.
 
         OR = {                                   # 1-year rush: any bonus use left on a key
             NOT = { OR = { check_variable = { WA_rb_uses_<c> > 0 } ...  WA_rb_uses_t_<tech> } }
@@ -18,6 +65,10 @@ def research_bonus_exemption_lines(categories: Optional[list[str]], start_year: 
         OR = {                                   # 2-year rush: an ahead_reduction >= 2 bonus
             NOT = { OR = { check_variable = { WA_rb_ahead2_<c> > 0 } ...  WA_rb_ahead2_t_<tech> } }
             date < <start_year - 2>.1.1
+        }
+        OR = {                                   # optional urgent rush (URGENT_AHEAD2_CATEGORIES)
+            NOT = { AND = { <decision_trigger> = yes  OR = { WA_rb_ahead2_* > 0 } } }
+            date < <start_year - 3>.<13 - extra_months>.1
         }
 
     The counters are written by tools/gen/gen_research_bonus_tracking.py (grant sites and the
@@ -32,6 +83,25 @@ def research_bonus_exemption_lines(categories: Optional[list[str]], start_year: 
         for k in keys:
             lines.append(f"{ind}\t\t\tcheck_variable = {{ WA_rb_{fam}_{k} > 0 }}")
         lines += [f"{ind}\t\t}}", f"{ind}\t}}", f"{ind}\tdate < {start_year - years}.1.1", f"{ind}}}"]
+    spec = urgent_ahead2_spec(categories)
+    if spec:
+        trigger, _, extra_months = spec
+        lines += [
+            f"{ind}OR = {{",
+            f"{ind}\tNOT = {{",
+            f"{ind}\t\tAND = {{",
+            f"{ind}\t\t\t{trigger} = yes",
+            f"{ind}\t\t\tOR = {{",
+        ]
+        for k in keys:
+            lines.append(f"{ind}\t\t\t\tcheck_variable = {{ WA_rb_ahead2_{k} > 0 }}")
+        lines += [
+            f"{ind}\t\t\t}}",
+            f"{ind}\t\t}}",
+            f"{ind}\t}}",
+            f"{ind}\tdate < {_urgent_ahead2_date(start_year, extra_months)}",
+            f"{ind}}}",
+        ]
     return lines
 
 
@@ -42,7 +112,9 @@ def generate_ai_will_do_block(
     factor: int = 1,
     use_or: bool = True,
     tech_name: Optional[str] = None,
-    categories: Optional[list[str]] = None
+    categories: Optional[list[str]] = None,
+    profile_boost: Optional[tuple[str, int]] = None,
+    profile_open: Optional[tuple[str, Optional[str]]] = None,
 ) -> str:
     """
     Generate ai_will_do block with triggers.
@@ -106,6 +178,16 @@ def generate_ai_will_do_block(
         categories: The tech's `categories = {}` list; when given, a `has_tech_bonus`
                     category exemption floored at start_year - 2 is added to the date gate
                     (None or empty keeps the legacy unconditional gate)
+        profile_boost: [sov-preparation-1941] `(decision_trigger, multiplier)`: emit a
+                    `factor = multiplier` modifier gated on the decision trigger. Multiplies
+                    only the base factor, so the ordinary block is untouched while the
+                    trigger is false.
+        profile_open:  [sov-preparation-1941] `(decision_trigger, stage_trigger)`: waive the
+                    date gate while the decision trigger holds AND `stage_trigger` holds
+                    (`None` when the decision trigger already carries the timing). Emitted as
+                    a `NOT = { ... }` child of the date modifier, so outside the profile the
+                    modifier reduces to the ordinary one. The stage is a named CONFIG
+                    calendar trigger, never a literal date - dates live in WA_AI_CONFIG.txt.
 
     Returns:
         Formatted ai_will_do block string
@@ -134,11 +216,37 @@ def generate_ai_will_do_block(
 
     lines.append(f"{indent}\t}}")
 
+    # [sov-preparation-1941] profile weight lift (base factor x multiplier while the profile holds)
+    if profile_boost:
+        boost_trigger, boost_multiplier = profile_boost
+        lines.append("")
+        lines.append(f"{indent}\tmodifier = {{")
+        lines.append(f"{indent}\t\tfactor = {boost_multiplier}")
+        lines.append(f"{indent}\t\t{boost_trigger} = yes")
+        lines.append(f"{indent}\t}}")
+
+    # [ger-armor-training] category urgent ahead2 weight lift
+    urgent_boost = urgent_ahead2_boost_lines(categories, indent + "\t", tech_name)
+    if urgent_boost:
+        lines.append("")
+        lines += urgent_boost
+
     # Build date modifier with unused research slots logic
     early_year = start_year - 1
     lines.append("")
     lines.append(f"{indent}\tmodifier = {{")
     lines.append(f"{indent}\t\tfactor = 0")
+    if profile_open:
+        open_trigger, open_stage = profile_open
+        lines.append(f"{indent}\t\tNOT = {{")
+        if open_stage:
+            lines.append(f"{indent}\t\t\tAND = {{")
+            lines.append(f"{indent}\t\t\t\t{open_trigger} = yes")
+            lines.append(f"{indent}\t\t\t\t{open_stage} = yes")
+            lines.append(f"{indent}\t\t\t}}")
+        else:
+            lines.append(f"{indent}\t\t\t{open_trigger} = yes")
+        lines.append(f"{indent}\t\t}}")
     lines += research_bonus_exemption_lines(categories, start_year, indent + "\t\t", tech_name)
     lines.append(f"{indent}\t\tOR = {{")
     lines.append(f"{indent}\t\t\tAND = {{")

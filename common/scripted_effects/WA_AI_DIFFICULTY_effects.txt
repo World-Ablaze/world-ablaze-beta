@@ -1,0 +1,33 @@
+# _wa_hard_factory = 0.3 -> 1.3x factory output at any given time
+# _wa_hard_dockyard = 0.2 -> 1.2x dockyard output at any given time
+# THIS = country.
+WA_AI_DIFFICULTY_refresh_output_bonus = {
+	set_temp_variable = { _wa_hard_factory = modifier@industrial_capacity_factory }
+	set_temp_variable = { _wa_hard_dockyard = modifier@industrial_capacity_dockyard }
+	if = {
+		limit = { has_dynamic_modifier = WA_AI_DIFFICULTY_historical_hard_output }
+		subtract_from_temp_variable = { _wa_hard_factory = WA_AI_DIFFICULTY_industrial_capacity_factory }
+		subtract_from_temp_variable = { _wa_hard_dockyard = WA_AI_DIFFICULTY_industrial_capacity_dockyard }
+	}
+	# For negative totals, add back half the loss independently for each industry.
+	if = {
+		limit = { check_variable = { _wa_hard_factory < 0 } }
+		multiply_temp_variable = { _wa_hard_factory = -0.3 }
+	}
+	else = {
+		multiply_temp_variable = { _wa_hard_factory = 0.3 }
+	}
+	if = {
+		limit = { check_variable = { _wa_hard_dockyard < 0 } }
+		multiply_temp_variable = { _wa_hard_dockyard = -0.2 }
+	}
+	else = {
+		multiply_temp_variable = { _wa_hard_dockyard = 0.2 }
+	}
+	set_variable = { WA_AI_DIFFICULTY_industrial_capacity_factory = _wa_hard_factory }
+	set_variable = { WA_AI_DIFFICULTY_industrial_capacity_dockyard = _wa_hard_dockyard }
+	if = {
+		limit = { NOT = { has_dynamic_modifier = WA_AI_DIFFICULTY_historical_hard_output } }
+		add_dynamic_modifier = { modifier = WA_AI_DIFFICULTY_historical_hard_output }
+	}
+}

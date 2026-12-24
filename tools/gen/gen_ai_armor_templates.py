@@ -77,7 +77,8 @@ def compile_all(registry, game):
                    + sum(len(d) for d in declared_by_family.values()),
         "ladder_groups": len(groups),
         "resolve_errors": len(errors),
-        "planes": dict((f, [(p.form, p.base, p.size) for p in ps])
+        "planes": dict((f, [("mechanized_heavy_aa_at" if p.heavy_aa_at else p.form,
+                             p.base, p.size) for p in ps])
                        for f, ps in sorted(planes_by_family.items())),
     }
     return per_family, planes_by_family, declared_by_family, groups, stats, errors
@@ -147,8 +148,15 @@ def main(argv=None):
         findings.append(validate.Finding(validate.ERROR, "RESOLVE",
                                          "%s %s: %s" % (item[0], item[1], item[2])))
 
-    print("targets: %d  (%s)" % (stats["targets"], ", ".join(
+    print("allocated codes: %d  (%s)" % (stats["targets"], ", ".join(
         "%s %d" % kv for kv in stats["per_family"].items())))
+    for family_id, sels in per_family.items():
+        fam = registry.families[family_id]
+        if "reserved_pair" in fam:
+            reserved = sum(resolve.reserved_pair(fam, s.facts.variant, s.facts.arty) for s in sels)
+            legacy = len(fam["reserved_pair"]["legacy_codes"])
+            print("%s: %d selectable codes, %d legacy, %d inactive"
+                  % (family_id, len(sels) - reserved, legacy, reserved - legacy))
     print("emitted: %s (others modelled only)" % ", ".join(stats["emitted"]))
     print("ladders: %d" % stats["ladder_groups"])
     for family_id, planes in sorted(stats["planes"].items()):
@@ -265,7 +273,8 @@ def explain(registry, game, fixture: Path):
         case["family"], case["mobile_infantry"], case.get("variant", resolve.EMPTY),
         case.get("td", resolve.EMPTY), case.get("spaa", resolve.EMPTY),
         bool(case.get("rockets")), int(case.get("quota", 0)), bool(case.get("waves")),
-        bool(case.get("heavy_company")))
+        bool(case.get("heavy_company")), arty=case.get("arty", resolve.EMPTY),
+        heavy_aa_at=bool(case.get("heavy_aa_at")))
     try:
         sel = resolve.resolve(case["family"], facts, registry, game)
     except resolve.ResolveError as exc:

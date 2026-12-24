@@ -83,7 +83,7 @@ for tid, t in sorted(seen.items()):
     print("   #%d '%s':" % (tid, t["name"]))
     for d in diffs: print("        " + d)
     allk = set(t["support"]) | set(t["regimental_support"]) | set(t["regiments"])
-    print("        heavy_armor_company_divisional=%s  maintenance=%s  TD=%s" % (
-        "yes" if "heavy_armor_company_divisional" in t["support"] else "NO",
+    print("        heavy_armor_battalion_divisional=%s  maintenance=%s  TD=%s" % (
+        "yes" if "heavy_armor_battalion_divisional" in t["support"] else "NO",
         [k for k in allk if "maintenance" in k] or "NONE",
         sorted(k for k in allk if "tank_destroyer" in k) or "NONE"))

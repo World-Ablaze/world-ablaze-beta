@@ -1,3 +1,290 @@
+political_actions = {
+	POL_establish_organized_partisan_activity = {
+		priority = 99
+		icon = GFX_decision_generic_protection
+
+		allowed = {
+			original_tag = POL
+		}
+
+		#on_map_mode = map_and_decisions_view
+
+		available = {
+			has_war = yes
+			has_country_flag = {
+				flag = POL_war_since_start
+				days > 50
+			}
+			FROM = {
+				CONTROLLER = {
+					has_war_with = ROOT
+				}
+			}
+		}
+
+		visible = {
+			NOT = { has_global_flag = POL_partisans }
+			has_civil_War = no
+			any_enemy_country = {
+				is_major = yes
+			}
+		}
+
+		state_target = yes
+
+		target_trigger = {
+			FROM = {
+				is_core_of = POL
+				NOT = { is_core_of = BLR }
+				NOT = { is_core_of = UKR }
+				NOT = { is_core_of = CONTROLLER }
+				NOT = { has_state_flag = POL_partisan_activity_destroyed }
+				NOT = { has_state_flag = POL_dispersed_partisan_activity }
+				NOT = {
+					has_dynamic_modifier = {
+						modifier = POL_organized_partisan_activity
+					}
+				}
+			}
+		}
+
+		cancel_trigger = {
+			has_war = no
+		}
+
+		cost = 0
+
+		fire_only_once = no
+
+		days_remove = 10
+
+		complete_effect = {
+		}
+
+		remove_effect = {
+			FROM = {
+				add_dynamic_modifier = { modifier = POL_organized_partisan_activity }
+			}
+		}
+
+		ai_will_do = {
+			base = 100
+		}
+	}
+}
+
+POL_polish_partisan_activity = {
+	POL_dismantle_organized_partisan_activity = {
+		icon = generic_police_action
+		allowed = {
+		}
+
+		available = {
+			army_manpower_in_state = { state = FROM amount > 19999 }
+			divisions_in_state = {
+				state = FROM
+				size > 1
+			}
+			FROM = {
+				has_dynamic_modifier = { modifier = POL_organized_partisan_activity }
+				CONTROLLER = {
+					OR = {
+						tag = ROOT
+						is_in_faction_with = ROOT
+					}
+				}
+				NOT = { has_state_flag = POL_rooting_out_partisan_activity }
+			}
+		}
+
+		target_trigger = {
+			FROM = {
+				has_dynamic_modifier = { modifier = POL_organized_partisan_activity }
+				CONTROLLER = {
+					OR = {
+						tag = ROOT
+						is_in_faction_with = ROOT
+					}
+				}
+			}
+		}
+
+		visible = {
+			FROM = {
+				has_dynamic_modifier = { modifier = POL_organized_partisan_activity }
+				CONTROLLER = {
+					OR = {
+						tag = ROOT
+						is_in_faction_with = ROOT
+					}
+				}
+			}
+		}
+
+		cancel_trigger = {
+			army_manpower_in_state = { state = FROM amount < 19999 }
+			divisions_in_state = {
+				state = FROM
+				size < 2
+			}
+		}
+
+		cost = 0
+
+		fire_only_once = no
+		custom_cost_trigger = {
+			command_power > 4
+		}
+		custom_cost_text = custom_cost_5_cp
+
+		ai_will_do = {
+			factor = 400
+		}
+
+		days_remove = 120
+
+		state_target = yes
+
+		cancel_if_not_visible = yes
+
+		on_map_mode = map_and_decisions_view
+
+		modifier = {
+		}
+
+		complete_effect = {
+			FROM = {
+				set_state_flag = POL_rooting_out_partisan_activity
+			}
+		}
+
+		cancel_effect = {
+			FROM = {
+				clr_state_flag = POL_rooting_out_partisan_activity
+			}
+		}
+
+		remove_effect = {
+			army_experience = 10
+			damage_units = {
+				state = FROM
+				damage = 0.2
+				ratio = yes
+				army = yes
+			}
+			FROM = {
+				clr_state_flag = POL_rooting_out_partisan_activity
+				set_state_flag = POL_dispersed_partisan_activity
+				remove_dynamic_modifier = { modifier = POL_organized_partisan_activity }
+				add_dynamic_modifier = { modifier = POL_dispersed_partisan_activity }
+			}
+		}
+	}
+	POL_counter_partisan_activity = {
+		icon = generic_police_action
+		allowed = {
+		}
+
+		available = {
+			army_manpower_in_state = { state = FROM amount > 9999 }
+			divisions_in_state = {
+				state = FROM
+				size > 0
+			}
+			FROM = {
+				has_dynamic_modifier = { modifier = POL_dispersed_partisan_activity }
+				has_state_flag = POL_dispersed_partisan_activity
+				CONTROLLER = {
+					OR = {
+						tag = ROOT
+						is_in_faction_with = ROOT
+					}
+				}
+				NOT = { has_state_flag = POL_rooting_out_partisan_activity }
+			}
+			has_war = no
+		}
+
+		target_trigger = {
+			FROM = {
+				has_dynamic_modifier = { modifier = POL_dispersed_partisan_activity }
+				has_state_flag = POL_dispersed_partisan_activity
+				CONTROLLER = {
+					OR = {
+						tag = ROOT
+						is_in_faction_with = ROOT
+					}
+				}
+			}
+		}
+
+		visible = {
+			FROM = {
+				has_dynamic_modifier = { modifier = POL_dispersed_partisan_activity }
+				has_state_flag = POL_dispersed_partisan_activity
+				CONTROLLER = {
+					OR = {
+						tag = ROOT
+						is_in_faction_with = ROOT
+					}
+				}
+			}
+		}
+
+		cancel_trigger = {
+			army_manpower_in_state = { state = FROM amount < 9999 }
+			divisions_in_state = {
+				state = FROM
+				size < 1
+			}
+		}
+
+		cost = 0
+
+		fire_only_once = no
+		custom_cost_trigger = {
+			command_power > 4
+		}
+		custom_cost_text = custom_cost_5_cp
+
+		ai_will_do = {
+			factor = 400
+		}
+
+		days_remove = 120
+
+		state_target = yes
+
+		cancel_if_not_visible = yes
+
+		on_map_mode = map_and_decisions_view
+
+		modifier = {
+		}
+
+		complete_effect = {
+			FROM = {
+				set_state_flag = POL_rooting_out_partisan_activity
+			}
+		}
+
+		cancel_effect = {
+			FROM = {
+				clr_state_flag = POL_rooting_out_partisan_activity
+			}
+		}
+
+		remove_effect = {
+			army_experience = 10
+			FROM = {
+				clr_state_flag = POL_rooting_out_partisan_activity
+				set_state_flag = POL_partisan_activity_destroyed
+				remove_dynamic_modifier = { modifier = POL_dispersed_partisan_activity }
+			}
+		}
+	}
+}
+
 POL_danzig_decisions = {
 
 	POL_unification_propaganda = {
@@ -1864,25 +2151,6 @@ POL_defensive_plans = {
 			tag = POL
 		}
 		available = {
-			FROM = {
-				OR = {
-					AND = {
-						is_controlled_by = POL
-						is_core_of = POL
-						any_neighbor_state = {
-							is_controlled_by = SOV
-						}
-					}
-					AND = {
-						is_controlled_by = SOV
-						is_core_of = POL
-						any_neighbor_state = {
-							is_controlled_by = POL
-						}
-					}
-				}
-			}
-			has_completed_focus = POL_local_eastern_plans
 			has_war_with = SOV
 		}
 		target_trigger = {
@@ -1959,25 +2227,6 @@ POL_defensive_plans = {
 		state_target = yes
 
 		available = {
-			FROM = {
-				OR = {
-					AND = {
-						is_controlled_by = POL
-						is_core_of = POL
-						any_neighbor_state = {
-							is_controlled_by = GER
-						}
-					}
-					AND = {
-						is_controlled_by = GER
-						is_core_of = POL
-						any_neighbor_state = {
-							is_controlled_by = POL
-						}
-					}
-				}
-			}
-			has_completed_focus = POL_local_western_plans
 			has_war_with = GER
 		}
 		target_trigger = {
@@ -3185,19 +3434,6 @@ POL_cossack_republic_decisions = {
 		}
 
 
-		visible = {
-			OR = {
-				has_country_leader = {
-					character = POL_pavel_bermondt_avalov
-					ruling_only = yes
-				}
-				has_country_leader = {
-					character = POL_rudinger_von_der_goltz
-					ruling_only = yes
-				}
-			}
-		}
-
 		fire_only_once = yes
 
 		cost = 100
@@ -3229,19 +3465,6 @@ POL_cossack_republic_decisions = {
 			#controls_state = 137
 		}
 
-
-		visible = {
-			OR = {
-				has_country_leader = {
-					character = POL_pavel_bermondt_avalov
-					ruling_only = yes
-				}
-				has_country_leader = {
-					character = POL_rudinger_von_der_goltz
-					ruling_only = yes
-				}
-			}
-		}
 
 		fire_only_once = yes
 

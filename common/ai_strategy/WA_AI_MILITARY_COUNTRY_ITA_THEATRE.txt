@@ -371,47 +371,25 @@ WA_AI_MILITARY_ITA_end_the_struggle_in_ethiopia_THEATRE = {
 }
 
 
-# purpose: [med-axis-posture] - the East-African colony gets a GARRISON, not half the army: without a stated
-#          "enough", a neutral Ethiopia next door pulls most of the Italian army into Eritrea/Somaliland
-#          and then into the Sudan/Kenya out of supply. 0.20 of the army spread over the five AOI states
-#          with its own order_id is that "enough" - sized for a colony that must fight CUT OFF once at
-#          war (the owner_cut_off pair closes the sea lane); it fills in peacetime while the seas are
-#          open. The AXIS_abandon_east_africa family supplies the negative that keeps the rest away.
-# range:   0.20 (E4)
+# purpose: [ita-aoi-front] fallback reserve when ITS holds none of the five states (direct
+#          administration). Inland states stay listed so the border is covered too.
+# range:   0.20 (E4), shared with the colony's own fronts and invasions: both subtract_* = yes, so
+#          reserve and front together aim at 20% instead of stacking
 # policy:  Additive per state
 # domain:  THEATRE
 WA_AI_MILITARY_ITA_east_africa_garrison_THEATRE = {
-	allowed = {
-		tag = ITA
-	}
-	enable = {
-		WA_AI_MILITARY_should_ita_east_africa_garrison_theatre = yes
-	}
+	allowed = { tag = ITA }
+	enable = { WA_AI_MILITARY_should_ita_east_africa_garrison_theatre = yes }
 	abort_when_not_enabled = yes
 
 	ai_strategy = {
 		type = put_unit_buffers
 		order_id = 9607
-		# [aoi-border-garrison] all five AOI states, not just the two port states: with {550,559} only,
-		# the whole colonial army stood on Massawa/Mogadishu while the inland border fell (BHU 15176ce6,
-		# 1940.9-10: 9/9 divisions in this buffer, Oromia/Somali/Amhara lost in two months). Assumes the
-		# five states are all in strategic region 17 (verified against map/strategicregions 2026-08-27).
-		states = {
-			550
-			559
-			271
-			909
-			910
-		}
-		ratio = 0.20 # [aoi-border-garrison] was 0.10; the colony fights alone once cut off (owner order)
-		# `area` = the ai_areas whose orders may draw on this buffer (documentation.info): the colony's own
-		# region only, so a front INSIDE the AOI may use the garrison, the offensive into the
-		# Sudan (217) may not
+		states = { 550 559 271 909 910 }
+		ratio = 0.20
 		area = WA_AI_MILITARY_east_africa_colony_regions
-		subtract_invasions_from_need = no
-		# pool: not sized down when a front opens next door - that shrinkage is how the colonial army ends
-		# up inside enemy states out of supply
-		subtract_fronts_from_need = no
+		subtract_invasions_from_need = yes
+		subtract_fronts_from_need = yes
 	}
 }
 

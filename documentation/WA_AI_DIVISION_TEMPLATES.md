@@ -93,6 +93,28 @@ an axis is added.
 | Rangers | `13000-13999` | `WA_RANGERS_TEMPLATE` | `12` |
 | Suppression | `14000-14999` | `WA_SUPPRESSION_TEMPLATE` | `13` |
 
+### Heavy AA in the anti-tank role [heavy-aa-at-company]
+
+**MEASURED** In `tools/armor_templates_registry.json`, medium codes 22352–22783
+select 324 distinct `HAAT` designs. Some factory bands share a design. Each retains
+the three medium infantry support battalions and its AA company. Only the divisional
+infantry support tank company changes. The new company needs 24 heavy AA guns and
+24 trucks in place of six infantry support tanks (`land_anti-air.txt`,
+`armor_infantry_support.txt`).
+
+**MEASURED** `WA_AI_CONFIG_TEMPLATES_use_heavy_aa_at_on_german_tree` controls the
+policy. `WA_AI_TEMPLATES_can_use_heavy_aa_at` checks German armour tree membership
+(including adoption), motorization and heavy AA. The generated calculator requires
+mechanized infantry, the medium infantry support variant, and towed anti-tank,
+mechanized anti-tank or light tank destroyer support. The ordinary medium designs
+remain available when any requirement fails.
+
+**DERIVED** From the separate medium and modern branches in
+`WA_AI_TEMPLATES_ARMOR_generated.txt`, the modern switch bypasses this choice.
+When the modern design calls for the infantry support tank company again, check
+that its six vehicles are available. Use `event wa_test_tmpl.1 GER` to check
+eligibility, then compare the saved target code and deployed divisions separately.
+
 `WA_AI_CONFIG_DIVISIONS_use_infantry_without_at` selects line infantry target `1007`
 (11 heavy infantry, four artillery, three regimental pack artillery and the divisional support
 of `1004`). The config currently applies to Japan from startup through 1939, including during
@@ -125,10 +147,17 @@ Suppression ([suppression-templates], 2026-08-27): `WA_AI_TEMPLATES_use_suppress
 longer `always = yes` - it needs a war or controlled non-core ground, so neutral minors stop
 spending army XP designing an occupation-garrison template. The role's XP draw weight dropped
 1000 -> 50 (it drew as often as all of infantry for a role no `role_ratio` requests - the dead
-`build_army_cavalry` pair was deleted the same day), and both suppression templates carry
+`build_army_cavalry` pair was deleted the same day), and all three suppression templates carry
 `reinforce_prio = 0` like vanilla `suppression_generic`, so they are not reinforced as line
 infantry. State-garrison template CHOICE remains the engine's cost/suppression scoring
 (`GARRISON_TEMPLATE_SCORE_*` defines), unchanged.
+
+[regimental-scout-cars] The small target (14000) has four cavalry. Above 300 army XP or with
+the named war-start template, the AI targets 25 cavalry and horse military police (14001).
+With military police technology, a researched scout car and no treaty or scout car production ban,
+the AI targets 14002 even with no spare cars,
+adding one scout car company per regiment. Full targets survive XP loss and 14002 survives
+stock depletion. The war-start creator still supplies the base cavalry template.
 
 Airborne and rangers currently have reserved type codes in `common/scripted_localisation/WA_AI_templates_scripted_loc.txt`, but no active calculator or `common/ai_templates/WA_AI_TEMPLATES_<family>.txt` file in the current system. Treat them as new families if implementing them.
 
@@ -390,6 +419,8 @@ Tank and mechanized production triggers:
 - Medium armor: `WA_AI_PRODUCTION_build_medium_armor`, `WA_AI_PRODUCTION_build_medium_armor_td`, `WA_AI_PRODUCTION_build_medium_armor_spg`, `WA_AI_PRODUCTION_build_medium_armor_spaa`.
 - Heavy armor: `WA_AI_PRODUCTION_build_heavy_armor`, `WA_AI_PRODUCTION_build_heavy_armor_td`, `WA_AI_PRODUCTION_build_heavy_armor_spg`.
 - Modern armor: `WA_AI_PRODUCTION_build_modern_armor`, `WA_AI_PRODUCTION_build_modern_armor_td`, `WA_AI_PRODUCTION_build_modern_armor_spg`, `WA_AI_PRODUCTION_build_modern_armor_spaa`.
+- Class permission: `WA_AI_TEMPLATES_can_field_<light|medium|heavy|modern>_armor` (`WA_AI_TEMPLATES_triggers.txt`) is the single place a class is barred. Templates, `WA_AI_RESEARCH_plans_<class>_armor`, `WA_AI_PRODUCTION_can_maintain_<class>_tank_chassis` and the line cancels all read it.
+- Line cancels: `WA_AI_PRODUCTION_should_cancel_<chassis>_line`, one per tank chassis archetype, each read by one `WA_AI_PRODUCTION_tank_line_<chassis>_CANCEL` block (-1000). Never cancel on `id = armor`: scout and combat cars share that category.
 - Mechanized: `WA_AI_PRODUCTION_build_mechanized`, `WA_AI_PRODUCTION_build_mechanized_td`, `WA_AI_PRODUCTION_build_mechanized_aa`.
 - Armor focus: `WA_AI_PRODUCTION_focus_on_light_armor`, `WA_AI_PRODUCTION_focus_on_medium_armor`, `WA_AI_PRODUCTION_focus_on_heavy_armor`.
 
@@ -402,6 +433,43 @@ Army composition triggers:
 - Support: `WA_AI_PRODUCTION_build_army_cavalry` DELETED 2026-08-27 ([suppression-templates]) - it ended in `always = no` and its role_ratio pair never armed.
 
 In `WA_AI_PRODUCTION_DEFAULT_army_composition.txt`, keep role-ratio strategies additive. The current base is infantry `100`; each role modifier subtracts from infantry and adds the same amount to the new role.
+
+### Mountaineers (`mountaineer-line-support`)
+
+**MEASURED** All countries using the role read
+`WA_AI_TEMPLATES_calculate_mountaineer_template` in `WA_AI_TEMPLATES_effects.txt`.
+The templates in `WA_AI_TEMPLATES_mountaineers.txt` keep their regimental companies,
+hospital options and divisional support. The artillery battalions use pack artillery.
+
+| Target width | Before pre_assault_bombardment | With pre_assault_bombardment |
+|---|---|---|
+| 20 | 6 mountaineer, 2 artillery, 1 anti-tank | 7 mountaineer, 2 artillery, 1 anti-tank |
+| 30 | 11 mountaineer, 2 artillery, 1 anti-tank | 10 mountaineer, 3 artillery, 2 anti-tank |
+
+**DERIVED** From the line widths in `land_special_forces.txt`, `land_artillery.txt`,
+`land_anti_tank.txt` and the reduction in `artillery_subdoctrines.txt`, each artillery
+battalion costs three width before the doctrine and two after it. The pre-doctrine
+target code is four above its counterpart. The motorized hospital mirror adds 100.
+Compare the requested target with the equipped division after each change.
+
+### Land preparation (`sov-preparation-1941`)
+
+**MEASURED** The preparation decision in `WA_AI_COUNTRY_preparation_triggers.txt`
+requires an AI with the custom build, the 1940–41 window and a major land threat.
+`WA_AI_PRODUCTION_army_composition.txt` selects +20 on the desired division factor
+before July 1940 and +40 from July. Both exclude the existing early Axis increase.
+From October the monthly armour budget is capped at 10 points before the role split.
+The historical light tank floor still applies afterwards and can lift the total above 10.
+The normal calendar ladder applies when the preparation condition ends.
+
+**DERIVED** With light, medium and heavy open in 1941, the 2/2/1 weights in
+`wa_ai_production.txt` split 20 into 8/8/4 or the capped 10 into 4/4/2. If the
+historical floor of 15 applies, the two totals become 27 and 21 respectively.
+
+**ASSUMED** These settings can bring infantry demand to 250 by June 1941.
+Compare the `landprep` and `expect` rows of `event wa_abg.1 SOV` with the infantry
+Wanted row in `imgui show ai_division_production`. Record deployed and queued counts
+separately. Changing the role split does not set a numerical minimum on that row.
 
 ### Historical Soviet park after the mission
 

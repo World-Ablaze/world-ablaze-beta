@@ -36,43 +36,51 @@ when the table alone would put fighters under 40 % of the pool.
 | OBSERVATION | `common/scripted_triggers/WA_AI_PRODUCTION_air_tech.txt` (**GENERATED** by `tools/gen/gen_air_tech_gates.py`) | `WA_AI_PRODUCTION_has_worthwhile_<line>`, jet vetoes |
 | OBSERVATION | `common/scripted_triggers/WA_AI_PRODUCTION_air.txt` (top) | park-below-cap pairs, bomber bases lost, own air arm |
 | DECISION | `common/scripted_triggers/WA_AI_PRODUCTION_air.txt` | `wants_<x>` (want without the cap), `should_build_<x>` (= wants + cap), `should_open_<line>_line` (want + industry band + exclusions), `should_maintain_<line>_line` (want + band, cap closed, no line of the role open), `should_keep_<line>_line` (their union) |
-| CONSUMPTION | `common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_air.txt` | one block per line: archetype factor at parity (100), category factor at parity (100), `min_factories 1`; CANCEL blocks (-1000) as complements; the maintenance floors, one pair per role. **No land `unit_ratio` here.** |
+| CONSUMPTION | `common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_air.txt` | one block per line: archetype factor at parity (100), category factor at parity (100), `min_factories 1`; CANCEL blocks as complements (−100 for the eight airframes changed by `competitive-ai-setup`, −1000 for earlier cancellations); the maintenance floors, one pair per role. **No land `unit_ratio` here.** |
 | CONSUMPTION | `common/scripted_effects/WA_AI_PRODUCTION_air_budget.txt` | `WA_AI_AIR_BUDGET_reconcile`: open types → weights → diff vs books → `add_ai_strategy unit_ratio ±delta` (meta_effect). Monthly + on_startup. |
 | CONSUMPTION | `common/scripted_effects/WA_production_strategy_effects.txt` | the ~2-day pulse: land fighter park variable, purge books |
 | CONSUMPTION | `common/scripted_effects/WA_production_strategy_effects.txt` `WA_AI_PRODUCTION_update_bob_programme` | the Battle of Britain latch (`WA_bob_production_flag`), weekly - monthly under `WA_AI_performance_mode`; the programme's line closures read the flag, not the live want |
 | Legacy | `common/ai_strategy/World_Ablaze_production_air_strategies.txt` | `air_factory_balance` per tag + date — the AIR SHARE of the industry, subject `air-share-windows`, out of this model |
 
-## 4. Weights (owner ruling 2026-09-09)
+## 4. Weights (owner ruling 2026-09-09; updated 2026-12-20)
 
 | Type | Weight | Alone with fighter |
 | --- | --- | --- |
 | fighter | 60 | — |
-| cas | 40 | 60 / 40 |
-| tactical_bomber | 40 | 60 / 40 |
+| cas | 20 | 75 / 25 |
+| tactical_bomber | 20 | 75 / 25 |
 | strategic_bomber | 40 | 60 / 40 |
 | naval_bomber | 10 | 86 / 14 |
-| heavy_fighter | 15 | 80 / 20 |
+| heavy_fighter | 10 | 86 / 14 |
 
-Fighter floor 40 %: `w_fighter = max(60, others × 40 / 60)`. All six open: others 145 → fighter 97 →
+Fighter floor 40 %: `w_fighter = max(60, others × 40 / 60)`. All six open: others 100 → fighter 67 →
 40 %.
 
+Land naval bombers (`WA_AI_PRODUCTION_wants_naval_bombers`) additionally require
+`WA_AI_NAVY_is_surface_navy = yes` (`WA_AI_NAVY_triggers.txt`, owner ruling 2026-12-20): only
+surface-fleet oriented navies (battleship/carrier doctrine, or non-submarine/non-no-navy with
+`num_of_naval_factories > constant:wa_ai_naval.surface.min_dockyards`) open or maintain land naval
+bombers. Carrier naval bombers remain governed solely by holding a carrier deck (`needs_cv_planes`).
+
 Carrier pool (separate engine pool, sized from deck capacity, no floor): `cv_fighter` 50,
-`cv_cas` 30, `cv_naval_bomber` 50 — fighters and naval bombers at parity because the cv ratio also
+`cv_cas` 0, `cv_naval_bomber` 50 — fighters and naval bombers at parity because the cv ratio also
 sets the AI's deck composition (owner ruling 2026-09-09) — each funded while the country holds a deck AND its line is open
 (`WA_AI_PRODUCTION_should_fund_cv_<type>_type`). Carrier naval bombers have their own line
-(`should_open_cv_naval_bomber_line`: deck, naval rung, the `naval_cap_carrier` pair on the carrier
-archetype, not the BoB programme) and their own purge key — the land naval line's archetype and
+(`should_open_cv_naval_bomber_line`: deck, naval rung, the `naval_cap_carrier` pair) and their own purge key — the land naval line's archetype and
 oceanic-enemy terms are about land-based maritime air and do not govern a deck.
-A carrier navy outside the archetype (ENG) therefore weighs cv_naval_bomber only. **This is a
-value change**: the removed static block gave every deck-holding navy cv_fighter 150 / cv_naval
-100, so ENG's carrier pool went 60 % fighters; it is now 100 % naval bombers, the shape campaign
-f9321934 measured as ENG's waste. The min-factory floors of `WA_AI_PRODUCTION_DEFAULT_cv_plane.txt`
-(1 base per role, +6 for a fleet of ten decks and more) are gated on the same funded-type decision,
+A deck holder below its carrier-fighter rung therefore weighs cv_naval_bomber only (ENG before its
+1937 rung); from the rung on it splits 50 / 50. The min-factory floors of `WA_AI_PRODUCTION_DEFAULT_cv_plane.txt`
+(1 base per role, +2 for a fleet of ten decks and more) are gated on the same funded-type decision,
 so floor, weight, CANCEL and purge share one decision. MEASURED (owner screenshot, ENG 1936): a
 floor REQUESTS factories through the -1000 variant CANCEL, which is why a floor on a closed line
 was a defect. A deck holder below its carrier-fighter rung builds no carrier fighters until the
 rung (the `[rung-1940]` ruling: a pre-1940 model is not worth a factory) — a 1-factory deck-only
-fallback was considered and not taken. Owner ruling Q8 (2026-09-09): carrier FIGHTERS follow the
+fallback was considered and not taken. **Exception, owner ruling 2026-12-21**: the British tree
+opens at its 1937 rung (Sea Gladiator, `eng_cv_fighter_2` / `eng_cv_fighter_ad_tech_2`).
+**The Battle of Britain programme does not close the carrier lines** (same ruling): MEASURED on
+campaign `d16c65ef`, ENG carrier naval bombers (deck + land) fell from 381 (1940.6) to 295 (1941.6)
+with no carrier line in any monthly save from 1940.8 to 1941.6.
+Owner ruling Q8 (2026-09-09): carrier FIGHTERS follow the
 deck — `should_build_cv_fighters` reads `needs_cv_planes` (holds a carrier), not the
 `is_carrier_navy` archetype — so every deck holder with a worthwhile rung opens the line, gets the
 weight and keeps the floors; the CANCEL and the purge follow the same decision. Carrier CAS stays
@@ -82,7 +90,7 @@ Pool separation (land vs carrier) is doc-sourced, ASSUMED until an `imgui` read 
 fighter share unmoved by the cv rows. Attacker belongs to heavy_fighter, not cas: MEASURED over every `ai_equipment` plane design,
 air_attack per IC 1.91 (attacker) vs 1.90 (heavy fighter) vs 1.14 (CAS).
 
-### 4.1 A weight is per TYPE, the engine's need is per ARCHETYPE (`[strategic-archetype-split]`)
+### 4.1 A weight is per TYPE, the engine's need is per ARCHETYPE (`[strategic-archetype-split]`, `[tactical-archetype-split]`)
 
 `unit_ratio` sets `build_airplane` per type. The engine then gives **every** archetype of that type
 the type's whole `build_airplane` as its "Need Equipment". It does not split the value between
@@ -92,30 +100,47 @@ archetypes. MEASURED: decompiled `hoi4.exe` 1.20.1.0, `FUN_141c2bd60`, listed in
 and 78 factories. The type's `build_airplane` was 3323. The 3292 was computed one update earlier,
 at 107 wanted divisions (DERIVED: 107 × 100 × 0.5 × 40/65 = 3292.3).
 
-The budget therefore cannot share a type between two open archetypes. The last step of the
+The budget therefore cannot share a type between multiple open archetypes. The last step of the
 engine's need is `need × (100 + equipment_variant_production_factor) / 100`, and that step can.
-`WA_AI_PRODUCTION_air_line_strategic_bomber_SPLIT` puts −50 on both strategic airframes while
-`WA_AI_PRODUCTION_should_split_strategic_bomber_need` holds:
-- the type is funded;
-- each airframe has an enabling tech: `WA_AI_PRODUCTION_has_large_bomber_airframe_tech` /
-  `_large_heavy_bomber_airframe_tech`, generated from `tools/air_tech_registry.json`.
 
-The two values must sum to −100 to keep one type's worth.
+- **Strategic bombers (`[strategic-archetype-split]`)**: `WA_AI_PRODUCTION_air_line_strategic_bomber_SPLIT`
+  puts −50 on both strategic airframes while `WA_AI_PRODUCTION_should_split_strategic_bomber_need`
+  holds (type funded AND each airframe has an enabling tech:
+  `WA_AI_PRODUCTION_has_large_bomber_airframe_tech` / `_large_heavy_bomber_airframe_tech`,
+  generated from `tools/air_tech_registry.json`). The two values sum to −100 to keep one type's worth.
+- **Tactical bombers (`[tactical-archetype-split]`)**: `fast_bomber_airframe`,
+  `medium_bomber_airframe` and `medium_heavy_bomber_airframe` all share `type = tactical_bomber`
+  and open non-exclusively (GER/JAP open all three, SOV/ENG/USA/ITA/FRA open two — MEASURED on
+  campaign `0e9c8dc7`: GER 1939–1940.8 put 56–85 MILs = 60 % of Air into the 3 tactical lines vs
+  17–30 fighter MILs, repeating at 104 vs 39 MILs in 1944.9). Mirroring `[strategic-archetype-split]`,
+  three generated enabling-tech gates (`WA_AI_PRODUCTION_has_{fast,medium,medium_heavy}_bomber_airframe_tech`,
+  from `tools/air_tech_registry.json`) guard `wants_{fast,strike,tactical}_bombers` so an adopted
+  tree missing one airframe never opens or splits it, and the two shared veto gates
+  (`WA_AI_PRODUCTION_should_hold_prewar_heavy_bombers` for `ENG_bomber_harris_on_vacation`, and
+  `WA_AI_PRODUCTION_should_veto_allied_air` for `ENG_allies_we_dont_want_your_planes`) exclude
+  vetoed lines from opening, maintenance and splitting alike. Two mutually-exclusive blocks —
+  `WA_AI_PRODUCTION_air_line_tactical_bomber_SPLIT_2` (−50 on all three) and `_SPLIT_3` (−67 on all
+  three) — enabled by `WA_AI_PRODUCTION_should_split_tactical_bomber_need_2` / `_3` (exact count of
+  open tactical lines = 2 or 3) bring 2 or 3 open lines back to one role's worth (100 % / 99 %).
+  Closed or vetoed siblings already carry −1000 from their `_CANCEL` blocks. Romania's
+  `rom_tactical_bomber_1` (non-BBA, unlocks `rom_strike_bomber_equipment_1` = `medium_bomber_airframe`)
+  and `rom_strike_bomber_ad_tech_1` (BBA) both live under `has_worthwhile_strike_bomber` so its
+  research branch and per-archetype floor target the real airframe.
 
 A veto must name every archetype of the type. `ENG_allies_we_dont_want_your_planes`
-(`World_Ablaze_production_air_strategies.txt`) vetoed only `large_bomber_airframe`. Canada starts
-on the British tree, finances the type as junior partner, and therefore kept building the heavy
-airframe with the type's whole need. The veto now names both airframes. With the split stacked on
-top, each stands at −150, a negative need, so neither is produced.
+(`World_Ablaze_production_air_strategies.txt`) now names both strategic airframes and all three
+tactical airframes (`medium_heavy_bomber_airframe`, `medium_bomber_airframe`,
+`fast_bomber_airframe`). With a split stacked on top, each stands at ≤ −150 (negative need), so
+none is produced.
 
-The other multi-archetype types
-(fighter, tactical, heavy_fighter) rely on their CANCEL blocks and have no split. Any of them that
-opens two archetypes at once has the same doubling.
+The remaining multi-archetype roles (`fighter` when `small_fighter` + `small_fighter_multirole`
+open together, and `heavy_fighter` whose two lines are mutually exclusive) are intentionally
+deferred and carry no split.
 
 ## 5. Closing a line
 
 Two closures. **Hard** (archetype not allowed, tech not worthwhile, Battle of Britain programme -
-every non-fighter line the defender can reach, attacker and strike bomber included -
+every non-fighter LAND line the defender can reach, attacker and strike bomber included -
 bomber bases lost, own-air-arm test): the purge book bans a new line, and the archetype's `_CANCEL`
 block is what actually ends the running one (see the Purge book row in §2 for the measurement). **Cap** (park at its
 cap): the line is not closed at all, it is MAINTAINED. It loses its `unit_ratio` weight and its
@@ -134,11 +159,27 @@ closure skip the purge): it does, and it keeps a floor as well.
 The three states are kept disjoint inside one engine role by two rules, both in the MAINTENANCE
 section of `WA_AI_PRODUCTION_air.txt`: a line is maintained only while `should_fund_<type>_type` is
 false (no line of its role is open), and inside the maintained set the open set's exclusion order is
-repeated on `should_maintain_*`. Section G of the console harness measures both
-(`maintenance-disjoint` in the verdict line). Two deliberate deviations from the 2 / 5 pair: the
-three medium-bomber lines are non-exclusive when open, so a country running all three archetypes
-carries all three line floors; and a country maintaining only its interceptor line floors at 1 / 4,
-because the interceptor block has never carried a `min_factories` of its own.
+repeated on `should_maintain_*`. Consequence: a type at its cap while a sibling of its role is open is
+neither open nor maintained, so its `_CANCEL` is armed (`small_fighter`, `multirole`, `interceptor`
+alike); it reopens under 90 % of the cap. Industry bar (owner ruling 2026-12-22): CAS, heavy fighter,
+transport (> 49 MIL) and interceptor (> 20 MIL) are not cancelled when the country wants the type and
+only the bar shuts the line (`should_cancel_<line>_line`); no factory is reserved either. Section G of the console harness measures both
+(`maintenance-disjoint` in the verdict line). Three deliberate deviations from the 2 / 5 pair:
+- **tactical_bomber (`[tactical-archetype-split]`)**: uses per-archetype floors
+  (`equipment_production_min_factories_archetype`: 1 on each kept line + 1 on each maintained line
+  = **2 per maintained airframe**, so 2 / 4 / 6 total across 1 / 2 / 3 lines). The old category
+  floor (`id = tactical_bomber`) summed across all three lines and applied 7 to each airframe
+  (MEASURED on `0e9c8dc7`: 7+7+7 = 21 MILs on GER for 42 months, 6+6 = 12 on SOV, plus 2 MILs
+  leaking through −1000 CANCEL onto closed `medium_bomber_airframe` in 1938.6). Remaining
+  multi-archetype category floors (`strategic_bomber`, `fighter`, `cas`, `heavy_fighter`) are
+  explicitly deferred.
+- **interceptor-only fighters**: the interceptor block has never carried a `min_factories` of its
+  own, so that country floors at 1 / 4 instead of 2 / 5.
+- **scout_plane**: floors at **1 / 3** instead of 2 / 5 (owner ruling 2026-12-21): no base
+  maintenance block (`WA_AI_PRODUCTION_air_line_scout_plane` supplies 1 MIL; `WA_TEST_air_budget`
+  `scout=1` still reflects `should_maintain_scout_type = yes`), and `_scout_large` adds +2 above
+  `tier_large_mils` for 3 total. Twin support role `air_transport` was checked and intentionally
+  left at 2 / 5.
 
 The carrier roles have no maintenance floor of their own: their volume lever is the deck-derived
 ladder of `WA_AI_PRODUCTION_DEFAULT_cv_plane.txt` behind the saturation brake, and a second
@@ -165,7 +206,7 @@ month (its `min_factories 1` keeps it alive).
 **Entry accumulation.** One `unit_ratio` entry per type per change, at most one change per type
 per monthly pulse: DERIVED hard bound 6 entries / month / country, 648 over a 108-month campaign
 if every type flipped every month; the armour budget runs the same profile. A Battle of Britain flip
-retires or re-emits every non-fighter weight at once, attacker and strike included. The 17 park caps and
+retires or re-emits every non-fighter LAND weight at once, attacker and strike included. The 17 park caps and
 the Battle of Britain bar are Schmitt pairs (close at the cap, reopen at 90 %), so a park sitting
 at its cap cannot re-emit. Three inputs are NOT paired and can oscillate — each is a decision, not
 a park, so the pair would hide a real change:

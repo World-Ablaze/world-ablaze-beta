@@ -244,3 +244,1551 @@ WA_AI_Capital_Ship_schedule_launch = {
 		}
 	}
 }
+
+
+# [capital-refits] Only refits matching a scripted launch by name and hull use this loop.
+# Pass 0 is the original. Pass 1 independently checks the named Historical Hard copy.
+WA_AI_Capital_Ship_plan_refit_pair = {
+	set_temp_variable = { _refit_passes = 1 }
+	set_temp_variable = { _refit_pass_break = 0 }
+	set_temp_variable = { _refit_pair_billed = 0 }
+	if = {
+		limit = { WA_AI_DIFFICULTY_is_historical_hard = yes }
+		set_temp_variable = { _refit_passes = 2 }
+	}
+}
+
+# [capital-refits] ROOT is the refitting country. A busy helper must never be treated as a failed transfer.
+WA_AI_Capital_Ship_begin_refit = {
+	set_temp_variable = { _refit_ready = 0 }
+	set_temp_variable = { _refit_removed = 0 }
+	set_temp_variable = { _refit_paid = 0 }
+	set_temp_variable = { _refit_before = num_ships }
+	set_temp_variable = { _progress = 0 }
+	if = {
+		limit = {
+			is_ai = yes
+			WA_AI_DIFFICULTY_is_historical = yes
+			has_country_flag = WA_AI_Capital_Ship_schedule_starting_queue
+			has_capitulated = no
+			any_controlled_state = { is_fully_controlled_by = ROOT naval_base > 0 }
+			has_navy_size = { size = _refit_before }
+			country_exists = AIU
+			country_exists = DOM
+			NOT = { OR = { has_war_with = AIU has_war_with = DOM } }
+			AIU = { is_ai = yes has_capitulated = no has_navy_size = { size = 0 } }
+			DOM = { is_ai = yes has_capitulated = no has_navy_size = { size = 0 } }
+			1107 = { is_owned_by = AIU is_fully_controlled_by = AIU naval_base > 0 }
+			319 = { is_owned_by = DOM is_fully_controlled_by = DOM naval_base > 0 }
+		}
+		WA_AI_Capital_Ship_calculate_dockyard_output_days = yes
+		if = {
+			limit = { check_variable = { _days_idea > 0 } }
+			set_temp_variable = { _refit_ready = 1 }
+		}
+	}
+}
+
+# [capital-refits] Called in the owner's scope once the marker exists. A ship at sea
+# needs a route home from each helper, including DOM on a rejected candidate.
+WA_AI_Capital_Ship_enable_refit_transfers = {
+	set_temp_variable = { _refit_granted_aiu = 0 }
+	set_temp_variable = { _refit_granted_dom = 0 }
+	if = {
+		limit = { NOT = { gives_military_access_to = AIU } }
+		give_military_access = AIU
+		set_temp_variable = { _refit_granted_aiu = 1 }
+	}
+	if = {
+		limit = { NOT = { gives_military_access_to = DOM } }
+		give_military_access = DOM
+		set_temp_variable = { _refit_granted_dom = 1 }
+	}
+	if = {
+		limit = { gives_military_access_to = AIU gives_military_access_to = DOM }
+		set_temp_variable = { _refit_ready = 2 }
+	}
+	else = {
+		# No real ship has moved. Clear the marker and any partial grant.
+		WA_AI_Capital_Ship_finish_refit = yes
+	}
+}
+
+# [capital-refits] Give AIU the matching chassis before making its first marker design.
+# AIU has one recruit. Supply only the generic hull's crew and undo the grant if no ship appeared.
+WA_AI_Capital_Ship_stage_carrier = {
+	AIU = {
+		if = {
+			limit = { NOT = { has_tech = generic_carrier_1 } }
+			set_technology = { generic_carrier_1 = 1 popup = no }
+		}
+		if = {
+			limit = { NOT = { has_country_flag = WA_AI_Capital_Ship_marker_carrier } }
+			create_equipment_variant = {
+				name = "WA carrier marker"
+				type = generic_carrier_hull_1
+				obsolete = yes
+			}
+		}
+		add_manpower = 700
+		create_ship = { type = generic_carrier_hull_1 equipment_variant = "WA carrier marker" name = "WA_REFIT_MARKER" }
+	}
+	if = {
+		limit = { AIU = { has_navy_size = { size = 1 unit = carrier } } }
+		AIU = { set_country_flag = WA_AI_Capital_Ship_marker_carrier }
+		WA_AI_Capital_Ship_enable_refit_transfers = yes
+	}
+	else_if = {
+		limit = { AIU = { has_navy_size = { size = 0 } } }
+		AIU = { add_manpower = -700 }
+	}
+	else = {
+		AIU = { destroy_ships = { type = generic_carrier_hull_1 count = 1 } }
+	}
+}
+
+WA_AI_Capital_Ship_stage_battleship = {
+	AIU = {
+		if = {
+			limit = { NOT = { has_tech = generic_coastal_battleship_1 } }
+			set_technology = { generic_coastal_battleship_1 = 1 popup = no }
+		}
+		if = {
+			limit = { NOT = { has_country_flag = WA_AI_Capital_Ship_marker_battleship } }
+			create_equipment_variant = {
+				name = "WA battleship marker"
+				type = generic_battleship_hull_1
+				obsolete = yes
+			}
+		}
+		add_manpower = 1000
+		create_ship = { type = generic_battleship_hull_1 equipment_variant = "WA battleship marker" name = "WA_REFIT_MARKER" }
+	}
+	if = {
+		limit = { AIU = { has_navy_size = { size = 1 unit = battleship } } }
+		AIU = { set_country_flag = WA_AI_Capital_Ship_marker_battleship }
+		WA_AI_Capital_Ship_enable_refit_transfers = yes
+	}
+	else_if = {
+		limit = { AIU = { has_navy_size = { size = 0 } } }
+		AIU = { add_manpower = -1000 }
+	}
+	else = {
+		AIU = { destroy_ships = { type = generic_battleship_hull_1 count = 1 } }
+	}
+}
+
+WA_AI_Capital_Ship_stage_battle_cruiser = {
+	AIU = {
+		if = {
+			limit = { NOT = { has_tech = WA_AI_Capital_Ship_marker_hull } }
+			set_technology = { WA_AI_Capital_Ship_marker_hull = 1 popup = no }
+		}
+		if = {
+			limit = { NOT = { has_country_flag = WA_AI_Capital_Ship_marker_battle_cruiser } }
+			create_equipment_variant = {
+				name = "WA battle_cruiser marker"
+				type = generic_battle_cruiser_refit_hull
+				obsolete = yes
+			}
+		}
+		add_manpower = 1
+		create_ship = { type = generic_battle_cruiser_refit_hull equipment_variant = "WA battle_cruiser marker" name = "WA_REFIT_MARKER" }
+	}
+	if = {
+		limit = { AIU = { has_navy_size = { size = 1 unit = battle_cruiser } } }
+		AIU = { set_country_flag = WA_AI_Capital_Ship_marker_battle_cruiser }
+		WA_AI_Capital_Ship_enable_refit_transfers = yes
+	}
+	else_if = {
+		limit = { AIU = { has_navy_size = { size = 0 } } }
+		AIU = { add_manpower = -1 }
+	}
+	else = {
+		AIU = { destroy_ships = { type = generic_battle_cruiser_refit_hull count = 1 } }
+	}
+}
+
+WA_AI_Capital_Ship_stage_heavy_cruiser = {
+	AIU = {
+		if = {
+			limit = { NOT = { has_tech = generic_heavy_cruiser_1 } }
+			set_technology = { generic_heavy_cruiser_1 = 1 popup = no }
+		}
+		if = {
+			limit = { NOT = { has_country_flag = WA_AI_Capital_Ship_marker_heavy_cruiser } }
+			create_equipment_variant = {
+				name = "WA heavy_cruiser marker"
+				type = generic_heavy_cruiser_hull_1
+				obsolete = yes
+			}
+		}
+		add_manpower = 750
+		create_ship = { type = generic_heavy_cruiser_hull_1 equipment_variant = "WA heavy_cruiser marker" name = "WA_REFIT_MARKER" }
+	}
+	if = {
+		limit = { AIU = { has_navy_size = { size = 1 unit = heavy_cruiser } } }
+		AIU = { set_country_flag = WA_AI_Capital_Ship_marker_heavy_cruiser }
+		WA_AI_Capital_Ship_enable_refit_transfers = yes
+	}
+	else_if = {
+		limit = { AIU = { has_navy_size = { size = 0 } } }
+		AIU = { add_manpower = -750 }
+	}
+	else = {
+		AIU = { destroy_ships = { type = generic_heavy_cruiser_hull_1 count = 1 } }
+	}
+}
+
+# [capital-refits] Only an isolated deletion in DOM authorizes a replacement.
+# The second choice can be the marker if the requested name was missing on the first transfer.
+WA_AI_Capital_Ship_check_refit_pair = {
+	set_temp_variable = { _refit_pair = 0 }
+	set_temp_variable = { _refit_expected = _refit_before }
+	subtract_from_temp_variable = { _refit_expected = 1 }
+	if = {
+		limit = {
+			has_navy_size = { size = _refit_expected }
+			AIU = { has_navy_size = { size = 1 } }
+			DOM = { has_navy_size = { size = 1 } }
+		}
+		set_temp_variable = { _refit_pair = 1 }
+	}
+}
+
+# [capital-refits] Charge once after confirmed restoration. A failed launch leaves a diagnostic, never a second deletion.
+WA_AI_Capital_Ship_pay_refit = {
+	if = {
+		limit = { has_navy_size = { size = _refit_before } }
+		WA_AI_Capital_Ship_apply_penalty = yes
+		set_temp_variable = { _refit_paid = 1 }
+	}
+	else_if = {
+		limit = { is_debug = yes }
+		log = "WA capital refit could not launch the new design. Restoring the original class."
+	}
+}
+
+# [capital-refits] Each pass resets _refit_paid. Keep the first successful charge across passes.
+# An unpaid second launch still uses the event's own fleet-size check for fallback.
+WA_AI_Capital_Ship_pay_paired_refit = {
+	if = {
+		limit = { check_variable = { _refit_pair_billed = 0 } }
+		WA_AI_Capital_Ship_pay_refit = yes
+		set_temp_variable = { _refit_pair_billed = _refit_paid }
+	}
+}
+
+# [capital-refits] Both helpers started empty. On rejection, reunite the pair, separate the known
+# marker by name and send the remaining original back. A failed move must never trigger a fleet wipe.
+WA_AI_Capital_Ship_return_original = {
+	if = {
+		limit = { NOT = { has_navy_size = { size = 0 unit = carrier } } }
+		transfer_ship = { type = carrier target = ROOT }
+	}
+	else_if = {
+		limit = { NOT = { has_navy_size = { size = 0 unit = battleship } } }
+		transfer_ship = { type = battleship target = ROOT }
+	}
+	else_if = {
+		limit = { NOT = { has_navy_size = { size = 0 unit = battle_cruiser } } }
+		transfer_ship = { type = battle_cruiser target = ROOT }
+	}
+	else_if = {
+		limit = { NOT = { has_navy_size = { size = 0 unit = heavy_cruiser } } }
+		transfer_ship = { type = heavy_cruiser target = ROOT }
+	}
+}
+
+WA_AI_Capital_Ship_clear_marker = {
+	if = {
+		limit = { NOT = { has_navy_size = { size = 0 unit = carrier } } }
+		destroy_ships = { type = generic_carrier_hull_1 count = 1 }
+	}
+	else_if = {
+		limit = { NOT = { has_navy_size = { size = 0 unit = battleship } } }
+		destroy_ships = { type = generic_battleship_hull_1 count = 1 }
+	}
+	else_if = {
+		limit = { NOT = { has_navy_size = { size = 0 unit = battle_cruiser } } }
+		destroy_ships = { type = generic_battle_cruiser_refit_hull count = 1 }
+	}
+	else_if = {
+		limit = { NOT = { has_navy_size = { size = 0 unit = heavy_cruiser } } }
+		destroy_ships = { type = generic_heavy_cruiser_hull_1 count = 1 }
+	}
+}
+
+WA_AI_Capital_Ship_move_marker = {
+	if = {
+		limit = { NOT = { has_navy_size = { size = 0 unit = carrier } } }
+		transfer_ship = { type = carrier target = DOM prefer_name = "WA_REFIT_MARKER" }
+	}
+	else_if = {
+		limit = { NOT = { has_navy_size = { size = 0 unit = battleship } } }
+		transfer_ship = { type = battleship target = DOM prefer_name = "WA_REFIT_MARKER" }
+	}
+	else_if = {
+		limit = { NOT = { has_navy_size = { size = 0 unit = battle_cruiser } } }
+		transfer_ship = { type = battle_cruiser target = DOM prefer_name = "WA_REFIT_MARKER" }
+	}
+	else_if = {
+		limit = { NOT = { has_navy_size = { size = 0 unit = heavy_cruiser } } }
+		transfer_ship = { type = heavy_cruiser target = DOM prefer_name = "WA_REFIT_MARKER" }
+	}
+}
+
+
+WA_AI_Capital_Ship_finish_refit = {
+	if = {
+		limit = { AIU = { has_navy_size = { size = 1 } } DOM = { has_navy_size = { size = 0 } } }
+		# Matching hull removed, or the first transfer failed. Only the decoy remains.
+		AIU = { WA_AI_Capital_Ship_clear_marker = yes }
+	}
+	else = {
+		# On a miss DOM normally holds the marker. Put it first, then add the rejected candidate.
+		if = {
+			limit = { AIU = { has_navy_size = { size = 2 } } DOM = { has_navy_size = { size = 0 } } }
+			AIU = { WA_AI_Capital_Ship_move_marker = yes }
+		}
+		if = {
+			limit = { AIU = { has_navy_size = { size = 1 } } DOM = { has_navy_size = { size = 1 } } }
+			AIU = { WA_AI_Capital_Ship_move_marker = yes }
+		}
+		if = {
+			limit = { DOM = { has_navy_size = { size = 2 } } AIU = { has_navy_size = { size = 0 } } }
+			DOM = { WA_AI_Capital_Ship_isolate_marker = yes }
+			if = {
+				limit = { AIU = { has_navy_size = { size = 1 } } DOM = { has_navy_size = { size = 1 } } }
+				AIU = { WA_AI_Capital_Ship_clear_marker = yes }
+				if = {
+					limit = { AIU = { has_navy_size = { size = 0 } } }
+					DOM = { WA_AI_Capital_Ship_return_original = yes }
+				}
+				else = {
+					DOM = { WA_AI_Capital_Ship_clear_marker = yes }
+					if = {
+						limit = { DOM = { has_navy_size = { size = 0 } } }
+						AIU = { WA_AI_Capital_Ship_return_original = yes }
+					}
+				}
+			}
+		}
+	}
+	# Keep access until the last recovery move. Cancel from the recipient, preserving
+	# both pre-existing grants and any access ROOT holds in the opposite direction.
+	if = {
+		limit = { check_variable = { _refit_granted_aiu = 1 } gives_military_access_to = AIU }
+		AIU = { diplomatic_relation = { country = ROOT relation = military_access active = no } }
+		if = {
+			limit = { is_debug = yes gives_military_access_to = AIU }
+			log = "WA capital refit incomplete. Temporary access for AIU remains."
+		}
+	}
+	if = {
+		limit = { check_variable = { _refit_granted_dom = 1 } gives_military_access_to = DOM }
+		DOM = { diplomatic_relation = { country = ROOT relation = military_access active = no } }
+		if = {
+			limit = { is_debug = yes gives_military_access_to = DOM }
+			log = "WA capital refit incomplete. Temporary access for DOM remains."
+		}
+	}
+	if = {
+		limit = {
+			is_debug = yes
+			NOT = {
+				AND = {
+					has_navy_size = { size = _refit_before }
+					AIU = { has_navy_size = { size = 0 } }
+					DOM = { has_navy_size = { size = 0 } }
+				}
+			}
+		}
+		log = "WA capital refit incomplete. Before=[?_refit_before|.0] after=[?num_ships|.0] AIU=[?AIU.num_ships|.0] DOM=[?DOM.num_ships|.0]"
+	}
+}
+
+WA_AI_Capital_Ship_isolate_marker = {
+	if = {
+		limit = { NOT = { has_navy_size = { size = 0 unit = carrier } } }
+		transfer_ship = { type = carrier target = AIU prefer_name = "WA_REFIT_MARKER" }
+	}
+	else_if = {
+		limit = { NOT = { has_navy_size = { size = 0 unit = battleship } } }
+		transfer_ship = { type = battleship target = AIU prefer_name = "WA_REFIT_MARKER" }
+	}
+	else_if = {
+		limit = { NOT = { has_navy_size = { size = 0 unit = battle_cruiser } } }
+		transfer_ship = { type = battle_cruiser target = AIU prefer_name = "WA_REFIT_MARKER" }
+	}
+	else_if = {
+		limit = { NOT = { has_navy_size = { size = 0 unit = heavy_cruiser } } }
+		transfer_ship = { type = heavy_cruiser target = AIU prefer_name = "WA_REFIT_MARKER" }
+	}
+}
+
+# [capital-refits] The event supplies _ship_ic_cost. Only stage a marker if the owner has that ship type.
+# Keep both literal prefer_name transfers inside the event and run them only at _refit_ready = 2.
+WA_AI_Capital_Ship_prepare_carrier_refit = {
+	WA_AI_Capital_Ship_begin_refit = yes
+	if = {
+		limit = { check_variable = { _refit_ready = 1 } NOT = { has_navy_size = { size = 0 unit = carrier } } }
+		WA_AI_Capital_Ship_stage_carrier = yes
+	}
+}
+
+WA_AI_Capital_Ship_prepare_battleship_refit = {
+	WA_AI_Capital_Ship_begin_refit = yes
+	if = {
+		limit = { check_variable = { _refit_ready = 1 } NOT = { has_navy_size = { size = 0 unit = battleship } } }
+		WA_AI_Capital_Ship_stage_battleship = yes
+	}
+}
+
+WA_AI_Capital_Ship_prepare_battle_cruiser_refit = {
+	WA_AI_Capital_Ship_begin_refit = yes
+	if = {
+		limit = { check_variable = { _refit_ready = 1 } NOT = { has_navy_size = { size = 0 unit = battle_cruiser } } }
+		WA_AI_Capital_Ship_stage_battle_cruiser = yes
+	}
+}
+
+WA_AI_Capital_Ship_prepare_heavy_cruiser_refit = {
+	WA_AI_Capital_Ship_begin_refit = yes
+	if = {
+		limit = { check_variable = { _refit_ready = 1 } NOT = { has_navy_size = { size = 0 unit = heavy_cruiser } } }
+		WA_AI_Capital_Ship_stage_heavy_cruiser = yes
+	}
+}
+
+# [capital-refits] Run after the event or class helper tries to remove the isolated hull.
+# DOM must have gone from one ship to zero. Never authorize a replacement on an empty initial transfer.
+WA_AI_Capital_Ship_confirm_refit_removal = {
+	if = {
+		limit = {
+			check_variable = { _refit_pair = 1 }
+			DOM = { has_navy_size = { size = 0 } }
+		}
+		set_temp_variable = { _refit_removed = 1 }
+	}
+}
+
+# [capital-refits] Each helper below serves multiple sister ships. Keep a single hull check and
+# module list per shared design. The event sets the design flag only after a successful launch.
+WA_AI_Capital_Ship_verify_renown_refit = {
+	WA_AI_Capital_Ship_check_refit_pair = yes
+	if = {
+		limit = { check_variable = { _refit_pair = 1 } }
+		DOM = { destroy_ships = { type = eng_battle_cruiser_hull_1 count = 1 } }
+	}
+	WA_AI_Capital_Ship_confirm_refit_removal = yes
+	if = {
+		limit = {
+			check_variable = { _refit_removed = 1 }
+			NOT = { has_country_flag = WA_AI_Capital_Ship_renown_refit_design }
+		}
+		create_equipment_variant = {
+			name = "Renown Class."
+			type = eng_battle_cruiser_hull_1
+			name_group = ENG_BC_HISTORICAL
+			parent_version = 0
+			allow_without_tech = yes
+			modules = {
+				fixed_ship_engine_slot = eng_semi_large_ship_engine_2
+				fixed_ship_fire_control_system_slot = ship_fire_control_system_1
+				fixed_ship_radar_slot = ship_radar_2
+				fixed_ship_armor_slot = ship_armor_250_60
+				ship_battery_slot_1 = eng_ship_super_heavy_battery_2_x2
+				ship_battery_slot_2 = eng_ship_super_heavy_battery_2_x2
+				ship_battery_slot_3 = eng_ship_super_heavy_battery_2_x2
+				ship_secondaries_slot_1 = eng_ship_light_secondaries_3_4x2
+				ship_secondaries_slot_2 = eng_ship_light_secondaries_3_4x2
+				ship_secondaries_slot_3 = eng_ship_light_secondaries_1_4x1
+				ship_anti_air_slot_1 = eng_ship_anti_air_2_10x1
+				ship_anti_air_slot_2 = eng_ship_large_anti_air_5_4x4
+			}
+		}
+	}
+}
+
+WA_AI_Capital_Ship_verify_county_refit = {
+	WA_AI_Capital_Ship_check_refit_pair = yes
+	if = {
+		limit = { check_variable = { _refit_pair = 1 } }
+		DOM = { destroy_ships = { type = eng_heavy_cruiser_hull_2 count = 1 } }
+	}
+	WA_AI_Capital_Ship_confirm_refit_removal = yes
+	if = {
+		limit = {
+			check_variable = { _refit_removed = 1 }
+			NOT = { has_country_flag = WA_AI_Capital_Ship_county_refit_design }
+		}
+		create_equipment_variant = {
+			name = "County Class."
+			type = eng_heavy_cruiser_hull_2
+			name_group = ENG_CA_HISTORICAL
+			parent_version = 0
+			allow_without_tech = yes
+			modules = {
+				fixed_ship_engine_slot = eng_medium_ship_engine_2
+				fixed_ship_fire_control_system_slot = ship_fire_control_system_1
+				fixed_ship_radar_slot = ship_radar_2
+				fixed_ship_armor_slot = ship_armor_110_60
+				ship_battery_slot_1 = eng_ship_medium_battery_2_x2
+				ship_battery_slot_2 = eng_ship_medium_battery_2_x2
+				ship_battery_slot_3 = eng_ship_medium_battery_2_x2
+				ship_battery_slot_4 = eng_ship_medium_battery_2_x2
+				ship_secondaries_slot_1 = eng_ship_light_secondaries_4_4x1
+				ship_secondaries_slot_2 = eng_ship_light_secondaries_4_4x1
+				ship_anti_air_slot_1 = eng_ship_anti_air_2_4x2
+				ship_anti_air_slot_2 = eng_ship_large_anti_air_5_4x4
+				torpedo_slot_1 = eng_ship_side_torpedo_2_2x4
+			}
+		}
+	}
+}
+
+WA_AI_Capital_Ship_verify_revenge_refit = {
+	WA_AI_Capital_Ship_check_refit_pair = yes
+	if = {
+		limit = { check_variable = { _refit_pair = 1 } }
+		DOM = { destroy_ships = { type = eng_battleship_hull_1 count = 1 } }
+	}
+	WA_AI_Capital_Ship_confirm_refit_removal = yes
+	if = {
+		limit = {
+			check_variable = { _refit_removed = 1 }
+			NOT = { has_country_flag = WA_AI_Capital_Ship_revenge_refit_design }
+		}
+		create_equipment_variant = {
+			name = "Revenge Class."
+			type = eng_battleship_hull_1
+			name_group = ENG_BB_HISTORICAL
+			parent_version = 0
+			allow_without_tech = yes
+			modules = {
+				fixed_ship_engine_slot = eng_large_ship_engine_1
+				fixed_ship_fire_control_system_slot = ship_fire_control_system_1
+				fixed_ship_radar_slot = ship_radar_2
+				fixed_ship_armor_slot = ship_armor_330_60
+				ship_battery_slot_1 = eng_ship_super_heavy_battery_2_x2
+				ship_battery_slot_2 = eng_ship_super_heavy_battery_2_x2
+				ship_battery_slot_3 = eng_ship_super_heavy_battery_2_x2
+				ship_battery_slot_4 = eng_ship_super_heavy_battery_2_x2
+				ship_secondaries_slot_1 = eng_ship_semi_medium_casemate_secondaries_13_6x1
+				ship_secondaries_slot_2 = eng_ship_semi_medium_casemate_secondaries_13_6x1
+				ship_secondaries_slot_3 = eng_ship_semi_medium_casemate_secondaries_13_2x1
+				ship_secondaries_slot_4 = eng_ship_light_secondaries_1_4x1
+				ship_anti_air_slot_1 = eng_ship_anti_air_2_10x1
+				ship_anti_air_slot_2 = eng_ship_large_anti_air_5_2x4
+				ship_anti_air_slot_3 = eng_ship_large_anti_air_5_2x8
+				airplane_catapult_slot_1 = ship_airplane_launcher_2
+			}
+		}
+	}
+}
+
+WA_AI_Capital_Ship_verify_queen_elizabeth_refit = {
+	WA_AI_Capital_Ship_check_refit_pair = yes
+	if = {
+		limit = { check_variable = { _refit_pair = 1 } }
+		DOM = { destroy_ships = { type = eng_battleship_hull_2 count = 1 } }
+	}
+	WA_AI_Capital_Ship_confirm_refit_removal = yes
+	if = {
+		limit = {
+			check_variable = { _refit_removed = 1 }
+			NOT = { has_country_flag = WA_AI_Capital_Ship_queen_elizabeth_refit_design }
+		}
+		create_equipment_variant = {
+			name = "Queen Elizabeth Class."
+			type = eng_battleship_hull_2
+			name_group = ENG_BB_HISTORICAL
+			parent_version = 0
+			allow_without_tech = yes
+			modules = {
+				fixed_ship_engine_slot = eng_large_ship_engine_1
+				fixed_ship_fire_control_system_slot = ship_fire_control_system_1
+				fixed_ship_radar_slot = ship_radar_2
+				fixed_ship_armor_slot = ship_armor_330_80
+				ship_battery_slot_1 = eng_ship_super_heavy_battery_2_x2
+				ship_battery_slot_2 = eng_ship_super_heavy_battery_2_x2
+				ship_battery_slot_3 = eng_ship_super_heavy_battery_2_x2
+				ship_battery_slot_4 = eng_ship_super_heavy_battery_2_x2
+				ship_secondaries_slot_1 = eng_ship_semi_medium_casemate_secondaries_13_6x1
+				ship_secondaries_slot_2 = eng_ship_semi_medium_casemate_secondaries_13_6x1
+				ship_secondaries_slot_3 = eng_ship_semi_medium_casemate_secondaries_13_4x1
+				ship_secondaries_slot_4 = eng_ship_light_secondaries_1_6x1
+				ship_anti_air_slot_1 = eng_ship_anti_air_2_10x1
+				ship_anti_air_slot_2 = eng_ship_anti_air_2_4x2
+				ship_anti_air_slot_3 = eng_ship_large_anti_air_5_4x8
+				airplane_catapult_slot_1 = ship_airplane_launcher_2
+			}
+		}
+	}
+}
+
+WA_AI_Capital_Ship_verify_hawkins_refit = {
+	WA_AI_Capital_Ship_check_refit_pair = yes
+	if = {
+		limit = { check_variable = { _refit_pair = 1 } }
+		DOM = { destroy_ships = { type = eng_heavy_cruiser_hull_1 count = 1 } }
+	}
+	WA_AI_Capital_Ship_confirm_refit_removal = yes
+	if = {
+		limit = {
+			check_variable = { _refit_removed = 1 }
+			NOT = { has_country_flag = WA_AI_Capital_Ship_hawkins_refit_design }
+		}
+		create_equipment_variant = {
+			name = "Hawkins Class."
+			type = eng_heavy_cruiser_hull_1
+			name_group = ENG_CA_HISTORICAL
+			parent_version = 0
+			allow_without_tech = yes
+			modules = {
+				fixed_ship_engine_slot = eng_medium_ship_engine_1
+				fixed_ship_fire_control_system_slot = ship_fire_control_system_1
+				fixed_ship_radar_slot = ship_radar_2
+				fixed_ship_armor_slot = ship_armor_80_60
+				ship_battery_slot_1 = eng_ship_medium_battery_1_x1
+				ship_battery_slot_2 = eng_ship_medium_battery_1_x1
+				ship_battery_slot_3 = eng_ship_medium_battery_1_x1
+				ship_battery_slot_4 = eng_ship_medium_battery_1_x1
+				ship_battery_slot_5 = eng_ship_medium_battery_1_x1
+				ship_battery_slot_6 = eng_ship_medium_battery_1_x1
+				ship_battery_slot_7 = eng_ship_medium_battery_1_x1
+				ship_secondaries_slot_1 = eng_ship_light_secondaries_4_4x1
+				ship_secondaries_slot_2 = eng_ship_light_secondaries_4_4x1
+				ship_anti_air_slot_1 = eng_ship_anti_air_2_4x2
+				ship_anti_air_slot_2 = eng_ship_anti_air_2_4x2
+				torpedo_slot_1 = eng_ship_side_torpedo_2_2x2
+			}
+		}
+	}
+}
+
+WA_AI_Capital_Ship_verify_nelson_refit = {
+	WA_AI_Capital_Ship_check_refit_pair = yes
+	if = {
+		limit = { check_variable = { _refit_pair = 1 } }
+		DOM = { destroy_ships = { type = eng_battleship_hull_3 count = 1 } }
+	}
+	WA_AI_Capital_Ship_confirm_refit_removal = yes
+	if = {
+		limit = {
+			check_variable = { _refit_removed = 1 }
+			NOT = { has_country_flag = WA_AI_Capital_Ship_nelson_refit_design }
+		}
+		create_equipment_variant = {
+			name = "Nelson Class."
+			type = eng_battleship_hull_3
+			name_group = ENG_BB_HISTORICAL
+			parent_version = 0
+			allow_without_tech = yes
+			modules = {
+				fixed_ship_engine_slot = eng_very_large_ship_engine_2
+				fixed_ship_fire_control_system_slot = ship_fire_control_system_1
+				fixed_ship_radar_slot = ship_radar_2
+				fixed_ship_armor_slot = ship_armor_360_160
+				ship_battery_slot_1 = eng_ship_super_heavy_battery_4_x3
+				ship_battery_slot_2 = eng_ship_super_heavy_battery_4_x3
+				ship_battery_slot_3 = eng_ship_super_heavy_battery_4_x3
+				ship_secondaries_slot_1 = eng_ship_medium_secondaries_1_6x2
+				ship_secondaries_slot_2 = eng_ship_light_secondaries_6_6x1
+				ship_anti_air_slot_1 = eng_ship_anti_air_5_20x1
+				ship_anti_air_slot_2 = eng_ship_anti_air_2_20x1
+				ship_anti_air_slot_3 = eng_ship_large_anti_air_5_6x8
+				airplane_catapult_slot_1 = ship_airplane_launcher_2
+			}
+		}
+	}
+}
+
+# [capital-refits] USA | usa_armor.601 at 886ca85d43. Dates and corrections in scratchpad/wa-capital-refits-usa-jap-ita.md.
+WA_AI_Capital_Ship_verify_colorado_refit = {
+	WA_AI_Capital_Ship_check_refit_pair = yes
+	if = {
+		limit = { check_variable = { _refit_pair = 1 } }
+		DOM = { destroy_ships = { type = usa_battleship_hull_4 count = 1 } }
+	}
+	WA_AI_Capital_Ship_confirm_refit_removal = yes
+	if = {
+		limit = {
+			check_variable = { _refit_removed = 1 }
+			NOT = { has_country_flag = WA_AI_Capital_Ship_colorado_refit_design }
+		}
+		create_equipment_variant = {
+			name = "Colorado Class."
+			type = usa_battleship_hull_4
+			name_group = USA_BB_HISTORICAL
+			parent_version = 0
+			allow_without_tech = yes
+			modules = {
+				fixed_ship_engine_slot = usa_large_ship_engine_4
+				fixed_ship_fire_control_system_slot = ship_fire_control_system_1
+				fixed_ship_radar_slot = ship_radar_3
+				fixed_ship_armor_slot = ship_armor_370_200
+				ship_battery_slot_1 = usa_ship_heavy_battery_3_x2
+				ship_battery_slot_2 = usa_ship_heavy_battery_3_x2
+				ship_battery_slot_3 = usa_ship_heavy_battery_3_x2
+				ship_battery_slot_4 = usa_ship_heavy_battery_3_x2
+				ship_secondaries_slot_1 = usa_ship_light_secondaries_4_4x1
+				ship_secondaries_slot_2 = usa_ship_light_secondaries_4_4x1
+				ship_secondaries_slot_3 = usa_ship_light_casemate_secondaries_5_4x1
+				ship_secondaries_slot_4 = usa_ship_light_casemate_secondaries_5_4x1
+				ship_secondaries_slot_5 = usa_ship_anti_air_2_20x1
+				ship_anti_air_slot_1 = usa_ship_anti_air_2_20x1
+				ship_anti_air_slot_2 = usa_ship_anti_air_5_4x2
+				ship_anti_air_slot_3 = usa_ship_large_anti_air_6_4x4
+				ship_anti_air_slot_4 = usa_ship_large_anti_air_6_4x4
+				airplane_catapult_slot_1 = ship_airplane_launcher_1
+			}
+		}
+	}
+}
+
+WA_AI_Capital_Ship_verify_new_mexico_refit = {
+	WA_AI_Capital_Ship_check_refit_pair = yes
+	if = {
+		limit = { check_variable = { _refit_pair = 1 } }
+		DOM = { destroy_ships = { type = usa_battleship_hull_3 count = 1 } }
+	}
+	WA_AI_Capital_Ship_confirm_refit_removal = yes
+	if = {
+		limit = {
+			check_variable = { _refit_removed = 1 }
+			NOT = { has_country_flag = WA_AI_Capital_Ship_new_mexico_refit_design }
+		}
+		create_equipment_variant = {
+			name = "New Mexico Class."
+			type = usa_battleship_hull_3
+			name_group = USA_BB_HISTORICAL
+			parent_version = 0
+			allow_without_tech = yes
+			modules = {
+				fixed_ship_engine_slot = usa_large_ship_engine_5
+				fixed_ship_fire_control_system_slot = ship_fire_control_system_1
+				fixed_ship_radar_slot = ship_radar_3
+				fixed_ship_armor_slot = ship_armor_340_170
+				ship_battery_slot_1 = usa_ship_heavy_battery_3_x3
+				ship_battery_slot_2 = usa_ship_heavy_battery_3_x3
+				ship_battery_slot_3 = usa_ship_heavy_battery_3_x3
+				ship_battery_slot_4 = usa_ship_heavy_battery_3_x3
+				ship_secondaries_slot_1 = usa_ship_light_secondaries_4_4x1
+				ship_secondaries_slot_2 = usa_ship_light_secondaries_4_4x1
+				ship_secondaries_slot_3 = usa_ship_light_casemate_secondaries_5_4x1
+				ship_secondaries_slot_4 = usa_ship_light_casemate_secondaries_5_4x1
+				ship_secondaries_slot_5 = usa_ship_anti_air_2_20x1
+				ship_anti_air_slot_1 = usa_ship_anti_air_2_20x1
+				ship_anti_air_slot_2 = usa_ship_large_anti_air_6_2x4
+				ship_anti_air_slot_3 = usa_ship_large_anti_air_6_4x4
+				ship_anti_air_slot_4 = usa_ship_large_anti_air_6_4x4
+				airplane_catapult_slot_1 = ship_airplane_launcher_1
+			}
+		}
+	}
+}
+
+WA_AI_Capital_Ship_verify_new_orleans_refit = {
+	WA_AI_Capital_Ship_check_refit_pair = yes
+	if = {
+		limit = { check_variable = { _refit_pair = 1 } }
+		DOM = { destroy_ships = { type = usa_heavy_cruiser_hull_3 count = 1 } }
+	}
+	WA_AI_Capital_Ship_confirm_refit_removal = yes
+	if = {
+		limit = {
+			check_variable = { _refit_removed = 1 }
+			NOT = { has_country_flag = WA_AI_Capital_Ship_new_orleans_refit_design }
+		}
+		create_equipment_variant = {
+			name = "New Orleans Class."
+			type = usa_heavy_cruiser_hull_3
+			name_group = USA_CA_HISTORICAL
+			parent_version = 0
+			allow_without_tech = yes
+			modules = {
+				fixed_ship_engine_slot = usa_medium_ship_engine_5
+				fixed_ship_fire_control_system_slot = ship_fire_control_system_1
+				fixed_ship_radar_slot = ship_radar_3
+				fixed_ship_armor_slot = ship_armor_130_90
+				ship_battery_slot_1 = usa_ship_medium_battery_1_x3
+				ship_battery_slot_2 = usa_ship_medium_battery_1_x3
+				ship_battery_slot_3 = usa_ship_medium_battery_1_x3
+				ship_secondaries_slot_1 = usa_ship_light_secondaries_4_4x1
+				ship_secondaries_slot_2 = usa_ship_light_secondaries_4_4x1
+				ship_anti_air_slot_1 = usa_ship_anti_air_2_30x1
+				ship_anti_air_slot_2 = usa_ship_large_anti_air_6_6x4
+				airplane_catapult_slot_1 = ship_airplane_launcher_2
+				airplane_catapult_slot_2 = ship_airplane_launcher_2
+			}
+		}
+	}
+}
+
+WA_AI_Capital_Ship_verify_new_york_refit = {
+	WA_AI_Capital_Ship_check_refit_pair = yes
+	if = {
+		limit = { check_variable = { _refit_pair = 1 } }
+		DOM = { destroy_ships = { type = usa_battleship_hull_1 count = 1 } }
+	}
+	WA_AI_Capital_Ship_confirm_refit_removal = yes
+	if = {
+		limit = {
+			check_variable = { _refit_removed = 1 }
+			NOT = { has_country_flag = WA_AI_Capital_Ship_new_york_refit_design }
+		}
+		create_equipment_variant = {
+			name = "New York Class."
+			type = usa_battleship_hull_1
+			name_group = USA_BB_HISTORICAL
+			parent_version = 0
+			allow_without_tech = yes
+			modules = {
+				fixed_ship_engine_slot = usa_large_ship_engine_1
+				fixed_ship_fire_control_system_slot = ship_fire_control_system_1
+				fixed_ship_radar_slot = ship_radar_3
+				fixed_ship_armor_slot = ship_armor_300_150
+				ship_battery_slot_1 = usa_ship_heavy_battery_2_x2
+				ship_battery_slot_2 = usa_ship_heavy_battery_2_x2
+				ship_battery_slot_3 = usa_ship_heavy_battery_2_x2
+				ship_battery_slot_4 = usa_ship_heavy_battery_2_x2
+				ship_battery_slot_5 = usa_ship_heavy_battery_2_x2
+				ship_secondaries_slot_1 = usa_ship_3_light_secondaries_1_4x1
+				ship_secondaries_slot_2 = usa_ship_light_secondaries_1_4x1
+				ship_secondaries_slot_3 = usa_ship_light_casemate_secondaries_5_6x1
+				ship_secondaries_slot_4 = usa_ship_anti_air_2_30x1
+				ship_secondaries_slot_5 = usa_ship_2_large_anti_air_6_2x4
+				ship_anti_air_slot_1 = usa_ship_large_anti_air_6_4x4
+			}
+		}
+	}
+}
+
+WA_AI_Capital_Ship_verify_north_carolina_refit = {
+	WA_AI_Capital_Ship_check_refit_pair = yes
+	if = {
+		limit = { check_variable = { _refit_pair = 1 } }
+		DOM = { destroy_ships = { type = usa_battleship_hull_5 count = 1 } }
+	}
+	WA_AI_Capital_Ship_confirm_refit_removal = yes
+	if = {
+		limit = {
+			check_variable = { _refit_removed = 1 }
+			NOT = { has_country_flag = WA_AI_Capital_Ship_north_carolina_refit_design }
+		}
+		create_equipment_variant = {
+			name = "North Carolina Class."
+			type = usa_battleship_hull_5
+			name_group = USA_BB_HISTORICAL
+			parent_version = 0
+			allow_without_tech = yes
+			modules = {
+				fixed_ship_engine_slot = usa_very_large_ship_engine_1
+				fixed_ship_fire_control_system_slot = ship_fire_control_system_1
+				fixed_ship_radar_slot = ship_radar_3
+				fixed_ship_armor_slot = ship_armor_320_180
+				ship_battery_slot_1 = usa_ship_super_heavy_battery_1_x3
+				ship_battery_slot_2 = usa_ship_super_heavy_battery_1_x3
+				ship_battery_slot_3 = usa_ship_super_heavy_battery_1_x3
+				ship_secondaries_slot_1 = usa_ship_light_secondaries_7_6x2
+				ship_secondaries_slot_2 = usa_ship_light_secondaries_7_4x2
+				ship_anti_air_slot_1 = usa_ship_anti_air_2_30x1
+				ship_anti_air_slot_2 = usa_ship_anti_air_2_30x1
+				ship_anti_air_slot_3 = usa_ship_large_anti_air_6_6x4
+				ship_anti_air_slot_4 = usa_ship_large_anti_air_6_6x4
+				ship_anti_air_slot_5 = usa_ship_large_anti_air_6_4x4
+				airplane_catapult_slot_1 = ship_airplane_launcher_2
+				airplane_catapult_slot_2 = ship_airplane_launcher_2
+			}
+		}
+	}
+}
+
+WA_AI_Capital_Ship_verify_pensacola_refit = {
+	WA_AI_Capital_Ship_check_refit_pair = yes
+	if = {
+		limit = { check_variable = { _refit_pair = 1 } }
+		DOM = { destroy_ships = { type = usa_heavy_cruiser_hull_1 count = 1 } }
+	}
+	WA_AI_Capital_Ship_confirm_refit_removal = yes
+	if = {
+		limit = {
+			check_variable = { _refit_removed = 1 }
+			NOT = { has_country_flag = WA_AI_Capital_Ship_pensacola_refit_design }
+		}
+		create_equipment_variant = {
+			name = "Pensacola Class."
+			type = usa_heavy_cruiser_hull_1
+			name_group = USA_CA_HISTORICAL
+			parent_version = 0
+			allow_without_tech = yes
+			modules = {
+				fixed_ship_engine_slot = usa_medium_ship_engine_5
+				fixed_ship_fire_control_system_slot = ship_fire_control_system_1
+				fixed_ship_radar_slot = ship_radar_3
+				fixed_ship_armor_slot = ship_armor_100_55
+				ship_battery_slot_1 = usa_ship_medium_battery_1_x2
+				ship_battery_slot_2 = usa_ship_medium_battery_1_x2
+				ship_battery_slot_3 = usa_ship_medium_battery_1_x3
+				ship_battery_slot_4 = usa_ship_medium_battery_1_x3
+				ship_secondaries_slot_1 = usa_ship_light_secondaries_4_4x1
+				ship_secondaries_slot_2 = usa_ship_light_secondaries_4_4x1
+				ship_anti_air_slot_1 = usa_ship_anti_air_2_30x1
+				ship_anti_air_slot_2 = usa_ship_large_anti_air_6_6x4
+				airplane_catapult_slot_1 = ship_airplane_launcher_2
+				airplane_catapult_slot_2 = ship_airplane_launcher_2
+			}
+		}
+	}
+}
+
+WA_AI_Capital_Ship_verify_portland_refit = {
+	WA_AI_Capital_Ship_check_refit_pair = yes
+	if = {
+		limit = { check_variable = { _refit_pair = 1 } }
+		DOM = { destroy_ships = { type = usa_heavy_cruiser_hull_2 count = 1 } }
+	}
+	WA_AI_Capital_Ship_confirm_refit_removal = yes
+	if = {
+		limit = {
+			check_variable = { _refit_removed = 1 }
+			NOT = { has_country_flag = WA_AI_Capital_Ship_portland_refit_design }
+		}
+		create_equipment_variant = {
+			name = "Portland Class."
+			type = usa_heavy_cruiser_hull_2
+			name_group = USA_CA_HISTORICAL
+			parent_version = 0
+			allow_without_tech = yes
+			modules = {
+				fixed_ship_engine_slot = usa_medium_ship_engine_5
+				fixed_ship_fire_control_system_slot = ship_fire_control_system_1
+				fixed_ship_radar_slot = ship_radar_3
+				fixed_ship_armor_slot = ship_armor_130_60
+				ship_battery_slot_1 = usa_ship_medium_battery_1_x3
+				ship_battery_slot_2 = usa_ship_medium_battery_1_x3
+				ship_battery_slot_3 = usa_ship_medium_battery_1_x3
+				ship_secondaries_slot_1 = usa_ship_light_secondaries_4_4x1
+				ship_secondaries_slot_2 = usa_ship_light_secondaries_4_4x1
+				ship_anti_air_slot_1 = usa_ship_anti_air_2_30x1
+				ship_anti_air_slot_2 = usa_ship_large_anti_air_6_4x4
+				ship_anti_air_slot_3 = usa_ship_large_anti_air_6_4x4
+				airplane_catapult_slot_1 = ship_airplane_launcher_2
+				airplane_catapult_slot_2 = ship_airplane_launcher_2
+			}
+		}
+	}
+}
+
+WA_AI_Capital_Ship_verify_south_dakota_refit = {
+	WA_AI_Capital_Ship_check_refit_pair = yes
+	if = {
+		limit = { check_variable = { _refit_pair = 1 } }
+		DOM = { destroy_ships = { type = usa_battleship_hull_6 count = 1 } }
+	}
+	WA_AI_Capital_Ship_confirm_refit_removal = yes
+	if = {
+		limit = {
+			check_variable = { _refit_removed = 1 }
+			NOT = { has_country_flag = WA_AI_Capital_Ship_south_dakota_refit_design }
+		}
+		create_equipment_variant = {
+			name = "South Dakota Class."
+			type = usa_battleship_hull_6
+			name_group = USA_BB_HISTORICAL
+			parent_version = 0
+			allow_without_tech = yes
+			modules = {
+				fixed_ship_engine_slot = usa_very_large_ship_engine_2
+				fixed_ship_fire_control_system_slot = ship_fire_control_system_1
+				fixed_ship_radar_slot = ship_radar_3
+				fixed_ship_armor_slot = ship_armor_440_210
+				ship_battery_slot_1 = usa_ship_super_heavy_battery_1_x3
+				ship_battery_slot_2 = usa_ship_super_heavy_battery_1_x3
+				ship_battery_slot_3 = usa_ship_super_heavy_battery_1_x3
+				ship_secondaries_slot_1 = usa_ship_light_secondaries_7_6x2
+				ship_secondaries_slot_2 = usa_ship_light_secondaries_7_4x2
+				ship_anti_air_slot_1 = usa_ship_anti_air_2_30x1
+				ship_anti_air_slot_2 = usa_ship_anti_air_2_30x1
+				ship_anti_air_slot_3 = usa_ship_large_anti_air_6_6x4
+				ship_anti_air_slot_4 = usa_ship_large_anti_air_6_6x4
+				ship_anti_air_slot_5 = usa_ship_large_anti_air_6_4x4
+				ship_anti_air_slot_6 = usa_ship_large_anti_air_6_4x4
+				airplane_catapult_slot_1 = ship_airplane_launcher_2
+				airplane_catapult_slot_2 = ship_airplane_launcher_2
+			}
+		}
+	}
+}
+
+# [capital-refits] JAP | jap_armor.602 at 886ca85d43. Dates and corrections in scratchpad/wa-capital-refits-usa-jap-ita.md.
+WA_AI_Capital_Ship_verify_furutaka_refit = {
+	WA_AI_Capital_Ship_check_refit_pair = yes
+	if = {
+		limit = { check_variable = { _refit_pair = 1 } }
+		DOM = { destroy_ships = { type = jap_heavy_cruiser_hull_2 count = 1 } }
+	}
+	WA_AI_Capital_Ship_confirm_refit_removal = yes
+	if = {
+		limit = {
+			check_variable = { _refit_removed = 1 }
+			NOT = { has_country_flag = WA_AI_Capital_Ship_furutaka_refit_design }
+		}
+		create_equipment_variant = {
+			name = "Furutaka Class."
+			type = jap_heavy_cruiser_hull_2
+			name_group = JAP_CA_HISTORICAL
+			parent_version = 0
+			allow_without_tech = yes
+			modules = {
+				fixed_ship_engine_slot = jap_medium_ship_engine_2
+				fixed_ship_fire_control_system_slot = ship_fire_control_system_1
+				fixed_ship_radar_slot = empty
+				fixed_ship_armor_slot = ship_armor_80_35
+				ship_battery_slot_1 = jap_ship_medium_battery_2_x1
+				ship_battery_slot_2 = jap_ship_medium_battery_2_x1
+				ship_battery_slot_3 = jap_ship_medium_battery_2_x1
+				ship_battery_slot_4 = jap_ship_medium_battery_2_x1
+				ship_battery_slot_5 = jap_ship_medium_battery_2_x1
+				ship_battery_slot_6 = jap_ship_medium_battery_2_x1
+				ship_secondaries_slot_1 = jap_ship_light_secondaries_1_4x1
+				ship_anti_air_slot_1 = jap_ship_anti_air_3_6x2
+				torpedo_slot_1 = jap_ship_side_torpedo_3_2x3
+				airplane_catapult_slot_1 = ship_airplane_launcher_1
+			}
+		}
+	}
+}
+
+WA_AI_Capital_Ship_verify_fuso_refit = {
+	WA_AI_Capital_Ship_check_refit_pair = yes
+	if = {
+		limit = { check_variable = { _refit_pair = 1 } }
+		DOM = { destroy_ships = { type = jap_battleship_hull_2 count = 1 } }
+	}
+	WA_AI_Capital_Ship_confirm_refit_removal = yes
+	if = {
+		limit = {
+			check_variable = { _refit_removed = 1 }
+			NOT = { has_country_flag = WA_AI_Capital_Ship_fuso_refit_design }
+		}
+		create_equipment_variant = {
+			name = "Fuso Class."
+			type = jap_battleship_hull_2
+			name_group = JAP_BB_HISTORICAL
+			parent_version = 0
+			allow_without_tech = yes
+			modules = {
+				fixed_ship_engine_slot = jap_very_large_ship_engine_1
+				fixed_ship_fire_control_system_slot = ship_fire_control_system_1
+				fixed_ship_radar_slot = ship_radar_3
+				fixed_ship_armor_slot = ship_armor_330_150
+				ship_battery_slot_1 = jap_ship_heavy_battery_1_x2
+				ship_battery_slot_2 = jap_ship_heavy_battery_1_x2
+				ship_battery_slot_3 = jap_ship_heavy_battery_1_x2
+				ship_battery_slot_4 = jap_ship_heavy_battery_1_x2
+				ship_battery_slot_5 = jap_ship_heavy_battery_1_x2
+				ship_battery_slot_6 = jap_ship_heavy_battery_1_x2
+				ship_secondaries_slot_1 = jap_ship_semi_medium_casemate_secondaries_11_6x1
+				ship_secondaries_slot_2 = jap_ship_semi_medium_casemate_secondaries_11_4x1
+				ship_secondaries_slot_3 = jap_ship_semi_medium_casemate_secondaries_11_4x1
+				ship_secondaries_slot_4 = jap_ship_light_secondaries_4_4x2
+				ship_secondaries_slot_5 = jap_ship_light_secondaries_4_4x2
+				ship_anti_air_slot_1 = jap_ship_anti_air_3_20x1
+				ship_anti_air_slot_2 = jap_ship_anti_air_2_4x4
+				ship_anti_air_slot_3 = jap_ship_anti_air_2_4x4
+				airplane_catapult_slot_1 = ship_airplane_launcher_1
+			}
+		}
+	}
+}
+
+WA_AI_Capital_Ship_verify_ise_refit = {
+	WA_AI_Capital_Ship_check_refit_pair = yes
+	if = {
+		limit = { check_variable = { _refit_pair = 1 } }
+		DOM = { destroy_ships = { type = jap_battleship_hull_3 count = 1 } }
+	}
+	WA_AI_Capital_Ship_confirm_refit_removal = yes
+	if = {
+		limit = {
+			check_variable = { _refit_removed = 1 }
+			NOT = { has_country_flag = WA_AI_Capital_Ship_ise_refit_design }
+		}
+		create_equipment_variant = {
+			name = "Ise Class."
+			type = jap_battleship_hull_3
+			name_group = JAP_BB_HISTORICAL
+			parent_version = 0
+			allow_without_tech = yes
+			modules = {
+				fixed_ship_engine_slot = jap_very_large_ship_engine_2
+				fixed_ship_fire_control_system_slot = ship_fire_control_system_1
+				fixed_ship_radar_slot = empty
+				fixed_ship_armor_slot = ship_armor_330_150
+				ship_battery_slot_1 = jap_ship_heavy_battery_1_x2
+				ship_battery_slot_2 = jap_ship_heavy_battery_1_x2
+				ship_battery_slot_3 = jap_ship_heavy_battery_1_x2
+				ship_battery_slot_4 = jap_ship_heavy_battery_1_x2
+				ship_battery_slot_5 = jap_ship_heavy_battery_1_x2
+				ship_battery_slot_6 = jap_ship_heavy_battery_1_x2
+				ship_secondaries_slot_1 = jap_ship_semi_medium_casemate_secondaries_10_6x1
+				ship_secondaries_slot_2 = jap_ship_semi_medium_casemate_secondaries_10_6x1
+				ship_secondaries_slot_3 = jap_ship_semi_medium_casemate_secondaries_10_4x1
+				ship_secondaries_slot_4 = jap_ship_light_secondaries_4_4x2
+				ship_anti_air_slot_1 = jap_ship_anti_air_3_20x1
+				ship_anti_air_slot_2 = jap_ship_anti_air_3_6x2
+				ship_anti_air_slot_3 = jap_ship_anti_air_3_6x2
+				airplane_catapult_slot_1 = ship_airplane_launcher_1
+			}
+		}
+	}
+}
+
+WA_AI_Capital_Ship_verify_kongo_refit = {
+	WA_AI_Capital_Ship_check_refit_pair = yes
+	if = {
+		limit = { check_variable = { _refit_pair = 1 } }
+		DOM = { destroy_ships = { type = jap_battle_cruiser_hull_1 count = 1 } }
+	}
+	WA_AI_Capital_Ship_confirm_refit_removal = yes
+	if = {
+		limit = {
+			check_variable = { _refit_removed = 1 }
+			NOT = { has_country_flag = WA_AI_Capital_Ship_kongo_refit_design }
+		}
+		create_equipment_variant = {
+			name = "Kongo Class."
+			type = jap_battle_cruiser_hull_1
+			name_group = JAP_BC_HISTORICAL
+			parent_version = 0
+			allow_without_tech = yes
+			modules = {
+				fixed_ship_engine_slot = jap_large_ship_engine_1
+				fixed_ship_fire_control_system_slot = ship_fire_control_system_1
+				fixed_ship_radar_slot = ship_radar_3
+				fixed_ship_armor_slot = ship_armor_220_160
+				ship_battery_slot_1 = jap_ship_heavy_battery_1_x2
+				ship_battery_slot_2 = jap_ship_heavy_battery_1_x2
+				ship_battery_slot_3 = jap_ship_heavy_battery_1_x2
+				ship_battery_slot_4 = jap_ship_heavy_battery_1_x2
+				ship_secondaries_slot_1 = jap_ship_semi_medium_casemate_secondaries_11_6x1
+				ship_secondaries_slot_2 = jap_ship_semi_medium_casemate_secondaries_11_4x1
+				ship_secondaries_slot_3 = jap_ship_semi_medium_casemate_secondaries_11_4x1
+				ship_secondaries_slot_4 = jap_ship_light_secondaries_4_4x2
+				ship_secondaries_slot_5 = jap_ship_light_secondaries_4_4x2
+				ship_anti_air_slot_1 = jap_ship_anti_air_3_6x2
+				ship_anti_air_slot_2 = jap_ship_anti_air_3_6x2
+				ship_anti_air_slot_3 = jap_ship_anti_air_3_4x3
+				airplane_catapult_slot_1 = ship_airplane_launcher_1
+			}
+		}
+	}
+}
+
+WA_AI_Capital_Ship_verify_mogami_refit = {
+	WA_AI_Capital_Ship_check_refit_pair = yes
+	if = {
+		limit = { check_variable = { _refit_pair = 1 } }
+		DOM = { destroy_ships = { type = jap_heavy_cruiser_hull_6 count = 1 } }
+	}
+	WA_AI_Capital_Ship_confirm_refit_removal = yes
+	if = {
+		limit = {
+			check_variable = { _refit_removed = 1 }
+			NOT = { has_country_flag = WA_AI_Capital_Ship_mogami_refit_design }
+		}
+		create_equipment_variant = {
+			name = "Mogami Class."
+			type = jap_heavy_cruiser_hull_6
+			name_group = JAP_CA_HISTORICAL
+			parent_version = 0
+			allow_without_tech = yes
+			modules = {
+				fixed_ship_engine_slot = jap_medium_ship_engine_7
+				fixed_ship_fire_control_system_slot = ship_fire_control_system_1
+				fixed_ship_radar_slot = empty
+				fixed_ship_armor_slot = ship_armor_100_35
+				ship_battery_slot_1 = jap_ship_medium_battery_3_x2
+				ship_battery_slot_2 = jap_ship_medium_battery_3_x2
+				ship_battery_slot_3 = jap_ship_medium_battery_3_x2
+				ship_battery_slot_4 = jap_ship_medium_battery_3_x2
+				ship_battery_slot_5 = jap_ship_medium_battery_3_x2
+				ship_secondaries_slot_1 = jap_ship_light_secondaries_4_4x2
+				ship_anti_air_slot_1 = empty
+				ship_anti_air_slot_2 = jap_ship_anti_air_3_6x2
+				ship_anti_air_slot_3 = empty
+				torpedo_slot_1 = jap_ship_side_torpedo_3_2x4
+				torpedo_slot_2 = jap_ship_2_side_torpedo_3_1x4
+				airplane_catapult_slot_1 = ship_airplane_launcher_1
+				airplane_catapult_slot_2 = ship_airplane_launcher_1
+			}
+		}
+	}
+}
+
+WA_AI_Capital_Ship_verify_myoko_refit = {
+	WA_AI_Capital_Ship_check_refit_pair = yes
+	if = {
+		limit = { check_variable = { _refit_pair = 1 } }
+		DOM = { destroy_ships = { type = jap_heavy_cruiser_hull_4 count = 1 } }
+	}
+	WA_AI_Capital_Ship_confirm_refit_removal = yes
+	if = {
+		limit = {
+			check_variable = { _refit_removed = 1 }
+			NOT = { has_country_flag = WA_AI_Capital_Ship_myoko_refit_design }
+		}
+		create_equipment_variant = {
+			name = "Myoko Class."
+			type = jap_heavy_cruiser_hull_4
+			name_group = JAP_CA_HISTORICAL
+			parent_version = 0
+			allow_without_tech = yes
+			modules = {
+				fixed_ship_engine_slot = jap_medium_ship_engine_6
+				fixed_ship_fire_control_system_slot = ship_fire_control_system_1
+				fixed_ship_radar_slot = ship_radar_3
+				fixed_ship_armor_slot = ship_armor_100_35
+				ship_battery_slot_1 = jap_ship_medium_battery_2_x2
+				ship_battery_slot_2 = jap_ship_medium_battery_2_x2
+				ship_battery_slot_3 = jap_ship_medium_battery_2_x2
+				ship_battery_slot_4 = jap_ship_medium_battery_2_x2
+				ship_battery_slot_5 = jap_ship_medium_battery_2_x2
+				ship_secondaries_slot_1 = jap_ship_light_secondaries_4_4x2
+				ship_anti_air_slot_1 = jap_ship_anti_air_1_30x1
+				ship_anti_air_slot_2 = jap_ship_anti_air_3_4x2
+				ship_anti_air_slot_3 = jap_ship_anti_air_3_4x2
+				ship_anti_air_slot_4 = jap_ship_anti_air_3_6x3
+				torpedo_slot_1 = jap_ship_side_torpedo_3_2x3
+				torpedo_slot_2 = jap_ship_side_torpedo_3_2x3
+				airplane_catapult_slot_1 = ship_airplane_launcher_1
+				airplane_catapult_slot_2 = ship_airplane_launcher_1
+			}
+		}
+	}
+}
+
+WA_AI_Capital_Ship_verify_shokaku_refit = {
+	WA_AI_Capital_Ship_check_refit_pair = yes
+	if = {
+		limit = { check_variable = { _refit_pair = 1 } }
+		DOM = { destroy_ships = { type = jap_carrier_hull_5 count = 1 } }
+	}
+	WA_AI_Capital_Ship_confirm_refit_removal = yes
+	if = {
+		limit = {
+			check_variable = { _refit_removed = 1 }
+			NOT = { has_country_flag = WA_AI_Capital_Ship_shokaku_refit_design }
+		}
+		create_equipment_variant = {
+			name = "Shokaku Class."
+			type = jap_carrier_hull_5
+			name_group = JAP_CV_HISTORICAL
+			parent_version = 0
+			allow_without_tech = yes
+			modules = {
+				fixed_ship_engine_slot = jap_semi_large_ship_engine_4
+				fixed_ship_fire_control_system_slot = ship_fire_control_system_1
+				fixed_ship_radar_slot = ship_radar_3
+				fixed_ship_armor_slot = ship_armor_170_90
+				ship_deck_slot_1 = shokaku_deck_space_84
+				ship_secondaries_slot_1 = jap_ship_light_secondaries_4_4x2
+				ship_secondaries_slot_2 = jap_ship_light_secondaries_4_4x2
+				ship_anti_air_slot_1 = jap_ship_anti_air_3_10x1
+				ship_anti_air_slot_2 = jap_ship_anti_air_3_6x3
+				ship_anti_air_slot_3 = jap_ship_anti_air_3_6x3
+				ship_anti_air_slot_4 = jap_ship_anti_air_3_6x3
+			}
+		}
+	}
+}
+
+WA_AI_Capital_Ship_verify_takao_refit = {
+	WA_AI_Capital_Ship_check_refit_pair = yes
+	if = {
+		limit = { check_variable = { _refit_pair = 1 } }
+		DOM = { destroy_ships = { type = jap_heavy_cruiser_hull_5 count = 1 } }
+	}
+	WA_AI_Capital_Ship_confirm_refit_removal = yes
+	if = {
+		limit = {
+			check_variable = { _refit_removed = 1 }
+			NOT = { has_country_flag = WA_AI_Capital_Ship_takao_refit_design }
+		}
+		create_equipment_variant = {
+			name = "Takao Class."
+			type = jap_heavy_cruiser_hull_5
+			name_group = JAP_CA_HISTORICAL
+			parent_version = 0
+			allow_without_tech = yes
+			modules = {
+				fixed_ship_engine_slot = jap_medium_ship_engine_6
+				fixed_ship_fire_control_system_slot = ship_fire_control_system_1
+				fixed_ship_radar_slot = ship_radar_3
+				fixed_ship_armor_slot = ship_armor_100_35
+				ship_battery_slot_1 = jap_ship_medium_battery_2_x2
+				ship_battery_slot_2 = jap_ship_medium_battery_2_x2
+				ship_battery_slot_3 = jap_ship_medium_battery_2_x2
+				ship_battery_slot_4 = jap_ship_medium_battery_2_x2
+				ship_battery_slot_5 = jap_ship_medium_battery_2_x2
+				ship_secondaries_slot_1 = jap_ship_light_secondaries_7_4x1
+				ship_anti_air_slot_1 = jap_ship_anti_air_3_30x1
+				ship_anti_air_slot_2 = jap_ship_anti_air_3_6x2
+				ship_anti_air_slot_3 = jap_ship_anti_air_3_6x3
+				torpedo_slot_1 = jap_ship_side_torpedo_3_2x4
+				torpedo_slot_2 = jap_ship_side_torpedo_3_2x4
+				airplane_catapult_slot_1 = ship_airplane_launcher_1
+				airplane_catapult_slot_2 = ship_airplane_launcher_1
+			}
+		}
+	}
+}
+
+WA_AI_Capital_Ship_verify_tone_refit = {
+	WA_AI_Capital_Ship_check_refit_pair = yes
+	if = {
+		limit = { check_variable = { _refit_pair = 1 } }
+		DOM = { destroy_ships = { type = jap_heavy_cruiser_hull_7 count = 1 } }
+	}
+	WA_AI_Capital_Ship_confirm_refit_removal = yes
+	if = {
+		limit = {
+			check_variable = { _refit_removed = 1 }
+			NOT = { has_country_flag = WA_AI_Capital_Ship_tone_refit_design }
+		}
+		create_equipment_variant = {
+			name = "Tone Class."
+			type = jap_heavy_cruiser_hull_7
+			name_group = JAP_CA_HISTORICAL
+			parent_version = 0
+			allow_without_tech = yes
+			modules = {
+				fixed_ship_engine_slot = jap_medium_ship_engine_5
+				fixed_ship_fire_control_system_slot = ship_fire_control_system_1
+				fixed_ship_radar_slot = ship_radar_3
+				fixed_ship_armor_slot = ship_armor_150_65
+				ship_battery_slot_1 = jap_ship_medium_battery_3_x2
+				ship_battery_slot_2 = jap_ship_medium_battery_3_x2
+				ship_battery_slot_3 = jap_ship_medium_battery_3_x2
+				ship_battery_slot_4 = jap_ship_medium_battery_3_x2
+				ship_secondaries_slot_1 = jap_ship_light_secondaries_4_4x2
+				ship_anti_air_slot_1 = jap_ship_anti_air_3_20x1
+				ship_anti_air_slot_2 = jap_ship_anti_air_3_4x3
+				ship_anti_air_slot_3 = jap_ship_anti_air_3_4x3
+				ship_anti_air_slot_4 = jap_ship_anti_air_3_2x2
+				torpedo_slot_1 = jap_ship_side_torpedo_4_2x4
+				torpedo_slot_2 = jap_ship_side_torpedo_4_1x4
+				airplane_catapult_slot_1 = ship_airplane_launcher_1
+				airplane_catapult_slot_2 = ship_airplane_launcher_1
+			}
+		}
+	}
+}
+
+WA_AI_Capital_Ship_verify_yamato_refit = {
+	WA_AI_Capital_Ship_check_refit_pair = yes
+	if = {
+		limit = { check_variable = { _refit_pair = 1 } }
+		DOM = { destroy_ships = { type = jap_super_battleship_hull_1 count = 1 } }
+	}
+	WA_AI_Capital_Ship_confirm_refit_removal = yes
+	if = {
+		limit = {
+			check_variable = { _refit_removed = 1 }
+			NOT = { has_country_flag = WA_AI_Capital_Ship_yamato_refit_design }
+		}
+		create_equipment_variant = {
+			name = "Yamato Class."
+			type = jap_super_battleship_hull_1
+			name_group = JAP_BB_HISTORICAL
+			parent_version = 0
+			allow_without_tech = yes
+			modules = {
+				fixed_ship_engine_slot = jap_colossal_ship_engine_2
+				fixed_ship_fire_control_system_slot = ship_fire_control_system_1
+				fixed_ship_radar_slot = ship_radar_3
+				fixed_ship_armor_slot = ship_armor_440_260
+				ship_battery_slot_1 = jap_ship_super_heavy_battery_3_x3
+				ship_battery_slot_2 = jap_ship_super_heavy_battery_3_x3
+				ship_battery_slot_3 = jap_ship_super_heavy_battery_3_x3
+				ship_battery_slot_4 = jap_ship_semi_medium_battery_12_x3
+				ship_battery_slot_5 = jap_ship_semi_medium_battery_12_x3
+				ship_secondaries_slot_1 = jap_ship_light_secondaries_4_6x2
+				ship_secondaries_slot_2 = jap_ship_light_secondaries_4_6x2
+				ship_anti_air_slot_1 = jap_ship_anti_air_3_6x1
+				ship_anti_air_slot_2 = jap_ship_anti_air_2_2x2
+				ship_anti_air_slot_3 = jap_ship_anti_air_3_6x3
+				ship_anti_air_slot_4 = jap_ship_anti_air_3_6x3
+				ship_anti_air_slot_5 = jap_ship_anti_air_3_6x3
+				ship_anti_air_slot_6 = jap_ship_anti_air_3_6x3
+				ship_anti_air_slot_7 = jap_ship_anti_air_3_6x3
+				ship_anti_air_slot_8 = jap_ship_anti_air_3_6x3
+				ship_anti_air_slot_9 = jap_ship_anti_air_3_6x3
+				ship_anti_air_slot_10 = jap_ship_anti_air_3_6x3
+				ship_anti_air_slot_11 = jap_ship_anti_air_3_6x3
+				airplane_catapult_slot_1 = ship_airplane_launcher_2
+				airplane_catapult_slot_2 = ship_airplane_launcher_2
+			}
+		}
+	}
+}
+
+# [capital-refits] ITA | ita_armor.602 at 886ca85d43. Dates and corrections in scratchpad/wa-capital-refits-usa-jap-ita.md.
+WA_AI_Capital_Ship_verify_andrea_doria_refit = {
+	WA_AI_Capital_Ship_check_refit_pair = yes
+	if = {
+		limit = { check_variable = { _refit_pair = 1 } }
+		DOM = { destroy_ships = { type = ita_battleship_hull_2 count = 1 } }
+	}
+	WA_AI_Capital_Ship_confirm_refit_removal = yes
+	if = {
+		limit = {
+			check_variable = { _refit_removed = 1 }
+			NOT = { has_country_flag = WA_AI_Capital_Ship_andrea_doria_refit_design }
+		}
+		create_equipment_variant = {
+			name = "Andrea Doria Class."
+			type = ita_battleship_hull_2
+			name_group = ITA_BB_HISTORICAL
+			parent_version = 0
+			allow_without_tech = yes
+			modules = {
+				fixed_ship_engine_slot = ita_semi_large_ship_engine_2
+				fixed_ship_fire_control_system_slot = ship_fire_control_system_2
+				fixed_ship_radar_slot = empty
+				fixed_ship_armor_slot = ship_armor_250_100
+				ship_battery_slot_1 = ita_ship_heavy_battery_2_x3
+				ship_battery_slot_2 = ita_ship_heavy_battery_2_x3
+				ship_battery_slot_3 = ita_ship_heavy_battery_2_x2
+				ship_battery_slot_4 = ita_ship_heavy_battery_2_x2
+				ship_secondaries_slot_1 = ita_ship_medium_secondaries_8_4x3
+				ship_secondaries_slot_2 = ita_ship_light_secondaries_3_6x1
+				ship_secondaries_slot_3 = ita_ship_light_secondaries_3_4x1
+				ship_anti_air_slot_1 = ita_ship_anti_air_2_4x2
+				ship_anti_air_slot_2 = ita_ship_anti_air_2_4x2
+				ship_anti_air_slot_3 = ita_ship_large_anti_air_3_4x1
+				ship_anti_air_slot_4 = ita_ship_large_anti_air_3_6x2
+				airplane_catapult_slot_1 = empty
+			}
+		}
+	}
+}
+
+WA_AI_Capital_Ship_verify_littorio_refit = {
+	WA_AI_Capital_Ship_check_refit_pair = yes
+	if = {
+		limit = { check_variable = { _refit_pair = 1 } }
+		DOM = { destroy_ships = { type = ita_battleship_hull_3 count = 1 } }
+	}
+	WA_AI_Capital_Ship_confirm_refit_removal = yes
+	if = {
+		limit = {
+			check_variable = { _refit_removed = 1 }
+			NOT = { has_country_flag = WA_AI_Capital_Ship_littorio_refit_design }
+		}
+		create_equipment_variant = {
+			name = "Littorio Class."
+			type = ita_battleship_hull_3
+			name_group = ITA_BB_HISTORICAL
+			parent_version = 0
+			allow_without_tech = yes
+			modules = {
+				fixed_ship_engine_slot = ita_large_ship_engine_2
+				fixed_ship_fire_control_system_slot = ship_fire_control_system_2
+				fixed_ship_radar_slot = ship_radar_2
+				fixed_ship_armor_slot = ship_armor_370_140
+				ship_battery_slot_1 = ita_ship_super_heavy_battery_3_x3
+				ship_battery_slot_2 = ita_ship_super_heavy_battery_3_x3
+				ship_battery_slot_3 = ita_ship_super_heavy_battery_3_x3
+				ship_secondaries_slot_1 = ita_ship_medium_secondaries_9_4x3
+				ship_secondaries_slot_2 = ita_ship_light_secondaries_3_6x1
+				ship_secondaries_slot_3 = ita_ship_light_secondaries_3_6x1
+				ship_anti_air_slot_1 = ita_ship_anti_air_2_6x2
+				ship_anti_air_slot_2 = ita_ship_anti_air_2_6x2
+				ship_anti_air_slot_3 = ita_ship_anti_air_2_4x2
+				ship_anti_air_slot_4 = ita_ship_large_anti_air_3_4x2
+				ship_anti_air_slot_5 = ita_ship_large_anti_air_3_4x2
+				ship_anti_air_slot_6 = ita_ship_large_anti_air_3_2x2
+				airplane_catapult_slot_1 = ship_airplane_launcher_1
+			}
+		}
+	}
+}
+
+WA_AI_Capital_Ship_verify_trento_refit = {
+	WA_AI_Capital_Ship_check_refit_pair = yes
+	if = {
+		limit = { check_variable = { _refit_pair = 1 } }
+		DOM = { destroy_ships = { type = ita_heavy_cruiser_hull_2 count = 1 } }
+	}
+	WA_AI_Capital_Ship_confirm_refit_removal = yes
+	if = {
+		limit = {
+			check_variable = { _refit_removed = 1 }
+			NOT = { has_country_flag = WA_AI_Capital_Ship_trento_refit_design }
+		}
+		create_equipment_variant = {
+			name = "Trento Class."
+			type = ita_heavy_cruiser_hull_2
+			name_group = ITA_CA_HISTORICAL
+			parent_version = 0
+			allow_without_tech = yes
+			modules = {
+				fixed_ship_engine_slot = ita_medium_ship_engine_3
+				fixed_ship_fire_control_system_slot = ship_fire_control_system_2
+				fixed_ship_radar_slot = empty
+				fixed_ship_armor_slot = ship_armor_70_50
+				ship_battery_slot_1 = ita_ship_medium_battery_2_x2
+				ship_battery_slot_2 = ita_ship_medium_battery_2_x2
+				ship_battery_slot_3 = ita_ship_medium_battery_2_x2
+				ship_battery_slot_4 = ita_ship_medium_battery_2_x2
+				ship_secondaries_slot_1 = ita_ship_light_secondaries_6_6x2
+				ship_anti_air_slot_1 = ita_ship_anti_air_2_4x2
+				ship_anti_air_slot_2 = ita_ship_anti_air_2_6x2
+				ship_anti_air_slot_3 = ita_ship_large_anti_air_3_4x2
+				torpedo_slot_1 = ita_ship_side_torpedo_3_2x2
+				torpedo_slot_2 = ita_ship_side_torpedo_3_2x2
+			}
+		}
+	}
+}
+
+WA_AI_Capital_Ship_verify_zara_refit = {
+	WA_AI_Capital_Ship_check_refit_pair = yes
+	if = {
+		limit = { check_variable = { _refit_pair = 1 } }
+		DOM = { destroy_ships = { type = ita_heavy_cruiser_hull_3 count = 1 } }
+	}
+	WA_AI_Capital_Ship_confirm_refit_removal = yes
+	if = {
+		limit = {
+			check_variable = { _refit_removed = 1 }
+			NOT = { has_country_flag = WA_AI_Capital_Ship_zara_refit_design }
+		}
+		create_equipment_variant = {
+			name = "Zara Class."
+			type = ita_heavy_cruiser_hull_3
+			name_group = ITA_CA_HISTORICAL
+			parent_version = 0
+			allow_without_tech = yes
+			modules = {
+				fixed_ship_engine_slot = ita_medium_ship_engine_4
+				fixed_ship_fire_control_system_slot = ship_fire_control_system_2
+				fixed_ship_radar_slot = empty
+				fixed_ship_armor_slot = ship_armor_150_70
+				ship_battery_slot_1 = ita_ship_medium_battery_3_x2
+				ship_battery_slot_2 = ita_ship_medium_battery_3_x2
+				ship_battery_slot_3 = ita_ship_medium_battery_3_x2
+				ship_battery_slot_4 = ita_ship_medium_battery_3_x2
+				ship_secondaries_slot_1 = ita_ship_light_secondaries_6_6x2
+				ship_anti_air_slot_1 = ita_ship_anti_air_1_10x1
+				ship_anti_air_slot_2 = ita_ship_anti_air_2_4x2
+				ship_anti_air_slot_3 = ita_ship_large_anti_air_3_6x2
+				airplane_catapult_slot_1 = ship_airplane_launcher_1
+			}
+		}
+	}
+}

@@ -22,6 +22,294 @@ commits, code comments (`# [slug] ...`), console harness, campaign probe. Rules:
 
 ## OPEN
 
+### capital-refits — OPEN (2026-12-22)
+- 2026-12-23 · `64f1aa8d` · **NOT CHECKED** — **DERIVED** The [optimization sample](scratchpad/optimization-live-64f1aa8d.md) reconciles Italian ship losses through October 1940. It does not verify refit substitutions or charges.
+- Owner request (2026-12-22): test 1936 British capital ship refits by name on historical completion dates.
+- **MEASURED** `WA_AI_Capitals.301–330` in `events/WA_AI_Capitals.txt` use the yearly calendar and the capital system's historical AI gate. See [evidence and test plan](scratchpad/wa-capital-refits.md).
+- **DERIVED** Script simulation passed 540 isolated cases. Reversed fallback order replaces a sister, making live verification essential.
+- **MEASURED** Owner console results from `game.log`, 2026-12-22, 1936.1.1.12. Same six results for the original Haiti launch (722752df) and direct AIU launch (08682e7f). Both runs had scopes 1 1 1 1 0 and queue 0/1. The second run overwrote the first set of saves.
+  ```text
+  .5 Missing   refit : stage=2 removed=0 billed=0 before=300 after=300 AIU=0 HAI=0
+  .7 Wrong     refit : stage=2 removed=0 billed=0 before=300 after=300 AIU=0 HAI=0
+  .6 Warspite  refit : stage=2 removed=1 billed=1 before=300 after=300 AIU=0 HAI=0
+  .6 Repulse   refit : stage=2 removed=1 billed=1 before=300 after=300 AIU=0 HAI=0
+  .6 Kent      refit : stage=2 removed=1 billed=1 before=300 after=300 AIU=0 HAI=0
+  .6 Furious   refit : stage=2 removed=1 billed=1 before=300 after=300 AIU=0 HAI=0
+  ```
+- **MEASURED** `refit_test_5.hoi4` and `refit_test_7.hoi4` retain all 300 IDs. Nelson changed fleet (accepted). `refit_test_6.hoi4` has four replacements, all 50 modules, and 113 penalty days. Britain lost 3,901 available manpower, Furious's 30 aircraft moved ashore. Owner accepts the British crew cost. No refund or manpower recovery test required.
+- **MEASURED** Direct AIU launch retest (08682e7f). All five saves show the level 1 AIU port, empty helpers and 300 UK ships. All four marker designs have matching hulls in .6. No refit-related errors in the current `error.log`. At 1936.1.2.08, 20 hours after .6, `refit_test_6_next_day.hoi4` retains all four replacements in reserve, 112 penalty days and 0/50 aircraft on Furious. All 30 aircraft remain ashore. Scheduled wartime selection is still untested.
+- **MEASURED** `refit_test_6_next_weeks.hoi4` (1936.1.20.07) has 18 fighters and two naval bombers on Furious in reserve. All 60 carrier close-support aircraft are ashore in Gloucestershire, including the fleet-wide reduction of 10 on Furious.
+- **MEASURED** Owner correction to `WA_AI_Capital_Ship_effects.txt` retains the base hull's three 40.6 cm batteries on Nelson and Rodney. **DERIVED** The refit estimate is now 3,187 IC per ship, verified offline in both ship orders. This class was outside the live positive probe.
+- **MEASURED** Owner-requested split (2026-12-22). The 30 ship-specific sequences now live in `events/WA_AI_Capitals.txt`. Six shared classes have one helper each in `WA_AI_Capital_Ship_effects.txt`. Four single-ship designs are in their own events. The previous live results predate the split.
+- **DERIVED** All 540 offline scenarios passed. **ASSUMED** Owner retest pending. On a fresh disposable 1936 start with historical AI and Britain AI-controlled, run `event wa_test_capital_queue.5 ENG`, .7 and .6 from separate reloads. Paste the results here. Expect two safe rejections and four named success reports. Reload after .6 because it fires real one-shot events.
+- **MEASURED** [Observer campaign 321be3c4](scratchpad/wa-capital-refits.md#observer-campaign-through-june-1941), 65 monthly saves. On 1936-04-30, `error.log:86-87` records two rejected moves for HMS Repulse. `game.log:31` reports Britain 316 to 315. All 62 subsequent snapshots through June 1941 show Repulse #109 stranded in AIU and marker #3028 in Haiti. All 18 due events fired, with no replacements.
+- **DERIVED** The occupied helpers block the next 17 exchanges in `WA_AI_Capital_Ship_begin_refit`. Reproduce from the April 1936 save with Repulse at sea. The [matched engine and map checks](scratchpad/wa-capital-refits.md#why-the-repulse-transfer-failed) show neutral strait rules cut off AIU's route home. Compare the same pre-event position with only St George's Channel opened to verify the incident.
+- **MEASURED** Owner ran `event wa_test_capital_queue.8 ENG` in campaign 321be3c4, 1941-06-01 02:00. `game.log:1092-1099` and one refused Repulse move in `error.log:1961`.
+  ```text
+  who   : THIS = United Kingdom   ROOT = United Kingdom   FROM = United Kingdom
+  scope : always=1  I-am-ROOT=1  I-am-THIS=1  ROOT-scope-usable=1  control-false=0
+  STOP if the scope line differs from 1 1 1 1 0. Check scope with event wa_iso.3.
+  Repulse start  AIU=1 HAI=1
+  Repulse control  access=0 AIU=1 HAI=1
+  Repulse retry  access=1 AIU=0 HAI=2
+  Repulse PASS  Transfer succeeded with British access. Verify HMS Repulse in Haiti.
+  Repulse cleanup  Military access cleared. Reload without saving.
+  ```
+- **DERIVED** Immediate British access was sufficient for this stranded ship. Scheduled refits, fallback recovery and a second event with clear helpers still need a live test.
+- **MEASURED** [Temporary access](scratchpad/wa-capital-refits.md#temporary-access-during-scheduled-refits) added to all four marker paths and cleanup in `WA_AI_Capital_Ship_effects.txt`. **DERIVED** All 7,680 access combinations and 540 prior offline cases passed. **ASSUMED** Live verification of the scheduled exchange and Haiti recovery remains pending.
+- **MEASURED** [Observer campaign fd72133a](scratchpad/wa-capital-refits.md#access-fix-observer-campaign-fd72133a) through July 1, 1938. All nine due replacements match name, date, hull and 128 modules. All 29 helper checks show empty navies and no access left. **DERIVED** The Repulse and Cumberland sequence passed. Monthly snapshots cannot isolate every charge. Wartime rejection and recovery remain open.
+- **MEASURED** [June 1941 check](scratchpad/wa-capital-refits.md#june-1941-follow-up) of fd72133a. All 18 events fired. Seventeen replacements matched all 237 fitted slots. Queen Elizabeth sank on July 13, 1940. Her February 1941 event staged without replacing any sister. Exeter completed afterward. The 36 monthly snapshots since July 1938 show both helpers clear of ships and British permissions. **DERIVED** No charge for the sunk ship. Recovery after a refused transfer remains unverified.
+- Owner request (2026-12-23): extend the capital refits to USA, JAP and ITA from the old master designs.
+- **MEASURED** [Schedule, sources and console checks](scratchpad/wa-capital-refits-usa-jap-ita.md) for 88 one-shot events in `WA_AI_Capitals.txt`, .401-442, .501-533 and .601-613. No new hulls. The same two helpers and dockyard calculation serve all four countries.
+- **DERIVED** All 47 fits passed module and slot checks. All 88 calendar calls have matching ship, country and offset. Offline simulation passed 1,584 isolated cases and 22,528 access combinations plus the British regression tests.
+- **MEASURED** [Observer campaign fde73f3c](scratchpad/wa-capital-refits-usa-jap-ita.md#observer-campaign-fde73f3c), 1940-11-01. All 40 scheduled names, dates, hulls and 541 installed modules matched. AIU and Haiti empty without residual access in 58 monthly observations. Five Italian ships replaced together. Individual charges not all isolated. Owner console retest still pending.
+- **MEASURED** Yorktown 1/90 and Akagi 22/90 in November with original wings ashore. Furious recovered aircraft before sinking in June. **DERIVED** Carrier refits risk prolonged air group disruption. Queen Elizabeth, Royal Sovereign and Ramillies are sunk ahead of their 1941 refits. Check sister IDs and penalties.
+- **MEASURED** Owner follow-up (2026-12-23). [Launch names and Dominican helper](scratchpad/wa-capital-refits-usa-jap-ita.md#dominican-helper-and-launch-checks). `WA_AI_Capitals.txt` now names the designs for Hiei and 50 Casablanca launches. All 118 refits and console probes now use AIU and DOM (state 319). **ASSUMED** Live checks of both launches, rejected transfers and access cleanup are pending.
+- **MEASURED** Owner request (2026-12-23). [Historical Hard pairs](scratchpad/wa-capital-refits-usa-jap-ita.md#historical-hard-pairs) in `WA_AI_Capitals.txt` and `WA_AI_Capital_Ship_effects.txt`. New launches double on Historical Hard. Each eligible refit targets surviving ships by name and charges once for the pair. **ASSUMED** Owner verification with `event wa_test_capital_queue.8 USA` is pending.
+- Closed when: the owner confirms no substitution or cost for absent names or wrong hulls, one replacement per eligible survivor, one penalty per successful event including paired launches and refits on Historical Hard, both helpers empty, safe recovery after a refused transfer at sea with the next scheduled refit still working, and a dated wartime test with a sunk target leaves its sister intact.
+### italian-sub-raiding — SHIPPED-UNTESTED (2026-12-22)
+- Owner request after the Atlantic raiding report from 156. Keep Italian submarines in the
+  Mediterranean until Italy's side takes Gibraltar or Suez.
+- **MEASURED** `map/adjacency_rules.txt` links the AI decision to both Gibraltar crossings.
+  At enemy Gibraltar the only permitted traffic is submarines. The new decision disables that
+  passage for an Italian homeland AI at war until its side holds 118 or 923. See military spec §27.
+- **DERIVED** The two-way rule can strand submarines already outside. Neutral passage stays
+  open to avoid blocking trade. Libya and the existing German restriction are independent.
+- **ASSUMED** Actual route selection and the time until a changed strait is used need observation.
+  Cold boot in observer mode, run `event wa_nid.1 ITA` and paste the Strait line with scope 1 1 1 1 0.
+  Check both exits, the last loss and existing Atlantic boats. Compare a non-Italian AI via `event wa_nid.2`.
+- Closed when: enemy Gibraltar stops new Italian submarine crossings while neither exit is held,
+  either friendly capture lifts the extra restriction, losing both restores it, and unrelated traffic
+  keeps its original access. Verify the map and submarine missions alongside the decision.
+
+### libya-sea-access — SHIPPED-UNTESTED (2026-12-22)
+- **MEASURED** Playthrough report from 156, screenshot at 11:04. The player reported zones 29
+  and 269 blocked and no supply reaching Libya in late 1940. No campaign save or build supplied.
+- **MEASURED** The generated lost-sea decision (+500) and the separate Axis precaution (+100)
+  now exempt 29 while an Italian homeland power or its subject controls a playable Libyan tile.
+  See `documentation/WA_AI_MILITARY_SYSTEM.md` §27. No change to 269 or raiding.
+- **DERIVED** From the map and subject setup, the request “if they own any tiles in libya”
+  includes the starting subject and a last province in a contested state. Mine covers it because
+  control of any of the 61 playable provinces qualifies. Paper ownership alone does not.
+- **MEASURED** Map adjacency from `map/provinces.bmp` and strategic regions 29/269 puts the
+  level-4 Tripoli port (1149) on 29 via 14028 and the level-1 port (9980) on 269 via 5733.
+  The sea-control, home-defense and landing-support generators all pass `--check`.
+- **ASSUMED** Convoy recovery and fleet exposure need a campaign check. Cold boot, use
+  `event wa_nid.1 ITA` after a monthly pulse and paste the Libya line here. Require scope 1 1 1 1 0.
+  Check direct and subject control with inferior=lost29=Axis=1, then last loss and a non-Italian
+  control via `event wa_nid.2`. Inspect the supply route to a working Tripoli port in observer mode.
+- Closed when: both avoid29 and Axis29 read 0 under protection, revert to their original conditions
+  on loss, avoid269 still follows inferior AND lost269, and a convoy delivers supply through 29
+  with 269 avoided. A missing port or convoy pool makes the traffic check inconclusive.
+
+### competitive-ai-setup — SHIPPED-UNTESTED (2026-12-21)
+- 2026-12-23 · `64f1aa8d` · **MEASURED** June 1941 active/requested Soviet T-50 factories were 5/5 versus 359/359 in `227f963b`. Support equipment was 28/28 versus 2/2. **DERIVED** [Different campaigns](scratchpad/optimization-live-64f1aa8d.md) show the intended direction. The matched replay and console checks remain open.
+- Owner experiment (2026-12-23, pending campaign verification). This supersedes the original cancellation values recorded below.
+  - **MEASURED** The two WA_AI_PRODUCTION_DEFAULT files for tanks and air now use −100 for the 34 tank and eight aircraft variant penalties introduced as −1000 by 8776ec0d0f, including the scout. Earlier cancellations retain their values.
+  - **MEASURED** SOV campaign 227f963b, January 1944, 434 active and 438 requested T-50 factories, 205,729 stored light support tanks, one support equipment factory. Screenshot 3 shows the light support cancellation active.
+  - **DERIVED** HOI4 1.20.2.1, 141c31d80 and 141c317e0. A net −100 gives zero demand. Lower totals can reverse a land surplus. Check ordinary light tanks separately for a possible −35 heavy focus overlap.
+  - Replay the same July 1940 save twice per version after a cold start. In observer mode compare August and September light support need, requested and active factories, and support equipment. With cancellation active alone, expect zero light support need and no runaway requests. Check closed aircraft and allowed carrier lines alongside the console tests below.
+- Owner request (2026-12-21): initial Competitive difficulty AI rules (`WA_AI_DIFFICULTY_is_competitive`, `difficulty` 3–4):
+  1. ENG & SOV: no tanks before 1942, heavy tanks ONLY from 1942 (`date > 1941.12.31`, 100% of armor budget on heavy); heavy armor + heavy variants + mechanized + maintenance research stays active before 1942.
+  2. JAP, ITA, and all minors: no tanks ever (templates, role_ratio, research, maintenance floors). Disband 1936 OOB tank templates and purge starting tank production lines at `on_startup`.
+  3. No AI researches or produces heavy fighters (`medium_fighter_airframe`) or twin-engine attackers (`medium_fighter_multirole_airframe`).
+  4. ENG & SOV produce ONLY land fighters until 1942 (carrier planes and air research stay active).
+  5. Motorized support for every major AI (adds GER, ITA, JAP), every Commonwealth AI (adds MAL), and every Allied AI (one-way latch without the `> 20` MIL bar).
+- Pre-existing bug fixed, **MEASURED** (`WA_AI_CONFIG.txt:573-590`, `PDXSCRIPT_LANGUAGE_NOTES.md:340`): `WA_AI_CONFIG_DIVISIONS_use_armored_divisions` had a vacuous-true `if` inside `OR`, making it TRUE for every country on Competitive. Replaced with explicit `AND` branches.
+- Change:
+  1. Layer 1 (`WA_AI_CONFIG.txt`): `WA_AI_CONFIG_from_1942` (`date > 1941.12.31`), `WA_AI_CONFIG_DIVISIONS_no_armored_divisions`, `WA_AI_CONFIG_DIVISIONS_heavy_armor_only`, `WA_AI_CONFIG_AIRFORCE_fighters_only` (SOV + ENG before 1942); updated `use_armored_divisions`, `focus_on_light_armor`, `focus_on_medium_armor`, `TEMPLATES_admits_medium_armor`.
+  2. Layer 2/3 & Research (`WA_AI_TEMPLATES_triggers.txt`, `WA_AI_PRODUCTION_army_composition.txt`, `WA_AI_PRODUCTION_tanks.txt`, `WA_AI_PRODUCTION_maintenance_triggers.txt`, `WA_AI_RESEARCH_tanks.txt`, `WA_AI_RESEARCH_support.txt`, `WA_AI_PRODUCTION_air.txt`, `WA_AI_RESEARCH_air.txt`): blocked armor bypasses (`>150 MIL` / `mobile_warfare_drive_tech`), added `WA_AI_RESEARCH_plans_armored_divisions`, gated tank chassis maintenance floors (keeping scout/combat cars untouched), added `WA_AI_PRODUCTION_is_heavy_fighter_allowed` (Layer 2), gated land non-fighter `wants_*` (CV lines exempt), and added `heavy_armor_only` to `WA_AI_TEMPLATES_has_motorized_hq` (no 1942 SOV HQ flip).
+  3. Layer 4 (`WA_AI_PRODUCTION_DEFAULT_tanks.txt`, `WA_AI_PRODUCTION_DEFAULT_air.txt`, `WA_AI_TEMPLATES_effects.txt`, `WA_production_strategy_effects.txt`, `WA_AI_startup_on_actions.txt`): added `suppress_armor` / `suppress_non_heavy_armor` (`-1000`), added missing air `_CANCEL` blocks (`cas`, `heavy_fighter`, `strategic_bomber`, `transport`), extended one-way `WA_AI_TEMPLATES_update_motorized_support_latch` (called in `on_startup` + `on_monthly`), added `WA_AI_TEMPLATES_disband_competitive_starting_armor` and `WA_AI_PRODUCTION_purge_competitive_starting_lines` after `WA_AI_CAS_start_history_production`.
+  4. Focus deadlocks avoided (`australia.txt`, `japan.txt`): added AI-Competitive bypass on `AST_nationalize_daf`, `AST_develop_the_ran_airforce` (attacker tech gate) and `JAP_modernize_the_snlf` (light TD/SPG gate); pure armor leaf focuses on ITA/ENG/CAN/HUN are intentionally skipped by non-armored/heavy-only Competitive AI.
+  5. Follow-up audit fixes (2026-12-21, owner-approved Option B + motorized research + Competitive Hard alignment):
+     - **Option B (heavy-template support chassis)**: ENG/SOV heavy templates mount `engineer_med_tank` (12), `maintenance_med_tank` (10), and `recon_light_tank` (15) as `essential` equipment. `WA_AI_RESEARCH_needs_{light,medium}_armor` now allow `heavy_armor_only` ONLY while `NOT has_{light,medium}_armor_unlocked` (stop after first unlock: ENG gets `eng_medium_tank_chassis_1` in 1938, SOV gets `sov_medium_tank_chassis_1` in 1938; both already start with light chassis); `sov_light_tank_chassis_2` (BT-7) is hard-gated via `allow = { NOT = { WA_AI_RESEARCH_should_block_bt_medium_branch = yes } }` so Competitive SOV skips BT-7/A-20; `SOV_tank.txt` `tank_sov_medium_chassis_1` (and 3 twins regenerated via `gen_grade_pairs.py`) gets `factor = 10` (`0.1 -> 1.0`, outranking BT-5 `0.144`) on `heavy_armor_only` and fixes `enable` to `has_tech = sov_medium_tank_chassis_1`. Production lifts `-1000` on `light_tank_chassis`/`medium_tank_chassis`, re-enables `build_light_armor` (`+45 - 35 = +10` net in 1942+), and adds `WA_AI_PRODUCTION_should_build_medium_armor_support` (`+20`); maintenance floors stay on `can_maintain_non_heavy_tank_chassis` so frozen support chassis don't pin 10 permanent need-blind MILs.
+     - **Motorized support research**: added `WA_AI_CONFIG_DIVISIONS_can_motorize_support = yes` to `WA_AI_RESEARCH_needs_maintenance_company` (`WA_AI_RESEARCH_support.txt`, fixes JAP/ITA `1006`) and `WA_AI_RESEARCH_needs_heavy_artillery` (`WA_AI_RESEARCH_army.txt`, fixes Commonwealth/Allied minor `1005`/`1006`).
+     - **Competitive Hard (`difficulty = 4`) parity with Historical Hard (`difficulty = 1`)**: aligned `diff_very_hard_ai` (`00_static_modifiers.txt`) with `diff_easy_ai` (replacing `-0.24`/`-0.72` maluses with full Hard AI bonuses), and switched 6 `WA_AI_DIFFICULTY_is_historical_hard` sites to `WA_AI_DIFFICULTY_has_cheats_enabled` (`WA_AI_PRODUCTION_DEFAULT_army_composition.txt`, `WA_AI_startup_on_actions.txt`, `WA_AI_misc_on_actions.txt`, `100_wa_on_actions.txt`, `WA_reserves_effects.txt`, `_reserves.txt`).
+  6. Architecture unification (2026-12-21, owner request "les 5 points"; supersedes the `suppress_armor` / `suppress_non_heavy_armor` / `can_maintain_non_heavy_tank_chassis` / `plans_armored_divisions` names used above):
+     - One class decision, `WA_AI_TEMPLATES_can_field_{light,medium,heavy,modern}_armor`, read by templates, `WA_AI_RESEARCH_plans_<class>_armor`, `WA_AI_PRODUCTION_can_maintain_<class>_tank_chassis` and the cancels.
+     - 34 per-chassis `WA_AI_PRODUCTION_tank_line_<chassis>_CANCEL` blocks (-1000) replace the `id = armor` category block, which also denied `scout_car_chassis` / `combat_car_chassis` (both `type = armor`, **MEASURED** `tank_chassis.txt`). The old light-support `line_off` (-100) is folded into them.
+     - Air: `_CANCEL` added for `small_fighter_interceptor_airframe` and `cv_small_naval_bomber_airframe`; scout `-500` -> `-1000`.
+     - Designs opened by a technology that does not unlock them: GER Hummel (non-NSB tech, never opened), POL 40TP-A (TD tech), ENG Crusader CS (plus its turret tech), USA M52 (declared on the M44 type). `check_ai_equipment_names.py` rule `U1-UNLOCK` now guards this.
+     - Heavy-only gap closed: 12 component triggers (`WA_AI_TEMPLATES_use_{light,medium,modern}_<variant>_armor`) now read `can_field_<class>_armor`. Before, ENG/SOV from 1942 could fund light / medium tank destroyers and assault guns no heavy template mounts. Medium SPG, medium SPAA and modern SPAA keep their template and production gates open: the heavy template mounts them (**MEASURED** `WA_AI_TEMPLATES_armored_heavy.txt`). Their research stays barred with the class on Competitive ENG/SOV, so they appear only if a focus grants the tech; the template falls back without them.
+     - Light-support cap vs floor: the `_CANCEL` stops growth at the 10000 fielded cap, the 5-factory maintenance floor stays armed through it while divisions require the chassis (intended, stated in both headers).
+  7. Harness: `common/scripted_effects/WA_TEST_competitive.txt` + `events/wa_test_competitive.txt` (`harness-contract: v1`, `wa_comp.1` / `wa_comp.2`, updated to also verify Option B unlock-gated research, `r_mnt`/`r_hart`, and Competitive Hard `cheats`/`h_out`).
+- Regression risk, **DERIVED**:
+  - Historical mode (`difficulty < 3`) is NOT unchanged (an earlier note here claimed it was). No Competitive ban fires there, but these shared changes do:
+    - air `_CANCEL` at -1000 on any line not kept: CAS, heavy fighter, strategic, transport, interceptor, carrier naval bomber; scout goes from -500 to -1000. Exception, owner ruling 2026-12-22: a country that wants CAS, heavy fighters or transports with 49 MIL or fewer, or interceptors with 20 or fewer, is not cancelled (`WA_AI_PRODUCTION_should_cancel_{cas,heavy_fighter,transport,interceptor}_line`); it gets no reserved factory, as before this subject;
+    - USA carrier torpedo bomber, **DERIVED**: the 1-factory 1936 line (`USA_bg_airframe`, `usa_cv_naval_bomber_ad_tech_0`) is cancelled until `usa_cv_naval_bomber_ad_tech_1` (1937), because the USA rung starts there. Same rule as the carrier fighters; to keep the BG-1 line, add `_ad_tech_0` to `tools/air_tech_registry.json`;
+    - interceptor at its cap while another land fighter line is open: cancelled instead of left to the engine, like `small_fighter` and `multirole`. Timeline, **DERIVED** (triggers) with the deletion delay **MEASURED** on `[air-budget]`: t0 park >= cap, need goes to -1000; t1 <= 1 month, line gone, the open sibling line still feeds the fighter role; t2 park < 90 % of cap, line reopens at the efficiency base. If no fighter line is open the interceptor is maintained, but only above 20 MIL with a worthwhile interceptor tech; at 20 MIL or fewer it is left to the engine, without the tech it is cancelled;
+    - light-support chassis stop goes from -100 to -1000 (past its fielded cap or role end);
+    - maintenance company and heavy artillery research open for every `can_motorize_support` country;
+    - T-28 design opens on its 1938 chassis tech instead of the 1934 infantry-support tech; the GER / POL / ENG / USA designs above open on their own tech.
+  - Competitive mid-war Allied joiners under 20 MIL trigger one infantry template decommission pass when `WA_AI_TEMPLATES_update_motorized_support_latch` sets (one-way latch, accepted design trade-off for Allied motorized support; micro-minors `<= 5` MIL stay on 20w light infantry `1000`).
+  - `on_startup` disband/purge runs on new games only (loaded saves rely on `-1000` strategies and disabled maintenance floors).
+  - Frozen 1934/1938 light/medium support chassis on 1942+ Competitive ENG/SOV run demand-driven (`+10`/`+20` + `armor +100`, no 5-MIL need-blind floors); if a 1942+ Competitive save shows heavy divisions stalled on light/medium support tanks while heavy tanks are stocked, revisit a capped/small floor.
+- Reviews (2026-12-21): initial pass (`wa-architecture-reviewer` CONFLICT + `wa-lessons-reviewer` CONCERNS) and follow-up pass (`wa-lessons-reviewer` initial CONFLICT on SOV T-28 priority / BT-7 leak / 10-MIL floor) — all resolved; final re-check **CLEAR** from both `wa-architecture-reviewer` and `wa-lessons-reviewer`. That CLEAR covers items 1-5 only. Item 6: CONCERNS from both, no CONFLICT; heavy-only variant gap and harness blind spots fixed, USA BG-1 / interceptor-at-cap / light-support floor recorded above as accepted behaviour; second architecture pass found no code defect, only wording in this entry (corrected).
+- Verification (owner console, cold boot from a neutral tag e.g. `SWI`, do NOT run after script reload):
+  1. New Competitive Normal (`difficulty = 3`) 1936 game: run `event wa_comp.2`, verify `0` `error.log` errors, `scope : 1 1 1 1 0` and `PASS? : arm=1 air=1 mot=1 hard=1` on all 9 tags (`ENG/SOV/GER/ITA/JAP/USA/CAN/MAL/HUN`); confirm ENG/SOV show `has(l=1 m=0) res(l=0 m=1 h=1)`, JAP/ITA/CAN/MAL show `r_mnt=1 r_hart=1`, `ENG` shows `cvf=1/cvn=1` with `f_only=1`, and starting armor templates/lines are disbanded/cancelled after day 2.
+  2. New Competitive Hard (`difficulty = 4`) 1936 game: run `event wa_comp.2`, verify `chard=1 cheats=1 h_out=1` and `PASS? : arm=1 air=1 mot=1 hard=1` on all AI tags, plus Hard AI static bonuses in tooltip and `reserves_equipment = 1.0`.
+  3. Competitive 1942.1.1+ (or `set_date`/campaign): re-run `event wa_comp.2`, confirm ENG & SOV flip to `no=0 f_only=0 sup_nh=1 medsup=1` with `heavy_armor` role open, `class : cancel(l=0 m=0 ... ltd=1 mtd=1)`, `r_med=0` once `eng_medium_tank_chassis_1` / `sov_medium_tank_chassis_1` is researched, and `PASS? : 1 1 1 1`.
+  4. Historical Normal control: run `event wa_comp.2`, confirm `no=0 hvyonly=0 allow_hf=1 f_only=0`, `class : field(1 1 1 1) cancel(0 0 0 0)` and `PASS? : 1 1 1 1`. Then compare the `keep` row with the air lines in production: a line reading `0` must hold no factories, and no line the country needs may read `0`.
+- Closed when: owner pastes the `COMPETITIVE AI SETUP TEST` log passing all 4 runs above AND a Competitive campaign confirms 0 heavy fighters/attackers, 0 JAP/ITA/minor tanks, ENG/SOV fighters-only (CV exempt) + 0 tanks pre-42 then heavy-only from 42 with support light/medium chassis supplied (no template deadlock), motorized support + maintenance/heavy arty research on majors + Commonwealth + Allies, and full Hard bonuses active on Competitive Hard (`difficulty = 4`).
+
+### naval-home-defense — SHIPPED-UNTESTED (2026-12-21)
+- Owner request (2026-12-21): generic, country-agnostic naval home defense prototype following the 4-save GER July 1940 Sealion diagnosis (`60714160-b9e0-476c-aced-43619546a783`, `.cache/sealion-defence/diagnostic.md`), working for any coastal AI (ENG, JAP, USA, ITA, etc.). Phase 1 minimal prototype per `documentation/WA_AI_NAVAL_HOME_DEFENSE.md`: select at most one contested home sea region per eligible warring AI (`naval_dominance = 100`) without yet altering air or external Mediterranean/overseas priorities.
+- Symptom, **MEASURED** (4 saves `1940.7.17`..`1940.7.28`): GER held `95.0%`–`97.2%` naval dominance in Southern Bight (`365`) with WA's `WA_AI_NAVAL_lost_sea_365` flag already set on `1940.7.1`, while ENG had no preventive `naval_dominance` request on `365`; ENG's 59-ship Liverpool force never reached battle in time and 26 GER divisions landed uncontested (`89` convoys intact on `7.20`, `16`/`57` provinces lost on `7.23`/`7.28`).
+- Change:
+  1. Generator `tools/gen/gen_naval_home_defense.py` (run before `gen_ai_landing_support.py`) emits 150 coastal sea regions from `gen_naval_sea_control.build()`: Layer 2 `PREV`-relative homeland triggers (`WA_AI_NAVAL_HOME_has_lost_coast_<R>`, `WA_AI_NAVAL_HOME_has_incoming_order_<R>`), Layer 3 decisions (`WA_AI_NAVAL_HOME_should_yield_<R>`, `WA_AI_NAVAL_HOME_can_contest_<R>`, `WA_AI_NAVAL_HOME_should_concentrate_<R>`), `WA_AI_NAVAL_HOME_scan`, `WA_AI_NAVAL_DEFAULT_home_defense_<R>` (`naval_dominance = 100`, `abort_when_not_enabled = yes`), `WA_TEST_explain_naval_home_defense` (harness-contract v1), and `WA_AI_CONFIG_NAVAL_is_avoid_owner_*` aliases in `WA_AI_CONFIG.txt`.
+  2. Hand-written `WA_AI_NAVAL_HOME_can_respond` (`common/scripted_triggers/WA_AI_NAVAL_HOME_triggers.txt`: `exists`, `is_ai`, `has_war`, `has_capitulated = no`, `num_ships_with_type@screen > 0`) and `WA_AI_NAVAL_HOME_update` (`common/scripted_effects/WA_AI_NAVAL_HOME_effects.txt`, called daily in `common/on_actions/WA_AI_misc_on_actions.txt` before `is_ai = yes` so human takeover clears `WA_AI_NAVAL_HOME_region`).
+  3. Coexistence: `gen_ai_landing_support.py --write` added `NOT = { AND = { WA_AI_NAVAL_HOME_should_concentrate_<R> = yes } }` to 48 `WA_AI_LANDING_should_prioritize_naval_<R>` gates (acyclic because `should_yield_<R>` reads `WA_AI_LANDING_has_naval_request_<R>`).
+  4. Tooling: `events/wa_test_naval_home_defense.txt` (`wa_nhd.1`), `interpret_naval_home_defense` in `tools/read_harness_log.py`, `tools/tests/test_naval_home_defense.py` (6/6 OK), `tools/equipment_evaluator/pdx.py` (`@` inside dynamic var tokens), and `tools/validation_plan.py` registration.
+- Regression risk, **DERIVED**:
+  - `WA_AI_NAVAL_HOME_update` scans 150 seas daily for every warring AI with screens; runtime tick cost is **ASSUMED** negligible until measured in-game.
+  - Existing `naval_avoid_region` / `naval_dominance` / landing-support requests always veto home defense via `should_yield_<R>`, including `WA_AI_NAVAL_should_avoid_lost_sea_<R>` (navally inferior AIs still avoid lost seas in Phase 1). Legacy abort-based strategies (`ALLIES_neutral_china_seas` on 76/77, `ALLIES_uninvaded_australia_new_zealand` on 178, GER/JAP/USA/ENG country avoids) are mirrored conservatively via `NOT = { abort }` (same contract as `gen_ai_landing_support.py`) so home defense never fights an armed avoid; 76/77/178 only match `WA_AI_MILITARY_is_allied_naval_corridor_user` (not CHI/PRC/JAP).
+  - Whether `naval_dominance = 100` alone moves distant task forces (e.g. Liverpool/Malta to 365) without Phase 2 (P0-B external reduction / P0-C air) is **ASSUMED** and is the exact empirical question of this prototype.
+- Reviews (2026-12-21): `wa-architecture-reviewer` CONCERNS + `wa-lessons-reviewer` CONFLICT — all findings resolved (removed wrong-namespace `clear_variable` on `_nhd_first`/`_nhd_incoming` temps and separated temp/perm namespaces in tests; renamed `has_conflict_<R>` -> `should_yield_<R>` to eliminate Layer 2->3 inversion; registered `interpret_naval_home_defense` with marker `"EXPLAIN NAVAL HOME DEFENSE"` in `read_harness_log.py`; added §5.3 strategy headers, `WA_AI_NAVAL_HOME_scan` scope/temp header, legacy abort mirror justification, and `AGENT_REFERENCE.md` rows).
+- Verification (owner console, cold boot from a real country — NOT `observe`, keep target AI in control): load a wartime save with a lost home sea (e.g. GER July 1940 saves or JAP/USA/ITA wartime save), let at least 1 daily pulse pass, run `event wa_nhd.1 ENG` (and another AI tag / human control), then run `python tools/read_harness_log.py --marker "EXPLAIN NAVAL HOME DEFENSE" --interpret naval_home_defense --errors`. Expect `scope : 1 1 1 1 0`, `0` parse/runtime errors in `error.log`, `ELIGIBILITY READY`, `SELECTION SEA 365` (when `365` is lost and not vetoed), `0` armed seas for human/peacetime controls, and compare against actual fleet base/orders in the save.
+- Closed when: the owner pastes the `EXPLAIN NAVAL HOME DEFENSE` run confirming clean cold-boot execution (`0` errors, `1 1 1 1 0`, expected selection and human-takeover cleanup) AND a replay test measures whether `naval_dominance = 100` repositions task forces into the contested home sea (informing whether Phase 2 P0-B/P0-C is needed).
+
+### regimental-scout-cars — SHIPPED-UNTESTED (2026-12-20)
+- Owner request: retire both garrison vehicle companies and the line scout car. Add five regimental scout car companies to a third suppression target.
+- Check both 1936 equipment setups. Player Soviet cavalry should have three combat car battalions and two scout companies. French cavalry and mechanized divisions, Italian fast divisions, the French camel upgrade and both German motorized scripts should each have one scout company. Verify German artillery retains anti-air alongside the scout company.
+- Research check: scout-only equipment names use the scout policy in generated armour weights. Compare an eligible scout unlock and a combat unlock with only the scout policy enabled. Check both equipment setups.
+- Closed when the owner pastes `event wa_test_tmpl.3 <AI_TAG>` output here for eligible AI with an existing full target and military police. Check 14001 without scout research or with a production ban before promotion, 14002 with scout production unlocked even at zero stock and after issuing cars, and verify 25 cavalry, horse military police and five regimental scout companies in the designer.
+
+### hard-output — SHIPPED-UNTESTED (2026-12-20)
+- Owner request: Historical Hard AI only. Sample total factory and dockyard output at startup and monthly, excluding this modifier. Raise positive totals by 50% and 25% respectively. Halve negative totals for both industries. Zero stays zero.
+- **ASSUMED** The sampled country modifiers include the previous bonus. Temporary penalties (including capital ship launches) affect the calculation until the next sample.
+- Closed when the owner pastes `event wa_hard_output.1` game.log results here (scope 1 1 1 1 0) at startup and two monthly refreshes. Check expected vs attached including human, other difficulty and newly released countries. With stable inputs totals stay fixed. At refresh, positive totals equal 3 times the factory bonus and 5 times the dockyard bonus within rounding. Verify a negative modifier, a negative total (-20% becomes -10% in both industries), a transition through zero, and a changed launch penalty against unboosted output.
+### frontline-exercise — SHIPPED-UNTESTED (2026-12-20)
+- Tester report, human GER. French divisions appear to exercise on the Maginot line when Fall Gelb starts. Goal is to keep AI defenders ready when a neutral border opens into an active front.
+- **MEASURED** Pre-click save `60714160`, 1940.4.17.04, WA 1.20.2.1 (4fde). Of 104 deployed FRA divisions, 30 face GER directly, none under an army exercise order. Of 51 facing BEL including Metz, 34 have that order and 12 record `training=24` with zero organisation, including 6/12 at Sedan. No French participant in the nine land battles. Source and follow-up IDs in `scratchpad/60714160/frontline-exercise.md`.
+- **MEASURED** 4-save sequence (`before.hoi4` `1940.5.10.21`, `while_bug.hoi4` `1940.5.11.05`, `while_bug2.hoi4` `1940.5.11.06`, `after_bug.hoi4` `1940.5.11.14`; GER vs BEL/LUX from `1940.5.10.17`, FRA vs GER from `1939.9.20.23`, 0/108 FRA divs in combat): before LUX capitulates, Maginot `FMG 335` (`TR=0`, armies `50, 1683`) holds 17 divisions at full org (`28.7–61.1`) and dig-in (`10.4–37.5`), while Belgian-border `FMG 5443` (`front=84` `BEL`) has `TR=1 smax=0` (31/60 divs at `org=0`). When LUX falls (`1940.5.11.04`), AI deletes `FMG 335` and merges armies `50, 1683, 5854` into `FMG 5443` on `front=83` (`GER`). By `05:00`, all three armies flip `TR=1 smax=0`; by `06:00` (one hourly tick, `TRAINING_ORG = 0`), 13/17 of the exact same Maginot divisions (`exp <= 5421`) collapse on site to `org=0.0` and `dig_in=0.0` (4/17 with `exp >= 8344` spared). By `14:00`, `FMG 5443` flips `TR=0`, but all 13 divisions remain at `org=0.0, dig_in=0.0`.
+- **MEASURED** Local HOI4 1.20.2.1 engine (`1418e32b0.c:19–33`, `140c44150.c:32–36`, `141124850.c:18–33`, `140d9e5b0.c:159–208`, `1402c2640.c`, `1403ef040.c:41–54`): when all armies in an FMG train, `COrderSetTrainingCommand::Execute` sets `FMG.training = 1`; `CArmyGroup::AddArmy` then unconditionally copies `training = 1` onto any newly merged army before the next AI training tick (`FUN_141af1830`). Global halt only fires on `surrender_progress > 0`, `active_combat_ratio > STOP_TRAINING_ACTIVE_COMBAT_RATIO` (strict `>`), or an imminent-war signal (`4 = BY_STRATEGY_WAR_PREP`, `9/10 = focus`). `BY_STRATEGY_WAR_PREP` (`prepare_for_war > 0`) is skipped for countries already at war with self (`140d9e5b0.c:159`), evaluated BEFORE `ignore`, and `any_home_area_neighbor_country` reads live home-theatre border controllers.
+- **PROTOTYPE IMPLEMENTED (owner-approved surgical window, 2026-12-20):** Layer 1 `WA_AI_CONFIG_is_benelux_buffer` (`WA_AI_CONFIG.txt`), Layer 2 `WA_AI_MILITARY_has_imminent_buffer_expansion` (`WA_AI_MILITARY_triggers.txt`: generic enemy wargoal/justify on non-enemy home-area neighbor + `GER_western_war_plans` focus lead-time while Benelux neutral + post-click `GER_gelb`/`GER_gelb_ai` transition window), Layer 3 gates (`WA_AI_MILITARY_DIPLOMACY_gate_triggers.txt`, `WA_AI_MILITARY_INVASION_gate_triggers.txt`), Layer 4 `WA_AI_MILITARY_DEFAULT_DIPLOMACY.txt` (`prepare_for_war = 1` + `ignore = 1000` on `AIU`) and `WA_AI_MILITARY_DEFAULT_INVASION.txt` (`invade = -1000` on `AIU` for `is_ai = yes`). Ready for owner replay test on `GER_1940_04_17_04.hoi4` and `before.hoi4`.
+- Closed when: compare the same division IDs on both sides of the declaration and at first contact. On replay, no exercising or exercise-depleted French defender is exposed at contact on either front. Verify that safe rear armies can still exercise and neutral borders without an imminent attack retain normal behaviour.
+
+### ger-armor-training — SHIPPED-UNTESTED (2026-12-20)
+- Owner order 2026-12-20 ("applique 1a") following diagnosis of GER 1941.6.1 (`a7caf9b2`). Intended behaviour: close the 10–20% wartime manpower dead zone so warring AIs with stockpiled equipment can continue recruiting divisions down to the 10% conscription-law floor instead of stalling between 10% and 20%.
+- Symptom, **MEASURED** (`a7caf9b2`, `1941.3_Mar.hoi4`..`1941.9_Sep.hoi4`, `scratchpad/a7caf9b2/ger-armor-training.md`): GER on 1941.6.1 had 22 active / 30 wanted medium armour divisions, only 2 in training (left over from before May; 3 vanished in May), 1,066 free medium tanks and 201 medium support tanks (covering 4 more divisions), 357,630 free manpower vs 2,823,300 deployed (12.7%), and stayed frozen May–August (0 in training Jul–Aug). SOV (1941.7, 11.4%, 26 queued) and ENG (1941.6, 20.9%, 62/91) hit the same band.
+- Cause, **MEASURED** (1.20.2.1 decompilation `14139a1d0.c`, `1413aba30.c`, `140d606b0.c`; `00_defines.lua:3114`; `wa_ai_law.txt:24`): vanilla `DEPLOYED_UNIT_MANPOWER_RATIO_TO_BUFFER_WARTIME = 0.20` was unoverridden, requiring a 20% deployed-army buffer (564,660 on GER 1941.6.1 → net −207,030), while `WA_AI_LAW_is_pool_short` waits for `max(250k, 10% × deployed army)` (282k).
+- Change: initially `DEPLOYED_UNIT_MANPOWER_RATIO_TO_BUFFER_WARTIME = 0.10` (`613df02253`), then `0.0` + `MIN_MANPOWER_TO_BUILD_UNITS = 0.9` (`d6139865d7`). Campaign `2a7e7bc0` (**MEASURED**, `scratchpad/2a7e7bc0/ger-barbarossa-armor.md`, `ger-rubber-refineries.md`) confirmed manpower was unblocked (`+239k` net on `1941.6.1`, `0` cancellations), but exposed a `−154` to `−238` GER rubber deficit (`1940.8`–`1940.12`) after `WA_AI_C.1`'s 3 pre-silo REF lines (60-civ cap, 11 merged REFs) let 16 fuel silos consume 391 civ-months in `1940.1`–`1940.6`, starving `medium_assault_tank_chassis` to `0/day` and freezing GER armour training at `6+2` Aug–Nov 1940. Follow-up owner orders 2026-12-21 (`a8db760ad0` + `f6a6730066`): (1) `WA_AI_C.1`/`C.2` reordered to `6 SILO (1 state) → 5 REF → 10 SILO / 45 REF` (totals identical: `10 MIC`, `50 REF`, `16 SILO`, `2 AA/core`); (2) `WA_reserves_should_deploy_after_major_capitulation` (`WA_reserves_triggers.txt`, `_reserves.txt`) opens the undersized-dumper bank once a major enemy capitulates while still at war; (3) generic `URGENT_AHEAD2_CATEGORIES` (`generator.py`, `add_research_bonus_exemption.py`, `WA_AI_RESEARCH_industry.txt`, `industry.txt`) opens `synth_rubber` `4` months early (`1940.9.1`) with `factor = 5` during sustained wartime rubber famine (`< -25`). Campaign `f365f06f` (**MEASURED**, `86` saves `1936.2`–`1943.3`, `scratchpad/f365f06f/ger-impact-report.md`, `0` `error.log` errors) validated all 3 changes: `fuel(s51×6)` landed ahead of `16` pre-silo REFs (`31` REFs by Nov 1940, `100%` fuel `2.65/2.65M` Mar–Jun 1941), `40` deployed reserves converted to `Infantry template A` (`176` non-rubber MILs in Oct vs `31`, rubber `−13` in Oct / `+5` in Nov vs `−238/−221`, `21+12` medium armour on `1941.6.1` vs `18+9`), and `superior_rubber_processing` finished `1941.1.9` (`−22d`), but `40` reserves dropped `mp_free` to `283k` vs `2.99M` (`9.5% < 10%`) in Nov 1940, triggering `service_by_requirement` (`−30%` factory output) 6 months early and dipping `medium_tank_chassis` to `6` MILs in Nov. Fourth owner follow-up 2026-12-21 (Option 2B, historical AI only): capped `GER_realization_of_the_wehrmacht` (`common/national_focus/germany.txt`) at `30` reserves inside `hidden_effect` when `is_ai = yes`, `WA_AI_DIFFICULTY_is_historical = yes`, `WA_AI_DIFFICULTY_is_historical_hard = no` (human, Competitive, and Historical Hard keep `40` + clean `set_reserves_40` tooltip). Capped at grant rather than deploy so `reserves` still hits `0` after 3 batches and `finish_recruitment_of_reserves` unlocks `"Reserve Divisíon"` for conversion to `Infantry template A` without keeping a partial bank locked. No `WA_AI_*` scripted-effect change, so no `WA_TEST_*` console harness is owed.
+- Regression risk, **DERIVED** (`scratchpad/a7caf9b2/option-1a-risks.md`, `scratchpad/2a7e7bc0/ger-rubber-refineries.md`, `141397080.c`): (1) `0.0 / 0.9` manpower defines: earlier `all_adults_serve` (−50% IC) / `scraping_the_barrel` (−75% IC), mobilization ramp troughs under peak attrition or law locks, `MIN_MANPOWER_TO_BUILD_UNITS = 0.9` pauses new lines when deployed mean `< 90%`, and fuller training queues compete with field conversions under `UPGRADES_DEFICIT_LIMIT_DAYS = 90`; (2) `WA_AI_C.1`/`C.2` `6 SILO (1 state) → 5 REF → 10 SILO / 45 REF`: relies on `fuel_silo.level_cap.state_max = 6` (`@WA_AI_SILO_STATE_MAX`); fallback degrades safely if no state has 6 free slots; `C.2` may merge `~18–22` REFs before the last 10 silos; (3) `WA_reserves_should_deploy_after_major_capitulation`: draining `reserves = 40` in Jul 1940 deducts `600k` free manpower (`1.02M → 419k`), risks triggering `service_by_requirement` (`−30%` factory output vs `−15%`) in Jan 1941, empties the Barbarossa strategic reserve (`e6b364d857`), and pushes GER to `~165/119` divisions; (4) `URGENT_AHEAD2_CATEGORIES` (`synth_rubber`): spends ~38 extra slot-days (~68d vs 30d) to finish `superior_rubber_processing` ~2 months early (~`1940.11.25`); requires cold-boot `error.log` check for `@WA_AI_RUBBER_RUSH_MIN_DEFICIT` inside `check_variable`.
+- Reviews: 2026-12-20 `wa-architecture-reviewer` CONCERNS + `wa-lessons-reviewer` CONCERNS (0 CONFLICT) on `0.10`; 2026-12-21 `wa-architecture-reviewer` CONCERNS + `wa-lessons-reviewer` CONCERNS (0 CONFLICT) on `6 SILO → 5 REF → 10 SILO` and on `WA_reserves_should_deploy_after_major_capitulation`; 2026-12-21 `wa-architecture-reviewer` **OK** on `URGENT_AHEAD2_CATEGORIES`, `wa-lessons-reviewer` initial CONFLICT on `05_defines.lua` (`BASE_YEAR_AHEAD_PENALTY_FACTOR=7`, `MAX_AHEAD_RESEARCH_PENALTY=2`) resolved via `hoi4.exe 1.20.2.1` lookup (`140f57820.c`, `140b23d60.c`) and `extra_months = 4` (`1940.9.1`) + idempotent `add_research_bonus_exemption.py --apply` ×2 + `--check` (0 pending) + `test_research_profile_lift.py` (12/12 OK).
+- Verification (owner cold boot, paired against a same-build unedited baseline across multiple dates spanning the ~quarter factory-reassignment lag): (a) cold boot: verify `0` `error.log` entries on `WA_AI_RESEARCH_industry.txt` and `common/technologies/industry.txt`; (b) reserve-dump + urgent rubber-rush test (can start from `1940.7_Jul.hoi4` or fresh 1936): check `1940.8`, `1940.10`, `1940.12`, `1941.6` for `reserves=0`, `superior_rubber_processing` started ~`1940.9.19` and completed ~`1940.11.25–12.1`, ground non-rubber MIL share, effective rubber, StuG/Flakpanzer output, `service_by_requirement` switch date, and GER deployed/training armour; (c) fresh pre-1937 campaign for `6 SILO → 5 REF → 10 SILO`: on `1937.1`/`1938.1` verify 6 silos on 1 state + `~18–22` pre-silo REFs, and at `1940.1`/`1940.6`/`1940.10`/`1941.1`/`1941.6` compare `synthetic_refinery`/`fuel_silo` levels, fuel cap/fill (~97–100% Barbarossa), and rubber balance; (d) full 1941–1944 campaign checks on conscription-law dates, economic fatigue, front-line `unit_strength`, and `WA_TEST_armor_budget` `convert:` progress.
+- Closed when: a fresh pre-1937 campaign confirms GER's `1940.8`–`1940.12` rubber deficit no longer freezes medium armour training (`2a7e7bc0` baseline vs multi-date comparison) with Barbarossa fuel intact, and one full 1941–1944 campaign confirms no crippling premature conscription spiral, front-line manpower starvation, or stalled armour field conversions.
+
+### heavy-aa-at-company — SHIPPED-UNTESTED (2026-12-19)
+- Owner request: give German armour tree users a heavy AA anti-tank company in place of divisional medium infantry support on the 324 eligible mechanized medium designs.
+- **MEASURED** `tools/armor_templates_registry.json` and the generated medium calculator add 22352–22783. The original codes and modern designs remain in place. The normal AA company and all line battalions stay.
+- **MEASURED** Offline verification on 2026-12-19: 84 armour tests passed, generator check clean. Parsed all 2,784 medium codes against the generated designs. The 432 new codes resolve to 324 designs. The modern branch and all previous manifest rows match the original.
+- **DERIVED** An offline walk of the emitted calculator matched the manifest for 13,140 cases (2,352 ordinary medium and 276 modern codes, with all four requirements true or each individually false). This checks selection arithmetic with supplied trigger outcomes. In-game adoption remains unverified.
+- Wider checks still fail on the four HQ slot suffixes, the worklist, engine docs, constants, AI layers, naval sea control and research bonus tracking. No baseline changes.
+- **DERIVED** From `armor_infantry_support.txt` and `land_anti-air.txt`, each swap saves six infantry support tanks, loses the company's defence and breakthrough bonuses, and needs 24 extra heavy AA guns and 24 trucks. Check equipment fill and piercing against early Allied and Soviet heavies. A modern design restoring the company needs those six tanks again.
+- Verification (owner console, pending): cold boot, observe an AI Germany with mechanized medium infantry support tanks and light tank destroyers. After a monthly pass run `event wa_test_tmpl.1 GER`, then `event wa_test_tmpl.2 GER` on a disposable save. Expect scope 1 1 1 1 0, eligible=1 and med_set=1. Check HAAT in the designer and the code in the save. Repeat with an adopter, a non-member, a medium tank destroyer design and after modern takeover. Only the eligible adopter also gets HAAT.
+- Closed when: owner output confirms the eligible and control cases, a campaign shows deployed divisions with the intended swap and equipment fill, piercing is measured against early heavy divisions, and modern adoption and tier progression are verified.
+
+### lend-lease-export-block — SHIPPED-UNTESTED (2026-12-19)
+- Owner order 2026-12-19: "une config qui bloque les pays qui matchent, et on va mettre SOV entre 1940 et 1944 en historique".
+- Intended behaviour: a single `WA_AI_CONFIG` trigger declares countries/windows whose AI must not export equipment via lend-lease across all four channels (native outgoing offers, native incoming requests, WA overland surplus relief, WA convoy relief). Initial entry: `original_tag = SOV`, `is_historical_focus_on = yes`, `date > 1939.12.31` and `date < 1944.1.1` (`[1940.1.1, 1944.1.1)`). Human players as donor are never blocked.
+- Mechanism, **MEASURED** (`hoi4.exe` 1.20.2.1): `CLendLeaseAction::GetAIDesire` (`FUN_1415a1f80:42-44`) calls slot 39 → `DIPLOMACY_LEND_LEASE_ENABLE_TRIGGER` (`ROOT` = donor) before reading `send_lend_lease_desire` and returns `0` when false; `FUN_141384c50:69-84` then switches any existing native deal to cancel mode (`FUN_141388a30`), which cancels once deal age ≥ `min(NAI.DIPLOMACY_REJECTED_WAIT_MONTHS_BASE, NAI.DIPLOMACY_LEND_LEASE_MONTHS_TO_CANCEL)` = `min(4, 6)` = **4 months** (`00_defines.lua:2382`, `05_defines.lua:1068`). `CIncomingLendLeaseAction` reads `DIPLOMACY_INCOMING_LEND_LEASE_ENABLE_TRIGGER` (`FROM` = donor).
+- Change:
+  1. Layer 1 declaration `WA_AI_CONFIG_LEND_LEASE_is_export_blocked` (`common/scripted_triggers/WA_AI_CONFIG.txt`): extensible `OR` block; initial branch = `original_tag = SOV` + `is_historical_focus_on = yes` + `1940.1.1`..`1943.12.31`.
+  2. Layer 3 decision `WA_AI_LEND_LEASE_should_block_outgoing` (`common/scripted_triggers/WA_AI_LEND_LEASE_triggers.txt`): `is_ai = yes` + `WA_AI_CONFIG_LEND_LEASE_is_export_blocked = yes`.
+  3. Layer 4 consumers: `DIPLOMACY_LEND_LEASE_ENABLE_TRIGGER` (`NOT = { WA_AI_LEND_LEASE_should_block_outgoing = yes }`) and `DIPLOMACY_INCOMING_LEND_LEASE_ENABLE_TRIGGER` (`FROM = { WA_AI_LEND_LEASE_should_block_outgoing = yes }` → `always = no` with tooltip `WA_AI_LEND_LEASE_EXPORT_BLOCKED_TT` in `localisation/replace/afo_other_l_english.yml`); `WA_AI_LEND_LEASE_relief_pair_is_valid`, `WA_AI_LEND_LEASE_convoy_pair_is_valid`, and `WA_AI_lend_lease` (donor scope `NOT = { WA_AI_LEND_LEASE_should_block_outgoing = yes }`).
+  4. Console harness: `common/scripted_effects/WA_TEST_lend_lease_block.txt` + `events/wa_test_lend_lease_block.txt` (`harness-contract: v1`, `wa_llb.1` / `wa_llb.2` / `wa_llb.3`).
+- Regression risk, **DERIVED**:
+  - Historical path (`is_historical_focus_on = yes`, both Historical and Competitive WA difficulties): AI SOV sends zero new native lend-lease and zero WA overland/convoy relief during 1940–1943 (affects PRC, CHI, MON, TAN, ENG, etc.), and human players cannot request lend-lease from AI SOV during that window (tooltip explains why). 1936–1939 SCW/China aid and 1944+ exports are unaffected.
+  - Ahistorical path (`is_historical_focus_on = no`): trigger is false, zero behaviour change.
+  - Player-coordinated branch (`WA_AI_lend_lease_effects.txt:10-34`) can still stamp `WA_AI_lend_lease_from_SOV`, harmless because all four export consumers block directly.
+  - Telemetry honesty preserved: `WA_AI_LEND_LEASE_is_starving_any` untouched; blocking sits on pair validity.
+- Residual timeline (pre-1940 active native lend-lease deals, e.g. `SOV_lend_lease_prc` opened in 1937–1939), **DERIVED** from real cadences (engine AI diplomacy pass cadence **ASSUMED** daily/periodic, `WA_AI_update_lend_lease_targets` ~2d MTTH / 7d perf mode, WA relief 7d `on_weekly`):
+
+  | t | Event | New offers / requests / WA relief | Pre-1940 native deal | `WA_AI_lend_lease_from_SOV` |
+  | --- | --- | --- | --- | --- |
+  | `t0 = 1940.1.1` | Window opens (`L1=1`, `L3=1`) | Blocked immediately (0 new offers, 0 requests, 0 relief pulls) | Desire drops to 0; deals aged ≥ 4 months eligible for cancel on next AI diplo pass | Still set until next background pulse |
+  | `t0 + ≤2d` (≤7d perf) | `WA_AI_update_lend_lease_targets` runs | Blocked | Deals opened ≤ 1939.9.1 cancelled; deals opened Sep–Dec 1939 wait for 4-month age | Cleared on normal path |
+  | `t0 + ≤4 months` | Late-1939 deal reaches `min(4, 6)` months | Blocked | Cancelled by `FUN_141388a30` | Clear |
+  | `t1 = 1944.1.1` | Window closes (`L1=0`, `L3=0`) | Normal eligibility restored | N/A | Re-evaluated on next pulse |
+
+- Reviews 2026-12-19: `wa-lessons-reviewer` CONCERNS (4 items, all applied: gate headers, `NOT = { ... }` in tooltip-less outgoing trigger, BOM verified, cadence table with measured define `DIPLOMACY_REJECTED_WAIT_MONTHS_BASE = 4`); `wa-architecture-reviewer` CONCERNS (3 items, all applied: cadence table, no raw `date` literals in `WA_TEST_lend_lease_block.txt` so 0 new `DATE-LEAK`, headers + BOM verified).
+- Console verification (owner, cold boot, from any non-SOV tag, e.g. `observe` or `GER`):
+  - On a historical 1940–1943 save: `event wa_llb.2` → every block prints `scope : always=1 I-am-ROOT=1 I-am-THIS=1 ROOT-scope-usable=1 control-false=0`; SOV shows `L1_cfg=1 L3_block=1 diplo_out=0 wa_relief_n=0 wa_convoy_n=0 wa_ll_n=0 PASS? indep_match=1 channels_blocked_if_L3=1` and `incom` line `FROM_L3_block=1 diplo_in_enabled=0 PASS?=1`; controls GER/ENG/USA show `L1_cfg=0 L3_block=0`.
+  - On a historical 1936–1939 or 1944.2+ save: `event wa_llb.1 SOV` → `L1_cfg=0 L3_block=0`.
+- Closed when: the console run above passes on a historical 1940–1943 save AND one historical campaign shows zero SOV outgoing lend-lease agreements and zero SOV `llr_sent_n` transfers during 1940.5–1943.12.
+
+### aifc-fortress-line — SHIPPED-UNTESTED (2026-12-19)
+- Owner reports 2026-12-19 "testé en local" (console run on the local build); the
+  `AIFC SECTOR TEST` log is not pasted here yet - paste it to move this subject to TESTED.
+- Owner order 2026-12-19 ("ok, corrige", after the `fra_test_offensive` diagnosis). Intended
+  behaviour: no AI anchors its AIFC schwerpunkt (the weekly scripted offensive axis) on a
+  MANNED fortress line, and the French Saar rail actually stops French pokes into the Westwall.
+- Symptom, **MEASURED** (campaign `753b1a53`, cloud monthly saves + local `fra_test_offensive`
+  1940.5.9): FRA loses 244 258 men to GER's 4 868 before Fall Gelb (+34k/+54k/+51k/+53k per month
+  1939.11-1940.2). All 24 logged battles 1940.4.4-5.7 are FRA attacks on province 11531
+  (Saarbruecken, bunker 12), ~600-3 000 French dead to 0-8 German each, all defensive victories.
+  Every save 1939.11-1940.5 holds the FRA AIFC sector anchor 42 Moselland, corridor 42/801/800/55/
+  51/799, and an engine push 28 -> 800 then 55 (`aifc.py`). `WA_AI_AIFC_score_state` had no
+  fortification term. The rail `WA_AI_MILITARY_FRA_no_saar_offensive` listed 901 (Hatay) for
+  Baden 801, and its state-targeted `front_control` entries left `manual_attack` at the engine
+  default `yes` (manual pokes; install `common/ai_strategy/_documentation.md:298`).
+- Bunker data, **MEASURED** map-wide on `753b1a53` (1940.5, 1941.6, 1944.6, 1945.3): every
+  province <= 10 except Westwall 12-13 (42, 801, 51, 800) and Maginot 15 (28); Leningrad 10 by
+  1944. The Westwall never decays (still 12-13 in 1945.3, GER 22/33 provinces held).
+- Change: (1) OBSERVATION `WA_AI_AIFC_is_held_fortress_line` (`WA_AI_AIFC_triggers.txt`): any
+  province bunker > 10 AND the controller's own divisions in the state > 2. (2)
+  `WA_AI_AIFC_select_sector` §1c: such a candidate's pad is 0 (no vote in §1d, not anchorable);
+  §3 corridor skips such neighbours. (3) `WA_AI_AIFC_check_sector_valid`: a sector whose anchor
+  became a held fortress line is invalid (lockstep with selection). (4) FRA rail: 901 -> 801,
+  `manual_attack = no` on the 42/800/55 entries, and the rail's gate is now
+  `WA_AI_MILITARY_should_fra_no_saar_offensive` = old negation AND one of 42/800/801 is a held
+  fortress line (enemy-side exit; before, the rail stayed on for the whole war incl. 1944-45).
+  (5) Harness `WA_TEST_aifc.txt`: re-typed `fortress=` column per candidate (with the shipped
+  trigger beside it), fortress excluded from `anchor-eligible`, stored-corridor fortress count.
+- Regression risk, **DERIVED**: FRA 1939-40 gets no sector (all its German contacts are held
+  fortress lines) - Layer 4 inert, engine falls back to its own scoring under the rail's -100.
+  GER 1940 loses Alsace-Lorraine as an anchor (it anchored Picardy anyway). USA/ENG 1944-45 cannot
+  anchor on 42/801/51/800 while GER keeps 3+ divisions there (USA held a 42 Moselland sector
+  1944.12-1945.3 and lost 418k men in that quarter, all fronts); they anchor elsewhere (ENG
+  Schleswig-Holstein 1945.3) or hold no sector. Not addressed: engine-chosen pushes OUTSIDE the
+  WA sector (GER 1940.6 pushed 28 from 801 while its sector was Picardy). A line manned by the
+  controller's allies/subjects reads as released (pre-change behaviour, documented in the header).
+  Literal bars: `level > 10` (single declaration, `level` takes no variable - **ASSUMED**),
+  `size > 2` mirrors `score_state`'s `size < 3`.
+- Residual timeline, **DERIVED** from the cadences (weekly `on_weekly` selection, engine AIFC
+  re-evaluation `AIFC_UPDATE_FREQUENCY_DAYS` = 5, assaults every ~1.4 days at ~1.4k men):
+
+  | t | event | sector | French bleed |
+  | --- | --- | --- | --- |
+  | t0 | weekly tick: garrison <= 2 (or resumed save with an old sector) | may anchor the fortress | - |
+  | t0+1..7 d | garrison back to 3+ | still live | <= 5 assaults |
+  | t1 = next tick | validity: anchor is a held fortress -> re-select | dropped / moved | - |
+  | t1+<=5 d | engine re-reads Layer 4 | push loses +50 | <= 4 assaults |
+
+  Worst case per episode <= 12 days, ~9 assaults, ~12k men. A garrison flickering 2<->3 every
+  week re-selects at most once per tick; for a country with no other anchor each drop retires
+  its armour book once (FRA ~5 tracked enemies -> ~10 type-83 entries per episode). A NON-anchor
+  corridor state re-garrisoned after selection keeps its +50 until the sector ages out: age 1 at
+  selection, +1 per weekly tick, re-select at age > 4 -> at most 4 ticks (28 days) + 5 engine days.
+  Cost: a country whose only strong native contacts are manned fortress lines now runs the 1b
+  expeditionary walk every week (FIX-56 walk; FRA 1939-40), bounded by its allies' states.
+- Reviews 2026-12-19: lessons CONCERNS (4 items, all applied: rail exit, validity lockstep +
+  timeline, ally-manned lines documented, verification split); architecture CONCERNS (4 items,
+  all applied: thin-seam bar written once per site and held by registry group
+  `aifc_thin_seam_garrison`, fortress zeroing in the 1b prepass + harness `native-maxpad`,
+  `WA_AI_MILITARY_DEFAULT_FRONT_aifc.txt` header, engine claim labelled + falsifier line).
+  Uncommitted: `WA_AI_MILITARY_COUNTRY_FRA_FRONT.txt` also carries the unrelated
+  `[sov-hub-defense]` hunk - commit the two subjects separately.
+- Console verification (owner, cold boot, from any tag, after one weekly tick): on
+  `fra_test_offensive` `event wa_aifc.1 FRA` -> `scope` 1 1 1 1 0; `cand` Moselland/Saarland/Baden
+  `fortress=1(shipped 1)` `anchor-eligible=0`; `no enemy elected`; next week `stored: NO sector`.
+  Then `event wa_aifc.2` -> every `stored: manned-fortress states in corridor = 0` and no
+  `fortress` value differing from `shipped`.
+- Save probe (separate lever: pokes + rail): play `fra_test_offensive` 30 days, save, run
+  `losses.py FRA` and a streaming scan of the top-level `combat_data_entry` blocks (player-tag battle log: date, province, attacker/defender `manpower_lost`; no `savegame.py` command yet): no FRA
+  attack on provinces of 42/800/801 after the first week; FRA-vs-GER delta < 5k. One run cannot
+  split sector removal from `manual_attack = no`; attribution stays **ASSUMED** unless the owner
+  wants an A/B.
+- Closed when: the console run above passes AND one campaign shows FRA monthly losses to GER
+  < 5k before Fall Gelb with no FRA sector anchored on 42/800/801 while manned.
+
 ### scripted-landing-support — TESTED (2026-12-11)
 - Owner order 2026-12-10. Intended behaviour: from 28 days before each scripted invasion of the KDE
   calendar (74 direct events + the drawn D-Day variant), every AI country that lands a wave asks
@@ -100,6 +388,26 @@ commits, code comments (`# [slug] ...`), console harness, campaign probe. Rules:
 - Closed when: the owner loads the original crash save on this build and it runs past 1941.12.28 with `USA_food_lend_lease` in the USA's `decision_to_remove` list on the next save (`decisions USA <save> --match food_lend_lease`).
 
 ### espionage-priorities — PARKED (2026-09-27)
+- Owner follow-up 2026-12-17, local changes pending console and campaign checks. All AI countries,
+  independent of the Soviet build. Give army infiltration first access to operatives after rescue.
+  Prioritize defensive cipher strength and postpone optional naval work in a low-stakes land war.
+- Verification on a test copy in observe mode, before and during a minor war, then during a major war:
+  record agents, network strength, target, running operations, army token and upgrade sequence before
+  `event wa_it.1 SOV`. Repeat with a maritime power. Check the context header and ranking in game.log.
+  For this follow-up, require army infiltration first when available, no dropped rescue, defensive
+  encryption ahead of optional diplomatic training, and naval work still available at sea.
+- Campaign `44bfcf29` (`07621f079e`, 2026-12-17): **PARTIAL (2 new defects measured)**.
+  PASS: defensive cipher build order maxed (`PD4/FD1/CS1:2/CS2:6/TC1/SP1` by 1939.6 on all 4 majors; SOV `diplo=0` through 1944.6); army-first window armed `1940.9.27` on SOV and launched `infil_army->GER` first (`1940.10.6`).
+  DEFECT 1 (naval deprioritisation bypassed on GER): conquered Europe gave GER **57 dockyards** (`>= 30` `oceanic_dockyards`), triggering `WA_AI_ESPIONAGE_is_naval_profile` on target GER — SOV therefore upgraded `naval_department` 1→4 (`1940.7–1941.6`) and launched `infil_navy->GER` (`10.26`) ahead of `infil_air` (`11.2`).
+  DEFECT 2 (agency defense cap): universal `PD4` + 1 CI op pushes major `defense` to `7.05–7.3`, capping 2-op `sub_network_strength_target` at `48.5–49.5 < 50` (ENG 0 infiltrations/ciphers on GER until 1944.4; GER 0 on SOV through 1944.6; SOV broke through GER only during GER's Oct 1940 0-CI lapse).
+- Follow-up fix (2026-12-19, pending console + next campaign):
+  1. `WA_AI_ESPIONAGE_triggers.txt`, `WA_AI_espionage_strategies.txt`, `wa_ai_espionage.txt`, `WA_TEST_intel_targets.txt`: **MEASURED** in campaign `753b1a53` (16/16 cells across FRA/GER/ENG/ITA/SOV) that `num_operatives = 3` on `WA_AI_intel_network_primary_build` caused the engine to skip `target_1` whenever a country had `< 3` available operatives, locking 1–2 op FRA (`1936.2`–`1940.6`, plus early-game majors/minors) onto `target_2` (ITA) and home CI with 0 agents on `target_1` (GER). Split primary build into mutually exclusive 3/2/1-op tiers (`WA_AI_ESPIONAGE_should_build_primary_network_3/2/1`, guarded by `_esp_ops > 0` on tier 1, backed by `wa_ai_espionage.operations.primary_build_operatives = 3` and `primary_build_operatives_mid = 2`, both registered `strict` in `tools/constants_registry.json`). Sibling audit: `WA_AI_boost_resistance_mission_1` (`num_operatives = 2`) is guarded at setter level by `operatives > 1`; `WA_AI_rescue_mission_2` (`num_operatives = 2`) only arms at `network >= 30` while not already running rescue (rescue needs 1 op at `network >= 20`). Console harness `WA_TEST_intel_targets.txt` adds a `build:` tier PASS? line (`sum<=1`, `tier=min(ops,3)` while building).
+  2. `common/ideas/france.txt`: owner balance adjustment on `FRA_static_command` and `FRA_static_command_radios` (`army_intel_to_others` `-10.0` -> `-25.0`, `encryption_factor` `0.2` -> `0.25`, consecutive lines).
+  3. `WA_AI_ESPIONAGE_triggers.txt`, `intelligence_agency_upgrades.txt`, `WA_TEST_intel_targets.txt`: generic continental-war override (`WA_AI_ESPIONAGE_should_prioritise_army_department_first`: `has_war = yes`, `NOT = { has_done_agency_upgrade = upgrade_army_department }`, `any_home_area_neighbor_country = { has_war_with = PREV is_major = yes has_capitulated = no }`) raises `upgrade_army_department` to `50000` (`factor = 500`, inside observed ceiling) and zeroes the 6 higher upgrades (`passive_defense`, `anti_partisan`, `training_centers`, `form_department`, `crypto_strength`, `crypto_strength_2`, `99.7%` draw probability) until lv 4 completes. Covers late-starting FRA in 1940, CHI vs JAP, ITA vs FRA, and ahistorical major continental wars without country tags; `WA_TEST_intel_targets.txt` prints `army_first=` and effective weights.
+- Follow-up fix (2026-12-17, pending next campaign):
+  1. `common/ai_strategy/WA_AI_espionage_strategies.txt`: raised `WA_AI_intel_network_primary_build` from `num_operatives = 2` to `3` (AI-only, no define touched: 3 ops in the same top-VP state reach `62-64.5 >= 50` against maxed WA `passive_defense` 6.0 + 1 CI op `7.05-7.3`, fitting the 5-op slate `3 build + 1 secondary + 1 CI`, then releasing to `2 op + 1 keep + 1 secondary + 1 CI` once `>= 50`).
+  2. `WA_AI_ESPIONAGE_is_naval_profile` + `wa_ai_espionage.txt` + `WA_TEST_intel_targets.txt`: dropped `oceanic_dockyards = 30` and replaced it with `WA_AI_CONFIG_is_oceanic_naval_power` (`ENG/USA/JAP`) + `>= 8%` dockyard share so conquered-Europe `GER` (57–91 yards, `5.8–6.9%`) stays continental.
+  3. `common/intelligence_agency_upgrades/intelligence_agency_upgrades.txt`: raised `upgrade_invisible_ink` and `upgrade_interrogation_techniques` from `0.1` to `50` (alongside `upgrade_suicide_pills`, right after `upgrade_army_department` `100`, global for all AI nations).
 - State: code committed on `ai-rework`, SHIPPED-UNTESTED (owner console run owed, harness shared with `intel-adversary-targeting`); PARKED at creation because OPEN is over its four-subject WIP limit.
 - Owner orders 2026-09-27: "Il faut des opérations pour libérer les agents capturés. Il faut que l'IA fasse les améliorations de cryptage et décryptage, avec les opérations de capture de cipher. Seulement après l'IA doit faire la résistance." Owner choices: resistance only lower priority (no hard gate); capture_cipher on the primary intel target only. Owner order 2026-09-27 (supersedes "only the crypto department jumps to the head"): agency upgrade build order "tous les niveaux de défense, puis création département crypto, puis les suicide pills, puis renseignement terrestre, puis naval, puis aérien, puis les améliorations du département crypto, et le reste"; operation order "rescue operative > infiltration operations > capture cipher > resistance" (owner: the infiltrate civilian / armed forces operations; blueprint stealing stays at 0; training centers — the only extra operative slot — right after defense; re-infiltrate a target whose token a steal-tech operation consumed); then "Anti partisan doit être sélectionné seulement si le pays occupe des territoires qui ont une résistance notable" and "réduit d'un ordre de grandeur les poids numériques".
 - Cause, **MEASURED** (code): the WA rescue chain (`WA_AI_rescue_*`, 50 000 / 100 000) was dead — its setter `WA_AI_set_rescue_operative_target` was commented out in `events/WA_AI_misc.txt` and nothing else sets the variable; no strategy ran `operation_capture_cipher`; `upgrade_form_department` had `ai_will_do` factor 2 against 100-1000 for army/naval intel, passive defense, interrogation and suicide pills (`intelligence_agency_upgrades.txt`); resistance network missions sat at 50 000, level with the intel networks.
@@ -121,6 +429,13 @@ commits, code comments (`# [slug] ...`), console harness, campaign probe. Rules:
 - Closed when: console PASS, and one campaign shows an AI major with the crypto department before its second upgrade, at least one finished `operation_capture_cipher`, and a captured operative freed by `operation_rescue_operative`.
 
 ### intel-adversary-targeting — PARKED (2026-09-27)
+- Owner follow-up 2026-12-17, local and unverified. Keep a threatening major on the land frontier
+  eligible during a secondary war. Compare the stored and independently ranked targets with
+  `event wa_it.1 SOV` during the Winter War and after peace. Repeat with an allied Germany.
+  A hostile major sharing the frontier must outrank a distant peacetime rival. An ally must never
+  be picked. Check both targets are distinct and compare the selected target with the actual network.
+- Campaign `44bfcf29` (`07621f079e`, 2026-12-17): **CAMPAIGN-OK (console still owed)**.
+  **MEASURED**: SOV held `JAP(c3)/GER(c3)` throughout the Winter War (`1940.1–.2`, never pivoting to FIN `c2`), then `T1=GER(c3)/T2=JAP(c3)` continuously from `1940.7`→`1941.6` (`c4` at war). GER pivoted cleanly `FRA(c4)/SOV(c3)` → `SOV(c3)/ENG(c2)` on France's fall. ENG/JAP kept `c1` power order.
 - State: code committed on `ai-rework`, SHIPPED-UNTESTED (owner console run owed); PARKED at creation because OPEN is over its four-subject WIP limit.
 - Owner report: "GER currently spies on POL and then BEL. Would prefer if they spy on ENG and then SOV." Owner ruling 2026-09-27: keep a generic system; the inherited Expert-AI collaboration logic is wrong for WA, where collaboration is worth little; countries spy on their adversaries, priority on the most powerful. Owner choices: at peace the adversaries are the majors `WA_AI_THIS_is_threat_to_PREV` names; power = factories + 5 × divisions; remove every collaboration strategy.
 - Cause, **MEASURED** (code): `WA_AI_set_collaboration_target` (`WA_AI_espionage_effects.txt`, GER only, fascist only) walked a fixed list POL → FRA → BEL → HOL → YUG → SOV and put intel network + `operation_collaboration_government` on the first valid one at weight 50 000, drowning the engine scorer (majors/enemies at 100-300, `scorers/country/operative_mission_scorer.txt`). ENG was never a candidate. The filter skips a target already under a running collaboration operation, which moves the target down the list (POL → BEL is that shape; **ASSUMED** which filter term skipped FRA). The effect also leaked `break = 1` into `WA_AI_set_boost_resistance_target`'s default-break loop in the same event (lessons-log "The shared `break` temp variable leaks").
@@ -335,6 +650,10 @@ commits, code comments (`# [slug] ...`), console harness, campaign probe. Rules:
   major after its land front stalled, with no posture flapping.
 
 ### phoney-war-no-reich-bombing — SHIPPED-UNTESTED (2026-09-20)
+- **Follow-up (2026-12-19, hidden AI blackout recon compensation — pending console + campaign):**
+  - Symptom, **MEASURED** (`753b1a53`, `1940.1`–`1940.5`): because HOI4's `strategic_air_importance` has no mission/aircraft filter (`_documentation.md:124-126`), the `-190 000` Reich blackout also blocks AI France's 3 deployed `scout_plane` wings from reconning Western Germany (leaving FRA→GER `p5` at `2.3%` in May 1940 instead of `~20–25%`), and lifting the blackout would re-enable Phoney-War bombing.
+  - Change: added AI-only weekly `add_intel` pulse (`WA_AI_ESPIONAGE_apply_blackout_recon_compensation` in `WA_AI_espionage_effects.txt`, gated by `WA_AI_ESPIONAGE_should_compensate_blackout_recon` in `WA_AI_ESPIONAGE_triggers.txt`, wired in `WA_AI_misc_on_actions.txt` `on_weekly`) injecting `@BLACKOUT_RECON_WEEKLY_ARMY_INTEL = 2.6` into the decaying `EVENT` pool (`00_defines.lua:3846-3852`, `0.985/day`, steady state `23.3–25.9%`, mean `24.6%`) against bordering enemies holding Reich near-ring regions `6/7/8`, only while `should_avoid_reich` + `should_black_out_reich` + `NOT = { theatre_contested_western_europe }` + deployed `scout_plane > 0`. Stops on WEU contest/blackout lift so the `EVENT` pool decays smoothly (`22.5%` +7d, `20.2%` +14d, `15.9%` +30d, `10.1%` +60d; bounded additive overlap `~22.8–30.1%` with organic `AIR_RECON` climbing from `2.3%` to `4.6%` at +21d and `<=20%` cap). Full rationale & retirement condition documented in `documentation/WA_AI_MILITARY_SYSTEM.md` §18 and cross-referenced in `WA_AI_MILITARY_FACTION_ALLIES_AIR.txt`. Harness read-out + pulse check added (`recon:` line in `WA_TEST_intel_targets.txt`).
+  - Console check: on `1940.1_Jan.hoi4` (Phoney War), `event wa_it.1 FRA` prints `recon : armed=1 expected=1 blackout=1 weu_contested=0 scout>0=1 targets=1 PASS?=1` and FRA's army intel on GER increases by `~2.6%`; on `1940.6_Jun.hoi4` (WEU contested), `weu_contested=1 armed=0 PASS?=1`.
 - **Campaign `e5274e03` scored 2026-12-06** (cloud, 1.20.1): NOT MET (strict), same shape as `73c03fd3`. War GER-POL 1939.9.21.3, GER-ENG/FRA/Commonwealth 1939.9.21.4; France falls 1940.6.30. Five GER states stamped `last_strategic_bombing` 1939.9.22-23 (50, 51, 54, 800, 810 E. Berlin), frozen through 1940.7; no other stamp, no `building_damage_*` anywhere; no Allied wing on ANY mission over 6/7/8 in the 10 saves 1939.10-1940.7 (MEASURED). Attacker not identifiable from monthly saves (DERIVED); ASSUMED an opening-day Allied raid before the ladder arms, rival = a Polish raid (E. Berlin in reach, POL carries recon over 7/8 at 1939.10). The gap is day 1-2 of the war, not the phoney war.
 - **Campaign `73c03fd3` scored 2026-09-23** (cloud, build proven through `cddb2f605d`): NOT MET (strict). War 1939.10.11, France falls 1940.6.30. States 54 Franken + 55 Hessen (region 7) carry `last_strategic_bombing` 1939.10.12 - the day after the declaration - frozen through 1940.7; no other GER state stamped, no `building_damage_*` anywhere (MEASURED, 11 saves). No Allied wing on a strategic-bombing mission over 6/7/8 in 1939.11-1940.6 (ENG/FRA strike bombers over 206 at 1940.5 and region 5 at 1940.6). Ladder-armed leg NOT CHECKABLE from a save. ASSUMED: the day-1 raid precedes the first ai_strategy evaluation; one console read at war start settles it.
 - Owner order 2026-09-20 ("pendant la drôle de guerre, l'aviation alliée ne devrait pas bombarder
@@ -1066,6 +1385,7 @@ commits, code comments (`# [slug] ...`), console harness, campaign probe. Rules:
   and the hand-written `production_upgrade_desire_offset` in CHI/FRA/SOV/PRC).
 
 ### sov-conscript-troops — OPEN (2026-09-11)
+- 2026-12-23 · `64f1aa8d` · **NOT EXERCISED** — **MEASURED** June–August 1941 saves show 327/418/448 deployed divisions, zero conscript divisions and no completed `SOV_rebuild_the_army`. **DERIVED** Deployed manpower was 5.79/7.18/7.34 M.
 - **Campaign `73c03fd3` scored 2026-09-23** (cloud, build proven through `cddb2f605d`): NOT EXERCISED. "Prízyvnaya dívízíya" template exists from 1942.6, 0 divisions on it in all 47 monthly saves 1941.6-1945.4; SOV army manpower 4.14 M at 1941.6 and 5.36-6.42 M after (report `army_manpower`, equated with `has_army_manpower` ASSUMED) - the < 4 M gate never opened, so no wave and nothing outside a wave.
 - Owner order 2026-09-11 ("SOV_Army_conscript_troops a été cassé par le rework des templates").
   Intended behaviour: the Soviet AI and the human player take the same conscript-wave decision on
@@ -1276,6 +1596,92 @@ commits, code comments (`# [slug] ...`), console harness, campaign probe. Rules:
   for bauxite-only and one other-resource scenario, with no type-25 start in an unrelated state.
 
 ### air-budget — SHIPPED-UNTESTED (2026-09-17)
+- **Carrier-major min-factory floors: 4 → 2, written 2026-12-21
+  (owner order: "WA_DEFAULT_production_carrier_planes_major_fighter and WA_DEFAULT_production_carrier_planes_major_nav_bomber should go from 4 to 2").**
+  - Change: `WA_DEFAULT_production_carrier_planes_major_fighter` and
+    `WA_DEFAULT_production_carrier_planes_major_nav_bomber` (`common/ai_strategy/WA_AI_PRODUCTION_DEFAULT_cv_plane.txt`)
+    `value = 4` → `value = 2`. Additive open-line floor for a ≥ 10 fleet-carrier navy drops from
+    `1 + 4 = 5` to `1 + 2 = 3` per role (total `10` → `6`); cap-closed maintenance floor stays `1`.
+  - Synced stale `1 + 4` / `+4` / `5` references in `WA_AI_PRODUCTION_DEFAULT_cv_plane.txt`,
+    `WA_AI_PRODUCTION_carrier_planes.txt`, `WA_AI_PRODUCTION_air.txt`, `WA_TEST_air_budget.txt`,
+    and `documentation/WA_AI_AIR_PRODUCTION.md`.
+  - Reviews: `wa-architecture-reviewer` `OK`; `wa-lessons-reviewer` `CONCERNS` (do not recompute
+    absolute years from `2.5 IC/day / 24 IC` — rewritten as a relative 3× comparison).
+  - Risk: when engine deck demand is ≤ 3 MILs, carrier-major replenishment runs 40 % slower (3 vs 5
+    need-blind MILs per role); when engine demand exceeds 3 MILs it still requests more, subject to
+    production-line priority.
+  - Verification (next campaign): carrier majors (≥ 10 fleet carriers, open unsaturated lines) floor
+    at `3` MILs per role when deck demand is below floor, without emptying decks.
+- **Carrier lines: Sea Gladiator rung + open through the Battle of Britain, written 2026-12-21
+  (owner order: "allow the sea gladiator for ENG, and make Battle of britain not cancel cv planes").**
+  - MEASURED (campaign `d16c65ef`, monthly saves): ENG held the Sea Gladiator tech from 1937.12.19 but
+    no carrier-fighter line appears before 1941.7; Swordfish ran on 5-6 factories until 1940.7, then no
+    carrier line at all 1940.8-1941.6; carrier naval bombers (deck + land) 381 -> 295 over 1940.6-1941.6.
+  - Overturns, for the British tree only, the `[rung-1940]` call recorded below ("a deck holder below its
+    carrier-fighter rung builds NO carrier fighters until the rung ... owner may overturn").
+  - Change: `has_worthwhile_cv_fighter` accepts `eng_cv_fighter_2` / `eng_cv_fighter_ad_tech_2` (registry,
+    generated); the BoB term is gone from `should_{open,maintain}_cv_{fighter,naval_bomber}_line`; the
+    `WA_bob_production_flag` ban is gone from `can_be_produced` in both airframe files.
+  - Reach: every holder of the British techs that owns a deck, not ENG alone. DERIVED: from the 1937 rung
+    ENG's carrier split goes from 100 % naval bombers to 50 / 50, so naval bombers lose half their share.
+  - Risk: pre-war volume is not measured. The fighter brake for 5-9 hulls trips only above 810 planes.
+  - Supersedes in the entries below: `can_be_produced` as a reader of the BoB flag; "every other
+    non-fighter line 0" and `cvnav=0` during the battle; `cvf=60 expected outside the BoB`.
+  - NOT covered: `d16c65ef` 1941.7-1942.1, Albacore line open, 9-12 factories requested, 0 active (second
+    to last in line priority). An open line does not prove factories.
+  - Verification, cold boot: `event wa_airb.4 ENG` on a 1940.8-1940.10 save -> `bob_flag=1`, `cvf=1`,
+    `cvnav=1`, land non-fighter lines 0, verdict all 1. Next campaign: ENG carrier lines requested vs
+    ACTIVE factories in 1938-39 and 1940.8-1941.6, the model built is the Sea Gladiator (not the Nimrod),
+    and `cvair.py` land-parked carrier fighters stay below the deck count.
+- **`[tactical-archetype-split]` written 2026-12-20 (owner order: "Ok, corrige le bug").**
+  - MEASURED (campaign `0e9c8dc7`, `v1.20.2.1 (2b65)`): GER built **0** `large_bomber*` (strategic),
+    yet CAS+bombers outnumbered fighters ~2:1 (`1.88–2.17:1` deployed, `3.3–4.4:1` MILs in
+    `1938–1940.8`; `3.97:1` in `1944.9`) because the 3 non-exclusive `tactical_bomber` lines
+    (`fast_bomber`, `medium_bomber`, `medium_heavy_bomber`) each received the role's full
+    `build_airplane` (`56–85` MILs = 60 % of Air in `1939–1940.8`, `104` MILs in `1944.9`). Once
+    capped, the category floor (`id = tactical_bomber`) summed to 7 applied to EACH airframe
+    (`7+7+7 = 21` MILs on GER for 42 months `1941.1–1944.6`, `6+6 = 12` on SOV) and leaked 2 MILs
+    through `-1000` CANCEL onto closed `medium_bomber_airframe` in `1938.6`.
+  - Replaced proposal (P3(g)): 156 proposed *"reducing GER mil % on air. They produce too many
+    bombers and not enough fighters it seems. If you look at CAS + all bomber types, it almost
+    outnumbers fighters 2:1. By reducing amount of desired large bombers, maybe less mils will be
+    required naturally"*. Ours covers it because GER built 0 `large_bomber*`; splitting the 3
+    tactical airframes cuts tactical demand to 1/3 (and capped maintenance from 21 to 6 MILs)
+    naturally without lowering `GER_air_balance` (GER already dropped to 5.2 % air MILs in `1944.6`).
+  - Fix: `WA_AI_PRODUCTION_air_line_tactical_bomber_SPLIT_2` (−50) / `_SPLIT_3` (−67) gated on
+    mutually-exclusive `WA_AI_PRODUCTION_should_split_tactical_bomber_need_{2,3}`; 3 generated
+    enabling-tech gates (`has_{fast,medium,medium_heavy}_bomber_airframe_tech` in
+    `tools/air_tech_registry.json`, mirroring `[strategic-archetype-split]`) guarding
+    `wants_{fast,strike,tactical}_bombers` (prevents adopted German trees lacking any
+    `medium_heavy_bomber_airframe` enabling tech from splitting a nonexistent airframe; SAF's
+    focus-only `saf_tactical_bomber_ad_tech_1` kept under `saf` so it does not pollute British
+    branch ownership); moved non-BBA `rom_tactical_bomber_1` (`rom_strike_bomber_equipment_1` =
+    `medium_bomber_airframe`) and added BBA `rom_strike_bomber_ad_tech_1` under
+    `has_worthwhile_strike_bomber`; extracted `WA_AI_PRODUCTION_should_hold_prewar_heavy_bombers`
+    (`ENG_bomber_harris_on_vacation`) and `WA_AI_PRODUCTION_should_veto_allied_air`
+    (`ENG_allies_we_dont_want_your_planes`) so vetoed airframes neither retain a floor nor split
+    the surviving line; switched the 3 tactical line blocks and their maintenance floors to
+    per-archetype `equipment_production_min_factories_archetype` (`1` kept + `1` maintained = `2`
+    per airframe → 2/4/6 total); deleted orphaned `should_maintain_tactical_type` /
+    `should_deepen_tactical_maintenance`; added `medium_bomber_airframe` / `fast_bomber_airframe`
+    −100 to `ENG_allies_we_dont_want_your_planes`; updated `WA_TEST_air_budget.txt` (`tac-split-match-walk`
+    + `tactical_arch=0..3` in `floors:`, 7 verdicts). Remaining multi-archetype category floors
+    (`strategic_bomber`, `fighter`, `cas`, `heavy_fighter`) and `fighter` split are explicitly deferred.
+  - Reviews: `wa-lessons-reviewer` CONCERNS, `wa-architecture-reviewer` CONCERNS, and two
+    independent `gpt-6.3-astra` review passes (P1 ROM strike + BBA rung, P1 adopted GER tree
+    enabling-tech guard, P1 Harris/Commonwealth shared veto extraction + `_should_` naming, P2 SAF
+    branch hygiene, 7-verdict docs & expanded controls) — all applied.
+  - Verification owed: (1) boot + check `error.log` clean for `equipment_production_min_factories_archetype`
+    on `medium_heavy_bomber_airframe`/`fast_bomber_airframe`/`medium_bomber_airframe`; (2) `event wa_airb.4`
+    across 7 controls (all 7 verdicts `1`): 3-line open GER `1940.5` (`tac_split3=1`), 2-line open
+    SOV/ENG `1941.6` (`tac_split2=1`), single-line GER post-jet `1945.1` or ROM (`tac_split2=0 tac_split3=0`),
+    Harris-vetoed ENG pre-`1940.8` with BoB programme inactive (`bob_flag=0 tac=0 strike=1 tac_split2=0`),
+    Commonwealth-vetoed ally in faction with ENG (`fast=0 strike=0 tac=0`), adopted GER BBA tree
+    holding zero `medium_heavy_bomber_airframe` enabling tech (`tac=0`), plus capped GER `1942.6`
+    (`tactical_arch=3`, `tac_split2=0 tac_split3=0`);
+    (3) `imgui` production window on GER `1940.5` (each tactical airframe Need Equipment ≈ 1/3 of
+    role `build_airplane`) and on GER `1942.6` at cap (2 MILs per maintained tactical airframe,
+    6 total instead of 21).
 - **`[strategic-archetype-split]` written 2026-12-04, not committed (owner order: "applique le correctif si un pays veut faire les deux types").**
   - MEASURED (decompiled hoi4.exe 1.20.1.0, `FUN_141c2bd60`): each archetype's Need Equipment = the whole `build_airplane` of its role.
   - MEASURED (owner screenshot): ENG 1943.2 asked 3292 for each strategic airframe, with 97 + 78 factories.
@@ -1914,6 +2320,7 @@ commits, code comments (`# [slug] ...`), console harness, campaign probe. Rules:
 - Closed when: (1) pasted with the counter returning to 0, (2) clean, (3) observed on one campaign.
 
 ### ger-labour-law — OPEN (2026-09-09)
+- 2026-12-23 · `64f1aa8d` · **NOT CHECKED** — **MEASURED** The [optimization sample](scratchpad/optimization-live-64f1aa8d.md) has gaps between months and ends before the final law check.
 - **Campaign `73c03fd3` scored 2026-09-23** (cloud, build proven through `cddb2f605d`): law leg MET: GER on `mandatory_army_service` from 1936.9 to its last live save 1945.1, 0 changes, never `factory_conscription` (MEASURED `ideas GER` x111). Trade pricing: MIL / free pool 612 / 1.33 M (1942.6), 698 / 518 k (1943.1), 751 / 1.03 M (1944.1); the `1ac7e4ea` baseline is unrecoverable (saves overwritten) - NOT CHECKED. Closes on the owner's ruling on the trade.
 - Owner order 2026-09-09 ("testons de garder l'allemagne 100% en mandatory army service").
   Intended behaviour: the German AI holds `mandatory_army_service` in the `ministry_of_labour`
@@ -1944,6 +2351,7 @@ commits, code comments (`# [slug] ...`), console harness, campaign probe. Rules:
   rules on the output-versus-manpower trade the run measures.
 
 ### repeatable-pp-decisions — OPEN (2026-09-08)
+- 2026-12-23 · `64f1aa8d` · **NOT CHECKED** — **DERIVED** The [optimization sample](scratchpad/optimization-live-64f1aa8d.md) identifies cooldowns. Those records do not establish political power at purchase.
 - **Campaign `73c03fd3` scored 2026-09-23** (cloud, build proven through `cddb2f605d`): literal criterion NOT MET, probe unfit. 201 APPLY-list takings detected (217 decisions, `decision_status` counter rises, 47 tags): 120 read PP < 350 at the save BEFORE, median 343 - a monthly save cannot show PP at the taking instant (SOV_Workers_* x17 all at 285-343 = fill-to-350-and-spend, consistent with the gate). 5 strong cases with PP < 200 a month before (HOL `attract_east_indies_oil` 7.6, UKO `infrastructure_building_slot` 170, DOM `SA_investment_319` 183, BRA `economy_integrate_state` x2 166) - DERIVED. `1ac7e4ea` timing leg NOT CHECKED (saves gone). Needs a save-visible PP-at-taking stamp to be scoreable.
 - Owner order 2026-09-08 ("certaines pays IA ont des décisions répétables qui coutent des PP ... ces
   décisions empêchent les IAs de faire les choses importantes"). Intended behaviour: an AI spends PP on
@@ -5011,7 +5419,183 @@ power capitulates.
 
 ## PARKED
 
-### sov-hub-defense — PARKED (2026-12-12)
+### fin-mobilisation — PARKED (2026-12-19)
+- Owner request. Match the Finnish player focus requirements in the AI economy law checks.
+- Verification: In a fresh campaign, observe AI Finland before and after hiring Hackzell and
+  after each focus. Compare the economy law and completed focuses in monthly saves.
+- Closed when the AI law event cannot select Early before Increase the Military Budget or
+  democratic Partial before Mobilize the Economy, and non-democratic Partial remains exempt.
+
+### fin-infantry-20w — PARKED (2026-12-19)
+- Owner request. Finland prefers 20-width line infantry through 1940. Awaiting console verification.
+- Verification: Run `event wa_test_tmpl.1 FIN` as observer with infantry design open after monthly
+  calculations before and after both snow companies unlock, then in December 1940 and January 1941.
+- Closed when game.log shows Finland above five military factories with pre_assault_bombardment
+  using 1008 through 1940 even with both companies unlocked. From 1941 expect 1107 with winter
+  logistics and long-range patrols, otherwise 1003-1006 or 1103/1104. Without the doctrine expect
+  1001/1002 through 1940 and standard 30-width choices thereafter. At five or fewer factories
+  expect 1000. Norway keeps its existing 20-width preference.
+
+### sov-preparation-1941 — PARKED (2026-12-17)
+- Owner request, local work pending game checks. Use one CONFIG profile for the AI's research,
+  army expansion, armour share, existing Soviet hub coverage and the Soviet construction exception.
+  Keep the behaviour names generic and leave the other countries' baseline choices intact.
+- **MEASURED** Owner's June 1941 division-production panel shows infantry current 183, wanted 183,
+  building 0. Heavy/light/medium wanted 10/21/21. **DERIVED** Transferring all 52 to infantry at
+  fixed role total would still leave 15 short. **ASSUMED** The size adjustment and the temporary
+  armour share together can close the gap. Check the panel independently of the monthly role book.
+- Verification after a cold start in observe mode, July and October 1940, January and June 1941
+  and immediately before the attack. Compare `event wa_landprep.1 SOV`, `event wa_abg.1 SOV`,
+  `imgui show ai-strategy` and `imgui show ai_division_production`. Record the nine completed
+  technologies, active size strategy, light floor, infantry wanted/deployed/queued, equipment
+  deficits and actual naval research. Repeat on GER and on a country with an adopted Soviet tree.
+  At peace with an allied Germany and no other major land threat, check that the preparation
+  decisions are off. The hub and construction conditions are independent.
+- Closed when: all nine support technologies are held and infantry wanted reaches at least 250
+  by June 1 and before Barbarossa in a historical run, the size adjustments do not stack, and
+  controls show no research or army boost outside the profile. Record owner console output first.
+- Campaign `44bfcf29` (`07621f079e`, 2026-12-17, Barbarossa `1941.6.22.14`): **PARTIAL**.
+  - **Infantry & armor budget — CAMPAIGN-OK**: **MEASURED** armor budget cap=10 engaged `1940.10–1941.12` (`4/4/2/0`, `inf=10`), released `1942.1` (`0/17/8/0`, `inf=25`); GER control untouched (`15→20`). SOV deployed **308** divs at `1941.6` (+41 vs `e5274e03`'s 267): **228** line inf (`205 Inf H` + `23 NKVD`) + **37 `Inf H` in training = 265** (259 deployed / 299 total `foot`), 37 armor (-4 vs `e5274e03`). **DERIVED**: deployed line inf sat at 228 (not 250) due to equipment throughput in training (`support_equipment_1` 32.7%, heavy art 40.1%, AA 56.8%, light rifles 68.1%), not wanted target or manpower (1.95M free).
+  - **1941 support research — 7/9 DONE by Barbarossa (2 short)**: **MEASURED** `6/9 DONE, 2/9 RES, 1/9 unstarted` at `1941.6.1`; `7/9 DONE` by `1941.6.22` (`tech_recon3` finished `6.19`), `tech_maintenance_company3` finished `1941.7.8` (+16d), `camo1` started only ~`1941.6.5` (still `RES` at `1941.9.1`). Controls `GER`/`ENG`: `0/9` early at `1940.10`/`1941.1` (`4/9` at `1941.6`, zero spill). No armor/fighter/industry line starved. **Cause of 2 misses**: `sov_battleship_2` (`39.1.8`) and `sov_battle_cruiser_1` (`40.1.25`) were already finished before the window, while 4 un-deferred naval-module/air techs (`improved_submarine_mine_laying`, `sov_cv_naval_bomber_ad_tech_2`, `damage_control_3`, `fire_control_methods_3`) took slots in `1940.10–1941.6` ahead of `camo1`.
+
+### mountaineer-line-support — PARKED (2026-12-17)
+- Owner request, local work pending game checks. All AI mountain targets should include pack
+  artillery and anti-tank line battalions while retaining their regimental companies.
+- Verification: run `event wa_test_tmpl.1 FIN` and `event wa_test_tmpl.1 SOV` from observe mode
+  on countries using the role. Compare enabled targets with adopted divisions (`x/y` grid layouts
+  for RS column convergence and any national-template decommission pass when `pre_assault_bombardment`
+  unlocks) before and after the artillery width reduction. Check regimental columns, hospital and
+  motorized variants, special forces classification, equipment and possible losses to infantry training.
+- Closed when: both widths show both weapons in the field with their support companies intact
+  outside and inside the Soviet profile, and a country without the role still has no demand for it.
+- Campaign `44bfcf29` (`07621f079e`, 2026-12-17): **FAILED — RSUP COLUMN DEADLOCK outside SOV**.
+  **MEASURED**: SOV hit the exact `10/3/2` + `3/3` RSUP target (`Mountaineers template F`, 29 divs) because it upgraded its 12-bn `Gornostrelkovaya Diviziya` (`c0..c2` MNT, `c3` ART, `c4` empty). **GER, ITA, FRA** cloned a 15-bn infantry template keeping a stray `c4:[INF_HV]`, filling all 5 columns and deadlocking/oscillating between `11 MNT/3 PACK_L/0 AT_L/1 INF_HV` (`RSUP 5`) and `8/3/3/1` (`RSUP 4`) (ITA burned 7 templates in 6 months). **FIN** (20w `2000`) cloned a 10-bn infantry template and deadlocked at `7 MNT/2 INF_HV/1 AT_L/0 PACK_L` (`RSUP 4`, zero line pack artillery despite holding the tech). All 7 sampled nations already held `pre_assault_bombardment` from `1936.2` (zero mid-campaign PAB flips); minor `BEL` hit the exact `_NOPAB` `11/2/1 + 3/3` target.
+- Engine confirmation (`hoi4.exe 1.20.2.0`, `DIVISION_TEMPLATE_DIRECT_MATCH = false`): **MEASURED** in `FUN_141159530` (`141159530.c:80-81`) → `FUN_141156400` (`141156400.c:190-199,256-276,311`) → `FUN_141144f10` (`141144f10.c:72-121,163-176`). `FUN_141144f10` scores every single-slot edit by changing only ±1 flat battalion and keeping RSUP unchanged, never simulating that replacing `row == 0` across groups (`infantry` ↔ `combat_support`, allowed at `141156400.c:190`) converts the entire column and strips its RSUP, nor that removing a 3rd battalion strips its column's RSUP (`140bf90e0.c:97-101`). On GER/ITA/FRA, replacing `(c0, row=0) MNT -> AT_L` ties `(c4, row=0) INF_HV -> AT_L` at `+2` flat matches and strictly beats it on `AI_BATTALION_BUILD_ORDER` (`1` vs `13`, `99900` vs `98700`), causing the endless `11/3/0/1` ↔ `8/3/3/1` flip — **so reducing RSUP alone does NOT fix GER/ITA/FRA**. On FIN, `REMOVE (c2, row=2) INF_HV` (`200000 - lVar11 = 100900`) strictly beats `ADD (c3, row=1) PACK_L` (`98900`), repeatedly dropping `c2` from 3→2 and stripping RSUP.
+- Follow-up fix — Piste A1 (2026-12-17, pending next **fresh** campaign — non-retroactive on already-deadlocked saves): added `special_forces` capability to `tools/techtree_registry.json` (`WA_AI_TECHTREE_has_special_forces` generated in `WA_AI_TECHTREE_gates.txt`), Layer-3/2 gates in `WA_AI_TEMPLATES_triggers.txt`, and one-shot AI-only `WA_AI_TEMPLATES_seed_mountaineer_template` in `WA_AI_TEMPLATES_effects.txt` (`"Mountaineer Cadre"`, 0 deployed divisions). Campaign `753b1a53` (`c91ee5290a`) confirmed 20w (`FIN` converged cleanly `6/0/0→7/2/1 + 4 RSUP`) and `SOV` (`36` divs clean on `10/3/2 + 6 RSUP`), while 30w `9 MNT + 6 RSUP` (`15` matches) lost to completed 9-support infantry (`17` matches) on `GER`/`ITA`/`FRA`/`ROM`. Adjusted 30w cadre to `10 MNT + 2 PACK + 1 AT + 6 RSUP` (`19 > 17` matches, 0 excess on both PAB and `_NOPAB`, equipment-gated).
+
+### ita-aoi-front — PARKED (2026-12-13)
+- Owner request, local implementation pending console and campaign verification. PARKED for
+  capacity only. See `documentation/WA_AI_MILITARY_SYSTEM.md` §12.
+- **MEASURED** BHU `6a16d58d`, 1940.6.1, Army 9 had 10 Italian divisions on area defence.
+  **DERIVED** No local Italian front order on 1940.7.1 or 1940.11.1.
+- **MEASURED** Before the change, `test_ita_eth` (1940.4.4) had 12 Italian divisions on
+  area defence order 165 and no Italian front in the colony. ITS had two front orders.
+- **MEASURED** Owner-confirmed `autosave.hoi4`, 6a16d58d session 2372, 1940.6.1.2 after
+  pre-war defence opened. ITA had 9+2+9 front divisions and 9 in reserve, ITS had 10 of its own.
+  **DERIVED** 29/68 Italian divisions in the five states, 12 above the owner's limit of 17.
+- 2026-12-16 owner request. Calibrate fixed values together using owner-run tests and saves.
+- **MEASURED** Trial 1, `autosave.hoi4` session 2275, 1940.6.1.2 (0.20 reserve shared with the
+  fronts, region 17 at −35). ITA had 18 front divisions, 1 without order and no reserve in the
+  five states, 1 more inbound. **DERIVED** 19/69 = 28%, limit 17. ITS kept 3 of its 10 divisions on its own
+  engine-generated area defence. Scripts were hot-reloaded that session, confirm after a restart.
+- **MEASURED** Trial 2, `test_ita_eth_2.hoi4` session 1762, 1940.6.8.11, started from `1940.2_Feb`, still
+  at peace. No Italian reserve on ITS soil, `garrison` -5000 for ITS, region 17 at -35. ITS went from 5/10
+  divisions on area defence to 0/10. ITA had 18 front divisions and no reserve in the five states, 1 without order,
+  and 1 more with no state, assigned to the British Somaliland front. **DERIVED** 19/69 = 28%, 20 with that one, limit 17.
+- **MEASURED** Trial 2 split of the Italian front divisions: 8 facing French Somaliland (268, FRP has no army),
+  8 British Somaliland (3 enemy divisions), 3 Sudan and Kenya (3 enemy divisions). Process not restarted since 11:44.
+- 2026-12-16 owner ruling: about 19 Italian divisions in total in the colony is right. It replaces the 25% cap (17 of 69).
+- Trial 3 pending: extra `front_unit_request` `state = 268` value -65 for ITA while ITS holds the colony
+  and 268 stays foreign with no massed army.
+  If the total falls well below 19, raise the British fronts next.
+  Compare the same start and June checkpoint. Record fronts, reserves, other orders,
+  total present, deployed army and Libya separately. Change one value per subsequent trial.
+- Verification: from another country with AI Italy run `event wa_ita_africa.1 ITA` during
+  staging and again in a common war. Expect scope 1 1 1 1 0, ITS-subject-holds-colony=1,
+  reserve-percent=0, defend-ITS=1 ignore-ITS=0 colony-trim=1 ITS-no-garrison=1 leave-268=1 in both. Check reserve-percent=0 if Italy enters first and
+  reserve-percent=20 under eligible direct administration. Check non-overlords separately.
+  Run `plans.py ITA,ITS <save> --where --limit 0`, `--oob` and `--fronts` separately just before
+  entry, at entry and the next month. Watch for cross-Suez transfers and depletion of Libya.
+- Closed when: no Italian or ITS area defence order holds divisions in ITS during preparation or war,
+  and Italian divisions in 550/559/271/909/910 across all orders stay
+  around 19 (owner ruling, for an army of 69), with occupied Italian fronts facing Sudan,
+  Kenya and British Somaliland before war and at entry. Recheck at the first monthly save
+  while contested. Exclude ITS divisions. Report inbound divisions at sea separately.
+
+### ita-greece-africa — PARKED (2026-12-13)
+- Owner request, local implementation pending console and campaign verification. PARKED for
+  capacity only. See `documentation/WA_AI_MILITARY_SYSTEM.md` §11.
+- **DERIVED** BHU `6a16d58d`, 4/33 Italian divisions in Libya/Egypt on 1940.10.1
+  appeared on Greek orders in November through January. Three were observed in Albania.
+- Verification: `event wa_ita_africa.1 ITA` from another country after the Greek focus.
+  Expect scope 1 1 1 1 0, request-NA=1, execute-GRE=1, extra-GRE=0 on concurrent fronts.
+  Expect extra-GRE=1 when request-NA ends and Greece still exists. Check the German exception.
+  With `plans.py` match pre-war ITA division IDs in 448/449/450/451/452/663/960 against
+  the union of Greek army and army-group front orders over the next three monthly saves.
+- Closed when: a comparable campaign keeps both fronts manned and the share of the initial
+  North African divisions assigned to Greek orders falls below 4/33. An absent Greek war
+  or a lost Libyan foothold before the comparison ends is inconclusive.
+
+### sov-hub-defense — SHIPPED-UNTESTED (2026-12-18)
+- Owner request following tester reports. Extend Soviet coverage through the Urals and keep
+  it after 1941 while on the defensive. Add separate French and Chinese home plans.
+  Current specification and test settings in `documentation/WA_AI_MILITARY_SYSTEM.md` §29.
+- **MEASURED** The weekly walk follows the posture publication. After 1941 Soviet contact
+  requires a published hold against the bordering enemy, with overall posture for small
+  unrated minors. Release the national suspension if no hubs are funded. Pre-1942 keeps
+  the original national window. All three profiles exclude players and capitulated countries.
+- **ASSUMED** SOV keeps 3% × 50, depth 2.
+  FRA tuned 2026-12-19: 4.5% (`45/1000`) per hub, `budget_permille = 1500` (all 24 mainland
+  states / 32 hubs eligible without budget cap; state 28 transit-only), `rear_depth = 1`,
+  calibrated on May 1940 BHU saves (102–105 divs; June 98–101) so engine initial minimum
+  `int(N * 0.045 * 0.5) >= 2` divs/hub down to N=89.
+  CHI tuned 2026-12-19: 5.5% (`55/1000`) per hub, `budget_permille = 1500` (all 74 states /
+  23 starting hubs without budget cap), `rear_depth = 2`, calibrated on BHU `753b1a53`
+  (125–164 divs in 1937–1938; 73–79 divs in 1939–1944) so engine initial minimum
+  `int(N * 0.055 * 0.5) >= 2` divs/hub down to N=73. While CHI hub defense is armed, all 7
+  inland city reserves (`kunming`, `nanning`, `wuhan`, `changde_changsha`, `chonqing`,
+  `chengdu`, `sichuan`) cancel; coastal `guard_ports` (3% on 596/613/595/593/592) stays on
+  (trade-off: coastal hubs 596/613/592 stay yielded to `guard_ports`). Actual assigned
+  placement and front drain remain **ASSUMED** until measured in `plans.py`.
+- Owner follow-up 2026-12-18/19: FRA arms on OR of (1) own `surrender_progress > 0.02`,
+  (2) `BEL` (`WA_AI_CONFIG_is_fra_hub_glacis`) fighting a common enemy with
+  `surrender_progress > 0.20` (`bel_surrender`) and enemy-controlled Belgian core soil (live
+  ground check, no `has_capitulated` latch), or (3) historical 1940
+  (`WA_AI_CONFIG_is_fra_hub_historical_1940`: `is_historical_focus_on = yes`, year 1940).
+  While FRA hub defense is armed, Maginot (`17`/`18`/`28`) and Picardy (`785`,
+  `should_fra_pre_fall_rot_reserve`) buffers cancel, and
+  `WA_AI_MILITARY_COUNTRY_FRA_FRONT_hub_defense_release_garrison` writes `garrison = -5000`
+  (bare + `id = "FRA"`) to free metropolitan area-defence divisions. State `28`
+  (Alsace-Lorraine / Maginot) is excluded unconditionally from hub funding in
+  `WA_AI_MILITARY_should_keep_fra_reserve` (kept in `is_fra_hub_state` as a Ring-0 transit
+  state into `17`/`18`), aborting order `10028` immediately on resumed saves while stale
+  `WA_AI_fra_hub_count` clears on the next `on_weekly` (`event wa_sov_hubs.2 FRA`).
+  Where the 6 freed buffer divisions reallocate remains **ASSUMED** until measured in a
+  post-change save.
+- Console verification on a fresh cold boot (required for the new/updated `fra_hubs` and
+  `chi_hubs` script constants — never `reload`) from a non-observer country after a weekly
+  tick. Run `event wa_sov_hubs.1 SOV`, `event wa_sov_hubs.1 FRA`, `event wa_sov_hubs.1 CHI`.
+  Paste HOME HUBS logs here. Require scope 1 1 1 1 0, AI=1 and matching counts after a
+  fresh pass. Repeat with .2 to rebuild from the last published posture if the front moved.
+  Require no CHECK after .2. Verify requested_per_1000 = 30 / 45 / 55 times funded hubs
+  respectively. Check the last funded ring when the ceiling binds. Check a multi-node state.
+- At the first weekly tick of 1942 and later, test SOV hold → execute → hold, mixed fronts,
+  a minor shrinking to four states, and a return from zero orders. Compare the enemy logs
+  with the posture report. Require Ural states 398/653/572/876 eligible when in range,
+  zero in Tyumen and the Far East. Verify Leningrad precedence and Stalingrad suspension.
+  For FRA verify `hist_1940=1` (historical 1940) and `bel_glacis=1` arm the gate
+  (`maginot_reserve=0`, `picardy_reserve=0`, `28` funded=0, no CHECK, `requested_per_1000 = 45 * funded_hubs`,
+  metropolitan `areadef` drops and >= 2 divs/hub in `plans.py`), verify `surrender > 2%` in
+  non-historical mode, and verify `bel_glacis=0` after Belgian liberation even if `BEL` keeps
+  `has_capitulated=yes`. For CHI verify `city_reserves=0`, `ports_reserve=1`,
+  `requested_per_1000 = 55 * funded_hubs`, no CHECK, inland traversal, >= 2 divs/hub in
+  `plans.py`, no spending on warlord/allied states and no cross-country markers. Check strict
+  >1% (SOV/CHI) / >2% (FRA), loss, recapture, switch off, peace, player takeover and
+  capitulation. Compare front strength, ports and speed with a control two weekly ticks later.
+  A switch must leave other profiles intact.
+- Closed when owner confirms the above switches, coverage and cleanup, no duplicate
+  orders and acceptable front strength and placement in campaign.
+- Related tank breakthrough investigation in `documentation/WA_AI_FRONT_BREAKTHROUGHS.md`.
+  No change to attack orders, global defines or the posture writer.
+- Earlier evidence below applies to the Soviet-only builds. The 1942 cutoff is superseded.
+- Owner follow-up 2026-12-17, pending game checks. Leningrad's city order 6 takes precedence
+  at 5% (`subtract_fronts_from_need = no`) independently of the Soviet build. Check
+  `event wa_sov_hubs.1 SOV` after a weekly tick
+  and `imgui show ai-strategy` at takeover, loss and recapture. Require no simultaneous order
+  10195, no spending on the city while reserved, continued traversal to rear states and a return
+  to normal hub eligibility when the city order ends. Check units at 3151 separately from the order.
+- Campaign `44bfcf29` (`07621f079e`, 2026-12-17): **CAMPAIGN-OK with one pre-hubs caveat**.
+  **MEASURED**: Leningrad (`195`, prov `3151`) held 100% SOV (`7/7`) all campaign. State `195` was excluded from `wa_ai_sov_hub_states` / `wa_ai_sov_hub_count` in all saves including `1941.8` when BFS reached `195` at depth 2 (`146→1045→195`); other hubs funded normally (`22–26` states / `28–32` nodes, `161–211` buffer divs). Order 6 held `9–11` buffer divs (`Army 12` + `Army 29`, `ads=230`, 2 permanently on prov `3151`) continuously from `1941.8` through `1943.6`, surviving `sov_hubs` disarmament on `1942.1.1`. **Caveat**: in `1941.5–1941.7` (before `sov_hubs` disarmed the ~300% Stalin-Line buffer stack), no type-5 order targeted `195` (0–1 front div) despite all gate clauses being true; pass-through BFS beyond `195` was not exercised because `195` never sat at depth 0/1.
 - Owner run 1 (1941.07.23, save loaded 07.21): scope 1 1 1 1 0, gate=1, surrender
   0.022, army 364. 10 hubs funded = 200/1000: eight depth-0 states, Vitebsk 1 of 2
   nodes (budget ran out), Zhytomyr (depth 1 now). Polesie marked but no longer held,
@@ -5156,21 +5740,37 @@ power capitulates.
   VP and junction defines are global; city-only states may have no candidate; Moscow and the
   five suspended orders have zero reserve outside the ring; the 1942.1.1 handover releases the
   hub reserve at once.
-- SHIPPED-UNTESTED locally, awaiting the owner's console run. AI SOV requests a fixed
-  3% of its army per held land hub in the Barbarossa theatre on the front and through
-  two rear states, before 1942, above 1% surrender and at war with a major.
-  See `documentation/WA_AI_MILITARY_SYSTEM.md` §29.
-- Console verification after a weekly tick from another country: `event wa_sov_hubs.1 SOV`.
-  Paste the SOV HUBS log here. Require scope 1 1 1 1 0, SOV-AI=1, matching selected,
-  marked and cleanup counts, no CHECK lines and requested_per_1000 = 30 × funded_hubs,
-  every held node through depth 2 funded. Confirm a Far East front gets zero new orders. Compare 1% with >1%,
-  end of the last major war and 1942.1.1. Recheck after a hub changes hands.
-- Verification (campaign): check actual divisions on the reported provinces, including
-  a two-hub state, on the next two weekly ticks. Check the original city orders
-  outside the selected states, front strength and game speed against a control.
-- Closed when the owner confirms the window and cleanup, nearest-first coverage
-  through depth two with no third ring, no duplicate reserve orders, and
-  acceptable placement and front strength in campaign.
+
+### anti-snaking-micro — PARKED (2026-12-19)
+- Owner request following tester feedback on tank snaking (rushing objectives with open flanks
+  while the AI fails to cut the corridor). Local define + strategy tuning pending campaign
+  verification (no `WA_AI_*` scripted effects/triggers modified). Full 1.20.2.0 binary analysis
+  and test protocol in `documentation/WA_AI_FRONT_BREAKTHROUGHS.md`.
+- **MEASURED** (1.20.2.0 binary; **ASSUMED** identical on 1.20.2.1 hotfix):
+  `HOURS_BETWEEN_ENCIRCLEMENT_DISCOVERY` (`1407da400.c:47` → `1415766f0.c:343-348`, sole reader)
+  only weights front distribution (`× 2`) on encirclement shoulders (`141579c20.c:440-516`).
+  Actual corridor cutoffs run in `CAIGeneral::HandleAIMicroAttacks` (`141115c90.c` →
+  `141116370.c`, ~every 3 h via `14111c2e0.c:74-96`), gated on defensive fronts by
+  `MIN_PLAN_VALUE_TO_MICRO_INACTIVE` (`1407f2100.c:46`, `141116370.c:244,874,887`,
+  `141119700.c:147`), `PLAN_ATTACK_MIN_ORG_FACTOR_*` (`141116370.c:838-845`), `>= 2` source
+  divs next to enemies (`141116370.c:890-893`), and `manual_attack = no` (`141113820.c:82-168`).
+  Note: `141119700` (thin-front advance, `<= 0.5` div/prov) does not check `manual_attack = no`.
+- Shipped A+B+C+D (`common/defines/05_defines.lua`, `common/ai_strategy/WA_AI_MILITARY_DEFAULT_FRONT_control.txt`):
+  (A) `HOURS_BETWEEN_ENCIRCLEMENT_DISCOVERY = 24` (vanilla 72);
+  (B) `WA_AI_MILITARY_EXEC_low_equipment_hold` keeps `execute_order = no` / `careful` with
+  `manual_attack = yes` (full stop stays on `no_stockpiles_stop` at priority 10000 and fortress
+  rails);
+  (C) `MIN_PLAN_VALUE_TO_MICRO_INACTIVE = 0.0` (vanilla 0.25);
+  (D) `PLAN_ATTACK_MIN_ORG_FACTOR_LOW = 0.75` (was 0.85; reconciled with `MED = 0.75` to preserve
+  `LOW >= MED > HIGH`).
+- Verification: run multi-date campaign comparisons (and player tank-snake tests on FRA 1940 /
+  SOV 1941) against an unedited baseline build. Check: (1) corridor shoulder reinforcement and
+  actual neck closures, (2) `[aifc-fortress-line]` (`WA_AI_MILITARY_FRA_no_saar_offensive` during
+  1939 Sitzkrieg) and `no_stockpiles_stop` fronts for unintended `141119700` advances or river/fort
+  abandonment, (3) `posture_careful` casualty/equipment attrition, and (4) day-tick CPU speed.
+- Closed when: tester/campaign runs show improved corridor-cutoff response without Maginot/fort
+  abandonment, `no_stockpiles_stop` leaks, excessive `careful` attrition, or noticeable CPU
+  regression.
 
 ### jap-nsb-starting-army — PARKED (2026-12-10)
 - Owner request. Japan's AI starts No Step Back with motorized recon in every template
@@ -6385,4 +6985,4 @@ OPEN with a session of its own.
 | 2026-09-23 | `modern-chassis-tier` | SUPERSEDED: `320c697a19` deleted the +500 twin, the mirror generator and the tier offset; the generated modern family and the tier ladder (`cddb2f605d`) replace them. The surviving pieces (latch `modern_chassis_earned`, research gate, component seed) now belong to `modern-switch-amorce`. campaign `73c03fd3`: GER medium divisions on `modern_armor` from 1943.7. Retired into `modern-switch-amorce` on owner order 2026-09-23. |
 | 2026-09-23 | `templates-admission` | Every country with >= 10 divisions is admitted to a WA infantry template without losing divisions. campaign `73c03fd3`: (i) 27/27 at 1942.1, (ii) RAJ 49/55 on template E, (iii) division counts flat across admissions; the TUR/SWE template churn within 3 months ruled harmless by the owner 2026-09-23. Closed. |
 | 2026-09-23 | `eng-reserve-partner` | ENG's reserve bank drains into the field and the army grows. campaign `73c03fd3`: (i) bank 30 -> 0 at 1941.1-2, 29 -> 59 divisions; (iii) 64 divisions at 1942.6 vs 51; (ii) fill 0.887 -> 0.554 then 0.94 by 1941.12 - owner no-fix ruling 2026-09-23 (the 0.85 bar predates reserve divisions spawning at 0.1 equipment). Closed. |
-| 2026-09-23 | `heavy-in-support` | GER mounts heavy tanks as a divisional company in its medium divisions instead of fielding heavy divisions. Campaign `73c03fd3`: Tiger chassis 1942.2.28, 0 templates with `heavy_armor_battalion_line` at 1943.1/1943.9/1944.6, 32 deployed medium divisions with `heavy_armor_company_divisional` at 1944.6, `wa_ai_armor_budget_heavy` = 0 every save. Harness waived by owner 2026-09-23 (the campaign measured the behaviour the harness guards). Closed on owner order 2026-09-23. |
+| 2026-09-23 | `heavy-in-support` | GER mounts heavy tanks as a divisional company in its medium divisions instead of fielding heavy divisions. Campaign `73c03fd3`: Tiger chassis 1942.2.28, 0 templates with `heavy_armor_battalion_line` at 1943.1/1943.9/1944.6, 32 deployed medium divisions with `heavy_armor_battalion_divisional` at 1944.6, `wa_ai_armor_budget_heavy` = 0 every save. Harness waived by owner 2026-09-23 (the campaign measured the behaviour the harness guards). Closed on owner order 2026-09-23. |

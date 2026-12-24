@@ -301,6 +301,19 @@ WA_reserves_should_deploy_undersized_army = {
 	has_army_manpower = { size < @RESERVES_UNDERSIZED_ARMY_MANPOWER }
 }
 
+# [ger-armor-training] COUNTRY scope; sole reader: deploy_reserves_infantry vetoes
+# (common/decisions/_reserves.txt). Opens the undersized-dumper bank once a major enemy has
+# capitulated while still at war (e.g. FRA capitulation) to drain captured stocks onto infantry.
+# Assumes WA_AI_CONFIG_is_major_country excludes POL/BEL/HOL/NOR/DEN; wrong if reserves dump
+# during minor campaigns or trigger premature service_by_requirement before Barbarossa.
+WA_reserves_should_deploy_after_major_capitulation = {
+	WA_AI_CONFIG_is_reserve_undersized_dumper = yes
+	any_enemy_country = {
+		WA_AI_CONFIG_is_major_country = yes
+		has_capitulated = yes
+	}
+}
+
 # [fra-reserve-war-dump] COUNTRY scope; sole reader: the three deploy_reserves_infantry vetoes
 # (common/decisions/_reserves.txt). At war, with reserves spawning at >= 75% equipment, this
 # archetype's bank is spent whatever its size or industry; below that, or at peace, every veto
@@ -328,6 +341,7 @@ WA_reserves_is_materiel_limit_relieved = {
 			WA_AI_CONFIG_after_1941 = yes
 			has_army_manpower = { size < @RESERVES_MATERIEL_LIMITED_SMALL_ARMY }
 		}
+		WA_AI_CONFIG_is_reserve_materiel_relieved_via_focus = yes
 	}
 }
 
