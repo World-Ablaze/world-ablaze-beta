@@ -8,7 +8,7 @@
 | Eligibility | **DERIVED** Compared each design with the old `history/units/*_ships_*.txt` rosters and the current 1936 fleets and scripted launches. 87 targets had explicit old fleet assignments. Kirishima uses the existing Kongo design because she is a Kongo and has the same Japanese battlecruiser hull. The old replacement roster omitted her. |
 | Calendar | **MEASURED** `WA_KDE_AI_effects.txt` queues one event per ship. `WA_KDE_on_actions.txt` runs the 1936 calendar at startup and later calendars on the first monthly pulse of the new year. Dates use zero-based offsets in the game's 365-day year. The scripts do not backfill dates already queued or passed in an existing campaign. |
 | Activation | **MEASURED** `WA_AI_Capitals.txt` and `WA_AI_Capital_Ship_begin_refit` require AI control, historical AI difficulty, the existing starting queue flag and working ports. Each event has one opportunity. Wartime damage is not required, even for ships rebuilt after battle damage. |
-| Recovery risk | **DERIVED** The owners share AIU and the Dominican Republic (DOM). War with a helper blocks the exchange. A stranded ship blocks subsequent events across all four navies. The existing fallback-order dependency, possible fleet reassignment, lost crew and carrier wing disruption still apply. |
+| Recovery risk | **DERIVED** The owners share AIU and AIZ. War with a helper blocks the exchange. A stranded ship blocks subsequent events across all four navies. The existing fallback-order dependency, possible fleet reassignment, lost crew and carrier wing disruption still apply. |
 | Cost | **DERIVED** Industrial cost (IC) follows the UK estimate from `common/units/equipment/`. Take 20% of the hull build cost plus changed modules, using matching conversion cost where available and dismantling plus fitting otherwise. Round once. The existing calculation converts that cost into dockyard penalty days. The charge requires a confirmed replacement. |
 
 ## Reading the dates
@@ -242,18 +242,73 @@
 | One survivor | **ASSUMED** Remove either ship between launch and refit and repeat for the opposite ship. Only the survivor changes design. Its pass shows `billed=1` even when it is the second pass. |
 | Neither survives | **ASSUMED** Remove both before the refit. No other carrier should be replaced. Both passes show `removed=0` and `billed=0`. |
 | Historical Normal | **ASSUMED** Only USS Yorktown launches. One pass, one successful refit and one refit charge. |
-| Every case | **ASSUMED** Compare the dockyard timer with the single launch and single refit costs, accounting for the elapsed day. Verify fleet totals across each refit, AIU and DOM empty, previous military access preserved and no extra ship on a failed lookup. |
+| Every case | **ASSUMED** Compare the dockyard timer with the single launch and single refit costs, accounting for the elapsed day. Verify fleet totals across each refit, AIU and AIZ empty, previous military access preserved and no extra ship on a failed lookup. |
 
-### Dominican helper and launch checks
+### AIZ helper and launch checks
 
-**MEASURED** The earlier campaigns used Haiti. The current second helper is DOM in `WA_AI_Capital_Ship_effects.txt`. State 319 has a level 2 port in `history/states/319-Dominican Republic.txt`. All eight archived saves from April through November 1940 in campaign `fde73f3c` show no Dominican ships.
+**MEASURED** `WA_AI_Capital_Ship_effects.txt` uses AIU and AIZ. `history/states/1110.txt` assigns AIZ a level 1 port in province 14587. Both helpers use sea province 2287 in `map/buildings.txt`.
 
 | Check | Evidence or expected result |
 |---|---|
 | Launch names | **DERIVED** All 227 new builds in `WA_AI_Capitals.txt` match the English names in `afo_naval_l_english.yml`. Hiei and the 50 Casablanca launches now specify their designs. |
 | Refits | **DERIVED** With DOM as the second helper, the offline simulation of 118 refits passed 2,124 isolated cases and 30,208 military access cases. Earlier live tests cover Haiti only. |
 | Launch retest | **ASSUMED** In a disposable Historical Normal observer game, run `event WA_AI_Capitals.225 JAP` and `event WA_AI_Capitals.169 USA` from separate copies of the starting save. Expect Hiei on `Kongo Class` and USS Casablanca on `Casablanca Class` with one new ship each and no missing variant in `error.log`. |
-| Helper retest | **ASSUMED** Reload the same baseline for each of `event wa_test_capital_queue.5 ENG`, `event wa_test_capital_queue.6 ENG` and `event wa_test_capital_queue.7 ENG`. Expect no replacement or charge in .5 and .7 and four replacements with one charge each in .6. Check `AIU=0 DOM=0`, unchanged owner fleet size and restored military access after each exchange. |
+| Helper retest | **ASSUMED** Reload the same baseline for each of `event wa_test_capital_queue.5 ENG`, `event wa_test_capital_queue.6 ENG` and `event wa_test_capital_queue.7 ENG`. Expect no replacement or charge in .5 and .7 and four replacements with one charge each in .6. Check `AIU=0 AIZ=0`, unchanged owner fleet size and restored military access after each exchange. |
+
+## Observer campaign 51da9a0a
+
+**MEASURED** Campaign `51da9a0a-a6e3-4fd8-aff3-aff445d51223`, WA Beta GITHUB, game `1.20.2.1.0f3f (8c47)`. The 38 monthly saves span February 1, 1936 to March 1, 1939. The save difficulty is `normal`, mapped to Historical Normal in `WA_AI_CONFIG.txt`.
+
+| Check | Evidence |
+|---|---|
+| Schedule | **DERIVED** Compared ship histories, names, hulls and installed modules against `WA_KDE_AI_effects.txt`, `WA_AI_Capitals.txt` and `WA_AI_Capital_Ship_effects.txt`. Every scheduled refit matched, including all 302 installed modules. Britain had 10, Japan 6 and Italy 6. No US refit was due. |
+| Ship identity | **MEASURED** Repulse changed from 109 to 3030 on April 30, 1936. Berwick changed from 374 to 3947 on November 30, 1938. San Giorgio changed from 1063 to 3986 on December 31, 1938. **DERIVED** No unexpected starting capital disappeared from the three refitting fleets. |
+| Helper cleanup | **MEASURED** AIU and AIZ owned states 1107 and 1110 with level 1 ports. Both had zero ships in all 38 saves. No military or docking access remained between either helper and Britain, Japan, Italy, the US or DOM. |
+| Dockyards | **MEASURED** Britain's remaining penalty rose from 0 to 5 days across Berwick's refit and Italy's from 0 to 5 across San Giorgio's. Italy's five December 31, 1937 refits took the timer from 118 days on December 1 to 133 on January 1. **DERIVED** That adds 46 days after accounting for 31 elapsed days. Monthly observations cannot separate each charge or capture every short penalty, including Kent's. |
+| Launches | **DERIVED** All 21 scheduled launches matched names, hulls, designs, fitted modules and dates. No extra scripted launches. **MEASURED** The March save records Richelieu on January 17, Bismarck on February 14 and HMS King George V on February 21. From February to March, Germany's remaining penalty rose from 0 to 330 days and Britain's from 0 to 95. |
+| Carrier aircraft | **MEASURED** Before the August 31, 1938 refit, Akagi (1910) carried 90 naval bombers. Akagi (3844) had nine empty wings in every monthly save from September to March. Wing 287 appeared ashore with 90 bombers in Chugoku in September and 91 in Kanto in March. Hiryu carried one aircraft in March. **DERIVED** Empty decks also affected a new launch. These saves do not establish why the AI failed to fill them. |
+| Game log | **MEASURED** No capital event, helper transfer or refit errors appeared in `error.log` through March 1. Six ship design errors on October 8 in 1937 and 1938 point to `common/decisions/POR.txt` lines 564–566, which create British submarines. |
+| Remaining tests | **ASSUMED** Historical Hard pairs, rejected transfers, missing or sunk targets and restoration of pre-existing access still need separate checks with AIZ. Hiei and USS Casablanca were outside this window. |
+
+### May 1940 follow-up
+
+**MEASURED** The 52 monthly saves in campaign `51da9a0a` now extend to May 1, 1940 at 02:00 (`153536.hoi4`). **DERIVED** Ship histories and equipment compared with the same scripts give the following results.
+
+| Check | Evidence |
+|---|---|
+| Refit identities | **DERIVED** 33 of 33 due refits matched their names, dates, hulls and all 450 fitted modules. Britain 14, Japan 11, Italy 8, US none due. No other tracked capital ship disappeared. |
+| Wartime | **MEASURED** Britain was at war with Germany when Valiant changed from 153 to 4432 on November 25 and Hawkins from 155 to 4474 on December 23, 1939. **DERIVED** Their monthly penalty timers imply 13 and 5 added days after decay. |
+| Same-day replacements | **MEASURED** At 01:00 on May 1, Mogami changed from 1969 to 4769 and Mikuma from 1970 to 4771. Both used design 4006 with 14 fitted modules each. |
+| Helpers | **MEASURED** AIU and AIZ had zero ships and no residual military or docking access with the four refitting countries or DOM across all 52 saves. Japan's penalty had 29 days remaining an hour after the May refits. |
+| Launches | **DERIVED** All 34 calendar launches and Hiei matched. **MEASURED** Japan queued Hiei via its focus. Ship 4543 launched January 31, 1940 with the Kongo Class design and 15 fitted modules. **DERIVED** Japan's timer went from 92 to 80 days over 31 days, implying 19 added days. |
+| USS Long Island | **MEASURED** The May save has no ship, queued event or fired event 148. `common/decisions/USA.txt` requires the US conversion decision to schedule the launch. **ASSUMED** The reason the AI did not take it remains unverified. |
+| Aircraft | **MEASURED** Akagi carried zero through November 1939, one in December and five in May 1940. Its old wing held 91 bombers in Chugoku. Hiryu, Shokaku and Zuikaku had 4, 3 and 0 aircraft in May. Furious had 29 before and after refit and 35 in May. |
+| Errors and limits | **MEASURED** No capital ship script or refit failures in the logs. A separate April 7 ship design error came from the Portuguese light cruiser decision at `common/decisions/POR.txt` line 1086. **DERIVED** These saves cannot verify a failed transfer, a missing target, every individual charge or Historical Hard pairs. |
+
+### July 1943 follow-up
+
+**MEASURED** Campaign `51da9a0a` on Historical Normal, 90 monthly saves from February 1, 1936 to July 1, 1943 at 02:00 (`161538.hoi4`). **DERIVED** Compared the yearly calendar, individual launch decisions and events with the first monthly records after each date, including ship IDs, design modules, ship histories and loss records. Names alone would count later US namesakes twice.
+
+| Fleet | Scheduled refits | Replaced | Sunk beforehand |
+|---|---:|---:|---|
+| **DERIVED** Britain | 28 | 22 | 6. Resolution, Queen Elizabeth, Ramillies, Rodney, Revenge and Royal Sovereign sank August 5-11, 1940. |
+| **DERIVED** US | 16 | 16 | 0 |
+| **DERIVED** Japan | 21 | 20 | 1. Haruna sank August 30, 1942. |
+| **DERIVED** Italy | 12 | 10 | 2. Littorio and Vittorio Veneto sank March 4, 1941. |
+| **DERIVED** Total | 77 | 68 | 9. No substitute sister disappeared across the nine scheduled dates. |
+
+| Check | Evidence |
+|---|---|
+| Sunk after refit | **MEASURED** Caio Duilio's design flag dates to July 15, 1940. She sank July 18 with refitted design 4773 before the next save recorded her new ship ID. Andrea Doria received the same design October 26 and sank November 12. **DERIVED** Counting only surviving ships would miss these two refits. |
+| Equipment | **DERIVED** All 930 explicitly requested modules matched. **MEASURED** Nelson 6197 also carried the torpedo mount from `ship_hull_heavy.txt` line 7426. The refit leaves that slot unspecified. All three main battery slots use `eng_ship_super_heavy_battery_4_x3`. |
+| Costs | **MEASURED** Rodney's May 1942 event left Nelson 6197 intact. The UK penalty was zero in May and June. Haruna's April 1, 1943 event left Kongo 6425 intact with no new payment flag. Concurrent Japanese charges prevent isolation. Vittorio Veneto's June 30 event fired without its payment flag and Italy had zero penalty days on July 1. **DERIVED** No charge was evident for those sunk ships. By comparison Italy gained 47 penalty days after decay across Caio Duilio's successful refit. |
+| Helpers | **MEASURED** Across 90 monthly saves AIU and AIZ held zero ships with no residual military access. Britain and AIZ had docking rights from December 16, 1941. **DERIVED** This separate agreement began in a month with no refits. The refit code at `WA_AI_Capital_Ship_effects.txt` lines 298-308 and 581-593 handles military access only. |
+| Launches | **DERIVED** 63 calendar launches, 3 Japanese focus launches and 10 British and Japanese decision launches give 76 observed ships with the expected hulls. 72 had all their default modules. **MEASURED** The four British conversion ships launched June 27-28, 1943, after their original target dates and in the same month their enabling decisions appeared. **MEASURED** Germany controlled Paris and France had capitulated on all three dates for Joffre, Clemenceau and Gascogne. The triggers at `WA_AI_Capitals.txt` lines 1471, 1505 and 1539 require French control. |
+| Essex | **MEASURED** USS Lexington, Bunker Hill, Yorktown II and Intrepid each lacked the first two anti-aircraft mounts. `common/units/equipment/ship_hull_carrier.txt` lines 4379-4380 originally used undefined `usa_ship_2_anti_air_2_20x1`. **DERIVED** `usa_ship_3_anti_air_2_20x1` at `common/units/equipment/modules/usa_ship_modules.txt` line 4599 fits the required category for both slots. **MEASURED** All six Casablanca-class ships matched. |
+| Names | **MEASURED** Both USS Lexington IDs 6183 and 6478 and both USS Quincy IDs 6280 and 6912 were active in July. The later ships are Essex and Baltimore class. **DERIVED** The scripted builds share their names with surviving refitted ships. |
+| Conversion decisions | **MEASURED** No US conversion decision fired. The US was at war with Germany and Italy from December 1941. In September 1942 it had 24.81 political power and carrier technologies 1-3. **DERIVED** That meets the visible war, technology and 10-point cost requirements for Long Island, Bogue and Independence. Their decisions cover 23 ships whose target dates had passed by July 1943. **MEASURED** `common/decisions/USA.txt` sets AI weight to zero when the enemy naval strength ratio is below 0.1. **ASSUMED** The reason these decisions remained unused is unresolved because that ratio was unobserved. |
+| Carrier aircraft | **MEASURED** The July save has Akagi 43, Hiryu 37, Shokaku 9, Zuikaku 4, Taiho 4, Furious 40, Yorktown 52 and Yorktown II 49. Akagi's former air wing 287 had 100 bombers ashore on Saipan. The six Casablanca-class ships carried 12 to 15 aircraft each. |
+| Limits | **MEASURED** No capital ship event or refit failure messages in the campaign logs. **DERIVED** Monthly observations cannot isolate every charge or show a temporary transfer that resolved before the next save. Historical Hard pairs remain untested in this run. |
 
 ## Verification
 
