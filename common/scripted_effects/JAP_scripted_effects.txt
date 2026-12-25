@@ -1731,3 +1731,127 @@ JAP_ai_upgrade_propaganda_effect = {
 		}
 	}
 }
+
+# [japan-cabinet] Advance Nobusuke Kishi from stage 1 (commerce bureaucrat) to stage 2 (commerce minister); skips if already at stage 3.
+JAP_upgrade_kishi_to_commerce_minister_effect = {
+	if = {
+		limit = {
+			JAP_nobusuke_kishi = {
+				has_trait = JAP_reform_bureaucrat_planner
+				NOT = { has_trait = JAP_master_of_munitions_mobilization }
+			}
+		}
+		remove_trait = {
+			character = JAP_nobusuke_kishi
+			slot = transport_minister
+			trait = JAP_reform_bureaucrat_planner
+		}
+		add_trait = {
+			character = JAP_nobusuke_kishi
+			slot = transport_minister
+			trait = JAP_wartime_industrial_reorganizer
+		}
+		hidden_effect = {
+			remove_trait = {
+				character = JAP_nobusuke_kishi
+				slot = transport_minister
+				trait = JAP_title_commerce_bureaucrat
+			}
+			add_trait = {
+				character = JAP_nobusuke_kishi
+				slot = transport_minister
+				trait = JAP_title_commerce_industry_minister
+			}
+		}
+	}
+}
+
+# [japan-cabinet] Advance Nobusuke Kishi to stage 3 (vice-minister of munitions) from stage 1 or stage 2.
+JAP_upgrade_kishi_to_munitions_vice_minister_effect = {
+	if = {
+		limit = {
+			JAP_nobusuke_kishi = {
+				has_trait = JAP_wartime_industrial_reorganizer
+			}
+		}
+		remove_trait = {
+			character = JAP_nobusuke_kishi
+			slot = transport_minister
+			trait = JAP_wartime_industrial_reorganizer
+		}
+		add_trait = {
+			character = JAP_nobusuke_kishi
+			slot = transport_minister
+			trait = JAP_master_of_munitions_mobilization
+		}
+		hidden_effect = {
+			remove_trait = {
+				character = JAP_nobusuke_kishi
+				slot = transport_minister
+				trait = JAP_title_commerce_industry_minister
+			}
+			add_trait = {
+				character = JAP_nobusuke_kishi
+				slot = transport_minister
+				trait = JAP_title_vice_minister_of_munitions
+			}
+		}
+	}
+	else_if = {
+		limit = {
+			JAP_nobusuke_kishi = {
+				has_trait = JAP_reform_bureaucrat_planner
+			}
+		}
+		remove_trait = {
+			character = JAP_nobusuke_kishi
+			slot = transport_minister
+			trait = JAP_reform_bureaucrat_planner
+		}
+		add_trait = {
+			character = JAP_nobusuke_kishi
+			slot = transport_minister
+			trait = JAP_master_of_munitions_mobilization
+		}
+		hidden_effect = {
+			remove_trait = {
+				character = JAP_nobusuke_kishi
+				slot = transport_minister
+				trait = JAP_title_commerce_bureaucrat
+			}
+			add_trait = {
+				character = JAP_nobusuke_kishi
+				slot = transport_minister
+				trait = JAP_title_vice_minister_of_munitions
+			}
+		}
+	}
+}
+
+# [japan-cabinet] Weekly fallback sync so Kishi still advances if Tojo Cabinet or Ministry of Munitions is bypassed or auto-completed.
+JAP_sync_kishi_traits_effect = {
+	if = {
+		limit = {
+			OR = {
+				has_completed_focus = JAP_ind_ministry_of_munitions
+				has_idea = JAP_munitions_ministry
+				has_idea = JAP_munitions_ministry_2
+				has_idea = JAP_munitions_ministry_3
+			}
+			JAP_nobusuke_kishi = {
+				NOT = { has_trait = JAP_master_of_munitions_mobilization }
+			}
+		}
+		JAP_upgrade_kishi_to_munitions_vice_minister_effect = yes
+	}
+	else_if = {
+		limit = {
+			has_completed_focus = JAP_pol_tojo_cabinet
+			JAP_nobusuke_kishi = {
+				has_trait = JAP_reform_bureaucrat_planner
+				NOT = { has_trait = JAP_master_of_munitions_mobilization }
+			}
+		}
+		JAP_upgrade_kishi_to_commerce_minister_effect = yes
+	}
+}
