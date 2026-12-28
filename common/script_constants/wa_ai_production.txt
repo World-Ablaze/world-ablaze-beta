@@ -411,4 +411,20 @@ wa_ai_production = {
 		modern_tier_fill_bar         = 0.5
 		modern_tier_adoption_share   = 0.5
 	}
+
+	# [resource-grade-downshift] Chromium / tungsten shortage triggers read by
+	# WA_AI_EQUIPMENT_has_<r>_deficit (WA_AI_EQUIPMENT_triggers.txt) and re-checked
+	# independently by WA_TEST_grade_downshift.txt. A country is in deficit when its net
+	# balance is at or below `shortage_min_balance` (-10) AND its shortfall is at least
+	# `shortage_deficit_ratio` (35 %) of total demand (`resource_consumed@<r> - resource@<r>`).
+	# Protects: tank grade downshift ignores sub-10 micro-shortfalls and minor deficits while
+	# scaling cleanly to medium/minor nations whose total demand sits under 200. Assumes: when
+	# resource@<r> < 0, resource_consumed@<r> returns available supply (MEASURED hoi4.exe
+	# 1.20.2.1 FUN_14159a8e0) and resource@<r> returns the negative shortfall (FUN_140d11b40).
+	# Gone when: engine changes resource_consumed@<r> to include unmet demand (WA_TEST prints
+	# consumed + deficit > actual industry demand).
+	equipment_grade = {
+		shortage_min_balance   = -10	# net balance must be <= -10 (ignore sub-10 micro-shortfalls)
+		shortage_deficit_ratio = 0.35	# shortfall must be >= 35 % of total demand
+	}
 }
