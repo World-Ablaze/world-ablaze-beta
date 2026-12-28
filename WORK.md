@@ -5832,10 +5832,11 @@ power capitulates.
   parse error; COMMITTED + PUSHED on owner order ("boot ok, commit et push").** The console run
   below (DOWN / UP legs) is still OWED before this is anything but a hypothesis. Owner order 2026-09-12: "l'IA doit passer à weakened armor / réduire la
   qualité des munitions en fonction des déficits de ressources (et une mécanique anti-hystérésis)".
-- Intended behaviour: an AI country whose net chromium (tungsten) balance sits below −1 for
-  three consecutive monthly pulses redesigns its tanks with `tank_weakened_armor` (the non-APCR shell:
+- Intended behaviour: an AI country whose net chromium (tungsten) balance sits at or below −10
+  AND whose shortfall is at least 35 % of total demand (`resource_consumed@<r> - resource@<r>`)
+  for three consecutive monthly pulses redesigns its tanks with `tank_weakened_armor` (the non-APCR shell:
   `_ap_he` / `_hefit`), the production lines follow, and it redesigns BACK once the economy has
-  held equilibrium — without oscillating. Modules MEASURED (`01_generic_tank_modules.txt`):
+  left deficit — without oscillating. Modules MEASURED (`01_generic_tank_modules.txt`):
   strong armour = chromium 1/unit, APCR = tungsten 1..5/unit; the weak grades cost no resource
   (weak armour: hardness −0.2, breakthrough −5 and ×−0.5, max_strength ×−0.8 — the −80 % is a
   modder value, flagged; non-APCR shell: breakthrough ×−0.4, hard_attack ×−0.5).
@@ -5849,8 +5850,19 @@ power capitulates.
   `tools/equipment_evaluator/parse_ai_equipment.py` skips the twins (they squared its transition
   table: 2924 twin rows in the first dry analysis); the tanks analysis runs clean (exit 0) after it.
 - Latch (`WA_AI_EQUIPMENT_update_shortage_latch_<r>`, `WA_AI_EQUIPMENT_effects.txt`, monthly):
-  ENTER = three consecutive pulses with `resource@<r> < −1` (two 45-day armed stages; owner
-  call 2026-09-19, raised from two on both resources). EXIT = dwell elapsed AND two consecutive
+  ENTER = three consecutive pulses with `WA_AI_EQUIPMENT_has_<r>_deficit = yes` (two 45-day armed
+  stages; owner call 2026-09-19, raised from two on both resources). Deficit gate (owner ruling
+  2026-12-28, `constant:wa_ai_production.equipment_grade.*`): net balance `resource@<r> <= -10`
+  (`shortage_min_balance = -10`) AND shortfall `>= 35 %` (`shortage_deficit_ratio = 0.35`) of
+  total demand `resource_consumed@<r> - resource@<r>` (MEASURED `hoi4.exe` 1.20.2.1 `FUN_14159a8e0`
+  + `FUN_140d11b40`: when `resource@<r> < 0`, `resource_consumed@<r>` returns available supply and
+  `resource@<r>` returns the negative shortfall truncated to integer). Replaces Uncharted's flat
+  `resource@<r> < -199` (`55edab05ff` / `b232745627`, "Increased resource shortage thresholds
+  before low quality armor and shells are used"): mine covers that objection because the `-10`
+  floor plus `35 %` relative bar ignores minor/nominal deficits while still triggering for
+  medium/minor countries whose total demand is under 200 and preventing superpowers (> 600 demand)
+  from tripping under 35 %. **SHIPPED-UNTESTED** for the 2026-12-28 gate update until owner runs
+  `event wa_gdn.1` / `.2` / `.3` in console. EXIT = dwell elapsed AND two consecutive
   pulses with no deficit (45-day recover flag). Dwell = 6 months,
   doubled on every re-entry, capped at 24. Every transition opens a 120-day flag that arms
   `land_xp_spend_priority id = equipment_variant value = 500` (new tag-free block

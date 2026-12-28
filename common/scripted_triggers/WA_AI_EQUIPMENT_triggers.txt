@@ -298,18 +298,30 @@ WA_AI_EQUIPMENT_should_mount_cutting_corners = {
 # [resource-grade-downshift] steel-grade / ammunition-grade shortage gates
 ###############################################################################
 
-# Tier 1 - instantaneous. `resource@<r>` is the NET daily balance and the trade AI imports back
-# to ~0, so a negative reading means trade could NOT close the gap: factories are already losing
-# output. `< -1`, not `< 0`: an importer hovers around 0 on trade noise. Read by the monthly latch
-# effect only, never by ai_equipment.
+# Tier 1 - instantaneous. Deficit iff net balance <= shortage_min_balance (-10) AND
+# shortfall >= shortage_deficit_ratio (35 %) of total demand. When resource@<r> < 0,
+# resource_consumed@<r> is available supply and -resource@<r> is the unserved shortfall,
+# so total demand = resource_consumed@<r> - resource@<r>. Read by the monthly latch only.
 # THIS = country
 WA_AI_EQUIPMENT_has_chromium_deficit = {
-	check_variable = { resource@chromium < -199 }
+	NOT = { check_variable = { resource@chromium > constant:wa_ai_production.equipment_grade.shortage_min_balance } }
+	set_temp_variable = { _eq_res_deficit = resource@chromium }
+	multiply_temp_variable = { _eq_res_deficit = -1 }
+	set_temp_variable = { _eq_res_demand = resource_consumed@chromium }
+	add_to_temp_variable = { _eq_res_demand = _eq_res_deficit }
+	multiply_temp_variable = { _eq_res_demand = constant:wa_ai_production.equipment_grade.shortage_deficit_ratio }
+	NOT = { check_variable = { _eq_res_deficit < _eq_res_demand } }
 }
 
 # THIS = country
 WA_AI_EQUIPMENT_has_tungsten_deficit = {
-	check_variable = { resource@tungsten < -199 }
+	NOT = { check_variable = { resource@tungsten > constant:wa_ai_production.equipment_grade.shortage_min_balance } }
+	set_temp_variable = { _eq_res_deficit = resource@tungsten }
+	multiply_temp_variable = { _eq_res_deficit = -1 }
+	set_temp_variable = { _eq_res_demand = resource_consumed@tungsten }
+	add_to_temp_variable = { _eq_res_demand = _eq_res_deficit }
+	multiply_temp_variable = { _eq_res_demand = constant:wa_ai_production.equipment_grade.shortage_deficit_ratio }
+	NOT = { check_variable = { _eq_res_deficit < _eq_res_demand } }
 }
 
 # Tier 2 - LATCHED, two-way. Written by WA_AI_EQUIPMENT_update_shortage_latch_<r>
