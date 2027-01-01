@@ -30,6 +30,7 @@ Check `descriptor.mod` when unsure whether a folder is replaced — it is a flat
 | Python tooling: map generators, `ai_will_do` replacers, prospecting analyzers, DLC splitter | skill `wa-tooling` |
 | A gotcha that already bit someone; also where to record a new one | skill `wa-lessons-learned` |
 | Any AI number: where it is declared (`common/script_constants/wa_ai_*.txt`, `constant:` prefix), when a `@` is still allowed, the cross-format mirrors (defines / buildings / savegame.py) and the checker that catches drift | skill `wa-constants-registry` |
+| Observer API, MCP, remote campaigns, downloads and game control | skill `wa-observer` |
 | Reading savegames: campaign identity, extracting variables/ideas/flags from 60–150MB saves | skill `wa-savegame-analysis` |
 | Scoring an analysed test campaign against the living verification checklist; adding a probe when a fix ships | skill `wa-campaign-checklist` |
 | How the **engine** behaves rather than how WA scripts it: an effect/trigger/modifier's scope, what an `ai_strategy type =` does, an `NDefines` default, whether a base-game file is live in WA | skill `wa-engine-reference` |
