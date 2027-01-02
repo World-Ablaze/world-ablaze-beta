@@ -729,10 +729,12 @@ analysis script, with `w_fighter_pct` as the decision it must match. Second sign
 
 ## 6h. Steel-grade / ammunition-grade shortage latches (probe, v38)
 
-`[resource-grade-downshift]`. When a country's net chromium (tungsten) runs below −1 for two
-consecutive monthly pulses, a two-way latch flips its AI tank designs to `tank_weakened_armor`
-(the non-APCR shell) through enable-exclusive design twins; it flips back after a back-off dwell
-(6 → 12 → 24 months) and two consecutive pulses at equilibrium. Born a probe under §3.8: the
+`[resource-grade-downshift]`. When a country's net chromium (tungsten) sits at or below −10
+and its shortfall reaches at least 35 % of total demand (`resource_consumed@<r> - resource@<r>`,
+`constant:wa_ai_production.equipment_grade.*`) for three consecutive monthly pulses, a two-way
+latch flips its AI tank designs to `tank_weakened_armor` (the non-APCR shell) through
+enable-exclusive design twins; it flips back after a back-off dwell (6 → 12 → 24 months) and two
+consecutive pulses out of deficit. Born a probe under §3.8: the
 question it answers is "does the latch trip, hold, and release at the designed cadence" — a
 health question (criterion 3) once the first campaign has scored it; promotion to standing is a
 later decision.

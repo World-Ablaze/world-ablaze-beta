@@ -7,23 +7,24 @@ political_actions = {
 			original_tag = POL
 		}
 
-		#on_map_mode = map_and_decisions_view
+		on_map_mode = map_and_decisions_view
 
 		available = {
 			has_war = yes
-			has_country_flag = {
-				flag = POL_war_since_start
-				days > 50
-			}
+			has_capitulated = yes
+			has_completed_focus = POL_organize_the_home_army
 			FROM = {
 				CONTROLLER = {
 					has_war_with = ROOT
 				}
 			}
+			hidden_trigger = {
+				NOT = { has_country_flag = POL_organizing_partisans_flag }
+			}
 		}
 
 		visible = {
-			NOT = { has_global_flag = POL_partisans }
+			has_global_flag = POL_partisans
 			has_civil_War = no
 			any_enemy_country = {
 				is_major = yes
@@ -39,7 +40,6 @@ political_actions = {
 				NOT = { is_core_of = UKR }
 				NOT = { is_core_of = CONTROLLER }
 				NOT = { has_state_flag = POL_partisan_activity_destroyed }
-				NOT = { has_state_flag = POL_dispersed_partisan_activity }
 				NOT = {
 					has_dynamic_modifier = {
 						modifier = POL_organized_partisan_activity
@@ -52,17 +52,26 @@ political_actions = {
 			has_war = no
 		}
 
-		cost = 0
+		cost = custom_cost_50_cp
 
 		fire_only_once = no
 
-		days_remove = 10
+		days_remove = 30
 
 		complete_effect = {
+			custom_effect_tooltip = POL_establish_partisan_cells_tt
+			hidden_effect = {
+				set_country_flag = POL_organizing_partisans_flag
+				add_command_power = -50
+			}
 		}
 
 		remove_effect = {
+			hidden_effect = {
+				clr_country_flag = POL_organizing_partisans_flag
+			}
 			FROM = {
+				remove_dynamic_modifier = { modifier = POL_dispersed_partisan_activity }
 				add_dynamic_modifier = { modifier = POL_organized_partisan_activity }
 			}
 		}
